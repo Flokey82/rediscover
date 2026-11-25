@@ -57,7 +57,11 @@ from rediscover.core.store import RediscoverStore
 from rediscover.domains.arabic_premodern.dictionaries import OfficialDictionaryIndex
 from rediscover.domains.classical_etymons import lookup_classical_etymons
 from rediscover.domains.syriac.corpus import SyriacEtymonIndex
-from rediscover.ocr.iiif import fetch_iiif_folios
+from rediscover.ocr.iiif import (
+    fetch_iiif_folios,
+    resolve_iiif_manifest,
+    search_wellcome_manuscripts,
+)
 from rediscover.ocr.router import HybridOcrRouter, crop_image_bbox, render_folio_with_highlight
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -289,6 +293,104 @@ def create_app(
             "summary": f"Kraken OCR finished {len(doc.pages)} pages -> {out_json.name}",
         }
 
+    def _job_iiif_ocr_ingest(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Unified 1-click workflow: optional IIIF Download -> Kraken WSL2 HTR (+ optional Gemini) -> Auto-Ingest."""
+        import re as _re
+        from rediscover.core.network import build_and_save_networks
+        from rediscover.core.pipeline import load_reference_vocab, run_pipeline
+        from rediscover.domains.registry import get_domain_pack
+
+        dom = str(payload.get("domain") or "arabic_premodern")
+        manifest_url = str(payload.get("manifest_url") or "").strip()
+        raw_name = str(payload.get("doc_id") or payload.get("name") or "ocr_manuscript").strip()
+        safe_name = _re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_name).strip("_") or "ocr_manuscript"
+        title = str(payload.get("title") or safe_name)
+        region = str(payload.get("region") or "")
+        images_dir = Path(str(payload.get("images_dir") or (data_root / "scans" / safe_name)))
+        allow_gemini = bool(payload.get("allow_gemini", False))
+        auto_ingest = bool(payload.get("auto_ingest", True))
+        kmodel = str(payload.get("kraken_model") or "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel")
+
+        dl_count = 0
+        if manifest_url and not payload.get("skip_download"):
+            start_p = int(payload.get("start_page", 1))
+            max_p = int(payload.get("max_pages", 3))
+            width = int(payload.get("width", 1600))
+            report(0.10, f"Downloading {max_p} folio(s) from IIIF -> {images_dir.name}...")
+            info = fetch_iiif_folios(
+                manifest_url=manifest_url, out_dir=images_dir, start_page=start_p, max_pages=max_p, width=width
+            )
+            dl_count = len(info.get("downloaded_files") or [])
+            if not payload.get("title") and info.get("title"):
+                title = str(info["title"])
+
+        if not images_dir.exists():
+            raise ValueError(f"Scan folder not found: {images_dir}")
+
+        report(0.35, f"Running WSL2 Kraken HTR on {images_dir.name}" + (" (+ Gemini damaged-line escalation)..." if allow_gemini else "..."))
+        corpus_dir = data_root / "corpora" / ("openiti" if dom == "arabic_premodern" else dom) / "target"
+        corpus_dir.mkdir(parents=True, exist_ok=True)
+        out_json = corpus_dir / f"{safe_name}.ocr.json"
+        ocr_rt = HybridOcrRouter(
+            local_engine="kraken_wsl",
+            lemonade_url=lemonade_url,
+            kraken_model=kmodel,
+            allow_gemini_escalation=allow_gemini,
+        )
+        ocr_doc = ocr_rt.process_folder(
+            images_dir=images_dir,
+            doc_id=safe_name,
+            title=title,
+            region=region,
+            domain=dom,
+            output_json=out_json,
+        )
+        ingested_stats: dict[str, Any] = {}
+        if auto_ingest:
+            report(0.75, f"Auto-ingesting {out_json.name} into '{dom}' & rebuilding networks...")
+            files = sorted(
+                p for p in corpus_dir.glob("*") if p.is_file() and (p.name.endswith(".ocr.json") or p.suffix != ".json")
+            )
+            mpath = corpus_dir / "manifest.json"
+            meta_map: dict[str, dict] = {}
+            if mpath.exists():
+                for entry in json.loads(mpath.read_text(encoding="utf-8")):
+                    if "filename" in entry:
+                        meta_map[entry["filename"]] = entry
+            vocab_path = data_root / "vocabs" / "general_arabic_layer0.json"
+            ref_vocab, hf_vocab = load_reference_vocab([vocab_path], high_freq_min_docs=4) if (dom == "arabic_premodern" and vocab_path.exists()) else (set(), set())
+            pack = get_domain_pack(dom, min_rasm_len=4)
+            s_local = RediscoverStore(db_p)
+            try:
+                run_pipeline(
+                    pack=pack,
+                    store=s_local,
+                    corpus_files=files,
+                    metadata_by_filename=meta_map,
+                    reference_vocab=ref_vocab,
+                    high_freq_vocab=hf_vocab,
+                    min_docs=2,
+                )
+                build_and_save_networks(s_local, domain=dom)
+                s_local.restore_curation()
+                report(0.92, "Syncing official dictionaries against updated clusters...")
+                didx = _dict_index_for(dom)
+                if didx.stats().get("loaded"):
+                    s_local.sync_dictionary_statuses(didx, domain=dom)
+                ingested_stats = s_local.summary_stats(domain=dom)
+            finally:
+                s_local.close()
+
+        return {
+            "doc_id": safe_name,
+            "downloaded_folios": dl_count,
+            "ocr_pages": len(ocr_doc.pages),
+            "output_json": str(out_json),
+            "auto_ingested": auto_ingest,
+            "stats": ingested_stats,
+            "summary": f"OCR Studio complete: {len(ocr_doc.pages)} page(s) transcribed for {safe_name}" + (" & auto-ingested into DB!" if auto_ingest else f" -> {out_json.name}"),
+        }
+
     def _job_research_plan(payload: dict[str, Any], report) -> dict[str, Any]:
         dom = payload.get("domain", domain)
         s_local = RediscoverStore(db_p)
@@ -354,6 +456,7 @@ def create_app(
             "reanalyze_stale": _job_reanalyze_stale,
             "fetch_iiif": _job_fetch_iiif,
             "ocr_kraken": _job_ocr_kraken,
+            "iiif_ocr_ingest": _job_iiif_ocr_ingest,
             "research_plan": _job_research_plan,
             "fair_export": _job_fair_export,
             "publish_site": _job_publish_site,
@@ -911,6 +1014,112 @@ def create_app(
             return {"cluster_id": cluster_id, "markdown": md}
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+
+    # ------------------------------------------------- Fragment Viewer & OCR Studio APIs
+    @app.get("/api/iiif/folios")
+    def api_iiif_folios(
+        url: str | None = Query(None),
+        doc_id: str | None = Query(None),
+        width: int = Query(1200, ge=400, le=2400),
+    ) -> dict[str, Any]:
+        manifest_url = (url or "").strip()
+        doc_title = ""
+        if not manifest_url and doc_id:
+            row = store.conn.execute(
+                "SELECT title, metadata_json FROM documents WHERE doc_id = ?", (doc_id,)
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found")
+            meta = json.loads(row["metadata_json"] or "{}")
+            manifest_url = str(meta.get("IIIF") or meta.get("iiif_url") or "").strip()
+            doc_title = str(row["title"] or doc_id)
+        if not manifest_url:
+            raise HTTPException(status_code=404, detail="No IIIF manifest URL available for this document")
+        try:
+            res = resolve_iiif_manifest(manifest_url, width=width, cache_dir=data_root / "scans" / "_iiif_cache")
+            if doc_title and not res.get("title"):
+                res["title"] = doc_title
+            res["doc_id"] = doc_id or ""
+            return res
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Could not load IIIF manifest: {exc}")
+
+    @app.get("/api/scans/local")
+    def api_local_scans() -> dict[str, Any]:
+        scans_root = data_root / "scans"
+        if not scans_root.exists():
+            return {"folders": []}
+        ocr_target = data_root / "corpora" / "openiti" / "target"
+        ingested_docs = {
+            str(r[0]).lower(): str(r[0])
+            for r in store.conn.execute("SELECT doc_id FROM documents WHERE source_type = 'ocr'").fetchall()
+        }
+        img_exts = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
+        folders: list[dict[str, Any]] = []
+        for sub in sorted(scans_root.iterdir()):
+            if not sub.is_dir() or sub.name.startswith("_"):
+                continue
+            imgs = sorted(p for p in sub.iterdir() if p.is_file() and p.suffix.lower() in img_exts)
+            if not imgs:
+                continue
+            info_path = sub / "iiif_manifest_info.json"
+            manifest_title = sub.name
+            manifest_url = ""
+            if info_path.exists():
+                try:
+                    info = json.loads(info_path.read_text(encoding="utf-8"))
+                    manifest_title = str(info.get("title") or sub.name)
+                    manifest_url = str(info.get("manifest_url") or info.get("manifest_id") or "")
+                except Exception:
+                    pass
+            has_ocr_json = any(
+                p.name.lower() == f"{sub.name.lower()}.ocr.json"
+                for p in (ocr_target.glob("*.ocr.json") if ocr_target.exists() else [])
+            )
+            folders.append(
+                {
+                    "folder": sub.name,
+                    "title": manifest_title,
+                    "manifest_url": manifest_url,
+                    "images_dir": str(sub),
+                    "folio_count": len(imgs),
+                    "has_ocr_json": has_ocr_json,
+                    "ingested_doc_id": ingested_docs.get(sub.name.lower(), ""),
+                    "folios": [
+                        {
+                            "filename": p.name,
+                            "rel_path": f"{sub.name}/{p.name}",
+                            "image_url": f"/api/scans/image?path={sub.name}/{p.name}",
+                        }
+                        for p in imgs
+                    ],
+                }
+            )
+        return {"folders": folders}
+
+    @app.get("/api/scans/image")
+    def api_local_scan_image(path: str = Query(...)) -> FileResponse:
+        scans_root = (data_root / "scans").resolve()
+        target = (scans_root / path).resolve()
+        try:
+            target.relative_to(scans_root)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid scan path")
+        if not target.exists() or not target.is_file():
+            raise HTTPException(status_code=404, detail="Scan image not found")
+        return FileResponse(target)
+
+    @app.get("/api/wellcome/search")
+    def api_wellcome_search(
+        q: str = Query(..., min_length=2),
+        language: str = Query("ara"),
+        limit: int = Query(8, ge=1, le=20),
+    ) -> dict[str, Any]:
+        try:
+            hits = search_wellcome_manuscripts(query=q.strip(), language=language.strip(), limit=limit)
+            return {"query": q, "language": language, "count": len(hits), "results": hits}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Wellcome Catalogue search failed: {exc}")
 
     @app.post("/api/translate")
     def api_translate(req: TranslateRequest) -> dict[str, Any]:

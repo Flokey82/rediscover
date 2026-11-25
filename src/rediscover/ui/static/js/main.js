@@ -11,6 +11,37 @@ document.getElementById("closeFolioModal").addEventListener("click", () => {
 document.getElementById("folioModal").addEventListener("click", (e) => {
   if (e.target.id === "folioModal") e.target.style.display = "none";
 });
+document.getElementById("folioPrevBtn").addEventListener("click", () => {
+  if (folioViewerState.idx > 0) { folioViewerState.idx--; _syncFolioModalView(); }
+});
+document.getElementById("folioNextBtn").addEventListener("click", () => {
+  if (folioViewerState.idx < folioViewerState.folios.length - 1) { folioViewerState.idx++; _syncFolioModalView(); }
+});
+document.getElementById("folioReocrBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("folioReocrBtn");
+  const st = folioViewerState;
+  if (!st.manifestUrl) return;
+  btn.disabled = true;
+  btn.textContent = "Queued in Mission Control ✓";
+  await fetchJSON("/api/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      domain: activeDomain,
+      job_type: "iiif_ocr_ingest",
+      title: `IIIF + Kraken OCR + Ingest: ${st.docId || st.title}`,
+      payload: {
+        domain: activeDomain,
+        manifest_url: st.manifestUrl,
+        doc_id: st.docId || st.title.slice(0, 40),
+        title: st.title,
+        start_page: st.idx + 1,
+        max_pages: Math.min(3, Math.max(1, st.folios.length - st.idx)),
+        auto_ingest: true,
+      },
+    }),
+  });
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") document.getElementById("folioModal").style.display = "none";
   const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA" || document.activeElement.tagName === "SELECT");

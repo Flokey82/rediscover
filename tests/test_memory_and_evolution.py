@@ -350,3 +350,22 @@ def test_manual_translations_persist_feed_into_prompt_and_survive_reanalysis(tmp
     assert "Take **wormwood**" in by_id2[occ1]
     assert "Cairo prescription" in by_id2[occ2]
     store.close()
+
+
+def test_iiif_url_propagates_to_cluster_occurrences_and_manuscript_workbench(tmp_path: Path) -> None:
+    from rediscover.core.manuscripts import get_manuscript_workbench
+
+    store, c1, _ = _seed_store(tmp_path / "iiif_meta.db")
+    with store.conn:
+        store.conn.execute(
+            "UPDATE documents SET metadata_json = ? WHERE doc_id = 'PGP_1001'",
+            ('{"IIIF": "https://cudl.lib.cam.ac.uk/iiif/MS-TS-TEST-1"}',),
+        )
+    det = store.cluster_detail(c1)
+    pgp_occs = [o for o in det["occurrences"] if o["doc_id"] == "PGP_1001"]
+    assert len(pgp_occs) == 1
+    assert pgp_occs[0]["iiif_url"] == "https://cudl.lib.cam.ac.uk/iiif/MS-TS-TEST-1"
+
+    wb = get_manuscript_workbench(store, "PGP_1001", scope="all_rare")
+    assert wb["document"]["iiif_url"] == "https://cudl.lib.cam.ac.uk/iiif/MS-TS-TEST-1"
+    store.close()

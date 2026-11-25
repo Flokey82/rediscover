@@ -356,8 +356,35 @@ async function renderOcrAudit() {
   pane.style.display = "block";
   pane.innerHTML = `<div class="empty-state">Scanning passages for broken upstream OCR &amp; loading your review queue...</div>`;
 
-  const data = await fetchJSON(`/api/quality/audit?domain=${encodeURIComponent(activeDomain)}`);
+  const [data, localScans] = await Promise.all([
+    fetchJSON(`/api/quality/audit?domain=${encodeURIComponent(activeDomain)}`),
+    fetchJSON("/api/scans/local"),
+  ]);
   const flaggedSet = new Set((data.user_flags || []).map(f => `${f.target_type}::${f.target_key}`));
+  const scanFolders = localScans.folders || [];
+
+  const galleryHtml = scanFolders.length
+    ? scanFolders.map((f, fIdx) => `
+      <div class="occ-card" style="margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem">
+          <div>
+            <b style="color:#fff">${escapeHtml(f.title)}</b>
+            <span style="font-size:0.72rem;color:var(--muted);margin-left:0.35rem"><code>${escapeHtml(f.folder)}</code> · ${f.folio_count} folio(s)</span>
+            ${f.ingested_doc_id ? `<span class="badge independent" style="background:#153621;color:#7ee787;margin-left:0.3rem">✓ Ingested</span>` : (f.has_ocr_json ? `<span class="badge independent" style="margin-left:0.3rem">OCR JSON ready</span>` : `<span class="badge mystery" style="margin-left:0.3rem">Not OCR'd yet</span>`)}
+          </div>
+          <button class="btn primary" data-reocr-folder="${fIdx}" style="padding:0.18rem 0.55rem;font-size:0.72rem">↻ Run Kraken OCR + Auto-Ingest</button>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+          ${f.folios.map((fl, i) => `
+            <div style="cursor:pointer;text-align:center" data-open-local-scan="${fIdx}" data-open-local-idx="${i}">
+              <img src="${escapeHtml(fl.image_url)}" alt="${escapeHtml(fl.filename)}" style="height:96px;border-radius:6px;border:1px solid var(--border);display:block;object-fit:cover" />
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:0.2rem">${escapeHtml(fl.filename)}</div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `).join("")
+    : `<div style="font-size:0.78rem;color:var(--muted);padding:0.4rem">No local folio scans downloaded yet — use the 1-Click IIIF OCR Studio below!</div>`;
 
   const docRows = (data.suspect_documents || []).map(doc => {
     const isQueued = flaggedSet.has(`document::${doc.doc_id}`);
@@ -371,9 +398,10 @@ async function renderOcrAudit() {
         <td style="text-align:center;background:var(--panel);border-radius:6px"><b style="color:${pctColor}">${doc.suspect_pct}%</b></td>
         <td style="text-align:center;background:var(--panel);border-radius:6px">${doc.suspect_passages.toLocaleString()} / ${doc.total_passages.toLocaleString()}</td>
         <td style="text-align:left;padding:0.4rem 0.6rem;background:var(--panel);border-radius:6px;font-size:0.75rem;color:var(--muted)">${escapeHtml((doc.top_reasons || []).join(", "))}</td>
-        <td style="text-align:center;background:var(--panel);border-radius:6px">
-          <button class="btn" data-audit-doc="${escapeHtml(doc.doc_id)}" data-audit-queued="${isQueued ? "1" : "0"}" style="font-size:0.72rem;padding:0.2rem 0.55rem;${isQueued ? "border-color:#f85149;color:#ff8b85" : ""}">
-            ${isQueued ? "🚩 Queued for Re-OCR" : "🚩 Flag for Re-OCR"}
+        <td style="text-align:center;background:var(--panel);border-radius:6px;white-space:nowrap">
+          <button class="btn" data-find-wellcome="${escapeHtml(doc.doc_id)}" style="font-size:0.71rem;padding:0.2rem 0.45rem;margin-right:0.25rem" title="Search Wellcome Collection open IIIF catalogue for a real digitized manuscript scan of this work">🔎 Find Scan</button>
+          <button class="btn" data-audit-doc="${escapeHtml(doc.doc_id)}" data-audit-queued="${isQueued ? "1" : "0"}" style="font-size:0.71rem;padding:0.2rem 0.45rem;${isQueued ? "border-color:#f85149;color:#ff8b85" : ""}">
+            ${isQueued ? "🚩 Queued" : "🚩 Flag"}
           </button>
         </td>
       </tr>
@@ -409,20 +437,44 @@ async function renderOcrAudit() {
   }).join("");
 
   pane.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:0.9rem">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:0.9rem;flex-wrap:wrap">
       <div>
-        <b style="font-size:1.05rem;color:#fff">OCR Quality Audit &amp; Broken-Snippet Review Queue</b>
+        <b style="font-size:1.05rem;color:#fff">OCR Studio · Fragment Scans, One-Click Kraken Re-OCR &amp; Quality Audit</b>
         <div style="color:var(--muted);font-size:0.8rem;margin-top:0.2rem">
-          Scanned <b>${data.total_passages_scanned.toLocaleString()}</b> passages · Auto-detected <b style="color:#f0883e">${data.total_suspect_passages.toLocaleString()}</b> broken upstream OCR passages across <b>${data.suspect_document_count}</b> documents · <b style="color:#ff8b85">${(data.user_flags || []).length}</b> items in your manual review queue.
+          Scanned <b>${data.total_passages_scanned.toLocaleString()}</b> passages · Auto-detected <b style="color:#f0883e">${data.total_suspect_passages.toLocaleString()}</b> broken upstream OCR passages across <b>${data.suspect_document_count}</b> text-only OpenITI documents · <b style="color:#ff8b85">${(data.user_flags || []).length}</b> items in your manual review queue.
         </div>
       </div>
       <button class="btn primary" id="exportAuditBtn">Export Review Queue JSON</button>
     </div>
 
-    <div class="section-title">Your Flagged Review Queue (Preserved Across Corpus Rebuilds)</div>
-    <div class="timeline" style="max-height:260px;margin-bottom:1.1rem">${flagRows}</div>
+    <div class="section-title">1. 🖼️ Local Scanned Manuscript Folios (Click any folio to inspect full-resolution)</div>
+    <div style="display:flex;flex-direction:column;gap:0.55rem;margin-bottom:1.1rem">${galleryHtml}</div>
 
-    <div class="section-title">Documents With Upstream Dirty-OCR Artifacts (Prime Re-OCR Candidates)</div>
+    <div class="section-title">2. ⚡ One-Click IIIF → Kraken WSL2 OCR → Auto-Ingest Studio</div>
+    <div class="occ-card" style="margin-bottom:1.1rem">
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:0.5rem">
+        Paste any open <b>Wellcome Collection</b>, <b>Qatar Digital Library</b>, or <b>Cambridge CUDL Genizah</b> IIIF manifest URL (or click <b>🔎 Find Scan</b> on any dirty OpenITI book below). Downloads folios, runs local Kraken Muharaf HTR, and auto-ingests straight into Rediscover — zero CLI needed!
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.4rem;margin-bottom:0.45rem">
+        <input id="studioIiifUrl" placeholder="IIIF Manifest URL..." value="https://iiif.wellcomecollection.org/presentation/f6bhehmh" />
+        <input id="studioDocId" placeholder="Doc ID (e.g. wellcome_ms_arabic_9)" value="wellcome_ms_arabic_9" />
+        <input id="studioPages" placeholder="Start,Max (e.g. 10,3)" value="10,2" />
+      </div>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center">
+        <button class="btn" id="studioPreviewBtn" style="font-size:0.74rem">🖼️ Preview Scan First</button>
+        <button class="btn primary" id="studioRunAllBtn" style="font-size:0.74rem">⚡ Download + Kraken OCR + Auto-Ingest</button>
+        <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer"><input type="checkbox" id="studioGeminiCb" style="width:auto" /> Escalate damaged lines to Gemini Vision</label>
+        <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer"><input type="checkbox" id="studioIngestCb" style="width:auto" checked /> Auto-ingest into DB</label>
+        <span id="studioStatusMsg" style="font-size:0.75rem;color:#7ee787"></span>
+      </div>
+    </div>
+
+    <div id="wellcomeSearchSlot" style="margin-bottom:1rem"></div>
+
+    <div class="section-title">3. Your Flagged Review Queue (Preserved Across Corpus Rebuilds)</div>
+    <div class="timeline" style="max-height:240px;margin-bottom:1.1rem">${flagRows}</div>
+
+    <div class="section-title">4. Text-Only OpenITI Documents With Upstream Dirty-OCR (Click 🔎 Find Scan to locate real digitized manuscripts)</div>
     <table class="hm-table" style="margin-bottom:1.1rem">
       <thead>
         <tr>
@@ -436,9 +488,139 @@ async function renderOcrAudit() {
       <tbody>${docRows || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1rem">No dirty-OCR documents detected.</td></tr>`}</tbody>
     </table>
 
-    <div class="section-title">Sample Auto-Detected Broken-OCR Snippets</div>
+    <div class="section-title">5. Sample Auto-Detected Broken-OCR Snippets</div>
     ${sampleRows}
   `;
+
+  pane.querySelectorAll("[data-open-local-scan]").forEach(el => {
+    el.addEventListener("click", () => {
+      const folder = scanFolders[Number(el.dataset.openLocalScan)];
+      const idx = Number(el.dataset.openLocalIdx);
+      if (!folder) return;
+      openLocalFolioLightbox(
+        folder.title,
+        folder.folios.map(fl => ({ label: fl.filename, image_url: fl.image_url })),
+        idx
+      );
+    });
+  });
+
+  pane.querySelectorAll("[data-reocr-folder]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const folder = scanFolders[Number(btn.dataset.reocrFolder)];
+      if (!folder) return;
+      btn.disabled = true;
+      btn.textContent = "Queued in Mission Control ✓";
+      await fetchJSON("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: activeDomain,
+          job_type: "iiif_ocr_ingest",
+          title: `Re-OCR + Auto-Ingest: ${folder.folder}`,
+          payload: {
+            domain: activeDomain,
+            doc_id: folder.folder,
+            title: folder.title,
+            images_dir: folder.images_dir,
+            skip_download: true,
+            allow_gemini: document.getElementById("studioGeminiCb").checked,
+            auto_ingest: true,
+          },
+        }),
+      });
+    });
+  });
+
+  document.getElementById("studioPreviewBtn").addEventListener("click", () => {
+    const url = document.getElementById("studioIiifUrl").value.trim();
+    const docId = document.getElementById("studioDocId").value.trim();
+    if (!url) return alert("Paste an IIIF manifest URL first.");
+    openIiifFragmentLightbox({ docId, url, title: docId || "IIIF Manuscript" });
+  });
+
+  document.getElementById("studioRunAllBtn").addEventListener("click", async () => {
+    const url = document.getElementById("studioIiifUrl").value.trim();
+    const docId = document.getElementById("studioDocId").value.trim() || "iiif_manuscript";
+    const [sp, mp] = (document.getElementById("studioPages").value || "1,3").split(",").map(x => Number(x.trim()) || 1);
+    if (!url) return alert("Paste an IIIF manifest URL first.");
+    const msg = document.getElementById("studioStatusMsg");
+    msg.textContent = "Queueing unified OCR job...";
+    await fetchJSON("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        domain: activeDomain,
+        job_type: "iiif_ocr_ingest",
+        title: `OCR Studio: ${docId} (${mp} folios from p.${sp})`,
+        payload: {
+          domain: activeDomain,
+          manifest_url: url,
+          doc_id: docId,
+          title: docId,
+          start_page: sp,
+          max_pages: mp,
+          allow_gemini: document.getElementById("studioGeminiCb").checked,
+          auto_ingest: document.getElementById("studioIngestCb").checked,
+        },
+      }),
+    });
+    msg.innerHTML = `Queued ✓ — watch live progress in <b style="cursor:pointer;text-decoration:underline" id="jumpMissionFromStudio">Mission Control</b>`;
+    const jm = document.getElementById("jumpMissionFromStudio");
+    if (jm) jm.addEventListener("click", () => switchView("mission"));
+  });
+
+  pane.querySelectorAll("[data-find-wellcome]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const did = btn.dataset.findWellcome;
+      // Extract clean searchable keyword from OpenITI URI like 0440AbuRayhanBiruni.Saydana -> Biruni Saydana
+      const cleaned = did.replace(/^\d+/, "").replace(/[._-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2");
+      const q = cleaned.split(/\s+/).filter(w => w.length >= 4).slice(-2).join(" ") || "medicine";
+      const slot = document.getElementById("wellcomeSearchSlot");
+      slot.innerHTML = `<div class="digest-banner">🔎 Searching Wellcome Collection open IIIF catalogue for <b>"${escapeHtml(q)}"</b> (replacement scan for ${escapeHtml(did)})...</div>`;
+      slot.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      try {
+        const res = await fetchJSON(`/api/wellcome/search?q=${encodeURIComponent(q)}&language=ara&limit=6`);
+        const hits = res.results || [];
+        slot.innerHTML = `
+          <div class="digest-banner">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
+              <b>🔎 Wellcome Collection Digitized IIIF Manuscripts for "${escapeHtml(q)}" (${hits.length} found)</b>
+              <button class="btn" id="closeWellcomeSlot" style="padding:0.12rem 0.45rem;font-size:0.7rem">Close</button>
+            </div>
+            ${hits.length ? hits.map((h, i) => `
+              <div class="tl-row" style="align-items:center;gap:0.5rem;margin-top:0.3rem">
+                <div style="flex:1;min-width:0">
+                  <b style="color:#fff">${escapeHtml(h.title)}</b>
+                  ${(h.contributors || []).length ? `<div style="font-size:0.72rem;color:var(--muted)">${escapeHtml(h.contributors.join(" · "))}</div>` : ""}
+                </div>
+                <button class="btn" data-wprev="${i}" style="font-size:0.7rem;padding:0.15rem 0.45rem">🖼️ Preview</button>
+                <button class="btn primary" data-wuse="${i}" style="font-size:0.7rem;padding:0.15rem 0.45rem">Use in Studio</button>
+              </div>
+            `).join("") : `<div style="font-size:0.78rem;color:var(--muted)">No exact Arabic Wellcome match for "${escapeHtml(q)}" — try searching a broader topic like "medicine" or "pharmacology" in Mission Control!</div>`}
+          </div>
+        `;
+        document.getElementById("closeWellcomeSlot").addEventListener("click", () => { slot.innerHTML = ""; });
+        slot.querySelectorAll("[data-wprev]").forEach(b => {
+          b.addEventListener("click", () => {
+            const h = hits[Number(b.dataset.wprev)];
+            openIiifFragmentLightbox({ docId: h.work_id, url: h.manifest_url, title: h.title });
+          });
+        });
+        slot.querySelectorAll("[data-wuse]").forEach(b => {
+          b.addEventListener("click", () => {
+            const h = hits[Number(b.dataset.wuse)];
+            document.getElementById("studioIiifUrl").value = h.manifest_url;
+            document.getElementById("studioDocId").value = `wellcome_${h.work_id}`;
+            document.getElementById("studioPages").value = "1,3";
+            document.getElementById("studioStatusMsg").textContent = "Loaded into Studio ↑ — click Download + Kraken OCR + Auto-Ingest!";
+          });
+        });
+      } catch (err) {
+        slot.innerHTML = `<div class="digest-banner" style="color:var(--red)">Wellcome search failed: ${escapeHtml(err.message)}</div>`;
+      }
+    });
+  });
 
   document.getElementById("exportAuditBtn").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });

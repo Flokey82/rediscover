@@ -174,13 +174,15 @@ def get_manuscript_workbench(
 ) -> dict[str, Any]:
     """Detailed Solve-a-Manuscript workspace: open/solved words, mystery hotspot passages, and cross-linked manuscripts."""
     doc_row = store.conn.execute(
-        "SELECT doc_id, uri, title, author, date_ah, date_ce, region, genre, domain, source_type, token_count "
+        "SELECT doc_id, uri, title, author, date_ah, date_ce, region, genre, domain, source_type, token_count, metadata_json "
         "FROM documents WHERE doc_id = ?",
         (doc_id,),
     ).fetchone()
     if not doc_row:
         raise ValueError(f"Manuscript '{doc_id}' not found")
     doc = dict(doc_row)
+    meta = json.loads(doc.pop("metadata_json", "{}") or "{}")
+    doc["iiif_url"] = str(meta.get("IIIF") or meta.get("iiif_url") or "").strip()
     domain = doc["domain"]
     eff_scope = _effective_scope(store, domain, scope)
     sc_cond = _scope_sql(eff_scope, "c")

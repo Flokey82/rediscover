@@ -158,10 +158,11 @@ function renderClusterDetail(d) {
       ? `<span class="badge mystery" style="background:#5a370d;color:#f7c572" title="Auto-detected upstream dirty OCR (${escapeHtml((o.ocr_reasons || []).join(", "))})">⚠ Suspect OCR</span>`
       : "";
     return `
-    <div class="occ-card" style="${isFlagged ? "border-color:#f85149" : (isSuspect ? "border-color:#d2992288" : "")}">
+    <div class="occ-card ${isFlagged ? "flagged-occ-card" : ""}" style="${isFlagged ? "border-color:#f85149" : (isSuspect ? "border-color:#d2992288" : "")}">
       <div class="occ-meta" style="flex-wrap:wrap;gap:0.35rem">
         <span><b>${escapeHtml(o.doc_id)}</b> (${formatDomainYear(o.date_ah, activeDomain)} · ${escapeHtml(o.region || "—")}) ${suspectBadge}</span>
-        <span style="display:flex;gap:0.3rem;align-items:center">
+        <span style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap">
+          ${o.iiif_url ? `<button class="btn" data-iiif-doc="${escapeHtml(o.doc_id)}" data-iiif-url="${escapeHtml(o.iiif_url)}" style="padding:0.12rem 0.45rem;font-size:0.7rem;border-color:#58a6ff66;color:#79c0ff" title="View original medieval manuscript fragment scan via open IIIF">🖼️ View Fragment</button>` : ""}
           <button class="btn" data-flag-occ="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem;${isFlagged ? "border-color:#f85149;color:#ff8b85" : ""}">${isFlagged ? "🚩 Flagged OCR" : "🚩 Broken OCR"}</button>
           ${canTranslate ? `<button class="btn" data-rcard-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem" title="Extract structured English Recipe Card">📋 Recipe Card</button>` : ""}
           ${canTranslate ? `<button class="btn" data-trans-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem" title="${o.english_translation ? "Re-translate this snippet with the currently selected Lemonade model" : "Translate this snippet into English"}">${o.english_translation ? "↻ Re-translate" : "Translate"}</button>` : ""}
@@ -283,7 +284,10 @@ function renderClusterDetail(d) {
     <div id="recipeDiffSlot" style="font-size:0.8rem;color:var(--muted)">Compare core vs. manuscript-specific ingredients across centuries.</div>
     <div class="section-title">${prov("witness")}Chronological &amp; Regional Spread</div>
     <div class="timeline">${tlHtml}</div>
-    <div class="section-title">${prov("witness")}Concordance Passages (${d.occurrences.length} shown)</div>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>${prov("witness")}Concordance Passages (${d.occurrences.length} shown)</span>
+      ${d.occurrences.some(o => o.user_flag && o.user_flag.status !== "verified_clean") ? `<label style="font-size:0.71rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer;text-transform:none"><input type="checkbox" id="hideFlaggedOccsCb" style="width:auto" /> Hide flagged OCR</label>` : ""}
+    </div>
     ${occHtml}
   `;
 
@@ -486,11 +490,32 @@ function renderClusterDetail(d) {
 
   document.querySelectorAll("[data-folio-occ]").forEach(img => {
     img.addEventListener("click", () => {
-      document.getElementById("folioModalTitle").textContent = `Manuscript Folio Lightbox · ${img.dataset.folioLabel}`;
-      document.getElementById("folioModalImg").src = `/api/folio/${img.dataset.folioOcc}`;
-      document.getElementById("folioModal").style.display = "flex";
+      openLocalFolioLightbox(
+        `Manuscript Folio · ${img.dataset.folioLabel}`,
+        [{ label: "Highlighted word crop", image_url: `/api/folio/${img.dataset.folioOcc}` }],
+        0
+      );
     });
   });
+
+  document.querySelectorAll("[data-iiif-url]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      openIiifFragmentLightbox({
+        docId: btn.dataset.iiifDoc,
+        url: btn.dataset.iiifUrl,
+        title: btn.dataset.iiifDoc,
+      });
+    });
+  });
+
+  const hideFlagCb = document.getElementById("hideFlaggedOccsCb");
+  if (hideFlagCb) {
+    hideFlagCb.addEventListener("change", () => {
+      document.querySelectorAll("#drawerBody .flagged-occ-card").forEach(el => {
+        el.style.display = hideFlagCb.checked ? "none" : "";
+      });
+    });
+  }
 
   document.querySelectorAll("[data-rcard-idx]").forEach(btn => {
     btn.addEventListener("click", async () => {

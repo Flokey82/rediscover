@@ -1,0 +1,1042 @@
+{
+  "plan_id": "plan_20261125_171724",
+  "domain": "arabic_premodern",
+  "generated_at": "2026-11-25T17:25:18.973092+00:00",
+  "goal": "Complete manuscript 'رسالة في رد الاعتراضات على كتاب الفصول' (0642IbnMinfakh.RaddIctiradat — currently 23.1% solved, 30 open terms remaining) by researching its unsolved words and cross-linked witnesses.",
+  "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+  "markdown_path": "data\\research_reports\\plan_20261125_171724.md",
+  "finding_count": 8,
+  "findings": [
+    {
+      "cluster_id": 271827,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0260IbnSahlTabari.FirdawsHikmaFiTibb, 0298IshaqIbnHunayn.TafsirNiqulawusFiNabat, 0300CisaIbnYahya.JalinusFiIkhtilafAcda",
+      "primary_evidence": {
+        "canonical_form": "متكاثفه",
+        "romanized": "Mutakāthifa",
+        "variant_key": "مٮكاٮڡه",
+        "variant_forms": {
+          "متكاثفه": 44
+        },
+        "doc_count": 16,
+        "total_occurrences": 44,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 260,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Maghrib & Sicily",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "mtkhlkhlh"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "date_ah": 260,
+            "region": "Daylam",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0298IshaqIbnHunayn.TafsirNiqulawusFiNabat",
+            "date_ah": 298,
+            "region": "Iraq",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0300CisaIbnYahya.JalinusFiIkhtilafAcda",
+            "date_ah": 300,
+            "region": "Iraq",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 8
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0410AbuSahlNili.TalkhisTafsirJalinus",
+            "date_ah": 410,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0629CabdLatifBaghdadi.SharhFusulAbuqrat",
+            "date_ah": 629,
+            "region": "",
+            "occurrences": 3
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "passage_key": "0260IbnSahlTabari.FirdawsHikmaFiTibb:177",
+            "surface_form": "متكاثفة",
+            "ocr_suspect": false,
+            "snippet": "بطيئة وعند الانتباه سريعة كثيفة ومجسة المستحم بماء حار عظيمة 【متكاثفة】 فان أفرط في الاستحمام صارت صغيرة بطيئة متسعة لان سخونة الماء"
+          },
+          {
+            "doc_id": "0298IshaqIbnHunayn.TafsirNiqulawusFiNabat",
+            "passage_key": "0298IshaqIbnHunayn.TafsirNiqulawusFiNabat:25",
+            "surface_form": "متكاثفة",
+            "ocr_suspect": false,
+            "snippet": "وس حتى لون الدردار؛ ومثل هذا الخشب يغوص فى الماء لأن جزئياته 【متكاثفة】 ومجاريه ضيقة، لا يدخلها هواء. فاذا غاص الخشب الأبيض فالسبب"
+          },
+          {
+            "doc_id": "0298IshaqIbnHunayn.TafsirNiqulawusFiNabat",
+            "passage_key": "0298IshaqIbnHunayn.TafsirNiqulawusFiNabat:25",
+            "surface_form": "متكاثفة",
+            "ocr_suspect": false,
+            "snippet": "يكون لون الزهر شبيها بالأزرق اللامع؛ وإذا لم تكن الأجزاء 【متكاثفة】 ، تميل إلى البياض؛ وفى حالة بين بين يكون اللون أزرق داكنا."
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Dense or thickened",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A descriptive term used in Galenic-Islamic medicine to denote high density, viscosity, or thickness of substances. It is applied to various contexts including the density of wood, the thickness of bodily humors (such as phlegm or uterine secretions), the density of pores in bread, and the physical consistency of tumors or glands.",
+        "etymology_and_variants": "Arabic root k-th-f (كثف), meaning to be thick, dense, or concentrated. Observed variants include the verbal noun form 'takāthuf' (condensation/thickening)."
+      }
+    },
+    {
+      "cluster_id": 271844,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0243YuhannaIbnMasawayh.NawadirTibbiyya, 0313IbnZakariyyaRazi.HawiFiTibb, 0313IbnZakariyyaRazi.MansuriFiTibb",
+      "primary_evidence": {
+        "canonical_form": "امزجتهم",
+        "romanized": "Amzjathum",
+        "variant_key": "امرحٮهم",
+        "variant_forms": {
+          "امزجتهم": 61
+        },
+        "doc_count": 15,
+        "total_occurrences": 61,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 243,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Maghrib & Sicily",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "Amzija",
+          "Frārīj",
+          "admghthm"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0243YuhannaIbnMasawayh.NawadirTibbiyya",
+            "date_ah": 243,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 12
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.MansuriFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0410AbuSahlNili.TalkhisTafsirJalinus",
+            "date_ah": 410,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 8
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 11
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "date_ah": 610,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0642IbnMinfakh.RaddIctiradat",
+            "date_ah": 642,
+            "region": "",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0243YuhannaIbnMasawayh.NawadirTibbiyya",
+            "passage_key": "0243YuhannaIbnMasawayh.NawadirTibbiyya:4",
+            "surface_form": "لأمزجتهم",
+            "ocr_suspect": false,
+            "snippet": "لوارد عليهم انما تصنعه الطبيعة فيهم مائلا الى البرودة مشابها 【لأمزجتهم】 فيسهل بذلك برؤهم، وأما شدة خوفها فلأن حرارتهم الغريزية ضعيفة"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:46",
+            "surface_form": "أمزجتهم",
+            "ocr_suspect": false,
+            "snippet": "قال والإمعان في الرأس لأن الإمعان في الدراسة يخفف رطوبتهم من 【أمزجتهم】 على أن حفظهم ليس بثابت كحفظ الرجال ولا ينبغي أن يروض من تريد"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:503",
+            "surface_form": "أمزجتهم",
+            "ocr_suspect": false,
+            "snippet": "من ابيذيميا أنهتاك عروق الرئة والصدر من البرد يحدث في الذين 【أمزجتهم】 يابسة وأبدانهم قحلة صلبة أسرع مما يحدث بالأبدان الرطبة اللين"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Amzjathum — Their temperaments",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A plural form of the term 'mizāj' (temperament/complexion), referring to the unique humoral balance of an individual. In Galenic-Islamic medicine, it describes the specific combination of heat, cold, dryness, and moisture that defines a person's physiological state and dictates their response to diet and drugs.",
+        "etymology_and_variants": "From the Arabic root m-z-j (to mix/blend). The term refers to the 'mixture' of the four humors. Observed variants include the singular 'amzija' and the dotless rasm 'امرحٮهم'."
+      }
+    },
+    {
+      "cluster_id": 271855,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0259HunaynIbnIshaq.AbuqratFiHablCalaHabl, 0313IbnZakariyyaRazi.HawiFiTibb, 0320Israili.AghdhiyaWaAdwiya",
+      "primary_evidence": {
+        "canonical_form": "يستفرغها",
+        "romanized": "Yastafriġuhā",
+        "variant_key": "ٮسٮڡرعها",
+        "variant_forms": {
+          "يستفرغها": 19,
+          "تستفرغها": 11,
+          "نستفرغها": 4
+        },
+        "doc_count": 15,
+        "total_occurrences": 34,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 259,
+        "regions": [
+          "Iraq",
+          "Levant / Syria",
+          "Maghrib & Sicily",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "aftīmūn"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0259HunaynIbnIshaq.AbuqratFiHablCalaHabl",
+            "date_ah": 259,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 6
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0557IbnZuhr.TaysirFiMudawat",
+            "date_ah": 557,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "date_ah": 610,
+            "region": "",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0629CabdLatifBaghdadi.SharhFusulAbuqrat",
+            "date_ah": 629,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0642IbnMinfakh.RaddIctiradat",
+            "date_ah": 642,
+            "region": "",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0259HunaynIbnIshaq.AbuqratFiHablCalaHabl",
+            "passage_key": "0259HunaynIbnIshaq.AbuqratFiHablCalaHabl:32",
+            "surface_form": "تستفرغها",
+            "ocr_suspect": false,
+            "snippet": "يارا ومرها أن تحتمله ان كثرت المرة الصفراء فى الرحم وأردت أن 【تستفرغها】 فخذ من شحم الحنظل جزءا ومن بخور مريم جزء ودقهما جميعا واعجنه"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:253",
+            "surface_form": "تستفرغها",
+            "ocr_suspect": false,
+            "snippet": "ي العين جملة حتى يقلبه إلى الفم. الأخلاط قال الدموع تحتاج أن 【تستفرغها】 حينا إذا أردت تنقية العين مما فيها وحينا يمنع عنها إذا كانت"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:539",
+            "surface_form": "يستفرغها",
+            "ocr_suspect": false,
+            "snippet": "الملينة والملطفة ولا يكون هناك شيء مغلظ البتة قال: وينبغي أن 【يستفرغها】 قليلا قليلا لئلا تسقط القوة وإن كانت هذه المدة بيضاء تحسه وه"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "To evacuate or discharge humors",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A medical verb referring to the physiological process of evacuating or purging morbid humors, wastes, or excess fluids from the body. It is used across various clinical contexts, including emesis (vomiting), purgation (diarrhea), diuresis (urination), and diaphoresis (sweating), to restore humoral balance.",
+        "etymology_and_variants": "Derived from the Arabic root s-f-r-gh (to empty/pour out). Observed variants include the feminine singular (tastafriġuhā), the first-person plural (nastafriġuhā), and the masculine singular (yastafriġuh)."
+      }
+    },
+    {
+      "cluster_id": 271866,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur, 0300HubayshIbnHasan.JalinusFiAsmaTibbiyya, 0300HubayshIbnHasan.JalinusFiQuwaNafs",
+      "primary_evidence": {
+        "canonical_form": "ابيذيميا",
+        "romanized": "Abīdhīmīā",
+        "variant_key": "اٮٮدٮمٮا",
+        "variant_forms": {
+          "ابيذيميا": 333,
+          "ابيديميا": 44,
+          "ايبذيميا": 4,
+          "ابيذيمياء": 1,
+          "ابتذيميا": 1,
+          "ايبذيمبا": 1
+        },
+        "doc_count": 14,
+        "total_occurrences": 384,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 259,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "Abuqrāṭ",
+          "jnūbīīn",
+          "jnūnīūn"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܒܕܡܐ",
+            "romanized": "bdmʾ",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܒܐܕܡ",
+            "romanized": "bʾdm",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܒܕܡ",
+            "romanized": "bdm",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur",
+            "date_ah": 259,
+            "region": "",
+            "occurrences": 7
+          },
+          {
+            "doc_id": "0300HubayshIbnHasan.JalinusFiAsmaTibbiyya",
+            "date_ah": 300,
+            "region": "Sham",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0300HubayshIbnHasan.JalinusFiQuwaNafs",
+            "date_ah": 300,
+            "region": "Sham",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0410AbuSahlNili.TalkhisTafsirJalinus",
+            "date_ah": 410,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0460IbnBakhtishuc.RisalaFiTibb",
+            "date_ah": 460,
+            "region": "",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0601MusaIbnMaymun.SharhFusulAbuqrat",
+            "date_ah": 601,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0629CabdLatifBaghdadi.SharhFusulAbuqrat",
+            "date_ah": 629,
+            "region": "",
+            "occurrences": 5
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur",
+            "passage_key": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur:0",
+            "surface_form": "ابيديميا",
+            "ocr_suspect": false,
+            "snippet": "بعة الحدود ثلثين ثلثين يوما. فاما فى المقالة الثانية من كتاب 【ابيديميا】 فانه قال قولين احدهما هو هذا بلفظة «ما تحرك فى سبع فانه يتم"
+          },
+          {
+            "doc_id": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur",
+            "passage_key": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur:0",
+            "surface_form": "ابيديميا",
+            "ocr_suspect": false,
+            "snippet": "قول الذى قاله فى كتابه فى الغذاء وفى المقالة الثانية من كتاب 【ابيديميا】 مخالفة بينه ظاهرة."
+          },
+          {
+            "doc_id": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur",
+            "passage_key": "0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur:1",
+            "surface_form": "ابيديميا",
+            "ocr_suspect": false,
+            "snippet": "وقال بعضهم ايضا فيما يوجد مكتوبا فى المقالة الثانية من كتاب 【ابيديميا】 انه لثسالوس. وقال اخرون انه مفتعل من رجل اخر. وكان ثسالوس اب"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Epidemia — Hippocratic treatise on epidemics",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A major medical treatise by Hippocrates, known in Greek as *Epidēmoi* (ἐπιδήμιοι), which discusses the nature of epidemic diseases, seasonal influences, and clinical signs. In the Arabic medical tradition, it is cited frequently by authorities like Hunayn ibn Ishaq, al-Razi, and Ibn Sina as a foundational text for understanding how diseases spread through populations and their relationship to environmental factors.",
+        "etymology_and_variants": "Derived from the Greek 'Epidēmoi' (ἐπιδήμιοι). Observed Arabic variants include 'Abīdīmīā' (due to dotless rasm or scribal error), 'Ibadhimiyā', and 'Ibtadhīmīā' (tashif/orthographic shift)."
+      }
+    },
+    {
+      "cluster_id": 271933,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0260IbnSahlTabari.FirdawsHikmaFiTibb, 0275Ustath.FiAcdaHayawan, 0275Ustath.FiKawnHayawan",
+      "primary_evidence": {
+        "canonical_form": "تترطب",
+        "romanized": "Tatraṭṭabu / Yatraṭṭabu",
+        "variant_key": "ٮٮرطٮ",
+        "variant_forms": {
+          "تترطب": 18,
+          "يترطب": 13
+        },
+        "doc_count": 13,
+        "total_occurrences": 31,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 260,
+        "regions": [
+          "Iraq",
+          "Levant / Syria",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "Abuqrāṭ"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "date_ah": 260,
+            "region": "Daylam",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0275Ustath.FiAcdaHayawan",
+            "date_ah": 275,
+            "region": "Iraq",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0275Ustath.FiKawnHayawan",
+            "date_ah": 275,
+            "region": "Iraq",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0275Ustath.TibacHayawanLiAristutalis",
+            "date_ah": 275,
+            "region": "Iraq",
+            "occurrences": 7
+          },
+          {
+            "doc_id": "0300IbnShahdaKarkhi.AjinnaLiAbuqrat",
+            "date_ah": 300,
+            "region": "Iraq",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0410AbuSahlNili.TalkhisTafsirJalinus",
+            "date_ah": 410,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0587MuwaffaqDinIbnMutran.BustanAtibba",
+            "date_ah": 587,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 4
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "passage_key": "0260IbnSahlTabari.FirdawsHikmaFiTibb:20",
+            "surface_form": "تترطب",
+            "ocr_suspect": false,
+            "snippet": "ح أو تحريك، وقال إن المرأة إذا جومعت كانت أصح بدنا لان الرحم 【تترطب】 وإن لم تجامع يبست الرحم وتشنجت، وينفع النساء إذا حضر الولاد"
+          },
+          {
+            "doc_id": "0275Ustath.FiAcdaHayawan",
+            "passage_key": "0275Ustath.FiAcdaHayawan:17",
+            "surface_form": "تترطب",
+            "ocr_suspect": false,
+            "snippet": "عنى انها تبرد وتكون رطبة فالدم ييبس يبسا اكثر والمرة الصفراء 【تترطب】 . فشركة الاضداد وكينونتها فى الاشياء بنوع زيادة ونقص مثل الك"
+          },
+          {
+            "doc_id": "0275Ustath.FiKawnHayawan",
+            "passage_key": "0275Ustath.FiKawnHayawan:29",
+            "surface_form": "يترطب",
+            "ocr_suspect": false,
+            "snippet": "جمد الزرع اذا وضع تحت السماء فى زمان شديد البرد والزمهرير بل 【يترطب】 كأنه انما خثر من ضد الحار. وايضا ليس مما ينبغى ان يخثر من ال"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "To become moist / To be hydrated",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A verbal form describing the physiological process of becoming moist or acquiring moisture (ruṭūba). In Galenic-Islamic humoral medicine, it refers to the essential balancing of dry humors or organs (like the uterus or brain) through fluids, diet, or sexual intercourse to prevent pathological dryness or congestion.",
+        "etymology_and_variants": "Arabic root r-ṭ-b (ر ط ب), relating to moisture, freshness, or dampness. Variants include the passive/reflexive 'tatraṭṭabu' (it becomes moist) and 'yatraṭṭabu' (he/it becomes moist)."
+      }
+    },
+    {
+      "cluster_id": 272108,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0428IbnSina.QanunFiTibb, 0595IbnRushdHafid.KulliyyatFiTibb, 0610IbnHubal.MukhtaratFiTibb",
+      "primary_evidence": {
+        "canonical_form": "مزاجيه",
+        "romanized": "Miżājīyah",
+        "variant_key": "مراحٮه",
+        "variant_forms": {
+          "مزاجيه": 48,
+          "مراخيه": 1
+        },
+        "doc_count": 10,
+        "total_occurrences": 49,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 428,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "trkībīh"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܡܘܙܓܗ",
+            "romanized": "mwzgh",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܡܘܙܓܘܗܝ",
+            "romanized": "mwzgwhy",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܡܙܓܗ",
+            "romanized": "mzgh",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 19
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 10
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "date_ah": 610,
+            "region": "",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0619NajibDinSamarqandi.UsulTarkibAdwiya",
+            "date_ah": 619,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0642IbnMinfakh.RaddIctiradat",
+            "date_ah": 642,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0685IbnQuffKaraki.SharhFusulAbuqrat",
+            "date_ah": 685,
+            "region": "",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0750IbnQasimKilani.SharhFusulAbuqrat",
+            "date_ah": 750,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0751IbnQayyimJawziyya.TibbNabawi",
+            "date_ah": 751,
+            "region": "Sham",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0953IbnTulun.TibbNabawi",
+            "date_ah": 953,
+            "region": "Sham",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "1008DawudAntaki.TadhkiratUliAlbab",
+            "date_ah": 1008,
+            "region": "",
+            "occurrences": 3
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "passage_key": "0428IbnSina.QanunFiTibb:9",
+            "surface_form": "المزاجية",
+            "ocr_suspect": false,
+            "snippet": "محوضة برد العنصرين الثقيلين الباردين فيرجعا عن العنصرية إلى 【المزاجية】 والثقيلان أعون في كون الأعضاء وفي سكونها والخفيفان أعون في ك"
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "passage_key": "0428IbnSina.QanunFiTibb:152",
+            "surface_form": "مزاجية",
+            "ocr_suspect": false,
+            "snippet": "لة وتشترك السابقة والواصلة في أنهما أمور بدنية أعني خلطية أو 【مزاجية】 أو تركيبية. والأسباب البادية هي من أمور خارجة عن جوهر البدن"
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "passage_key": "0428IbnSina.QanunFiTibb:152",
+            "surface_form": "مزاجية",
+            "ocr_suspect": false,
+            "snippet": "أن فيها ممكنان فالأسباب السابقة هي أسباب بدنية أعني خلطية أو 【مزاجية】 أو تركيبية هي الموجبة للحالة إيجابا غير أولي أعني توجبها بوا"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Temperamental — Relating to miṣāj (temperament)",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "Refers to the qualities or states pertaining to the 'miżāj' (temperament), the unique physiological balance of the four primary qualities (heat, cold, moisture, dryness) in a body or substance. It distinguishes between diseases caused by elemental imbalance (temperamental) versus those caused by physical matter (material).",
+        "etymology_and_variants": "From the Arabic root m-z-j (to mix); refers to the composite nature of humors. The variant 'mrakhiyah' (مراخية) in occ_id 3356424 is a clear orthographic error (tashif) for 'miżājīyah', appearing in a context describing 'relaxing' or 'resolving' drugs."
+      }
+    },
+    {
+      "cluster_id": 272321,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0313IbnZakariyyaRazi.HawiFiTibb, 0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat, 0610IbnHubal.MukhtaratFiTibb",
+      "primary_evidence": {
+        "canonical_form": "استيلايها",
+        "romanized": "Istīlā'ihā",
+        "variant_key": "اسٮٮلاٮها",
+        "variant_forms": {
+          "استيلايها": 24
+        },
+        "doc_count": 8,
+        "total_occurrences": 24,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 313,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Other / Unspecified",
+          "Persia & Central Asia"
+        ],
+        "core_co_ingredients": [],
+        "syriac_cognates": [
+          {
+            "syriac": "ܐܫܬܠܚ",
+            "romanized": "ʾshtlḥ",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܐܫܬܠܚܘ",
+            "romanized": "ʾshtlḥw",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܐܫܬܠܗ",
+            "romanized": "ʾshtlh",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "date_ah": 610,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0629CabdLatifBaghdadi.SharhFusulAbuqrat",
+            "date_ah": 629,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0642IbnMinfakh.RaddIctiradat",
+            "date_ah": 642,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0685IbnQuffKaraki.SharhFusulAbuqrat",
+            "date_ah": 685,
+            "region": "",
+            "occurrences": 10
+          },
+          {
+            "doc_id": "0750IbnQasimKilani.SharhFusulAbuqrat",
+            "date_ah": 750,
+            "region": "",
+            "occurrences": 6
+          },
+          {
+            "doc_id": "1008DawudAntaki.TadhkiratUliAlbab",
+            "date_ah": 1008,
+            "region": "",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:3781",
+            "surface_form": "استيلائها",
+            "ocr_suspect": false,
+            "snippet": "ي المالنخوليا: الطعام القليل ولو كان رديا تحيله الطبيعة لشدة 【استيلائها】 عليه وبالضد. وله من كتاب حفظ الصحة قال: أحمد المشي الرفيق بع"
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "passage_key": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat:45",
+            "surface_form": "استيلائها",
+            "ocr_suspect": false,
+            "snippet": "ا بأن الطبيعة أحوج ما يكون إلى معونة الطبيب لإخراج الخلط قبل 【استيلائها】 عليها بالنضج لأنها إذا نضجت المادة، استغنت عن المعونة. والمس"
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "passage_key": "0610IbnHubal.MukhtaratFiTibb:919",
+            "surface_form": "استيلائها",
+            "ocr_suspect": false,
+            "snippet": "يا م التى قبل يوم المنا جزة تظهر لها آثار فى المادة5 تدل على 【استيلائها】 بالضد من ذ لك اذا تقدمت احوال من عدم النضج وغيرها يدل على قه"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Istīlā' — Mastery or predominance",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "This term refers to the physiological or pathological 'mastery,' 'predominance,' or 'ascendancy' of a substance, humor, or force over the body's innate nature (*tabīʿa*). In medical texts, it describes whether a disease or a humor has gained control over the patient's vital strength or whether the body's natural faculty has successfully asserted control over a morbid matter.",
+        "etymology_and_variants": "Arabic verbal noun (masdar) from the root s-y-l (st-y-l), meaning to take possession of, to master, or to prevail. The suffix '-hā' is the feminine third-person singular pronoun, referring to the 'nature' (tabīʿa), 'matter' (mādda), or 'strength' (quwwa) mentioned in context."
+      }
+    },
+    {
+      "cluster_id": 272582,
+      "stream": "manuscript_completion",
+      "rationale": "Unsolved in 0642IbnMinfakh.RaddIctiradat (1× in MS; unattested) — cross-links to 0255Jahiz.Hayawan, 0300HubayshIbnHasan.JalinusFiAsmaTibbiyya, 0313IbnZakariyyaRazi.HawiFiTibb",
+      "primary_evidence": {
+        "canonical_form": "يحتملونه",
+        "romanized": "yaḥtamilūnah",
+        "variant_key": "ٮحٮملوٮه",
+        "variant_forms": {
+          "يحتملونه": 6,
+          "تحتملونه": 1
+        },
+        "doc_count": 7,
+        "total_occurrences": 7,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 255,
+        "regions": [
+          "Iraq",
+          "Levant / Syria",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "Abuqrāṭ"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0255Jahiz.Hayawan",
+            "date_ah": 255,
+            "region": "Iraq",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0300HubayshIbnHasan.JalinusFiAsmaTibbiyya",
+            "date_ah": 300,
+            "region": "Sham",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0642IbnMinfakh.RaddIctiradat",
+            "date_ah": 642,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0725CabdAllahSiwasi.CumdatFuhul",
+            "date_ah": 725,
+            "region": "",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0255Jahiz.Hayawan",
+            "passage_key": "0255Jahiz.Hayawan:2096",
+            "surface_form": "تحتملونه",
+            "ocr_suspect": false,
+            "snippet": "ومخارج سمجة. وفيه عيب آخر: وهو أن معه من الطول والكثرة ما لا 【تحتملونه】 ، ولو غناكم بجميعه مخارق، وضرب عليه زلزل، وزمر به برصوما، فل"
+          },
+          {
+            "doc_id": "0300HubayshIbnHasan.JalinusFiAsmaTibbiyya",
+            "passage_key": "0300HubayshIbnHasan.JalinusFiAsmaTibbiyya:11",
+            "surface_form": "يحتملونه",
+            "ocr_suspect": false,
+            "snippet": "السوفسطائيين ليس يصبرون لمن سألهم فى هذا وطلب اليهم فيه ولا 【يحتملونه】 كلهم، بل متى وقعت عليهم الحجة او مضهم الجواب فلم يقدروا على"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:629",
+            "surface_form": "يحتملونه",
+            "ocr_suspect": false,
+            "snippet": "اء بالقابضة وفي المحمومين لا لأن ذلك يجفف فم معدهم بأكثر مما 【يحتملونه】 بل إن عولج بها قلل منها. الثانية من الأمراض الحادة قال: جميع"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "yḥtamilūnah — they can tolerate/endure",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "This is a verbal form (third-person masculine plural) of the root ḥ-m-l, meaning 'to bear,' 'to endure,' or 'to tolerate.' In medical texts, it is used to describe the physiological capacity of a patient's body or temperament to withstand specific treatments, environmental changes, or dietary excesses.",
+        "etymology_and_variants": "Arabic root ḥ-m-l (حمل). Observed variants include the addition of a prefix 'ta-' (تحتملونه), which functions as a reflexive or passive-causative form meaning 'they are able to endure/bear.'"
+      }
+    }
+  ]
+}

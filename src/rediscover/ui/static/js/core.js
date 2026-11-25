@@ -436,3 +436,86 @@ function readSavedState() {
   } catch {}
   return out;
 }
+
+// ------------------------------------------------------------------ Multi-Page Fragment & Folio Lightbox
+let folioViewerState = { folios: [], idx: 0, title: "", manifestUrl: "", docId: "" };
+
+function _syncFolioModalView() {
+  const st = folioViewerState;
+  const img = document.getElementById("folioModalImg");
+  const prev = document.getElementById("folioPrevBtn");
+  const next = document.getElementById("folioNextBtn");
+  const lbl = document.getElementById("folioPageLabel");
+  const link = document.getElementById("folioManifestLink");
+  const reocr = document.getElementById("folioReocrBtn");
+  const stat = document.getElementById("folioModalStatus");
+
+  if (!st.folios.length) {
+    img.style.display = "none";
+    prev.style.display = next.style.display = lbl.style.display = "none";
+    return;
+  }
+  const cur = st.folios[st.idx] || st.folios[0];
+  img.style.display = "block";
+  img.src = cur.image_url;
+  stat.style.display = "none";
+  document.getElementById("folioModalTitle").textContent = `${st.title}${cur.label ? " · " + cur.label : ""}`;
+  if (st.folios.length > 1) {
+    prev.style.display = next.style.display = lbl.style.display = "inline-block";
+    lbl.textContent = `Page ${st.idx + 1} / ${st.folios.length}`;
+    prev.disabled = st.idx <= 0;
+    next.disabled = st.idx >= st.folios.length - 1;
+  } else {
+    prev.style.display = next.style.display = lbl.style.display = "none";
+  }
+  if (st.manifestUrl) {
+    link.href = st.manifestUrl;
+    link.style.display = "inline-block";
+    reocr.style.display = "inline-block";
+    reocr.disabled = false;
+    reocr.textContent = "⚡ Re-OCR w/ Kraken";
+  } else {
+    link.style.display = "none";
+    reocr.style.display = "none";
+  }
+}
+
+function openLocalFolioLightbox(title, folios, startIdx = 0) {
+  folioViewerState = { folios, idx: startIdx, title, manifestUrl: "", docId: "" };
+  document.getElementById("folioModal").style.display = "flex";
+  _syncFolioModalView();
+}
+
+async function openIiifFragmentLightbox({ docId = "", url = "", title = "Manuscript Fragment" }) {
+  const modal = document.getElementById("folioModal");
+  const stat = document.getElementById("folioModalStatus");
+  const img = document.getElementById("folioModalImg");
+  modal.style.display = "flex";
+  document.getElementById("folioModalTitle").textContent = `Loading Original Scan · ${title}`;
+  img.style.display = "none";
+  stat.style.display = "block";
+  stat.textContent = "Fetching open IIIF manuscript manifest (Cambridge CUDL / Wellcome / QDL)...";
+  folioViewerState = { folios: [], idx: 0, title, manifestUrl: url, docId };
+  _syncFolioModalView();
+  try {
+    const qp = new URLSearchParams({ width: "1400" });
+    if (url) qp.set("url", url);
+    else if (docId) qp.set("doc_id", docId);
+    const data = await fetchJSON(`/api/iiif/folios?${qp}`);
+    folioViewerState = {
+      folios: data.folios || [],
+      idx: 0,
+      title: data.title || title,
+      manifestUrl: data.manifest_url || url,
+      docId: data.doc_id || docId,
+    };
+    if (!folioViewerState.folios.length) {
+      stat.textContent = "IIIF manifest loaded, but no image canvases were found.";
+      return;
+    }
+    _syncFolioModalView();
+  } catch (err) {
+    stat.style.display = "block";
+    stat.innerHTML = `<span style="color:var(--red)">Could not load IIIF scan: ${escapeHtml(err.message)}</span>`;
+  }
+}

@@ -163,6 +163,40 @@ def parse_iiif_manifest(manifest: dict[str, Any], width: int = 1600) -> dict[str
     }
 
 
+def resolve_iiif_manifest(
+    manifest_url: str,
+    width: int = 1200,
+    cache_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Fetch & parse any IIIF v2/v3 manifest (with optional local JSON cache for instant repeat viewing)."""
+    import hashlib
+
+    raw_data: dict[str, Any] | None = None
+    cache_file: Path | None = None
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        h = hashlib.sha256(manifest_url.strip().encode("utf-8")).hexdigest()[:16]
+        cache_file = cache_dir / f"iiif_{h}.json"
+        if cache_file.exists():
+            try:
+                raw_data = json.loads(cache_file.read_text(encoding="utf-8"))
+            except Exception:
+                raw_data = None
+    if raw_data is None:
+        with httpx.Client(timeout=30.0, follow_redirects=True) as client:
+            resp = client.get(manifest_url.strip())
+            resp.raise_for_status()
+            raw_data = resp.json()
+        if cache_file is not None:
+            try:
+                cache_file.write_text(json.dumps(raw_data, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+    parsed = parse_iiif_manifest(raw_data, width=width)
+    parsed["manifest_url"] = manifest_url.strip()
+    return parsed
+
+
 def fetch_iiif_folios(
     manifest_url: str,
     out_dir: Path,

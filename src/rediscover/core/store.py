@@ -1569,6 +1569,7 @@ class RediscoverStore:
             """
             SELECT
                 d.doc_id, d.title, d.author, d.date_ah, d.region, d.community_id,
+                d.source_type, d.metadata_json,
                 COUNT(*) AS stored_occs
             FROM occurrences o
             JOIN documents d ON d.doc_id = o.doc_id
@@ -1578,7 +1579,17 @@ class RediscoverStore:
             """,
             (cluster_id,),
         ).fetchall()
-        item["documents"] = [dict(r) for r in doc_rows]
+        docs_out: list[dict[str, Any]] = []
+        iiif_by_doc: dict[str, str] = {}
+        for r in doc_rows:
+            dd = dict(r)
+            meta = json.loads(dd.pop("metadata_json", "{}") or "{}")
+            iurl = str(meta.get("IIIF") or meta.get("iiif_url") or "").strip()
+            dd["iiif_url"] = iurl
+            if iurl:
+                iiif_by_doc[dd["doc_id"]] = iurl
+            docs_out.append(dd)
+        item["documents"] = docs_out
 
         # Sample occurrences across docs + attach cached English translations & cross-links
         trans_map = {}
@@ -1604,6 +1615,7 @@ class RediscoverStore:
         for o in occs:
             en_trans = trans_map.get(int(o["occ_id"]), "")
             o["english_translation"] = en_trans
+            o["iiif_url"] = iiif_by_doc.get(o["doc_id"], "")
             p_entries = by_passage.get(int(o["passage_id"]), [])
 
             # Automatic broken-OCR detection + persistent user flag

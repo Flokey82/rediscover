@@ -165,10 +165,18 @@
 <div id="termTooltip"></div>
 <div id="folioModal">
   <div class="modal-inner">
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.65rem 1rem;border-bottom:1px solid var(--border)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;padding:0.65rem 1rem;border-bottom:1px solid var(--border);flex-wrap:wrap">
       <span id="folioModalTitle" style="font-weight:700;font-size:0.9rem;color:#fff">Manuscript Folio Lightbox</span>
-      <button class="btn" id="closeFolioModal">Close (Esc)</button>
+      <div id="folioModalControls" style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap">
+        <button class="btn" id="folioPrevBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem">← Prev</button>
+        <span id="folioPageLabel" style="display:none;font-size:0.76rem;color:var(--muted)"></span>
+        <button class="btn" id="folioNextBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem">Next →</button>
+        <button class="btn primary" id="folioReocrBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem">⚡ Re-OCR w/ Kraken</button>
+        <a class="btn" id="folioManifestLink" href="#" target="_blank" rel="noopener" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem;text-decoration:none">IIIF ↗</a>
+        <button class="btn" id="closeFolioModal">Close (Esc)</button>
+      </div>
     </div>
+    <div id="folioModalStatus" style="display:none;padding:0.5rem 1rem;font-size:0.78rem;color:var(--muted);text-align:center"></div>
     <div style="overflow:auto;padding:0.5rem;text-align:center">
       <img id="folioModalImg" src="" alt="Full Manuscript Folio" />
     </div>

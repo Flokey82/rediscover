@@ -268,6 +268,8 @@ async function renderSingleManuscript(pane, docId) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem">
           <button class="btn" id="msBackBtn">← All Manuscripts</button>
           <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+            ${doc.iiif_url ? `<button class="btn" id="msViewScanBtn" style="font-size:0.74rem;border-color:#58a6ff66;color:#79c0ff">🖼️ View Original Scan</button>` : ""}
+            ${doc.iiif_url ? `<button class="btn" id="msReocrBtn" style="font-size:0.74rem;border-color:#f0883e88;color:#ffa657">⚡ Re-OCR (Kraken)</button>` : ""}
             <select id="msDetailScopeSel" style="width:auto;font-size:0.75rem">
               <option value="not_in_dicts" ${msScope === "not_in_dicts" ? "selected" : ""}>★ Missing from Official Dicts</option>
               <option value="all_rare" ${msScope === "all_rare" ? "selected" : ""}>All Clean Rare Terms</option>
@@ -308,6 +310,27 @@ async function renderSingleManuscript(pane, docId) {
       activeManuscriptId = null;
       renderManuscriptsView();
     });
+    const viewScanBtn = document.getElementById("msViewScanBtn");
+    if (viewScanBtn && doc.iiif_url) {
+      viewScanBtn.addEventListener("click", () => openIiifFragmentLightbox({ docId: doc.doc_id, url: doc.iiif_url, title: doc.title }));
+    }
+    const msReocrBtn = document.getElementById("msReocrBtn");
+    if (msReocrBtn && doc.iiif_url) {
+      msReocrBtn.addEventListener("click", async () => {
+        msReocrBtn.disabled = true;
+        msReocrBtn.textContent = "Queued in Mission Control ✓";
+        await fetchJSON("/api/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain: doc.domain,
+            job_type: "iiif_ocr_ingest",
+            title: `IIIF + Kraken OCR + Ingest: ${doc.doc_id}`,
+            payload: { domain: doc.domain, manifest_url: doc.iiif_url, doc_id: doc.doc_id, title: doc.title, start_page: 1, max_pages: 4, auto_ingest: true },
+          }),
+        });
+      });
+    }
     document.getElementById("msRefreshBtn").addEventListener("click", () => renderManuscriptsView());
     document.getElementById("msDetailScopeSel").addEventListener("change", (e) => {
       msScope = e.target.value;
