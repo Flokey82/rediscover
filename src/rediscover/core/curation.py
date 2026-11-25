@@ -80,6 +80,23 @@ CREATE TABLE IF NOT EXISTS passage_translations (
     updated_at TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (domain, doc_id, seq_idx)
 );
+CREATE TABLE IF NOT EXISTS scan_classifications (
+    scan_id TEXT PRIMARY KEY,
+    source TEXT NOT NULL DEFAULT 'pgp_genizah',
+    title TEXT NOT NULL DEFAULT '',
+    shelfmark TEXT NOT NULL DEFAULT '',
+    manifest_url TEXT NOT NULL DEFAULT '',
+    languages TEXT NOT NULL DEFAULT '',
+    orig_type TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL,
+    script_guess TEXT NOT NULL DEFAULT '',
+    ai_category TEXT NOT NULL DEFAULT '',
+    ai_summary TEXT NOT NULL DEFAULT '',
+    ai_model TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    queued_for_ocr INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS dossier_revisions (
     domain TEXT NOT NULL,
     variant_key TEXT NOT NULL,
@@ -124,6 +141,10 @@ SIMPLE_TABLES: dict[str, tuple[str, ...]] = {
     "ocr_flags": ("domain", "target_type", "target_key", "status", "note", "snippet", "created_at"),
     "cluster_notes": ("domain", "variant_key", "canonical_form", "romanized", "note", "updated_at"),
     "passage_translations": ("domain", "doc_id", "seq_idx", "english", "model_used", "notes_json", "updated_at"),
+    "scan_classifications": (
+        "scan_id", "source", "title", "shelfmark", "manifest_url", "languages", "orig_type",
+        "verdict", "script_guess", "ai_category", "ai_summary", "ai_model", "note", "queued_for_ocr", "updated_at",
+    ),
 }
 
 APPEND_TABLES: dict[str, tuple[str, ...]] = {
@@ -217,7 +238,8 @@ class CurationVault:
         """Re-attach vault curation to current cluster IDs (insert-missing; never overwrites newer rows)."""
         restored = {
             "dossiers": 0, "collections": 0, "triage_reviews": 0, "ocr_flags": 0,
-            "cluster_notes": 0, "passage_translations": 0, "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
+            "cluster_notes": 0, "passage_translations": 0, "scan_classifications": 0,
+            "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
         }
         key_to_cid: dict[tuple[str, str], int] = {
             (r[0], r[1]): int(r[2])

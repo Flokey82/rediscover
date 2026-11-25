@@ -35,6 +35,7 @@ from rediscover.core.manuscripts import (
     list_manuscript_progress,
     render_bilingual_manuscript_markdown,
 )
+from rediscover.core.sifter import classify_scan_with_vision, get_sifter_deck
 from rediscover.core.exporter import export_fair_release
 from rediscover.core.jobs import JobManager
 from rediscover.core.llm.client import DEFAULT_LEMONADE_URL, LLMRouter
@@ -177,6 +178,28 @@ class VisionOcrPreviewRequest(BaseModel):
 class TranslateDocPassageRequest(BaseModel):
     doc_id: str
     seq_idx: int
+    model: str | None = None
+
+
+class ScanClassifyRequest(BaseModel):
+    scan_id: str
+    verdict: str  # medical_recipe | drug_list | interesting_mystery | non_medical | damaged_unreadable
+    source: str = "pgp_genizah"
+    title: str = ""
+    shelfmark: str = ""
+    manifest_url: str = ""
+    languages: str = ""
+    orig_type: str = ""
+    script_guess: str = ""
+    ai_category: str = ""
+    ai_summary: str = ""
+    ai_model: str = ""
+    note: str = ""
+    queued_for_ocr: bool = False
+
+
+class ScanAiTagRequest(BaseModel):
+    image_url: str
     model: str | None = None
 
 
@@ -1548,6 +1571,70 @@ def create_app(
             return {"doc_id": doc_id, "markdown": md}
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+
+    # ------------------------------------------------- Scan Sifter (untranscribed IIIF discovery)
+    @app.get("/api/sifter/deck")
+    def api_sifter_deck(
+        deck: str = Query("unclassified"),
+        language: str = Query(""),
+        unreviewed_only: bool = Query(True),
+        q: str = Query(""),
+        limit: int = Query(30, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ) -> dict[str, Any]:
+        try:
+            return get_sifter_deck(
+                store=store,
+                data_root=data_root,
+                deck=deck,
+                language=language,
+                unreviewed_only=unreviewed_only,
+                search=q,
+                limit=limit,
+                offset=offset,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Sifter deck error: {exc}")
+
+    @app.post("/api/sifter/classify")
+    def api_sifter_classify(req: ScanClassifyRequest) -> dict[str, Any]:
+        allowed = {"medical_recipe", "drug_list", "interesting_mystery", "non_medical", "damaged_unreadable"}
+        if req.verdict not in allowed:
+            raise HTTPException(status_code=400, detail=f"Invalid verdict; expected one of {sorted(allowed)}")
+        saved = store.save_scan_classification(
+            scan_id=req.scan_id,
+            verdict=req.verdict,
+            source=req.source,
+            title=req.title,
+            shelfmark=req.shelfmark,
+            manifest_url=req.manifest_url,
+            languages=req.languages,
+            orig_type=req.orig_type,
+            script_guess=req.script_guess,
+            ai_category=req.ai_category,
+            ai_summary=req.ai_summary,
+            ai_model=req.ai_model,
+            note=req.note,
+            queued_for_ocr=req.queued_for_ocr,
+        )
+        return {"saved": saved, "stats": store.get_scan_classification_stats()}
+
+    @app.post("/api/sifter/ai-tag")
+    def api_sifter_ai_tag(req: ScanAiTagRequest) -> dict[str, Any]:
+        try:
+            return classify_scan_with_vision(image_url=req.image_url, router=router, model=req.model or None)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Vision classification failed: {exc}")
+
+    @app.get("/api/sifter/classified")
+    def api_sifter_classified(
+        verdict: str | None = Query(None),
+        limit: int = Query(150, ge=1, le=500),
+    ) -> dict[str, Any]:
+        items = store.list_scan_classifications(verdict=verdict or None, limit=limit)
+        return {"stats": store.get_scan_classification_stats(), "count": len(items), "items": items}
 
     @app.get("/api/hotspots")
     def api_hotspots(

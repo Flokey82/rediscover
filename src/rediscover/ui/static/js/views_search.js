@@ -126,6 +126,10 @@ function switchView(view) {
     renderOcrAudit();
     return;
   }
+  if (view === "sifter") {
+    renderSifterView();
+    return;
+  }
   if (view === "mission") {
     renderMissionControl();
     return;

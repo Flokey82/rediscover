@@ -463,3 +463,51 @@ def test_glossary_hints_and_llm_disagreement_reporting(tmp_path: Path) -> None:
     assert "Contextual Glossary Disagreements" in md
     assert "Wormwood (Artemisia absinthium)" in md
     store.close()
+
+
+def test_scan_sifter_decks_and_vault_survival(tmp_path: Path) -> None:
+    from rediscover.core.sifter import get_sifter_deck
+
+    pgp_dir = tmp_path / "corpora" / "pgp"
+    pgp_dir.mkdir(parents=True)
+    (pgp_dir / "documents.csv").write_text(
+        "pgpid,url,iiif_urls,shelfmark,type,tags,description,languages_primary,languages_secondary,region\n"
+        "101,,https://cudl.lib.cam.ac.uk/iiif/MS-1,T-S Ar.40.1,,,,Arabic,,Egypt\n"
+        "102,,https://cudl.lib.cam.ac.uk/iiif/MS-2,T-S Ar.41.2,Paraliterary text,medicine,Unedited prescription for eye salve,Arabic,,Fustat\n"
+        "103,,https://cudl.lib.cam.ac.uk/iiif/MS-3,T-S 13J1.1,Letter,trade,Normal merchant letter about flax,Judaeo-Arabic,,Alexandria\n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "sift.db"
+    store = RediscoverStore(db_path)
+
+    d_unclass = get_sifter_deck(store, tmp_path, deck="unclassified")
+    assert d_unclass["pool_counts"]["total_untranscribed_iiif"] == 3
+    assert len(d_unclass["items"]) == 1
+    assert d_unclass["items"][0]["scan_id"] == "pgp:101"
+
+    d_med = get_sifter_deck(store, tmp_path, deck="medical_untrans")
+    assert len(d_med["items"]) == 1
+    assert d_med["items"][0]["scan_id"] == "pgp:102"
+
+    # Classify pgp:101 -> disappears from unreviewed queue AND survives full DB deletion!
+    store.save_scan_classification(
+        scan_id="pgp:101",
+        verdict="medical_recipe",
+        shelfmark="T-S Ar.40.1",
+        manifest_url="https://cudl.lib.cam.ac.uk/iiif/MS-1",
+        ai_summary="2-column Arabic drug recipe",
+        note="Looks like an eye salve",
+    )
+    d_unclass2 = get_sifter_deck(store, tmp_path, deck="unclassified", unreviewed_only=True)
+    assert len(d_unclass2["items"]) == 0
+    assert d_unclass2["classified_stats"]["medical_recipe"] == 1
+
+    store.close()
+    db_path.unlink()
+    store2 = RediscoverStore(db_path)
+    store2.restore_curation()
+    saved = store2.list_scan_classifications(verdict="medical_recipe")
+    assert len(saved) == 1
+    assert saved[0]["scan_id"] == "pgp:101"
+    assert saved[0]["note"] == "Looks like an eye salve"
+    store2.close()

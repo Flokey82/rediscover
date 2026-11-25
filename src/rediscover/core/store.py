@@ -203,6 +203,7 @@ class RediscoverStore:
             main_revs = int(self.conn.execute("SELECT COUNT(*) FROM dossier_revisions").fetchone()[0])
             main_act = int(self.conn.execute("SELECT COUNT(*) FROM activity_log").fetchone()[0])
             main_ptrans = int(self.conn.execute("SELECT COUNT(*) FROM passage_translations").fetchone()[0])
+            main_scans = int(self.conn.execute("SELECT COUNT(*) FROM scan_classifications").fetchone()[0])
             if (
                 main_dossiers < vstats.get("dossiers", 0)
                 or main_cols < vstats.get("collections", 0)
@@ -211,6 +212,7 @@ class RediscoverStore:
                 or main_revs < vstats.get("dossier_revisions", 0)
                 or main_act < vstats.get("activity_log", 0)
                 or main_ptrans < vstats.get("passage_translations", 0)
+                or main_scans < vstats.get("scan_classifications", 0)
             ):
                 self.vault.restore_into_store(self.conn)
         except sqlite3.Error:
@@ -375,6 +377,27 @@ class RediscoverStore:
             pt_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(passage_translations)").fetchall()}
             if "notes_json" not in pt_cols:
                 self.conn.execute("ALTER TABLE passage_translations ADD COLUMN notes_json TEXT NOT NULL DEFAULT '{}'")
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS scan_classifications (
+                    scan_id TEXT PRIMARY KEY,
+                    source TEXT NOT NULL DEFAULT 'pgp_genizah',
+                    title TEXT NOT NULL DEFAULT '',
+                    shelfmark TEXT NOT NULL DEFAULT '',
+                    manifest_url TEXT NOT NULL DEFAULT '',
+                    languages TEXT NOT NULL DEFAULT '',
+                    orig_type TEXT NOT NULL DEFAULT '',
+                    verdict TEXT NOT NULL,
+                    script_guess TEXT NOT NULL DEFAULT '',
+                    ai_category TEXT NOT NULL DEFAULT '',
+                    ai_summary TEXT NOT NULL DEFAULT '',
+                    ai_model TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '',
+                    queued_for_ocr INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
 
     # ------------------------------------------------------------- computed cache
     def cluster_signature(self) -> str:
@@ -1027,6 +1050,77 @@ class RediscoverStore:
         for h in hints:
             h.pop("_prio", None)
         return hints[:max_hints]
+
+    # ------------------------------------------------- scan sifter classifications
+    def save_scan_classification(
+        self,
+        scan_id: str,
+        verdict: str,
+        source: str = "pgp_genizah",
+        title: str = "",
+        shelfmark: str = "",
+        manifest_url: str = "",
+        languages: str = "",
+        orig_type: str = "",
+        script_guess: str = "",
+        ai_category: str = "",
+        ai_summary: str = "",
+        ai_model: str = "",
+        note: str = "",
+        queued_for_ocr: bool = False,
+    ) -> dict[str, Any]:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO scan_classifications (
+                    scan_id, source, title, shelfmark, manifest_url, languages, orig_type,
+                    verdict, script_guess, ai_category, ai_summary, ai_model, note, queued_for_ocr, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(scan_id) DO UPDATE SET
+                    verdict = excluded.verdict,
+                    script_guess = CASE WHEN excluded.script_guess != '' THEN excluded.script_guess ELSE scan_classifications.script_guess END,
+                    ai_category = CASE WHEN excluded.ai_category != '' THEN excluded.ai_category ELSE scan_classifications.ai_category END,
+                    ai_summary = CASE WHEN excluded.ai_summary != '' THEN excluded.ai_summary ELSE scan_classifications.ai_summary END,
+                    ai_model = CASE WHEN excluded.ai_model != '' THEN excluded.ai_model ELSE scan_classifications.ai_model END,
+                    note = excluded.note,
+                    queued_for_ocr = MAX(scan_classifications.queued_for_ocr, excluded.queued_for_ocr),
+                    updated_at = datetime('now')
+                """,
+                (
+                    scan_id, source, title, shelfmark, manifest_url, languages, orig_type,
+                    verdict, script_guess, ai_category, ai_summary, ai_model, note.strip(),
+                    1 if queued_for_ocr else 0,
+                ),
+            )
+        self._after_curation_write()
+        row = self.conn.execute("SELECT * FROM scan_classifications WHERE scan_id = ?", (scan_id,)).fetchone()
+        return dict(row) if row else {"scan_id": scan_id, "verdict": verdict}
+
+    def list_scan_classifications(self, verdict: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+        if verdict:
+            rows = self.conn.execute(
+                "SELECT * FROM scan_classifications WHERE verdict = ? ORDER BY updated_at DESC LIMIT ?",
+                (verdict, limit),
+            ).fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM scan_classifications ORDER BY updated_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["queued_for_ocr"] = bool(d.get("queued_for_ocr"))
+            out.append(d)
+        return out
+
+    def get_scan_classification_stats(self) -> dict[str, int]:
+        rows = self.conn.execute(
+            "SELECT verdict, COUNT(*) AS n FROM scan_classifications GROUP BY verdict"
+        ).fetchall()
+        counts = {str(r["verdict"]): int(r["n"]) for r in rows}
+        counts["total"] = sum(counts.values())
+        return counts
 
     def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
         rows = self.conn.execute(

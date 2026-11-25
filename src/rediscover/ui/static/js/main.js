@@ -129,6 +129,14 @@ document.addEventListener("keydown", (e) => {
     else if (e.key === "4") submitTriageVerdict("homograph");
     else if (e.key.toLowerCase() === "s") { triageState.idx++; drawTriageCard(); }
   }
+  if (currentView === "sifter" && sifterSubTab === "queue" && !inInput) {
+    if (e.key === "1") submitSifterVerdict("medical_recipe");
+    else if (e.key === "2") submitSifterVerdict("drug_list");
+    else if (e.key === "3") submitSifterVerdict("interesting_mystery");
+    else if (e.key === "4") submitSifterVerdict("non_medical");
+    else if (e.key === "5") submitSifterVerdict("damaged_unreadable");
+    else if (e.key.toLowerCase() === "s") { sifterIdx++; drawActiveSifterCard(); }
+  }
 });
 
 function updateFilterBadge() {

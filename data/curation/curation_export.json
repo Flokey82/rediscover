@@ -1,5 +1,5 @@
 {
- "exported_at": "2026-11-25T18:49:30Z",
+ "exported_at": "2026-11-25T18:55:16Z",
  "format": "rediscover-curation-v2",
  "dossiers": [
   {
@@ -4831,6 +4831,24 @@
   }
  ],
  "activity_log": [
+  {
+   "domain": "arabic_premodern",
+   "variant_key": "روعں",
+   "canonical_form": "روغن",
+   "romanized": "Rūghn",
+   "event_type": "viewed",
+   "detail": "Rūghn — Oil or fatty substance",
+   "created_at": "2026-11-25 18:55:16"
+  },
+  {
+   "domain": "arabic_premodern",
+   "variant_key": "اصٮطر",
+   "canonical_form": "اصيطر",
+   "romanized": "Aṣīṭar",
+   "event_type": "viewed",
+   "detail": "Aṣīṭar — leveling or measuring instrument",
+   "created_at": "2026-11-25 18:55:04"
+  },
   {
    "domain": "arabic_premodern",
    "variant_key": "اصٮطر",
