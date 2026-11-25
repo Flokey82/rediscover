@@ -1298,10 +1298,53 @@ class RediscoverStore:
             "dossiers": int(dos_row["n"]),
         }
 
+    def save_occurrence_translation(self, cluster_id: int, occ_id: int, english: str) -> list[dict[str, Any]]:
+        """Persist a single manually-translated snippet so it survives refreshes and re-analyses."""
+        clean = english.strip()
+        if not clean:
+            return []
+        existing = self.get_dossier(cluster_id)
+        merged_map: dict[int, str] = {}
+        if existing:
+            for pt in existing.get("passage_translations", []):
+                if isinstance(pt, dict) and "occ_id" in pt and str(pt.get("english") or "").strip():
+                    merged_map[int(pt["occ_id"])] = str(pt["english"]).strip()
+        merged_map[int(occ_id)] = clean
+        merged_list = [{"occ_id": k, "english": v} for k, v in merged_map.items()]
+        pt_json = json.dumps(merged_list, ensure_ascii=False)
+        with self.conn:
+            if existing:
+                self.conn.execute(
+                    "UPDATE dossiers SET passage_translations_json = ?, updated_at = datetime('now') WHERE cluster_id = ?",
+                    (pt_json, int(cluster_id)),
+                )
+            else:
+                self.conn.execute(
+                    """
+                    INSERT INTO dossiers (
+                        cluster_id, model_used, passage_translations_json, created_at, updated_at
+                    ) VALUES (?, 'snippet-translate', ?, datetime('now'), datetime('now'))
+                    """,
+                    (int(cluster_id), pt_json),
+                )
+        self._after_curation_write()
+        return merged_list
+
     def upsert_dossier(self, dossier: dict[str, Any]) -> None:
         ev_raw = dossier.get("evidence_json")
         if not isinstance(ev_raw, str):
             ev_raw = json.dumps(dossier.get("evidence_snapshot") or {}, ensure_ascii=False)
+        # Defensive merge: never drop previously saved/manual snippet translations on re-analysis!
+        merged_map: dict[int, str] = {}
+        existing = self.get_dossier(int(dossier["cluster_id"]))
+        if existing:
+            for pt in existing.get("passage_translations", []):
+                if isinstance(pt, dict) and "occ_id" in pt and str(pt.get("english") or "").strip():
+                    merged_map[int(pt["occ_id"])] = str(pt["english"]).strip()
+        for pt in dossier.get("passage_translations", []) or []:
+            if isinstance(pt, dict) and "occ_id" in pt and str(pt.get("english") or "").strip():
+                merged_map[int(pt["occ_id"])] = str(pt["english"]).strip()
+        merged_trans = [{"occ_id": k, "english": v} for k, v in merged_map.items()]
         with self.conn:
             self.conn.execute(
                 """
@@ -1334,7 +1377,7 @@ class RediscoverStore:
                     str(dossier.get("etymology_and_variants", "")),
                     str(dossier.get("confidence", "medium")),
                     1 if dossier.get("is_mystery") else 0,
-                    json.dumps(dossier.get("passage_translations", []), ensure_ascii=False),
+                    json.dumps(merged_trans, ensure_ascii=False),
                     json.dumps(dossier.get("raw_json", {}), ensure_ascii=False),
                     ev_raw,
                 ),

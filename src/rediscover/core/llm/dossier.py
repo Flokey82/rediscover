@@ -93,7 +93,7 @@ Given a rare or unknown {p['language_label']} word cluster (unified by its {p['k
 DOSSIER_SYSTEM_PROMPT = get_dossier_system_prompt("arabic_premodern")
 
 
-def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
+def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 10) -> str:
     dom = detail.get("domain") or "arabic_premodern"
     p = _domain_profile(dom)
     variants = ", ".join(f"{k} ({v})" for k, v in list(detail["variant_forms"].items())[:8])
@@ -103,34 +103,66 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
     )
     docs_summary = ", ".join(
         f"{d['doc_id']} ({_format_domain_year(d.get('date_ah'), dom)}, {d['region'] or 'unknown region'})"
-        for d in detail.get("documents", [])[:10]
+        for d in detail.get("documents", [])[:12]
     )
 
-    # Pick up to max_passages across distinct documents first
+    all_occs = list(detail.get("occurrences") or [])
+    # Always include ALL already-translated occurrences (manual or prior) so Lemonade uses 100% of available context,
+    # PLUS up to max_passages distinct-document / remaining occurrences so untranslated snippets get translated too!
     chosen_occs: list[dict[str, Any]] = []
-    seen_docs: set[str] = set()
-    for o in detail.get("occurrences", []):
-        if o["doc_id"] not in seen_docs:
+    used_ids: set[int] = set()
+
+    # 1. Include all already-translated occurrences first (capped at 18 for context budget)
+    for o in all_occs:
+        oid = int(o["occ_id"])
+        if (o.get("english_translation") or "").strip() and oid not in used_ids:
             chosen_occs.append(o)
-            seen_docs.add(o["doc_id"])
-            if len(chosen_occs) >= max_passages:
+            used_ids.add(oid)
+            if len(chosen_occs) >= 18:
                 break
+
+    # 2. Fill distinct documents not yet represented (up to max_passages untranslated / total target)
+    seen_docs: set[str] = {o["doc_id"] for o in chosen_occs}
+    target_total = max(max_passages, len(chosen_occs) + 4)
+    target_total = min(target_total, 20)
+    for o in all_occs:
+        oid = int(o["occ_id"])
+        if oid in used_ids or o["doc_id"] in seen_docs:
+            continue
+        chosen_occs.append(o)
+        used_ids.add(oid)
+        seen_docs.add(o["doc_id"])
+        if len(chosen_occs) >= target_total:
+            break
+
+    # 3. Fill any remaining displayed occurrences up to max_passages
     if len(chosen_occs) < max_passages:
-        used_ids = {o["occ_id"] for o in chosen_occs}
-        for o in detail.get("occurrences", []):
-            if o["occ_id"] not in used_ids:
+        for o in all_occs:
+            oid = int(o["occ_id"])
+            if oid not in used_ids:
                 chosen_occs.append(o)
+                used_ids.add(oid)
                 if len(chosen_occs) >= max_passages:
                     break
 
     passages_block = []
+    untranslated_ids: list[int] = []
     for o in chosen_occs:
         date_str = _format_domain_year(o.get("date_ah"), dom)
         reg_str = o.get("region") or "region unspecified"
-        passages_block.append(
-            f"- occ_id={o['occ_id']} | {o['doc_id']} ({date_str}, {reg_str}) | surface={o['surface_form']}\n"
-            f"  Text: {o['context_before']} 【{o['surface_form']}】 {o['context_after']}"
-        )
+        existing_en = (o.get("english_translation") or "").strip()
+        if existing_en:
+            passages_block.append(
+                f"- occ_id={o['occ_id']} | {o['doc_id']} ({date_str}, {reg_str}) | surface={o['surface_form']}\n"
+                f"  Text: {o['context_before']} 【{o['surface_form']}】 {o['context_after']}\n"
+                f"  Existing English translation (use as evidence; refine if needed): {existing_en}"
+            )
+        else:
+            untranslated_ids.append(int(o["occ_id"]))
+            passages_block.append(
+                f"- occ_id={o['occ_id']} | {o['doc_id']} ({date_str}, {reg_str}) | surface={o['surface_form']} [NEEDS TRANSLATION]\n"
+                f"  Text: {o['context_before']} 【{o['surface_form']}】 {o['context_after']}"
+            )
 
     explicit_syns = detail.get("explicit_synonyms") or []
     syn_block = ""
@@ -143,6 +175,16 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
         ]
         syn_block = "\nExplicit multilingual synonyms stated in primary manuscripts:\n" + "\n".join(syn_lines) + "\n"
 
+    trans_instr = (
+        f"IMPORTANT: Synthesize ALL {len(chosen_occs)} passages and any existing English translations above when inferring meaning. "
+        + (
+            f"Include an English translation in `passage_translations` for EVERY untranslated occ_id ({untranslated_ids}), "
+            "and you may also refine existing translations if the full cross-manuscript context clarifies the term."
+            if untranslated_ids
+            else "All passages above already have English translations; synthesize all of them and return refined translations only if needed."
+        )
+    )
+
     return (
         f"Domain: {dom} ({p['language_label']})\n"
         f"Canonical form: {detail['canonical_form']} (approx romanization: {detail.get('romanized', '')})\n"
@@ -153,8 +195,9 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
         f"Manuscript timeline: {docs_summary}\n"
         f"Co-occurring ingredient guild neighbors: {guild or 'none'}\n"
         f"{syn_block}\n"
-        f"Attested passages to read and translate into English:\n"
+        f"Attested passages ({len(chosen_occs)} shown):\n"
         + "\n".join(passages_block)
+        + f"\n\n{trans_instr}"
     )
 
 

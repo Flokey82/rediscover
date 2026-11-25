@@ -303,3 +303,50 @@ def test_manuscript_workbench_hotspots_and_plan_strategies(tmp_path: Path) -> No
     assert wb2["progress"]["open_terms"] == 1
     assert wb2["progress"]["verified_terms"] == 1
     store.close()
+
+
+def test_manual_translations_persist_feed_into_prompt_and_survive_reanalysis(tmp_path: Path) -> None:
+    from rediscover.core.llm.dossier import build_dossier_prompt
+
+    store, c1, _ = _seed_store(tmp_path / "trans.db")
+    detail0 = store.cluster_detail(c1)
+    assert len(detail0["occurrences"]) == 2
+    occ1 = int(detail0["occurrences"][0]["occ_id"])
+    occ2 = int(detail0["occurrences"][1]["occ_id"])
+
+    # 1. User manually clicks "Translate" on snippet #2 -> persisted!
+    store.save_occurrence_translation(c1, occ2, "A Cairo prescription containing **wormwood** and black cumin.")
+    detail1 = store.cluster_detail(c1)
+    by_id = {int(o["occ_id"]): o["english_translation"] for o in detail1["occurrences"]}
+    assert "Cairo prescription" in by_id[occ2]
+    assert by_id[occ1] == ""
+
+    # 2. Prompt includes existing manual translation as context AND asks to translate occ1!
+    prompt = build_dossier_prompt(detail1)
+    assert "Existing English translation" in prompt
+    assert "Cairo prescription" in prompt
+    assert f"occ_id={occ1}" in prompt and "[NEEDS TRANSLATION]" in prompt
+
+    # 3. Re-analyze returns only occ1's translation -> occ2's manual translation MUST survive!
+    mock = _MockRouter(
+        [
+            {
+                "english_gloss": "Wormwood (Artemisia absinthium)",
+                "transliteration": "Afsantīn",
+                "category": "plant",
+                "summary": "Medicinal bitter wormwood herb.",
+                "etymology_and_variants": "From Greek apsinthion.",
+                "confidence": "high",
+                "is_mystery": False,
+                "passage_translations": [
+                    {"occ_id": occ1, "english": "Take **wormwood** with black cumin in syrup."}
+                ],
+            }
+        ]
+    )
+    analyze_cluster(store, mock, c1, judge_evolution=False)
+    detail2 = store.cluster_detail(c1)
+    by_id2 = {int(o["occ_id"]): o["english_translation"] for o in detail2["occurrences"]}
+    assert "Take **wormwood**" in by_id2[occ1]
+    assert "Cairo prescription" in by_id2[occ2]
+    store.close()

@@ -75,6 +75,8 @@ class TranslateRequest(BaseModel):
     model: str | None = None
     provider: str = "lemonade"
     passage_id: int | None = None
+    cluster_id: int | None = None
+    occ_id: int | None = None
     domain: str = "arabic_premodern"
     exclude_cluster_id: int | None = None
 
@@ -921,6 +923,11 @@ def create_app(
                 provider=req.provider,
                 domain=req.domain,
             )
+            if req.cluster_id is not None and req.occ_id is not None and res.get("english"):
+                try:
+                    store.save_occurrence_translation(req.cluster_id, req.occ_id, res["english"])
+                except Exception:
+                    pass
             links, terms = store.resolve_english_crosslinks_for_passage(
                 english_text=res["english"],
                 domain=req.domain,

@@ -418,6 +418,8 @@ function renderClusterDetail(d) {
             target_term: `${d.canonical_form} (${d.romanized})`,
             model,
             passage_id: o.passage_id,
+            cluster_id: d.cluster_id,
+            occ_id: o.occ_id,
             domain: activeDomain,
             exclude_cluster_id: d.cluster_id,
           }),
