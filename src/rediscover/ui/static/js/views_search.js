@@ -134,6 +134,10 @@ function switchView(view) {
     renderTimelineView();
     return;
   }
+  if (view === "manuscripts") {
+    renderManuscriptsView();
+    return;
+  }
   if (view === "search") {
     renderSearchView();
     return;

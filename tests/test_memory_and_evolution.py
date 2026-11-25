@@ -254,3 +254,52 @@ def test_analyze_reanalyze_evolution_staleness_and_vault_survival(tmp_path: Path
     assert len(store2.list_activity(domain="arabic_premodern")) >= 3
     assert store2.get_dossier(c1_new)["english_gloss"] == "Wormwood (Artemisia absinthium)"
     store2.close()
+
+
+def test_manuscript_workbench_hotspots_and_plan_strategies(tmp_path: Path) -> None:
+    from rediscover.core.manuscripts import (
+        find_cooccurring_unknown_hotspots,
+        get_manuscript_workbench,
+        list_manuscript_progress,
+    )
+    from rediscover.core.researcher import propose_research_plan
+
+    store, c1, c2 = _seed_store(tmp_path / "ms.db")
+    # Both c1 & c2 sit in the SAME passage in both manuscripts -> hotspot passage!
+    with store.conn:
+        store.conn.execute("UPDATE clusters SET dict_status = 'unattested' WHERE cluster_id IN (?, ?)", (c1, c2))
+
+    prog = list_manuscript_progress(store, domain="arabic_premodern", scope="not_in_dicts", sort="closest")
+    assert prog["total_manuscripts"] == 2
+    assert prog["items"][0]["open_terms"] == 2
+    assert prog["items"][0]["hotspot_passages"] == 1
+
+    wb = get_manuscript_workbench(store, "0313Razi.Hawi", scope="not_in_dicts")
+    assert wb["progress"]["open_terms"] == 2
+    assert wb["progress"]["pct_complete"] == 0.0
+    assert len(wb["hotspot_passages"]) == 1
+    assert wb["hotspot_passages"][0]["open_cluster_count"] == 2
+    assert len(wb["crosslinked_manuscripts"]) == 1
+    assert wb["crosslinked_manuscripts"][0]["doc_id"] == "PGP_1001"
+    assert wb["crosslinked_manuscripts"][0]["shared_open_count"] == 2
+
+    hs = find_cooccurring_unknown_hotspots(store, domain="arabic_premodern", max_targets=6)
+    assert set(hs["cluster_ids"]) == {c1, c2}
+    assert len(hs["hotspot_passages"]) >= 1
+
+    plan_hs = propose_research_plan(store, domain="arabic_premodern", strategy="cooccurring_hotspots", max_targets=4)
+    assert plan_hs["strategy"] == "cooccurring_hotspots"
+    assert plan_hs["target_count"] == 2
+
+    plan_ms = propose_research_plan(store, domain="arabic_premodern", strategy="manuscript", doc_id="0313Razi.Hawi", max_targets=4)
+    assert plan_ms["strategy"] == "manuscript"
+    assert plan_ms["doc_id"] == "0313Razi.Hawi"
+    assert plan_ms["target_count"] == 2
+
+    # Solve c1 -> completion climbs to 50%!
+    store.verify_dossier(c1, english_gloss="Wormwood", category="plant", human_verified=True)
+    wb2 = get_manuscript_workbench(store, "0313Razi.Hawi", scope="not_in_dicts")
+    assert wb2["progress"]["pct_complete"] == 50.0
+    assert wb2["progress"]["open_terms"] == 1
+    assert wb2["progress"]["verified_terms"] == 1
+    store.close()

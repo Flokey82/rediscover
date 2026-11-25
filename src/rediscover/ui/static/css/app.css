@@ -585,3 +585,34 @@
   .pin-chip:hover { border-color: var(--accent); background: #23334f; }
   .pin-x { color: var(--muted); font-weight: 700; margin-left: 0.15rem; }
   .pin-x:hover { color: #ff7b72; }
+
+  /* Manuscript Workbench progress bars & hotspot term highlights */
+  .prog-bar {
+    height: 8px;
+    border-radius: 99px;
+    background: #2b2216;
+    border: 1px solid #d2992244;
+    overflow: hidden;
+    display: flex;
+  }
+  .prog-ver { background: #3fb950; height: 100%; }
+  .prog-ai { background: #58a6ff; height: 100%; }
+  .ms-card:hover { border-color: var(--accent) !important; background: #192233; }
+  .hs-term-open {
+    background: #5a340a;
+    color: #ffd866;
+    border-bottom: 2px solid #f0883e;
+    padding: 0 0.22rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .hs-term-open:hover { background: #7c470d; color: #fff; }
+  .hs-term-solved {
+    background: #143321;
+    color: #7ee787;
+    border-bottom: 1.5px solid #3fb950;
+    padding: 0 0.22rem;
+    border-radius: 4px;
+    cursor: pointer;
+  }

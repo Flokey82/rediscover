@@ -28,6 +28,11 @@ from rediscover.core.memory import (
     compute_session_digest,
     render_markdown_card,
 )
+from rediscover.core.manuscripts import (
+    find_cooccurring_unknown_hotspots,
+    get_manuscript_workbench,
+    list_manuscript_progress,
+)
 from rediscover.core.exporter import export_fair_release
 from rediscover.core.jobs import JobManager
 from rediscover.core.llm.client import DEFAULT_LEMONADE_URL, LLMRouter
@@ -94,6 +99,8 @@ class ResearchRunRequest(BaseModel):
     domain: str = "arabic_premodern"
     plan: dict[str, Any] | None = None
     max_targets: int = 6
+    strategy: str = "balanced"
+    doc_id: str | None = None
     model: str | None = None
     run_llm: bool = True
 
@@ -994,21 +1001,83 @@ def create_app(
 
         return StreamingResponse(_gen(), media_type="text/event-stream")
 
+    @app.get("/api/manuscripts")
+    def api_manuscripts(
+        active_domain: str = Query(domain, alias="domain"),
+        scope: str = Query("not_in_dicts"),
+        sort: str = Query("closest"),
+        source_type: str | None = Query(None),
+        q: str | None = Query(None),
+        limit: int = Query(80, ge=1, le=300),
+    ) -> dict[str, Any]:
+        return list_manuscript_progress(
+            store=store,
+            domain=active_domain,
+            scope=scope,
+            sort=sort,
+            source_type=source_type or None,
+            search=q or None,
+            limit=limit,
+        )
+
+    @app.get("/api/manuscripts/detail")
+    def api_manuscript_detail(
+        doc_id: str = Query(...),
+        scope: str = Query("not_in_dicts"),
+        limit_words: int = Query(80, ge=5, le=250),
+        limit_hotspots: int = Query(15, ge=1, le=50),
+    ) -> dict[str, Any]:
+        try:
+            return get_manuscript_workbench(
+                store=store,
+                doc_id=doc_id,
+                scope=scope,
+                limit_words=limit_words,
+                limit_hotspots=limit_hotspots,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/hotspots")
+    def api_hotspots(
+        active_domain: str = Query(domain, alias="domain"),
+        max_targets: int = Query(8, ge=2, le=20),
+        scope: str = Query("not_in_dicts"),
+    ) -> dict[str, Any]:
+        return find_cooccurring_unknown_hotspots(
+            store=store, domain=active_domain, max_targets=max_targets, scope=scope
+        )
+
     @app.get("/api/research/plan")
     def api_propose_research(
         active_domain: str = Query(domain, alias="domain"),
         max_targets: int = Query(6, ge=2, le=20),
+        strategy: str = Query("balanced"),
+        doc_id: str | None = Query(None),
     ) -> dict[str, Any]:
-        return propose_research_plan(store, syriac_index=syriac_index, domain=active_domain, max_targets=max_targets)
+        return propose_research_plan(
+            store,
+            syriac_index=syriac_index,
+            domain=active_domain,
+            max_targets=max_targets,
+            strategy=strategy,
+            doc_id=doc_id or None,
+        )
 
     @app.post("/api/research/run")
     def api_run_research(req: ResearchRunRequest) -> dict[str, Any]:
         plan = req.plan or propose_research_plan(
-            store, syriac_index=syriac_index, domain=req.domain, max_targets=req.max_targets
+            store,
+            syriac_index=syriac_index,
+            domain=req.domain,
+            max_targets=req.max_targets,
+            strategy=req.strategy,
+            doc_id=req.doc_id or None,
         )
+        label_extra = f" · {req.doc_id}" if req.doc_id else (f" · {req.strategy}" if req.strategy != "balanced" else "")
         return job_manager.enqueue(
             job_type="research_plan",
-            title=f"Auto-Researcher ({plan['target_count']} targets · {plan['plan_id']})",
+            title=f"Auto-Researcher ({plan['target_count']} targets{label_extra})",
             payload={
                 "domain": req.domain,
                 "plan": plan,

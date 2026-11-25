@@ -24,38 +24,26 @@ def propose_research_plan(
     syriac_index: SyriacEtymonIndex | None = None,
     domain: str = "arabic_premodern",
     max_targets: int = 8,
+    strategy: str = "balanced",
+    doc_id: str | None = None,
 ) -> dict[str, Any]:
-    """Inspect the live corpus graph and propose a structured, evidence-backed research plan."""
+    """Inspect the live corpus graph and propose a structured, evidence-backed research plan.
+
+    Strategies:
+      - 'balanced': top unattested dictionary terms, unrecorded variants, and 3-way dataset bridges
+      - 'cooccurring_hotspots': unsolved unknown words appearing close together in the same passages/recipes or guild
+      - 'manuscript': remaining open words inside one specific (or nearly-complete) manuscript + its cross-linked witnesses
+    """
+    from rediscover.core.manuscripts import (
+        find_cooccurring_unknown_hotspots,
+        get_manuscript_workbench,
+        list_manuscript_progress,
+    )
+
     plan_id = f"plan_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
     leads: list[dict[str, Any]] = []
-
-    # Lead Stream 1: Unattested in Official Dictionaries (or Unrecorded Variants) in >= 2 clean manuscripts!
-    unattested = store.top_clusters(
-        domain=domain,
-        limit=40,
-        exclude_near_known=True,
-        min_docs=2,
-        dict_status="unattested",
-    )
-    unrec_var = store.top_clusters(
-        domain=domain,
-        limit=30,
-        exclude_near_known=True,
-        min_docs=2,
-        min_variants=2,
-        dict_status="unrecorded_variant",
-    )
-    # Fallback if dictionaries haven't been synced yet: rare unanalyzed clusters
-    fallback_rare = store.top_clusters(
-        domain=domain,
-        limit=40,
-        exclude_near_known=True,
-        min_docs=2,
-        max_docs=8,
-        min_variants=1,
-    )
-
     seen_cids: set[int] = set()
+    extra_meta: dict[str, Any] = {"strategy": strategy}
 
     def _add_lead(cluster: dict[str, Any], stream: str, rationale: str) -> None:
         cid = int(cluster["cluster_id"])
@@ -85,46 +73,136 @@ def propose_research_plan(
             }
         )
 
-    for c in unattested:
-        if not c.get("english_gloss"):
-            _add_lead(
-                c,
-                "unattested_in_dictionaries",
-                f"Absent from official dictionaries (exact & dotless rasm) yet independently attested across {c['doc_count']} manuscripts.",
-            )
-            if len(leads) >= max(3, max_targets // 2):
-                break
+    def _cluster_dict(cid: int) -> dict[str, Any] | None:
+        r = store.conn.execute(
+            """
+            SELECT c.cluster_id, c.canonical_form, c.variant_key, c.doc_count, c.dict_status,
+                   d.english_gloss, d.transliteration
+            FROM clusters c LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE c.cluster_id = ?
+            """,
+            (cid,),
+        ).fetchone()
+        if not r:
+            return None
+        return {
+            "cluster_id": int(r["cluster_id"]),
+            "canonical_form": r["canonical_form"],
+            "variant_key": r["variant_key"],
+            "doc_count": int(r["doc_count"]),
+            "dict_status": r["dict_status"] or "unchecked",
+            "english_gloss": r["english_gloss"] or "",
+            "romanized": r["transliteration"] or store._romanize_for_domain(domain, r["canonical_form"]),
+        }
 
-    for c in unrec_var:
-        if not c.get("english_gloss"):
-            _add_lead(
-                c,
-                "unrecorded_scribal_variant",
-                f"Exact spelling absent from official dictionaries with {len(c.get('variant_forms') or {})} orthographies across {c['doc_count']} manuscripts.",
-            )
-            if len(leads) >= int(max_targets * 0.75):
-                break
+    goal_text = (
+        "Investigate high-signal unlexicalized / unrecorded-variant / cross-dataset clusters, "
+        "produce URI-grounded dossiers with Syriac & spatiotemporal context, and document findings "
+        "with strict separation of Primary Witness Evidence vs. AI Working Hypotheses."
+    )
 
-    # Lead Stream 2: 3-Way Cross-Dataset Bridges (Cookbooks <-> Medicine <-> Cairo Genizah <-> OCR)
-    bridges = get_cross_dataset_bridges(store, domain=domain, limit=40)["bridges"]
-    for b in bridges:
-        if b.get("n_sources", 0) >= 3 and not b.get("english_gloss"):
-            _add_lead(
-                b,
-                "cross_dataset_bridge",
-                f"Bridges {b['n_sources']} distinct datasets ({', '.join(b.get('source_types', []))}) across {b['doc_count']} witnesses.",
+    if strategy == "manuscript":
+        target_doc = doc_id
+        if not target_doc:
+            prog = list_manuscript_progress(store, domain=domain, sort="closest", limit=15)
+            for it in prog.get("items") or []:
+                if it["open_terms"] >= 1:
+                    target_doc = it["doc_id"]
+                    break
+        if target_doc:
+            wb = get_manuscript_workbench(store, target_doc, limit_words=max_targets * 2, limit_hotspots=4)
+            doc_info = wb["document"]
+            extra_meta["doc_id"] = target_doc
+            extra_meta["manuscript_progress"] = wb["progress"]
+            extra_meta["hotspot_passages"] = wb["hotspot_passages"][:3]
+            extra_meta["crosslinked_manuscripts"] = wb["crosslinked_manuscripts"][:5]
+            goal_text = (
+                f"Complete manuscript '{doc_info['title']}' ({target_doc} — currently {wb['progress']['pct_complete']}% solved, "
+                f"{wb['progress']['open_terms']} open terms remaining) by researching its unsolved words and cross-linked witnesses."
             )
+            for w in wb["open_words"][:max_targets]:
+                peers = ", ".join(p["doc_id"] for p in w.get("other_docs", [])[:3])
+                _add_lead(
+                    w,
+                    "manuscript_completion",
+                    f"Unsolved in {target_doc} ({w['in_doc_occs']}× in MS; {w['dict_status']})"
+                    + (f" — cross-links to {peers}" if peers else ""),
+                )
+    elif strategy == "cooccurring_hotspots":
+        hs = find_cooccurring_unknown_hotspots(store, domain=domain, max_targets=max_targets)
+        extra_meta["hotspot_passages"] = hs.get("hotspot_passages") or []
+        goal_text = (
+            f"Crack a tightly connected cluster of {len(hs['cluster_ids'])} co-occurring unknown terms "
+            "that sit close together in the same recipes/passages and Ingredient Guild so shared context helps decipher them together."
+        )
+        for cid in hs.get("cluster_ids") or []:
+            cd = _cluster_dict(cid)
+            if cd:
+                _add_lead(cd, "cooccurring_hotspot", hs["rationales"].get(cid, "Co-occurs with unsolved mystery words."))
 
-    # Fill any remaining slots with rare multi-variant unanalyzed clusters
-    for c in fallback_rare:
-        if not c.get("english_gloss"):
-            _add_lead(
-                c,
-                "rare_multivariant_mystery",
-                f"Rare multi-variant cluster ({c['doc_count']} docs) awaiting English dossier & recipe diff.",
-            )
+    if strategy == "balanced" or len(leads) < max(1, min(3, max_targets)):
+        # Lead Stream 1: Unattested in Official Dictionaries (or Unrecorded Variants) in >= 2 clean manuscripts!
+        unattested = store.top_clusters(
+            domain=domain,
+            limit=40,
+            exclude_near_known=True,
+            min_docs=2,
+            dict_status="unattested",
+        )
+        unrec_var = store.top_clusters(
+            domain=domain,
+            limit=30,
+            exclude_near_known=True,
+            min_docs=2,
+            min_variants=2,
+            dict_status="unrecorded_variant",
+        )
+        fallback_rare = store.top_clusters(
+            domain=domain,
+            limit=40,
+            exclude_near_known=True,
+            min_docs=2,
+            max_docs=8,
+            min_variants=1,
+        )
 
-    # Suggested OCR / Corpus Expansion leads (known high-value external medieval cookbooks & medical MSS)
+        for c in unattested:
+            if not c.get("english_gloss"):
+                _add_lead(
+                    c,
+                    "unattested_in_dictionaries",
+                    f"Absent from official dictionaries (exact & dotless rasm) yet independently attested across {c['doc_count']} manuscripts.",
+                )
+                if len(leads) >= max(3, max_targets // 2):
+                    break
+
+        for c in unrec_var:
+            if not c.get("english_gloss"):
+                _add_lead(
+                    c,
+                    "unrecorded_scribal_variant",
+                    f"Exact spelling absent from official dictionaries with {len(c.get('variant_forms') or {})} orthographies across {c['doc_count']} manuscripts.",
+                )
+                if len(leads) >= int(max_targets * 0.75):
+                    break
+
+        bridges = get_cross_dataset_bridges(store, domain=domain, limit=40)["bridges"]
+        for b in bridges:
+            if b.get("n_sources", 0) >= 3 and not b.get("english_gloss"):
+                _add_lead(
+                    b,
+                    "cross_dataset_bridge",
+                    f"Bridges {b['n_sources']} distinct datasets ({', '.join(b.get('source_types', []))}) across {b['doc_count']} witnesses.",
+                )
+
+        for c in fallback_rare:
+            if not c.get("english_gloss"):
+                _add_lead(
+                    c,
+                    "rare_multivariant_mystery",
+                    f"Rare multi-variant cluster ({c['doc_count']} docs) awaiting English dossier & recipe diff.",
+                )
+
     ocr_suggestions = [
         {
             "title": "Wellcome MS Arabic 9 (folios 10–15 continuation)",
@@ -147,14 +225,11 @@ def propose_research_plan(
         "plan_id": plan_id,
         "domain": domain,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "goal": (
-            "Investigate high-signal unlexicalized / unrecorded-variant / cross-dataset clusters, "
-            "produce URI-grounded dossiers with Syriac & spatiotemporal context, and document findings "
-            "with strict separation of Primary Witness Evidence vs. AI Working Hypotheses."
-        ),
+        "goal": goal_text,
         "target_count": len(leads),
         "targets": leads,
         "ocr_expansion_suggestions": ocr_suggestions,
+        **extra_meta,
     }
 
 

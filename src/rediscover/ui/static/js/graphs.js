@@ -56,7 +56,14 @@ function initCytoscape(elements, isGuild) {
       cy.edges().style("opacity", 0.42);
       const box = document.getElementById("edgeCallout");
       box.style.display = "block";
-      box.innerHTML = `<b>${escapeHtml(data.id)}</b> (${data.date_ah ? data.date_ah + " AH" : "undated"}) · Region: <b>${escapeHtml(data.region || "unspecified")}</b> · Community #${data.community_id ?? 0} · ${Number(data.token_count).toLocaleString()} tokens`;
+      box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap">
+        <span><b>${escapeHtml(data.id)}</b> (${formatDomainYear(data.date_ah, activeDomain)}) · Region: <b>${escapeHtml(data.region || "unspecified")}</b> · Community #${data.community_id ?? 0} · ${Number(data.token_count).toLocaleString()} tokens</span>
+        <button class="btn primary" id="openNodeMsBtn" style="padding:0.15rem 0.55rem;font-size:0.72rem">📜 Solve This Manuscript</button>
+      </div>`;
+      const btn = document.getElementById("openNodeMsBtn");
+      if (btn && typeof openManuscriptWorkbench === "function") {
+        btn.addEventListener("click", () => openManuscriptWorkbench(data.id));
+      }
     }
   });
 

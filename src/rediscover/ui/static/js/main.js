@@ -193,6 +193,7 @@ document.getElementById("domainSelect").addEventListener("change", (e) => {
   else if (currentView === "guilds") renderGuildNetwork();
   else if (currentView === "search") renderSearchView();
   else if (currentView === "timeline") renderTimelineView();
+  else if (currentView === "manuscripts") { activeManuscriptId = null; renderManuscriptsView(); }
 });
 
 loadDomains().then(async () => {

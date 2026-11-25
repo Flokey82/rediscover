@@ -1,3 +1,6 @@
+let missionPlanStrategy = "balanced";
+let missionPlanDocId = "";
+
 async function renderMissionControl() {
   document.getElementById("cy").style.display = "none";
   document.getElementById("graphToolbar").style.display = "none";
@@ -28,7 +31,15 @@ async function renderMissionControl() {
       <div class="occ-card">
         <div style="font-weight:700;color:#fff;margin-bottom:0.45rem">3. Autonomous Philological Researcher</div>
         <div style="font-size:0.77rem;color:var(--muted);margin-bottom:0.55rem">
-          Automatically finds unattested dictionary terms, unrecorded variants, and 3-way dataset bridges, then produces a verifiable Lab Report separating <b>Primary Witness Evidence</b> from <b>AI Working Hypotheses</b>.
+          Choose a research strategy: discover top unattested terms, target <b>co-occurring unknown hotspots</b> sitting together in the same recipe/guild, or <b>complete a manuscript</b>.
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;align-items:center">
+          <select id="planStrategySel" style="flex:1;min-width:190px;font-size:0.76rem">
+            <option value="balanced" ${missionPlanStrategy === "balanced" ? "selected" : ""}>Balanced Discovery (Unattested + Variants + Bridges)</option>
+            <option value="cooccurring_hotspots" ${missionPlanStrategy === "cooccurring_hotspots" ? "selected" : ""}>🔥 Co-Occurring Unknown Hotspots (Close Together)</option>
+            <option value="manuscript" ${missionPlanStrategy === "manuscript" ? "selected" : ""}>📜 Complete a Manuscript (Closest to 100%)</option>
+          </select>
+          <input id="planDocIdIn" placeholder="Optional doc_id..." value="${escapeHtml(missionPlanDocId)}" style="width:140px;font-size:0.75rem;display:${missionPlanStrategy === "manuscript" ? "inline-block" : "none"}" />
         </div>
         <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.6rem">
           <button class="btn" id="proposePlanBtn">Propose Research Plan</button>
@@ -104,29 +115,56 @@ async function renderMissionControl() {
     });
   });
 
+  document.getElementById("planStrategySel").addEventListener("change", (e) => {
+    missionPlanStrategy = e.target.value;
+    const di = document.getElementById("planDocIdIn");
+    if (di) di.style.display = missionPlanStrategy === "manuscript" ? "inline-block" : "none";
+  });
+
   document.getElementById("proposePlanBtn").addEventListener("click", async () => {
     const slot = document.getElementById("proposedPlanSlot");
-    slot.innerHTML = "Scanning graph for unlexicalized terms, variants &amp; bridges...";
-    lastProposedPlan = await fetchJSON(`/api/research/plan?domain=${encodeURIComponent(activeDomain)}&max_targets=6`);
+    const strat = document.getElementById("planStrategySel").value || "balanced";
+    const did = (document.getElementById("planDocIdIn") && document.getElementById("planDocIdIn").value.trim()) || "";
+    missionPlanStrategy = strat;
+    missionPlanDocId = did;
+    slot.innerHTML = "Scanning corpus graph for research targets...";
+    const qp = new URLSearchParams({ domain: activeDomain, max_targets: "6", strategy: strat });
+    if (strat === "manuscript" && did) qp.set("doc_id", did);
+    lastProposedPlan = await fetchJSON(`/api/research/plan?${qp}`);
+    const hsHtml = (lastProposedPlan.hotspot_passages || []).length
+      ? `<div style="margin-top:0.45rem;padding:0.4rem 0.5rem;background:#261a0e;border:1px solid #f0883e55;border-radius:6px;font-size:0.73rem">
+           <b style="color:#ffa657">🔥 Shared Hotspot Passage (${escapeHtml(lastProposedPlan.hotspot_passages[0].doc_id)}):</b>
+           <div class="${activeDomain === "arabic_premodern" ? "ar" : ""}" style="color:#d0dcef;margin-top:0.2rem">${escapeHtml((lastProposedPlan.hotspot_passages[0].raw_text || "").slice(0, 220))}…</div>
+         </div>`
+      : "";
     slot.innerHTML = `
-      <div style="color:var(--green);margin-bottom:0.3rem"><b>Plan ${escapeHtml(lastProposedPlan.plan_id)}</b> (${lastProposedPlan.target_count} high-signal targets):</div>
+      <div style="color:var(--green);margin-bottom:0.2rem"><b>Plan ${escapeHtml(lastProposedPlan.plan_id)}</b> (${lastProposedPlan.target_count} targets · ${escapeHtml(strat)}):</div>
+      <div style="font-size:0.73rem;color:#c9d6e8;margin-bottom:0.35rem">${escapeHtml(lastProposedPlan.goal || "")}</div>
       ${(lastProposedPlan.targets || []).map(t => `
-        <div style="margin:0.2rem 0;padding:0.25rem 0.4rem;background:var(--panel);border-radius:5px">
+        <div class="clickable" data-plan-cid="${t.cluster_id}" style="margin:0.2rem 0;padding:0.25rem 0.4rem;background:var(--panel);border-radius:5px">
           <b>${escapeHtml(t.romanized)}</b> (<span class="ar">${escapeHtml(t.canonical_form)}</span>) · <span class="badge mystery">${escapeHtml(t.stream)}</span>
           <div style="font-size:0.72rem;color:var(--muted)">${escapeHtml(t.rationale)}</div>
         </div>
       `).join("")}
+      ${hsHtml}
     `;
+    slot.querySelectorAll("[data-plan-cid]").forEach(el => {
+      el.addEventListener("click", () => selectCluster(Number(el.dataset.planCid)));
+    });
   });
 
   async function launchResearch(runLlm) {
     const model = document.getElementById("modelSelect").value || null;
+    const strat = document.getElementById("planStrategySel").value || "balanced";
+    const did = (document.getElementById("planDocIdIn") && document.getElementById("planDocIdIn").value.trim()) || null;
     await fetchJSON("/api/research/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         domain: activeDomain,
         plan: lastProposedPlan,
+        strategy: strat,
+        doc_id: strat === "manuscript" ? did : null,
         max_targets: 6,
         model,
         run_llm: runLlm,
