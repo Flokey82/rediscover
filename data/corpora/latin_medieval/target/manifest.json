@@ -200,5 +200,115 @@
     "region": "France / Loire Valley",
     "source_type": "medieval_herbal",
     "uri": "latin_medieval:1070MacerFloridus.DeViribusHerbarum"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius2.html",
+    "filename": "0025BCEVitruvius.DeArchitectura2_Materials.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura2_Materials",
+    "title": "De Architectura Book II (Vitruvius — Concrete, Lime, Bricks & Timber)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/vitruvius/vitruvius2.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius8.html",
+    "filename": "0025BCEVitruvius.DeArchitectura8_Hydraulics.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura8_Hydraulics",
+    "title": "De Architectura Book VIII (Vitruvius — Hydraulics, Aqueducts & Mineral Waters)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/vitruvius/vitruvius8.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius10.html",
+    "filename": "0025BCEVitruvius.DeArchitectura10_Machines.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura10_Machines",
+    "title": "De Architectura Book X (Vitruvius — Cranes, Waterwheels, Gears & Pumps)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/vitruvius/vitruvius10.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/isidore/19.shtml",
+    "filename": "0625Isidore.Etymologiae19_CraftsTextiles.shtml",
+    "doc_id": "0625Isidore.Etymologiae19_CraftsTextiles",
+    "title": "Etymologiae Book XIX: Ships, Buildings, Textiles, Dyes & Tools (Isidore)",
+    "author": "Isidore of Seville",
+    "date_ah": 625,
+    "region": "Hispania / Seville",
+    "source_type": "medieval_latin",
+    "uri": "https://www.thelatinlibrary.com/isidore/19.shtml"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/varro.rr1.html",
+    "filename": "0037BCEVarro.DeReRustica1.html",
+    "doc_id": "0037BCEVarro.DeReRustica1",
+    "title": "De Re Rustica Book I (Varro — Roman Agronomy, Oil & Wine)",
+    "author": "Varro",
+    "date_ah": -37,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/varro.rr1.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius1.html",
+    "filename": "0025BCEVitruvius.DeArchitectura1_Urbanism.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura1_Urbanism",
+    "title": "De Architectura Book I (Vitruvius — Engineering Principles, Site & Winds)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/vitruvius/vitruvius1.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius5.html",
+    "filename": "0025BCEVitruvius.DeArchitectura5_AcousticsHarbors.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura5_AcousticsHarbors",
+    "title": "De Architectura Book V (Vitruvius — Acoustics, Baths & Marine Concrete Harbors)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/vitruvius/vitruvius5.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius9.html",
+    "filename": "0025BCEVitruvius.DeArchitectura9_ClocksAstronomy.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura9_ClocksAstronomy",
+    "title": "De Architectura Book IX (Vitruvius — Sundials, Water Clocks & Archimedes)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/vitruvius/vitruvius9.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/varro.rr2.html",
+    "filename": "0037BCEVarro.DeReRustica2.html",
+    "doc_id": "0037BCEVarro.DeReRustica2",
+    "title": "De Re Rustica Book II (Varro — Livestock, Wool, Milk & Cheese-Making)",
+    "author": "Varro",
+    "date_ah": -37,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/varro.rr2.html"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/varro.rr3.html",
+    "filename": "0037BCEVarro.DeReRustica3.html",
+    "doc_id": "0037BCEVarro.DeReRustica3",
+    "title": "De Re Rustica Book III (Varro — Beekeeping, Honey, Fishponds & Game)",
+    "author": "Varro",
+    "date_ah": -37,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "https://www.thelatinlibrary.com/varro.rr3.html"
   }
 ]

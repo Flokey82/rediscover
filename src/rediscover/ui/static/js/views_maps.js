@@ -168,12 +168,12 @@ async function renderTradeRouteMap(clusterId = null) {
   if (clr) clr.addEventListener("click", () => renderTradeRouteMap(null));
 }
 
-async function renderPharmacologyMatrix(sourceType = "", discipline = "") {
+async function renderPharmacologyMatrix(sourceType = "", discipline = "", targetEl = null) {
   document.getElementById("cy").style.display = "none";
   document.getElementById("graphToolbar").style.display = "none";
   document.getElementById("edgeCallout").style.display = "none";
-  const pane = document.getElementById("mapPane");
-  pane.style.display = "block";
+  const pane = targetEl || document.getElementById("mapPane");
+  if (!targetEl) pane.style.display = "block";
   pane.innerHTML = `<div class="empty-state">Extracting Recipes, Processes &amp; Applications matrix...</div>`;
 
   const qs = new URLSearchParams({ domain: activeDomain });
@@ -227,8 +227,8 @@ async function renderPharmacologyMatrix(sourceType = "", discipline = "") {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">${topByAilHtml}</div>
   `;
   bindCrosslinks(pane);
-  document.getElementById("pharmaSourceSel").addEventListener("change", (e) => renderPharmacologyMatrix(e.target.value, document.getElementById("pharmaDiscSel").value));
-  document.getElementById("pharmaDiscSel").addEventListener("change", (e) => renderPharmacologyMatrix(document.getElementById("pharmaSourceSel").value, e.target.value));
+  document.getElementById("pharmaSourceSel").addEventListener("change", (e) => renderPharmacologyMatrix(e.target.value, document.getElementById("pharmaDiscSel").value, targetEl));
+  document.getElementById("pharmaDiscSel").addEventListener("change", (e) => renderPharmacologyMatrix(document.getElementById("pharmaSourceSel").value, e.target.value, targetEl));
 }
 
 let triageState = { queue: [], idx: 0, metrics: {} };

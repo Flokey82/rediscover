@@ -111,7 +111,7 @@ function switchView(view) {
     return;
   }
   if (view === "pharma") {
-    renderPharmacologyMatrix();
+    renderProcessesHub();
     return;
   }
   if (view === "xcult") {

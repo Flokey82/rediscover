@@ -206,6 +206,7 @@ class RediscoverStore:
             main_act = int(self.conn.execute("SELECT COUNT(*) FROM activity_log").fetchone()[0])
             main_ptrans = int(self.conn.execute("SELECT COUNT(*) FROM passage_translations").fetchone()[0])
             main_scans = int(self.conn.execute("SELECT COUNT(*) FROM scan_classifications").fetchone()[0])
+            main_procs = int(self.conn.execute("SELECT COUNT(*) FROM procedure_curations").fetchone()[0])
             if (
                 main_dossiers < vstats.get("dossiers", 0)
                 or main_cols < vstats.get("collections", 0)
@@ -215,6 +216,7 @@ class RediscoverStore:
                 or main_act < vstats.get("activity_log", 0)
                 or main_ptrans < vstats.get("passage_translations", 0)
                 or main_scans < vstats.get("scan_classifications", 0)
+                or main_procs < vstats.get("procedure_curations", 0)
             ):
                 self.vault.restore_into_store(self.conn)
         except sqlite3.Error:
@@ -420,6 +422,22 @@ class RediscoverStore:
                     note TEXT NOT NULL DEFAULT '',
                     queued_for_ocr INTEGER NOT NULL DEFAULT 0,
                     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS procedure_curations (
+                    domain TEXT NOT NULL,
+                    proc_id TEXT NOT NULL,
+                    doc_id TEXT NOT NULL DEFAULT '',
+                    seq_idx INTEGER NOT NULL DEFAULT 0,
+                    verdict TEXT NOT NULL,
+                    custom_category TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY (domain, proc_id)
                 )
                 """
             )
@@ -1142,6 +1160,57 @@ class RediscoverStore:
     def get_scan_classification_stats(self) -> dict[str, int]:
         rows = self.conn.execute(
             "SELECT verdict, COUNT(*) AS n FROM scan_classifications GROUP BY verdict"
+        ).fetchall()
+        counts = {str(r["verdict"]): int(r["n"]) for r in rows}
+        counts["total"] = sum(counts.values())
+        return counts
+
+    def save_procedure_curation(
+        self,
+        *,
+        domain: str,
+        proc_id: str,
+        verdict: str,
+        doc_id: str = "",
+        seq_idx: int = 0,
+        custom_category: str = "",
+        title: str = "",
+        note: str = "",
+    ) -> dict[str, Any]:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO procedure_curations
+                    (domain, proc_id, doc_id, seq_idx, verdict, custom_category, title, note, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(domain, proc_id) DO UPDATE SET
+                    doc_id = COALESCE(NULLIF(excluded.doc_id, ''), procedure_curations.doc_id),
+                    seq_idx = CASE WHEN excluded.seq_idx > 0 THEN excluded.seq_idx ELSE procedure_curations.seq_idx END,
+                    verdict = excluded.verdict,
+                    custom_category = excluded.custom_category,
+                    title = excluded.title,
+                    note = excluded.note,
+                    updated_at = datetime('now')
+                """,
+                (domain, proc_id, doc_id, int(seq_idx), verdict, custom_category, title, note),
+            )
+        self._after_curation_write()
+        row = self.conn.execute(
+            "SELECT * FROM procedure_curations WHERE domain = ? AND proc_id = ?",
+            (domain, proc_id),
+        ).fetchone()
+        return dict(row) if row else {}
+
+    def list_procedure_curations(self, domain: str) -> dict[str, dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT * FROM procedure_curations WHERE domain = ?", (domain,)
+        ).fetchall()
+        return {str(r["proc_id"]): dict(r) for r in rows}
+
+    def get_procedure_curation_stats(self, domain: str) -> dict[str, int]:
+        rows = self.conn.execute(
+            "SELECT verdict, COUNT(*) AS n FROM procedure_curations WHERE domain = ? GROUP BY verdict",
+            (domain,),
         ).fetchall()
         counts = {str(r["verdict"]): int(r["n"]) for r in rows}
         counts["total"] = sum(counts.values())

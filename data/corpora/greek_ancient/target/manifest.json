@@ -687,5 +687,49 @@
     "filename": "0200Galen.tlg044.xml",
     "uri": "first1kgreek:tlg0057/tlg044/tlg0057.tlg044.1st1K-grc1.xml",
     "extension": "galen"
+  },
+  {
+    "rel_path": "tlg0559/tlg001/tlg0559.tlg001.1st1K-grc1.xml",
+    "doc_id": "0060HeroAlexandrinus.Pneumatica",
+    "title": "Pneumatica (Hero of Alexandria — Siphons, Steam & Mechanical Devices)",
+    "author": "Hero of Alexandria",
+    "date_ah": 60,
+    "region": "Egypt / Alexandria",
+    "source_type": "first1kgreek",
+    "filename": "0060HeroAlexandrinus.Pneumatica.xml",
+    "uri": "first1kgreek:tlg0559/tlg001/tlg0559.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0559/tlg002/tlg0559.tlg002.1st1K-grc1.xml",
+    "doc_id": "0060HeroAlexandrinus.Automata",
+    "title": "Automata (Hero of Alexandria — Mechanical Theater & Gears)",
+    "author": "Hero of Alexandria",
+    "date_ah": 60,
+    "region": "Egypt / Alexandria",
+    "source_type": "first1kgreek",
+    "filename": "0060HeroAlexandrinus.Automata.xml",
+    "uri": "first1kgreek:tlg0559/tlg002/tlg0559.tlg002.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0627/tlg007/tlg0627.tlg007.1st1K-grc1.xml",
+    "doc_id": "0400BCEHippocrates.DeArticulis",
+    "title": "De Articulis (Hippocratic Surgical Orthopedics & Instruments)",
+    "author": "Hippocratic Corpus",
+    "date_ah": -400,
+    "region": "Greece / Cos",
+    "source_type": "first1kgreek",
+    "filename": "0400BCEHippocrates.DeArticulis.xml",
+    "uri": "first1kgreek:tlg0627/tlg007/tlg0627.tlg007.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0627/tlg027/tlg0627.tlg027.1st1K-grc1.xml",
+    "doc_id": "0400BCEHippocrates.DeUlceribus",
+    "title": "De Ulceribus (Hippocratic Wound Plasters, Minerals & Salves)",
+    "author": "Hippocratic Corpus",
+    "date_ah": -400,
+    "region": "Greece / Cos",
+    "source_type": "first1kgreek",
+    "filename": "0400BCEHippocrates.DeUlceribus.xml",
+    "uri": "first1kgreek:tlg0627/tlg027/tlg0627.tlg027.1st1K-grc1.xml"
   }
 ]

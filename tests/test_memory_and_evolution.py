@@ -714,3 +714,104 @@ def test_master_catalog_and_author_citation_network(tmp_path: Path) -> None:
     assert any(e["dst_author_id"] == "galen" for e in prof["cites"])
     assert any(e["src_author_id"] == "ibn_baytar" for e in prof["cited_by"])
     store.close()
+
+
+def test_procedure_sifter_variant_families_and_vault_survival(tmp_path: Path) -> None:
+    from rediscover.core.procedures import analyze_procedure_family_evolution, build_procedure_index
+
+    db_path = tmp_path / "procs.db"
+    store = RediscoverStore(db_path)
+
+    # Seed 3 dated Arabic works sharing a vinegar + saffron + myrrh + ginger formula
+    # that evolves from honey (early medical) -> sugar + rosewater (later culinary/medical)
+    store.upsert_document(
+        DocumentRecord("0313Razi.Hawi", "u1", "al-Hawi", "al-Razi", 313, "Iraq", "medicine", "arabic_premodern", "openiti", 120),
+        [
+            PassageRecord(
+                seq_idx=0,
+                heading="صفة شراب",
+                page_ref="1",
+                raw_text="صفة شراب نافع: يؤخذ زعفران درهم وزنجبيل مثقال وخل وعسل ويدق ويسحق ويطبخ على نار لينة ويصفى.",
+            ),
+        ],
+    )
+    store.upsert_document(
+        DocumentRecord("0623IbnAdim.Wusla", "u2", "al-Wusla ila al-Habib", "Ibn al-Adim", 623, "Levant", "cooking", "arabic_premodern", "cookbook_dietetics", 120),
+        [
+            PassageRecord(
+                seq_idx=0,
+                heading="صفة شراب بالسكر",
+                page_ref="2",
+                raw_text="صفة شراب لذيذ: يؤخذ زعفران درهم وزنجبيل مثقال وخل وسكر وماء ورد ويدق ويطبخ على نار لينة ويصفى.",
+            ),
+        ],
+    )
+    store.upsert_document(
+        DocumentRecord("0454IbnBadis.CumdatKuttab", "u3", "Umdat al-Kuttab", "Ibn Badis", 454, "Maghrib", "crafts", "arabic_premodern", "openiti", 120),
+        [
+            PassageRecord(
+                seq_idx=0,
+                heading="صفة مداد",
+                page_ref="3",
+                raw_text="صفة مداد جيد: يؤخذ عفص درهم وزاج وصمغ عربي ويدق ويسحق ويخلط بماء ويصفى للكتابة.",
+            ),
+        ],
+    )
+
+    idx = build_procedure_index(store, domain="arabic_premodern", force=True)
+    assert idx["total_extracted"] == 3
+    assert idx["family_count"] >= 1
+
+    fam = idx["families"][0]
+    assert fam["manuscript_count"] == 2
+    assert fam["is_cross_discipline"] is True
+    assert fam["has_substitutions"] is True
+    # Earliest witness is al-Razi (313 AH), later variant is Ibn al-Adim (623 AH) with Honey -> Sugar substitution!
+    assert fam["variants"][0]["doc_id"] == "0313Razi.Hawi"
+    assert fam["variants"][0]["is_base"] is True
+    v2 = fam["variants"][1]
+    assert v2["doc_id"] == "0623IbnAdim.Wusla"
+    assert any("Honey" in s and "Sugar" in s for s in v2["substitutions"])
+    assert any("Rosewater" in m for m in v2["added_materials"])
+
+    # Mock Lemonade evolution synthesis
+    mock = _MockRouter(
+        [
+            {
+                "family_title": "Saffron-Ginger Oxymel / Spiced Syrup",
+                "archetype_purpose": "Spiced sour-sweet syrup transitioning from pharmacy to courtly dining.",
+                "core_backbone": ["saffron", "ginger", "vinegar", "grinding & simmering"],
+                "evolution_narrative": "Between 10th-century Iraq and 13th-century Syria, cane sugar replaced honey and rosewater was added.",
+                "key_modifications": [
+                    {"witness": "0623IbnAdim.Wusla", "change_type": "substitution", "detail": "Replaced honey with sugar and added rosewater."}
+                ],
+                "historical_drivers": "Expansion of Levantine sugar production and elite culinary taste.",
+            }
+        ]
+    )
+    ev = analyze_procedure_family_evolution(store, mock, "arabic_premodern", fam["family_id"])
+    assert ev["evolution"]["family_title"] == "Saffron-Ginger Oxymel / Spiced Syrup"
+
+    # Curation Vault survival across full DB deletion!
+    proc_id = v2["proc_id"]
+    store.save_procedure_curation(
+        domain="arabic_premodern",
+        proc_id=proc_id,
+        doc_id=v2["doc_id"],
+        seq_idx=v2["seq_idx"],
+        verdict="cross_craft_gem",
+        custom_category="culinary_recipe",
+        title="Spiced Syrup",
+        note="Classic honey->sugar shift",
+    )
+    assert store.get_procedure_curation_stats("arabic_premodern")["cross_craft_gem"] == 1
+    store.close()
+    db_path.unlink()
+
+    store2 = RediscoverStore(db_path)
+    store2.restore_curation()
+    cur = store2.list_procedure_curations("arabic_premodern")
+    assert proc_id in cur
+    assert cur[proc_id]["verdict"] == "cross_craft_gem"
+    assert cur[proc_id]["note"] == "Classic honey->sugar shift"
+    store2.close()

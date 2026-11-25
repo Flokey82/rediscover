@@ -97,6 +97,18 @@ CREATE TABLE IF NOT EXISTS scan_classifications (
     queued_for_ocr INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS procedure_curations (
+    domain TEXT NOT NULL,
+    proc_id TEXT NOT NULL,
+    doc_id TEXT NOT NULL DEFAULT '',
+    seq_idx INTEGER NOT NULL DEFAULT 0,
+    verdict TEXT NOT NULL,
+    custom_category TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (domain, proc_id)
+);
 CREATE TABLE IF NOT EXISTS dossier_revisions (
     domain TEXT NOT NULL,
     variant_key TEXT NOT NULL,
@@ -144,6 +156,9 @@ SIMPLE_TABLES: dict[str, tuple[str, ...]] = {
     "scan_classifications": (
         "scan_id", "source", "title", "shelfmark", "manifest_url", "languages", "orig_type",
         "verdict", "script_guess", "ai_category", "ai_summary", "ai_model", "note", "queued_for_ocr", "updated_at",
+    ),
+    "procedure_curations": (
+        "domain", "proc_id", "doc_id", "seq_idx", "verdict", "custom_category", "title", "note", "updated_at",
     ),
 }
 
@@ -239,7 +254,7 @@ class CurationVault:
         restored = {
             "dossiers": 0, "collections": 0, "triage_reviews": 0, "ocr_flags": 0,
             "cluster_notes": 0, "passage_translations": 0, "scan_classifications": 0,
-            "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
+            "procedure_curations": 0, "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
         }
         key_to_cid: dict[tuple[str, str], int] = {
             (r[0], r[1]): int(r[2])

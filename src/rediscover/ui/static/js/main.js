@@ -307,6 +307,8 @@ document.getElementById("clusterSearch").addEventListener("input", () => loadClu
 document.getElementById("domainSelect").addEventListener("change", (e) => {
   activeDomain = e.target.value;
   selectedClusterId = null;
+  if (typeof procActiveFamilyId !== "undefined") procActiveFamilyId = null;
+  if (typeof procSiftPage !== "undefined") procSiftPage = 1;
   syncDomainChrome();
   resetSidebarFilters();
   syncTextToolbarMode();

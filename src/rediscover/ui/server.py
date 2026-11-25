@@ -49,6 +49,11 @@ from rediscover.core.jobs import JobManager
 from rediscover.core.llm.client import DEFAULT_LEMONADE_URL, LLMRouter
 from rediscover.core.llm.dossier import analyze_cluster, extract_recipe_card, translate_passage
 from rediscover.core.pharmacology import compute_pharmacology_matrix
+from rediscover.core.procedures import (
+    PROCEDURE_CATEGORIES,
+    analyze_procedure_family_evolution,
+    build_procedure_index,
+)
 from rediscover.core.quality import audit_corpus_ocr_quality
 from rediscover.core.recipes import (
     compare_recipes_with_llm,
@@ -212,6 +217,22 @@ class ScanClassifyRequest(BaseModel):
 
 class ScanAiTagRequest(BaseModel):
     image_url: str
+    model: str | None = None
+
+
+class ProcedureCurateRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    proc_id: str
+    verdict: str  # verified_recipe | key_variant | cross_craft_gem | false_positive
+    doc_id: str = ""
+    seq_idx: int = 0
+    custom_category: str = ""
+    title: str = ""
+    note: str = ""
+
+
+class ProcedureFamilyAnalyzeRequest(BaseModel):
+    domain: str = "arabic_premodern"
     model: str | None = None
 
 
@@ -1856,6 +1877,185 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Vision classification failed: {exc}")
+
+    @app.get("/api/procedures/families")
+    def api_procedure_families(
+        active_domain: str = Query(domain, alias="domain"),
+        category: str | None = Query(None),
+        discipline: str | None = Query(None),
+        tier: str | None = Query(None),
+        cross_discipline_only: bool = Query(False),
+        has_substitutions: bool = Query(False),
+        min_variants: int = Query(2, ge=2, le=20),
+        q: str = Query(""),
+        limit: int = Query(80, ge=5, le=250),
+        force: bool = Query(False),
+    ) -> dict[str, Any]:
+        idx = build_procedure_index(store, domain=active_domain, force=force)
+        fams = idx["families"]
+        if category:
+            fams = [f for f in fams if f["category"] == category or category in (f.get("categories") or [])]
+        if discipline:
+            fams = [f for f in fams if discipline in (f.get("disciplines") or [])]
+        if tier:
+            fams = [f for f in fams if f.get("match_tier") == tier]
+        if cross_discipline_only:
+            fams = [f for f in fams if f.get("is_cross_discipline")]
+        if has_substitutions:
+            fams = [f for f in fams if f.get("has_substitutions")]
+        if min_variants > 2:
+            fams = [f for f in fams if int(f.get("variant_count", 0)) >= min_variants]
+        ql = q.strip().lower()
+        if ql:
+            fams = [
+                f for f in fams
+                if ql in (f.get("label") or "").lower()
+                or any(ql in str(m).lower() for m in (f.get("core_materials") or []))
+                or any(
+                    ql in (v.get("doc_title") or "").lower()
+                    or ql in (v.get("doc_id") or "").lower()
+                    or ql in (v.get("title") or "").lower()
+                    or ql in (v.get("snippet") or "").lower()
+                    for v in (f.get("variants") or [])
+                )
+            ]
+        # Strip full variant snippets on list view? Keep compact summary + full variants (capped cleanly)
+        return {
+            "domain": active_domain,
+            "total_extracted": idx["total_extracted"],
+            "total_families": idx["family_count"],
+            "filtered_families": len(fams),
+            "cross_discipline_families": idx["cross_discipline_families"],
+            "category_counts": idx["category_counts"],
+            "categories": idx["categories"],
+            "curation_stats": store.get_procedure_curation_stats(active_domain),
+            "families": fams[:limit],
+        }
+
+    @app.get("/api/procedures/family/{family_id}")
+    def api_procedure_family_detail(
+        family_id: int,
+        active_domain: str = Query(domain, alias="domain"),
+    ) -> dict[str, Any]:
+        idx = build_procedure_index(store, domain=active_domain)
+        fam = next((f for f in idx["families"] if f["family_id"] == family_id), None)
+        if not fam:
+            raise HTTPException(status_code=404, detail=f"Procedure family #{family_id} not found")
+        curations = store.list_procedure_curations(active_domain)
+        enriched = dict(fam)
+        enriched["variants"] = [
+            {**v, "curation": curations.get(v["proc_id"])}
+            for v in fam.get("variants", [])
+        ]
+        return {"domain": active_domain, "family": enriched}
+
+    @app.post("/api/procedures/family/{family_id}/analyze")
+    def api_procedure_family_analyze(
+        family_id: int,
+        req: ProcedureFamilyAnalyzeRequest,
+    ) -> dict[str, Any]:
+        try:
+            return analyze_procedure_family_evolution(
+                store=store,
+                router=router,
+                domain=req.domain,
+                family_id=family_id,
+                model=req.model,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Evolution analysis failed: {exc}") from exc
+
+    @app.get("/api/procedures/sifter")
+    def api_procedure_sifter(
+        active_domain: str = Query(domain, alias="domain"),
+        category: str | None = Query(None),
+        discipline: str | None = Query(None),
+        only_unreviewed: bool = Query(False),
+        only_in_family: bool = Query(False),
+        verdict: str | None = Query(None),
+        q: str = Query(""),
+        page: int = Query(1, ge=1),
+        page_size: int = Query(25, ge=5, le=100),
+    ) -> dict[str, Any]:
+        idx = build_procedure_index(store, domain=active_domain)
+        curations = store.list_procedure_curations(active_domain)
+        items = []
+        ql = q.strip().lower()
+        for p in idx["procedures"]:
+            cur = curations.get(p["proc_id"])
+            eff_cat = (cur.get("custom_category") if cur else "") or p["category"]
+            if category and eff_cat != category:
+                continue
+            if discipline and p.get("discipline") != discipline:
+                continue
+            if only_unreviewed and cur is not None:
+                continue
+            if only_in_family and not p.get("family_id"):
+                continue
+            if verdict and (not cur or cur.get("verdict") != verdict):
+                continue
+            if ql:
+                hay = " ".join(
+                    [
+                        p.get("title", ""),
+                        p.get("doc_title", ""),
+                        p.get("doc_id", ""),
+                        p.get("snippet", ""),
+                        " ".join(p.get("material_labels") or []),
+                        " ".join(p.get("ops") or []),
+                    ]
+                ).lower()
+                if ql not in hay:
+                    continue
+            items.append({**p, "effective_category": eff_cat, "curation": cur})
+        total = len(items)
+        start = (page - 1) * page_size
+        return {
+            "domain": active_domain,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": max(1, (total + page_size - 1) // page_size),
+            "categories": [dict(c) for c in PROCEDURE_CATEGORIES],
+            "category_counts": idx["category_counts"],
+            "curation_stats": store.get_procedure_curation_stats(active_domain),
+            "items": items[start : start + page_size],
+        }
+
+    @app.post("/api/procedures/curate")
+    def api_procedure_curate(req: ProcedureCurateRequest) -> dict[str, Any]:
+        allowed = {"verified_recipe", "key_variant", "cross_craft_gem", "false_positive"}
+        if req.verdict not in allowed:
+            raise HTTPException(status_code=400, detail=f"Invalid verdict: {req.verdict}")
+        row = store.save_procedure_curation(
+            domain=req.domain,
+            proc_id=req.proc_id,
+            verdict=req.verdict,
+            doc_id=req.doc_id,
+            seq_idx=req.seq_idx,
+            custom_category=req.custom_category,
+            title=req.title,
+            note=req.note,
+        )
+        return {
+            "saved": row,
+            "curation_stats": store.get_procedure_curation_stats(req.domain),
+        }
+
+    @app.get("/api/procedures/similar")
+    def api_procedure_similar(
+        proc_id: str = Query(...),
+        active_domain: str = Query(domain, alias="domain"),
+    ) -> dict[str, Any]:
+        idx = build_procedure_index(store, domain=active_domain)
+        target = next((p for p in idx["procedures"] if p["proc_id"] == proc_id), None)
+        if not target:
+            raise HTTPException(status_code=404, detail=f"Procedure {proc_id} not found")
+        fid = target.get("family_id")
+        fam = next((f for f in idx["families"] if f["family_id"] == fid), None) if fid else None
+        return {"domain": active_domain, "procedure": target, "family": fam}
 
     @app.get("/api/sifter/classified")
     def api_sifter_classified(
