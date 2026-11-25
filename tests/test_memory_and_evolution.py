@@ -667,3 +667,50 @@ def test_discipline_taxonomy_filtering_and_cross_category_bridges(tmp_path: Path
     assert tr["analysis"]["bridge_type"] == "alchemical_craft_transfer"
     assert len(tr["disciplines"]) == 3
     store.close()
+
+
+def test_master_catalog_and_author_citation_network(tmp_path: Path) -> None:
+    from rediscover.core.authors import build_author_citation_network, get_author_profile
+    from rediscover.core.manuscripts import list_manuscript_catalog
+
+    db_path = tmp_path / "authors.db"
+    store = RediscoverStore(db_path)
+    store.upsert_document(
+        DocumentRecord("0313IbnZakariyyaRazi.HawiFiTibb", "u1", "al-Hawi", "al-Razi", 313, "Iraq", "medicine", "arabic_premodern", "openiti", 200),
+        [
+            PassageRecord(0, "p1", "1", "قال جالينوس في الأدوية المفردة وذكر ديسقوريدوس هذا النبات"),
+            PassageRecord(1, "p2", "2", "وقال أبقراط في الفصول إن هذا نافع"),
+        ],
+    )
+    store.upsert_document(
+        DocumentRecord("0646IbnBaytarAndalusi.JamicLiMufradat", "u2", "al-Jami", "Ibn al-Baytar", 646, "Andalus", "medicine", "arabic_premodern", "openiti", 180),
+        [
+            PassageRecord(0, "p1", "1", "ذكر الرازي في الحاوي عن جالينوس وديسقوريدوس"),
+        ],
+    )
+    store.upsert_document(
+        DocumentRecord("0454IbnBadisSanhaji.CumdatKuttab", "u3", "Umdat al-Kuttab", "Ibn Badis", 454, "Maghrib", "crafts", "arabic_premodern", "openiti", 90),
+        [PassageRecord(0, "p1", "1", "صفة مداد جيد بالزاج والعفص")],
+    )
+
+    # Master catalog filtering & sorting
+    cat_all = list_manuscript_catalog(store, domain="arabic_premodern", sort="date_asc")
+    assert cat_all["total"] == 3
+    assert cat_all["items"][0]["doc_id"] == "0313IbnZakariyyaRazi.HawiFiTibb"
+    cat_crafts = list_manuscript_catalog(store, domain="arabic_premodern", discipline="crafts_manufacturing")
+    assert cat_crafts["total"] == 1
+    assert cat_crafts["items"][0]["author_id"] == "ibn_badis"
+
+    # Author citation network mining + evidence snippets
+    net = build_author_citation_network(store, domain="arabic_premodern", force=True)
+    assert net["total_citations_mined"] >= 6
+    pairs = {(e["src_author_id"], e["dst_author_id"]): e for e in net["citation_edges"]}
+    assert ("razi", "galen") in pairs
+    assert ("ibn_baytar", "razi") in pairs
+    assert ("ibn_baytar", "dioscorides") in pairs
+    assert pairs[("ibn_baytar", "razi")]["samples"][0]["doc_id"] == "0646IbnBaytarAndalusi.JamicLiMufradat"
+
+    prof = get_author_profile(store, "arabic_premodern", "razi")
+    assert any(e["dst_author_id"] == "galen" for e in prof["cites"])
+    assert any(e["src_author_id"] == "ibn_baytar" for e in prof["cited_by"])
+    store.close()

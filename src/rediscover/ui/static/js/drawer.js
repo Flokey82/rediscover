@@ -143,8 +143,8 @@ function renderClusterDetail(d) {
     : `<span style="color:var(--muted);font-size:0.78rem">No close Syriac consonant-skeleton cognates indexed for this root.</span>`;
 
   const tlHtml = d.documents.map(doc => `
-    <div class="tl-row">
-      <span><b>${formatDomainYear(doc.date_ah, activeDomain)}</b> · ${escapeHtml(doc.doc_id)}</span>
+    <div class="tl-row clickable" data-open-ms-doc="${escapeHtml(doc.doc_id)}" title="Open ${escapeHtml(doc.doc_id)} in Manuscripts Workbench">
+      <span><b>${formatDomainYear(doc.date_ah, activeDomain)}</b> · <span style="color:var(--accent);text-decoration:underline">${escapeHtml(doc.doc_id)}</span> ${doc.discipline ? renderDisciplineBadge(doc.discipline, true) : ""}</span>
       <span style="color:var(--muted)">${escapeHtml(doc.region || "—")}</span>
     </div>
   `).join("");
@@ -157,11 +157,13 @@ function renderClusterDetail(d) {
     const suspectBadge = isSuspect
       ? `<span class="badge mystery" style="background:#5a370d;color:#f7c572" title="Auto-detected upstream dirty OCR (${escapeHtml((o.ocr_reasons || []).join(", "))})">⚠ Suspect OCR</span>`
       : "";
+    const seqAttr = o.seq_idx != null ? `data-open-passage-seq="${o.seq_idx}"` : "";
     return `
     <div class="occ-card ${isFlagged ? "flagged-occ-card" : ""}" style="${isFlagged ? "border-color:#f85149" : (isSuspect ? "border-color:#d2992288" : "")}">
       <div class="occ-meta" style="flex-wrap:wrap;gap:0.35rem">
-        <span><b>${escapeHtml(o.doc_id)}</b> (${formatDomainYear(o.date_ah, activeDomain)} · ${escapeHtml(o.region || "—")}) ${suspectBadge}</span>
+        <span><b class="clickable" data-open-passage-doc="${escapeHtml(o.doc_id)}" ${seqAttr} style="color:var(--accent);text-decoration:underline;cursor:pointer" title="Open this exact passage in the Manuscript Reader">${escapeHtml(o.doc_id)}</b> (${formatDomainYear(o.date_ah, activeDomain)} · ${escapeHtml(o.region || "—")}) ${suspectBadge}</span>
         <span style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap">
+          <button class="btn" data-open-passage-doc="${escapeHtml(o.doc_id)}" ${seqAttr} style="padding:0.12rem 0.45rem;font-size:0.7rem;border-color:#3fb95066;color:#7ee787" title="Open this exact passage inside the full Manuscript Reader">📖 Open in MS</button>
           ${o.iiif_url ? `<button class="btn" data-iiif-doc="${escapeHtml(o.doc_id)}" data-iiif-url="${escapeHtml(o.iiif_url)}" style="padding:0.12rem 0.45rem;font-size:0.7rem;border-color:#58a6ff66;color:#79c0ff" title="View original medieval manuscript fragment scan via open IIIF">🖼️ View Fragment</button>` : ""}
           <button class="btn" data-flag-occ="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem;${isFlagged ? "border-color:#f85149;color:#ff8b85" : ""}">${isFlagged ? "🚩 Flagged OCR" : "🚩 Broken OCR"}</button>
           ${canTranslate ? `<button class="btn" data-rcard-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem" title="Extract structured English Recipe Card">📋 Recipe Card</button>` : ""}
@@ -310,6 +312,20 @@ function renderClusterDetail(d) {
       runCrossDisciplineAnalysis(d.cluster_id, document.getElementById("drawerCrossDiscSlot"), cdBtn);
     });
   }
+
+  document.getElementById("drawerBody").querySelectorAll("[data-open-passage-doc]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const docId = el.dataset.openPassageDoc;
+      const seq = el.dataset.openPassageSeq != null && el.dataset.openPassageSeq !== "" ? Number(el.dataset.openPassageSeq) : null;
+      if (typeof openManuscriptAtPassage === "function") openManuscriptAtPassage(docId, seq);
+    });
+  });
+  document.getElementById("drawerBody").querySelectorAll("[data-open-ms-doc]").forEach(el => {
+    el.addEventListener("click", () => {
+      if (typeof openManuscriptAtPassage === "function") openManuscriptAtPassage(el.dataset.openMsDoc, null);
+    });
+  });
 
   // Auto-saving personal scratchpad note
   let noteTimer = null;

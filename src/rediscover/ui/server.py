@@ -34,10 +34,12 @@ from rediscover.core.memory import (
     compute_session_digest,
     render_markdown_card,
 )
+from rediscover.core.authors import build_author_citation_network, get_author_profile
 from rediscover.core.manuscripts import (
     find_cooccurring_unknown_hotspots,
     get_manuscript_reader_page,
     get_manuscript_workbench,
+    list_manuscript_catalog,
     list_manuscript_progress,
     render_bilingual_manuscript_markdown,
 )
@@ -1650,6 +1652,52 @@ def create_app(
             search=q or None,
             limit=limit,
         )
+
+    @app.get("/api/manuscripts/catalog")
+    def api_manuscripts_catalog(
+        active_domain: str = Query(domain, alias="domain"),
+        discipline: str | None = Query(None),
+        source_type: str | None = Query(None),
+        region: str | None = Query(None),
+        author_id: str | None = Query(None),
+        has_iiif: bool = Query(False),
+        has_translations: bool = Query(False),
+        q: str | None = Query(None),
+        sort: str = Query("date_asc"),
+        page: int = Query(1, ge=1),
+        page_size: int = Query(40, ge=10, le=150),
+    ) -> dict[str, Any]:
+        return list_manuscript_catalog(
+            store=store,
+            domain=active_domain,
+            discipline=discipline or None,
+            source_type=source_type or None,
+            region=region or None,
+            author_id=author_id or None,
+            has_iiif=has_iiif,
+            has_translations=has_translations,
+            search=q or None,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+        )
+
+    @app.get("/api/authors/network")
+    def api_authors_network(
+        active_domain: str = Query(domain, alias="domain"),
+        refresh: bool = Query(False),
+    ) -> dict[str, Any]:
+        return build_author_citation_network(store, domain=active_domain, force=refresh)
+
+    @app.get("/api/authors/detail")
+    def api_author_detail(
+        active_domain: str = Query(domain, alias="domain"),
+        author_id: str = Query(...),
+    ) -> dict[str, Any]:
+        try:
+            return get_author_profile(store, domain=active_domain, author_id=author_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
 
     @app.get("/api/manuscripts/detail")
     def api_manuscript_detail(

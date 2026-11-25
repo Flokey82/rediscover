@@ -170,6 +170,143 @@ def list_manuscript_progress(
     }
 
 
+def list_manuscript_catalog(
+    store: RediscoverStore,
+    domain: str = "arabic_premodern",
+    discipline: str | None = None,
+    source_type: str | None = None,
+    region: str | None = None,
+    author_id: str | None = None,
+    has_iiif: bool = False,
+    has_translations: bool = False,
+    search: str | None = None,
+    sort: str = "date_asc",
+    page: int = 1,
+    page_size: int = 40,
+) -> dict[str, Any]:
+    """Full searchable, sortable, paginated Master Index of ALL manuscripts & metadata."""
+    from rediscover.core.authors import canonical_author_for_doc
+
+    where = ["1=1"]
+    params: list[Any] = []
+    if domain and domain != "all":
+        where.append("d.domain = ?")
+        params.append(domain)
+    if discipline:
+        where.append("d.discipline = ?")
+        params.append(discipline)
+    if source_type:
+        where.append("d.source_type = ?")
+        params.append(source_type)
+    if region:
+        where.append("d.region LIKE ?")
+        params.append(f"%{region.strip()}%")
+    if search:
+        like = f"%{search.strip()}%"
+        where.append(
+            "(d.doc_id LIKE ? OR d.title LIKE ? OR d.author LIKE ? OR d.region LIKE ? "
+            "OR d.genre LIKE ? OR d.discipline LIKE ? OR d.source_type LIKE ?)"
+        )
+        params.extend([like, like, like, like, like, like, like])
+
+    rows = store.conn.execute(
+        f"""
+        SELECT
+            d.doc_id, d.title, d.author, d.date_ah, d.date_ce, d.region, d.genre,
+            d.domain, d.source_type, d.discipline, d.token_count, d.metadata_json,
+            (SELECT COUNT(*) FROM passages p WHERE p.doc_id = d.doc_id) AS passage_count,
+            (SELECT COUNT(*) FROM passage_translations pt
+              WHERE pt.domain = d.domain AND pt.doc_id = d.doc_id AND pt.english != '') AS translated_passages,
+            (SELECT COUNT(DISTINCT o.cluster_id) FROM occurrences o
+              JOIN clusters c ON c.cluster_id = o.cluster_id
+              WHERE o.doc_id = d.doc_id AND c.near_known_flag = 0) AS rare_clusters
+        FROM documents d
+        WHERE {' AND '.join(where)}
+        """,
+        params,
+    ).fetchall()
+
+    items: list[dict[str, Any]] = []
+    reg_counts: dict[str, int] = defaultdict(int)
+    disc_counts: dict[str, int] = defaultdict(int)
+    src_counts: dict[str, int] = defaultdict(int)
+    total_tokens = 0
+
+    for r in rows:
+        meta = json.loads(r["metadata_json"] or "{}")
+        iiif_url = str(meta.get("IIIF") or meta.get("iiif_url") or "").strip()
+        if has_iiif and not iiif_url:
+            continue
+        tr_p = int(r["translated_passages"] or 0)
+        if has_translations and tr_p <= 0:
+            continue
+        rd = dict(r)
+        aid, aname = canonical_author_for_doc(rd)
+        if author_id and aid != author_id:
+            continue
+        item = {
+            "doc_id": r["doc_id"],
+            "title": r["title"] or r["doc_id"],
+            "author": r["author"] or "",
+            "author_id": aid,
+            "author_display": aname,
+            "date_ah": r["date_ah"],
+            "date_ce": r["date_ce"],
+            "region": r["region"] or "",
+            "genre": r["genre"] or "",
+            "domain": r["domain"],
+            "source_type": r["source_type"] or "openiti",
+            "discipline": r["discipline"] or "medicine",
+            "token_count": int(r["token_count"] or 0),
+            "passage_count": int(r["passage_count"] or 0),
+            "translated_passages": tr_p,
+            "rare_clusters": int(r["rare_clusters"] or 0),
+            "has_iiif": bool(iiif_url),
+            "iiif_url": iiif_url,
+        }
+        items.append(item)
+        total_tokens += item["token_count"]
+        if item["region"]:
+            reg_counts[item["region"]] += 1
+        disc_counts[item["discipline"]] += 1
+        src_counts[item["source_type"]] += 1
+
+    if sort == "date_desc":
+        items.sort(key=lambda x: (x["date_ce"] is None, -(x["date_ce"] or -9999), x["doc_id"]))
+    elif sort == "tokens_desc":
+        items.sort(key=lambda x: (-x["token_count"], x["doc_id"]))
+    elif sort == "rare_desc":
+        items.sort(key=lambda x: (-x["rare_clusters"], -x["token_count"]))
+    elif sort == "translated_desc":
+        items.sort(key=lambda x: (-x["translated_passages"], -x["passage_count"]))
+    elif sort == "author":
+        items.sort(key=lambda x: (x["author_display"].lower(), x["date_ce"] or 9999, x["doc_id"]))
+    elif sort == "title":
+        items.sort(key=lambda x: (x["title"].lower(), x["doc_id"]))
+    else:  # date_asc
+        items.sort(key=lambda x: (x["date_ce"] is None, x["date_ce"] or 9999, x["doc_id"]))
+
+    total = len(items)
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    cur_page = max(1, min(page, total_pages))
+    start = (cur_page - 1) * page_size
+
+    return {
+        "domain": domain,
+        "total": total,
+        "total_tokens": total_tokens,
+        "page": cur_page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "facets": {
+            "regions": sorted(reg_counts.items(), key=lambda kv: -kv[1])[:30],
+            "disciplines": dict(disc_counts),
+            "source_types": dict(src_counts),
+        },
+        "items": items[start : start + page_size],
+    }
+
+
 def get_manuscript_workbench(
     store: RediscoverStore,
     doc_id: str,
