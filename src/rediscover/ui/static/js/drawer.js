@@ -1,0 +1,625 @@
+function renderClusterDetail(d) {
+  registerTooltipTerms(d.crosslink_terms);
+  const trailHtml = navTrail.length > 1
+    ? `<div class="breadcrumb-bar" style="display:flex">` +
+      `<span class="crumb" data-crumb-back="1">← Back</span>` +
+      navTrail.slice(-5).map((step, i, arr) =>
+        i === arr.length - 1
+          ? `<span style="color:#fff;font-weight:600">${escapeHtml(step.label)}</span>`
+          : `<span class="crumb" data-crumb-cid="${step.cluster_id}">${escapeHtml(step.label)}</span> <span>›</span>`
+      ).join(" ") +
+      `</div>`
+    : "";
+
+  document.getElementById("drawerHeader").innerHTML = `
+    ${trailHtml}
+    <div class="cluster-row">
+      <span class="roman-title" style="font-size:1.1rem">${escapeHtml(d.romanized)}</span>
+      <span class="ar" style="font-size:1.25rem;color:#fff">${escapeHtml(d.canonical_form)}</span>
+      <span class="ar rasm-pill" title="Dotless rasm skeleton">${escapeHtml(d.variant_key)}</span>
+    </div>
+    <div style="display:flex;gap:0.45rem;margin-top:0.2rem">
+      <button class="btn primary" id="analyzeBtn" style="flex:1">
+        ${d.dossier && d.dossier.english_gloss ? "Re-analyze &amp; Translate with Lemonade" : "Analyze &amp; Translate with Lemonade"}
+      </button>
+    </div>
+  `;
+
+  document.querySelectorAll("[data-crumb-back]").forEach(el => {
+    el.addEventListener("click", () => {
+      if (navTrail.length > 1) {
+        navTrail.pop();
+        const prev = navTrail[navTrail.length - 1];
+        selectCluster(prev.cluster_id, false);
+      }
+    });
+  });
+  document.querySelectorAll("[data-crumb-cid]").forEach(el => {
+    el.addEventListener("click", () => {
+      const targetId = Number(el.dataset.crumbCid);
+      const idx = navTrail.findIndex(x => x.cluster_id === targetId);
+      if (idx >= 0) navTrail = navTrail.slice(0, idx + 1);
+      selectCluster(targetId, false);
+    });
+  });
+
+  const dos = d.dossier;
+  const dossierHtml = dos && dos.english_gloss ? `
+    <div class="dossier-box" style="${dos.human_verified ? "border-color:#3fb950" : ""}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem">
+        <div class="dossier-gloss">${escapeHtml(dos.english_gloss)}</div>
+        ${dos.human_verified ? `<span class="badge independent" style="background:#153621;color:#7ee787;white-space:nowrap">✓ Human Verified</span>` : `<span class="badge independent" style="white-space:nowrap">AI Hypothesis</span>`}
+      </div>
+      <div class="meta-line" style="margin-top:0">
+        <span class="badge category">${escapeHtml(dos.category)}</span>
+        ${dos.is_mystery ? `<span class="badge mystery">Unidentified / Mystery</span>` : ""}
+        <span>Confidence: <b>${escapeHtml(dos.confidence)}</b></span>
+        ${dos.semantic_mean_sim != null ? `<span>Embed sim: <b>${dos.semantic_mean_sim}</b>${dos.homograph_flag ? " ⚠️ possible homograph" : ""}</span>` : ""}
+      </div>
+      <div class="dossier-summary">${escapeHtml(dos.summary)}</div>
+      <div class="dossier-etym"><b>Etymology &amp; Variants:</b> ${escapeHtml(dos.etymology_and_variants)}</div>
+      ${dos.curator_note ? `<div style="font-size:0.78rem;color:#7ee787;margin-top:0.35rem"><b>Curator Note:</b> ${escapeHtml(dos.curator_note)}</div>` : ""}
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:0.4rem">Model: ${escapeHtml(dos.model_used)}</div>
+    </div>
+  ` : "";
+
+  const classicalHtml = (d.classical_etymons || []).length
+    ? d.classical_etymons.map(g => `
+        <div class="tl-row" style="flex-direction:column;gap:0.15rem;margin-top:0.25rem;border-left:3px solid var(--accent);padding-left:0.55rem">
+          <div><b style="color:var(--accent)">Greek:</b> <span style="font-size:0.95rem;color:#fff">${escapeHtml(g.greek)}</span> (<i>${escapeHtml(g.greek_translit)}</i>) &nbsp;→&nbsp; <b style="color:var(--gold)">Med. Latin:</b> <i>${escapeHtml(g.latin)}</i></div>
+          <div style="font-size:0.74rem;color:var(--muted)">${escapeHtml(g.english)} <span class="badge independent">${escapeHtml(g.match_type)}</span></div>
+        </div>
+      `).join("")
+    : "";
+
+  const variantsHtml = Object.entries(d.variant_forms)
+    .map(([k, v]) => {
+      const rom = (d.variant_forms_romanized || {})[k] || "";
+      return `<span class="chip">${escapeHtml(rom)} · <span class="ar">${escapeHtml(k)}</span> <small>(${v})</small></span>`;
+    })
+    .join("");
+
+  const guildHtml = (d.guild_neighbors || []).length
+    ? d.guild_neighbors.map(n =>
+        `<span class="chip clickable" data-xlink="${n.neighbor_id}">${escapeHtml(n.english_gloss || n.romanized)} · <span class="ar">${escapeHtml(n.canonical_form)}</span> <small>(${n.co_doc_count}d)</small></span>`
+      ).join("")
+    : `<span style="color:var(--muted);font-size:0.8rem">No strong guild neighbors yet.</span>`;
+
+  const syriacHtml = (d.syriac_cognates || []).length
+    ? d.syriac_cognates.map(s => {
+        const tag = s.match_type === "exact_consonant_skeleton" ? "exact skel" : "d/r shift";
+        const docsStr = (s.docs || []).slice(0, 2).join("; ");
+        return `<div class="tl-row" style="flex-direction:column;gap:0.2rem;margin-top:0.25rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+            <span><b style="color:var(--purple)">${escapeHtml(s.romanized)}</b> · <span class="ar" style="font-size:1.05rem">${escapeHtml(s.syriac)}</span></span>
+            <span class="badge independent">${escapeHtml(tag)} · ${s.count}×</span>
+          </div>
+          <div style="font-size:0.74rem;color:var(--muted)">${escapeHtml(docsStr || "Digital Syriac Corpus")}</div>
+        </div>`;
+      }).join("")
+    : `<span style="color:var(--muted);font-size:0.78rem">No close Syriac consonant-skeleton cognates indexed for this root.</span>`;
+
+  const tlHtml = d.documents.map(doc => `
+    <div class="tl-row">
+      <span><b>${formatDomainYear(doc.date_ah, activeDomain)}</b> · ${escapeHtml(doc.doc_id)}</span>
+      <span style="color:var(--muted)">${escapeHtml(doc.region || "—")}</span>
+    </div>
+  `).join("");
+
+  const isRtl = activeDomain === "arabic_premodern";
+  const canTranslate = activeDomain === "arabic_premodern" || activeDomain === "greek_ancient" || activeDomain === "latin_medieval";
+  const occHtml = d.occurrences.map((o, idx) => {
+    const isFlagged = Boolean(o.user_flag && o.user_flag.status !== "verified_clean");
+    const isSuspect = Boolean(o.ocr_suspect) && (!o.user_flag || o.user_flag.status !== "verified_clean");
+    const suspectBadge = isSuspect
+      ? `<span class="badge mystery" style="background:#5a370d;color:#f7c572" title="Auto-detected upstream dirty OCR (${escapeHtml((o.ocr_reasons || []).join(", "))})">⚠ Suspect OCR</span>`
+      : "";
+    return `
+    <div class="occ-card" style="${isFlagged ? "border-color:#f85149" : (isSuspect ? "border-color:#d2992288" : "")}">
+      <div class="occ-meta" style="flex-wrap:wrap;gap:0.35rem">
+        <span><b>${escapeHtml(o.doc_id)}</b> (${formatDomainYear(o.date_ah, activeDomain)} · ${escapeHtml(o.region || "—")}) ${suspectBadge}</span>
+        <span style="display:flex;gap:0.3rem;align-items:center">
+          <button class="btn" data-flag-occ="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem;${isFlagged ? "border-color:#f85149;color:#ff8b85" : ""}">${isFlagged ? "🚩 Flagged OCR" : "🚩 Broken OCR"}</button>
+          ${canTranslate ? `<button class="btn" data-rcard-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem" title="Extract structured English Recipe Card">📋 Recipe Card</button>` : ""}
+          ${canTranslate && !o.english_translation ? `<button class="btn" data-trans-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem">Translate</button>` : ""}
+        </span>
+      </div>
+      ${o.bbox_json ? `<div style="margin-bottom:0.4rem"><img src="/api/crop/${o.occ_id}" data-folio-occ="${o.occ_id}" data-folio-label="${escapeHtml(o.doc_id + ' · ' + o.surface_form)}" alt="Manuscript crop (click to zoom full folio)" title="Click to open zoomable full folio with highlight" style="max-width:100%;max-height:64px;border-radius:4px;border:1px solid var(--accent);cursor:zoom-in" onerror="this.style.display='none'" /></div>` : ""}
+      <div id="rcardSlot_${idx}"></div>
+      <div id="transSlot_${idx}">
+        ${o.english_translation ? `<div class="occ-en">${renderLinkedEnglish(o.english_translation, o.english_links)}</div>` : ""}
+      </div>
+      <div class="occ-text ${isRtl ? 'ar' : ''}">
+        …${renderLinkedArabic(o.context_before, o.arabic_links)} <mark>${escapeHtml(o.surface_form)}</mark> ${renderLinkedArabic(o.context_after, o.arabic_links)}…
+      </div>
+    </div>`;
+  }).join("");
+
+  const clFlagged = Boolean(d.cluster_flag && d.cluster_flag.status !== "verified_clean");
+  const explicitSynHtml = (d.explicit_synonyms || []).length
+    ? d.explicit_synonyms.map(s => `
+        <div class="tl-row" style="flex-direction:column;gap:0.15rem;margin-top:0.25rem;border-left:3px solid var(--gold);padding-left:0.55rem">
+          <div><b style="color:var(--gold)">${escapeHtml(s.language)}:</b> <span class="${isRtl ? "ar" : ""}" style="font-size:0.98rem;color:#fff">${escapeHtml(s.foreign_form)}</span>
+            ${s.foreign_romanized && s.foreign_romanized !== s.foreign_form ? `<i style="color:var(--muted)">(${escapeHtml(s.foreign_romanized)})</i>` : ""}
+            <span style="color:var(--muted);font-size:0.72rem"> — ${escapeHtml(s.doc_id)}</span></div>
+          <div class="${isRtl ? "ar" : ""}" style="font-size:0.8rem;color:var(--muted)">…${escapeHtml(s.context)}…</div>
+        </div>`).join("")
+    : `<span style="color:var(--muted);font-size:0.78rem">No explicit "called in Persian / Greek / Berber…" statement found next to this term.</span>`;
+  const dm = d.dict_meta || {};
+  const dictSourceDesc = activeDomain === "greek_ancient"
+    ? "Perseus LSJ (Liddell–Scott–Jones) or Ancient Greek Wiktionary"
+    : (activeDomain === "latin_medieval"
+        ? "Perseus Lewis & Short or Latin Wiktionary"
+        : "Kitāb al-ʿAyn, Dozy's Supplément, or Arabic Wiktionary");
+  const keyDesc = activeDomain === "greek_ancient"
+    ? "iotacism phonetic key"
+    : (activeDomain === "latin_medieval" ? "medieval Latin phonetic key" : "dotless rasm");
+  const dictBanner = (() => {
+    if (!d.dict_status || d.dict_status === "unchecked") return "";
+    const wg = dm.wiktionary_gloss ? ` — <b style="color:#fff">📖 ${escapeHtml(dm.wiktionary_gloss)}</b>` : "";
+    if (d.dict_status === "unattested") {
+      return `<div style="background:#3a2806;border:1px solid #d29922;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#ffd866"><b>★ Not in Official Dictionaries:</b> Neither exact form nor ${keyDesc} appears in ${dictSourceDesc}!</div>`;
+    }
+    if (d.dict_status === "unrecorded_variant") {
+      return `<div style="background:#28193d;border:1px solid #bc8cff88;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#e0c8ff"><b>★ Unrecorded Orthographic Variant:</b> Exact spelling absent from official dictionaries, but ${keyDesc} matches headword <span class="${isRtl ? 'ar' : ''}" style="font-size:1rem;color:#fff">${escapeHtml(dm.rasm_dict_match || "")}</span>${wg}.</div>`;
+    }
+    if (d.dict_status === "dozy_only") {
+      return `<div style="background:#11293a;border:1px solid #58a6ff66;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#9cd1ff"><b>Dozy Supplément Only:</b> Absent from canonical classical lexicons; attested in Dozy's post-classical supplement${wg}.</div>`;
+    }
+    return `<div style="background:#12241c;border:1px solid #3fb95044;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.65rem;font-size:0.75rem;color:#9be9a8">Attested in official dictionaries (${escapeHtml((dm.in_dictionaries || []).join(", "))})${wg}</div>`;
+  })();
+  document.getElementById("drawerBody").innerHTML = `
+    ${dictBanner ? `<div style="display:flex;align-items:flex-start;gap:0.3rem">${prov("dictionary")}<div style="flex:1">${dictBanner}</div></div>` : ""}
+    ${dossierHtml ? `<div>${prov(dos && dos.human_verified ? "human" : "ai")}</div>${dossierHtml}` : ""}
+    <div class="meta-line" style="margin-top:0;align-items:center">
+      <span><b>${d.doc_count}</b> manuscripts</span>
+      <span><b>${d.total_occurrences}</b> total hits</span>
+      <span>IDF <b>${d.idf_score}</b></span>
+      <span class="badge ${d.attestation_kind}">${d.attestation_kind}</span>
+      <button class="btn" id="verifyGlossBtn" style="margin-left:auto;padding:0.12rem 0.5rem;font-size:0.7rem;border-color:#3fb95088;color:#7ee787">✓ Verify / Edit</button>
+      <button class="btn" id="bookmarkClusterBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">⭐ Bookmark</button>
+      <button class="btn" id="flagClusterBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem;${clFlagged ? "border-color:#f85149;color:#ff8b85" : ""}">${clFlagged ? "🚩 Flagged OCR" : "🚩 OCR Noise"}</button>
+    </div>
+    <div id="verifyFormSlot" style="display:none;background:var(--panel-alt);border:1px solid #3fb95066;border-radius:8px;padding:0.65rem;margin-bottom:0.7rem">
+      <div style="font-size:0.78rem;font-weight:700;color:#7ee787;margin-bottom:0.4rem">Human-in-the-Loop Verification (flows directly into FAIR exports)</div>
+      <input id="verGlossIn" placeholder="Verified English gloss..." value="${escapeHtml((dos && dos.english_gloss) || "")}" style="margin-bottom:0.35rem" />
+      <div style="display:grid;grid-template-columns:1fr auto;gap:0.35rem;margin-bottom:0.35rem">
+        <select id="verCatIn">
+          ${["plant","compound_drug","mineral","food_dish","animal_product","anatomy","disease_symptom","measurement","person_source","place","other","linguistic_or_ocr_noise"].map(ct => `<option value="${ct}" ${(dos && dos.category === ct) ? "selected" : ""}>${ct}</option>`).join("")}
+        </select>
+        <label style="display:flex;align-items:center;gap:0.3rem;font-size:0.76rem"><input type="checkbox" id="verMysIn" style="width:auto" ${(dos && dos.is_mystery) ? "checked" : ""} /> Mystery</label>
+      </div>
+      <input id="verNoteIn" placeholder="Optional curator note / reference (e.g., Dioscorides III.1)..." value="${escapeHtml((dos && dos.curator_note) || "")}" style="margin-bottom:0.4rem" />
+      <div style="display:flex;gap:0.4rem">
+        <button class="btn primary" id="saveVerifyBtn" style="font-size:0.74rem">Save &amp; Mark Human Verified</button>
+        <button class="btn" id="cancelVerifyBtn" style="font-size:0.74rem">Cancel</button>
+      </div>
+    </div>
+    <div class="section-title">${prov("algorithm")}Unified Spelling Variants (${activeDomain === "arabic_premodern" ? "Rasm / Taṣḥīf" : (activeDomain === "greek_ancient" ? "Iotacism" : "Medieval Orthography")})</div>
+    <div class="chips">${variantsHtml}</div>
+    ${isRtl && classicalHtml ? `<div class="section-title">${prov("lexicon")}Full Translation Chain · Greek (Dioscorides/Galen) &amp; Medieval Latin</div><div>${classicalHtml}</div>` : ""}
+    ${isRtl ? `<div class="section-title">${prov("algorithm")}Syriac Corpus Etymons &amp; Cognates (Cross-Script Skeleton Bridge)</div><div>${syriacHtml}</div>` : ""}
+    <div class="section-title">${prov("witness")}Explicit Synonyms Stated in the Sources (${(d.explicit_synonyms || []).length})</div>
+    <div>${explicitSynHtml}</div>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>${prov("algorithm")}Live Cross-Language Propagation (Greek ↔ Syriac ↔ Arabic ↔ Latin)</span>
+      <button class="btn" id="loadXcultBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">Trace First Mention</button>
+    </div>
+    <div id="xcultSlot" style="font-size:0.78rem;color:var(--muted)">Click "Trace First Mention" to match this term against live ingested Greek, Arabic &amp; Latin corpora and compute its BCE→CE propagation chain.</div>
+    <div class="section-title">${prov("algorithm")}Co-Occurring Ingredient Guild Neighbors</div>
+    <div class="chips">${guildHtml}</div>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>${prov("algorithm")}Possible Synonyms &amp; Substitutes (2nd-Order / Badal)</span>
+      <button class="btn" id="loadSynBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">Find Synonyms</button>
+    </div>
+    <div id="synonymsSlot" class="chips"><span style="color:var(--muted);font-size:0.78rem">Click "Find Synonyms" to discover regional equivalents &amp; substitutes.</span></div>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>${prov("witness")}Compare Witnesses (Copyist Drift Across Manuscripts)</span>
+      <button class="btn" id="loadWitnessBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">🔀 Compare Witnesses</button>
+    </div>
+    <div id="witnessSlot" style="font-size:0.78rem;color:var(--muted)">Align the same context across up to 5 manuscripts (earliest first) to see scribal variants, substitutions and omissions.</div>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>${prov("witness")}Multi-Manuscript Recipe / Preparation Diff</span>
+      <div style="display:flex;gap:0.35rem">
+        <button class="btn" id="loadDiffBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">Show Ingredient Diff</button>
+        <button class="btn primary" id="llmDiffBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">Compare w/ Lemonade</button>
+      </div>
+    </div>
+    <div id="recipeDiffSlot" style="font-size:0.8rem;color:var(--muted)">Compare core vs. manuscript-specific ingredients across centuries.</div>
+    <div class="section-title">${prov("witness")}Chronological &amp; Regional Spread</div>
+    <div class="timeline">${tlHtml}</div>
+    <div class="section-title">${prov("witness")}Concordance Passages (${d.occurrences.length} shown)</div>
+    ${occHtml}
+  `;
+
+  document.getElementById("loadWitnessBtn").addEventListener("click", async () => {
+    const slot = document.getElementById("witnessSlot");
+    slot.innerHTML = `<span style="color:var(--muted)">Aligning witnesses...</span>`;
+    try {
+      const w = await fetchJSON(`/api/clusters/${d.cluster_id}/witnesses?max_witnesses=5`);
+      if (!w.witnesses || w.witnesses.length < 2) {
+        slot.innerHTML = `<span style="color:var(--muted)">Need at least 2 manuscripts to compare.</span>`;
+        return;
+      }
+      const rows = w.witnesses.map((wt, i) => `
+        <div class="wit-row">
+          <div class="wit-meta"><b>${escapeHtml(wt.doc_id)}</b> · ${formatDomainYear(wt.date_ah, activeDomain)}${wt.region ? " · " + escapeHtml(wt.region) : ""}
+            ${i === 0 ? `<span class="badge independent">base witness</span>` : `<span class="badge independent">${Math.round(wt.similarity_to_base * 100)}% same</span>`}
+          </div>
+          <div class="wit-text ${isRtl ? "ar" : ""}">${wt.tokens.map(t => `<span class="wt wt-${t.op}" title="${escapeHtml(t.base ? "base: " + t.base : t.op)}">${escapeHtml(t.text)}</span>`).join(" ")}</div>
+        </div>`).join("");
+      slot.innerHTML = `
+        <div class="wit-legend">
+          <span class="wt wt-target">term</span><span class="wt wt-variant">spelling variant</span><span class="wt wt-replace">different word</span><span class="wt wt-insert">added</span><span class="wt wt-delete">∅ omitted</span>
+        </div>${rows}`;
+    } catch (err) {
+      slot.innerHTML = `<span style="color:var(--red)">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  });
+
+  document.getElementById("analyzeBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("analyzeBtn");
+    btn.disabled = true;
+    btn.textContent = "Analyzing & Translating on Lemonade...";
+    try {
+      const model = document.getElementById("modelSelect").value || null;
+      const updated = await fetchJSON(`/api/clusters/${d.cluster_id}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, provider: "lemonade", include_embeddings: true }),
+      });
+      renderClusterDetail(updated);
+      loadStats();
+      loadClusters();
+      if (currentView === "guilds") renderGuildNetwork();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "Analysis failed — click to retry";
+      alert("Lemonade error: " + err.message);
+    }
+  });
+
+  document.querySelectorAll("[data-trans-idx]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.transIdx);
+      const o = d.occurrences[idx];
+      btn.disabled = true;
+      btn.textContent = "...";
+      try {
+        const model = document.getElementById("modelSelect").value || null;
+        const res = await fetchJSON("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            arabic_text: `${o.context_before} 【${o.surface_form}】 ${o.context_after}`,
+            target_term: `${d.canonical_form} (${d.romanized})`,
+            model,
+            passage_id: o.passage_id,
+            domain: activeDomain,
+            exclude_cluster_id: d.cluster_id,
+          }),
+        });
+        registerTooltipTerms(res.crosslink_terms);
+        const slot = document.getElementById(`transSlot_${idx}`);
+        slot.innerHTML = `<div class="occ-en">${renderLinkedEnglish(res.english, res.english_links)}</div>`;
+        bindCrosslinks(slot);
+        btn.remove();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Retry";
+      }
+    });
+  });
+
+  bindCrosslinks(document.getElementById("drawerBody"));
+
+  document.getElementById("verifyGlossBtn").addEventListener("click", () => {
+    const f = document.getElementById("verifyFormSlot");
+    f.style.display = f.style.display === "none" ? "block" : "none";
+  });
+  document.getElementById("cancelVerifyBtn").addEventListener("click", () => {
+    document.getElementById("verifyFormSlot").style.display = "none";
+  });
+  document.getElementById("saveVerifyBtn").addEventListener("click", async () => {
+    const gloss = document.getElementById("verGlossIn").value.trim();
+    if (!gloss) return alert("Enter an English gloss first.");
+    const updated = await fetchJSON(`/api/clusters/${d.cluster_id}/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        english_gloss: gloss,
+        category: document.getElementById("verCatIn").value,
+        is_mystery: document.getElementById("verMysIn").checked,
+        curator_note: document.getElementById("verNoteIn").value.trim(),
+        human_verified: true,
+      }),
+    });
+    renderClusterDetail(updated);
+    loadClusters();
+  });
+  document.getElementById("bookmarkClusterBtn").addEventListener("click", async () => {
+    const col = prompt("Save to which Research Collection?", "Favorites");
+    if (!col) return;
+    const note = prompt("Optional note (or leave blank):", (d.dossier && d.dossier.english_gloss) || "") || "";
+    await fetchJSON("/api/collections", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        domain: activeDomain,
+        collection_name: col,
+        variant_key: d.variant_key,
+        canonical_form: d.canonical_form,
+        romanized: d.romanized,
+        note,
+      }),
+    });
+    document.getElementById("bookmarkClusterBtn").textContent = "⭐ Saved!";
+  });
+
+  document.querySelectorAll("[data-folio-occ]").forEach(img => {
+    img.addEventListener("click", () => {
+      document.getElementById("folioModalTitle").textContent = `Manuscript Folio Lightbox · ${img.dataset.folioLabel}`;
+      document.getElementById("folioModalImg").src = `/api/folio/${img.dataset.folioOcc}`;
+      document.getElementById("folioModal").style.display = "flex";
+    });
+  });
+
+  document.querySelectorAll("[data-rcard-idx]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.rcardIdx);
+      const o = d.occurrences[idx];
+      const slot = document.getElementById(`rcardSlot_${idx}`);
+      btn.disabled = true;
+      btn.textContent = "Extracting...";
+      try {
+        const model = document.getElementById("modelSelect").value || null;
+        const card = await fetchJSON("/api/recipe-card", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            arabic_text: `${o.context_before} ${o.surface_form} ${o.context_after}`,
+            target_term: `${d.canonical_form} (${d.romanized})`,
+            model,
+            domain: activeDomain,
+            passage_id: o.passage_id,
+          }),
+        });
+        const ingHtml = (card.ingredients || []).map(x => `<li><b>${escapeHtml(x.name)}</b>${x.dosage ? ` — <i>${escapeHtml(x.dosage)}</i>` : ""}${x.notes ? ` (${escapeHtml(x.notes)})` : ""}</li>`).join("");
+        const stepsHtml = (card.method_steps || []).map(s => `<li>${escapeHtml(s)}</li>`).join("");
+        slot.innerHTML = `
+          <div class="recipe-card-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem">
+              <b style="color:#7ee787">${escapeHtml(card.title)}</b>
+              <span class="badge independent">${escapeHtml(card.preparation_type)}</span>
+            </div>
+            ${ingHtml ? `<div><b>Ingredients:</b><ul style="margin:0.2rem 0 0.4rem 1.2rem;padding:0">${ingHtml}</ul></div>` : ""}
+            ${stepsHtml ? `<div><b>Method:</b><ol style="margin:0.2rem 0 0.4rem 1.2rem;padding:0">${stepsHtml}</ol></div>` : ""}
+            ${(card.ailments_treated || []).length ? `<div><b>Ailments / Benefits:</b> ${card.ailments_treated.map(escapeHtml).join(" · ")}</div>` : ""}
+            ${card.warnings_or_notes && card.warnings_or_notes !== "none" ? `<div style="color:var(--gold);margin-top:0.25rem"><b>Notes:</b> ${escapeHtml(card.warnings_or_notes)}</div>` : ""}
+          </div>
+        `;
+        btn.textContent = "📋 Card Ready";
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "📋 Retry";
+        slot.innerHTML = `<div style="color:var(--red);font-size:0.75rem">${escapeHtml(err.message)}</div>`;
+      }
+    });
+  });
+
+  document.getElementById("flagClusterBtn").addEventListener("click", async () => {
+    const currentlyFlagged = Boolean(d.cluster_flag && d.cluster_flag.status !== "verified_clean");
+    if (currentlyFlagged) {
+      await fetchJSON(`/api/flags?domain=${encodeURIComponent(activeDomain)}&target_type=cluster&target_key=${encodeURIComponent(d.variant_key)}`, { method: "DELETE" });
+      d.cluster_flag = null;
+    } else {
+      d.cluster_flag = await fetchJSON("/api/flags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: activeDomain,
+          target_type: "cluster",
+          target_key: d.variant_key,
+          status: "broken_ocr",
+          note: `${d.romanized} (${d.canonical_form})`,
+          snippet: `${d.romanized} · ${d.canonical_form} (${d.doc_count} docs)`,
+        }),
+      });
+    }
+    renderClusterDetail(d);
+  });
+
+  document.querySelectorAll("[data-flag-occ]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.flagOcc);
+      const o = d.occurrences[idx];
+      const currentlyFlagged = Boolean(o.user_flag && o.user_flag.status !== "verified_clean");
+      if (currentlyFlagged) {
+        await fetchJSON(`/api/flags?domain=${encodeURIComponent(activeDomain)}&target_type=passage&target_key=${encodeURIComponent(o.passage_key)}`, { method: "DELETE" });
+        o.user_flag = null;
+      } else {
+        o.user_flag = await fetchJSON("/api/flags", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain: activeDomain,
+            target_type: "passage",
+            target_key: o.passage_key,
+            status: "broken_ocr",
+            note: `Flagged in ${d.romanized} (${o.doc_id})`,
+            snippet: `${o.context_before} ${o.surface_form} ${o.context_after}`.slice(0, 240),
+          }),
+        });
+      }
+      renderClusterDetail(d);
+    });
+  });
+
+  document.getElementById("loadXcultBtn").addEventListener("click", async () => {
+    const slot = document.getElementById("xcultSlot");
+    slot.innerHTML = `<span style="color:var(--muted);font-size:0.78rem">Tracing cross-language cognates &amp; BCE→CE first-mention timeline...</span>`;
+    try {
+      const xc = await fetchJSON(`/api/cross-lingual/cluster/${d.cluster_id}`);
+      const fm = xc.first_mention;
+      const fmHtml = fm
+        ? `<div style="background:#102234;border:1px solid #58a6ff55;border-radius:7px;padding:0.45rem 0.6rem;margin-bottom:0.45rem;color:var(--text)">
+             <b>Earliest Attestation:</b> <span style="color:var(--gold)">${escapeHtml(fm.year_label)}</span> · <b>${escapeHtml(fm.culture)}</b>
+             (<span style="color:var(--accent)">${escapeHtml(fm.romanized)}</span> / ${escapeHtml(fm.form)})
+             <div style="font-size:0.72rem;color:var(--muted);margin-top:0.15rem">Witness: ${escapeHtml(fm.witness)} · Universal consonant key: <code>${escapeHtml(xc.universal_skeleton || "—")}</code></div>
+           </div>`
+        : "";
+      const chainHtml = (xc.propagation_timeline || []).length
+        ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem;margin-bottom:0.5rem">
+            ${xc.propagation_timeline.map((step, i) => `
+              ${i > 0 ? `<span style="color:var(--muted);font-weight:700">→</span>` : ""}
+              <span class="chip ${step.is_estimate ? "est-stop" : ""}" style="font-size:0.73rem;border-color:var(--accent)" title="${escapeHtml(step.is_estimate ? (step.estimate_basis || "Estimated") : "Dated witness: " + step.witness)}">
+                ${step.is_estimate ? prov("estimate") : ""}<b>${escapeHtml(step.year_label)}</b> · ${escapeHtml(step.culture)} · <span style="color:var(--orange)">${escapeHtml(step.romanized)}</span>
+              </span>
+            `).join("")}
+          </div>`
+        : "";
+      const matchesHtml = (xc.matches || []).length
+        ? `<div style="display:flex;flex-direction:column;gap:0.3rem">
+            ${xc.matches.map(m => `
+              <div class="tl-row" style="align-items:center;justify-content:space-between;gap:0.4rem">
+                <div>
+                  <span style="color:var(--orange);font-weight:700">${escapeHtml(m.romanized)}</span>
+                  <span style="color:var(--muted)">(${escapeHtml(m.canonical_form)})</span>
+                  <span class="badge ${m.match_kind === "known_greco_arabic_bridge" ? "independent" : "mystery"}">${m.match_kind === "known_greco_arabic_bridge" ? "Known Bridge" : `★ Phonetic (${Math.round(m.similarity * 100)}%)`}</span>
+                  ${m.english_gloss ? `<div style="font-size:0.73rem;color:#7ee787">${escapeHtml(m.english_gloss)}</div>` : ""}
+                  ${m.earliest ? `<div style="font-size:0.71rem;color:var(--muted)">Earliest: ${escapeHtml(m.earliest.year_label)} · ${escapeHtml(m.earliest.doc_id)} (${m.doc_count} docs)</div>` : ""}
+                </div>
+                <button class="btn" data-jump-domain="${escapeHtml(m.domain)}" data-jump-cid="${m.cluster_id}" style="padding:0.15rem 0.5rem;font-size:0.7rem;flex-shrink:0">Inspect →</button>
+              </div>
+            `).join("")}
+          </div>`
+        : `<div style="color:var(--muted);font-size:0.76rem">No direct Greek↔Arabic cognate match found for skeleton <code>${escapeHtml(xc.universal_skeleton || "—")}</code>. Check the <b>Cross-Cultural</b> tab for non-cognate recipe-guild translation candidates!</div>`;
+      slot.innerHTML = `${fmHtml}${chainHtml}${matchesHtml}`;
+      slot.querySelectorAll("[data-jump-cid]").forEach(btn => {
+        btn.addEventListener("click", () => jumpToDomainCluster(btn.dataset.jumpDomain, Number(btn.dataset.jumpCid)));
+      });
+    } catch (err) {
+      slot.innerHTML = `<span style="color:var(--red)">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  });
+
+  document.getElementById("loadSynBtn").addEventListener("click", async () => {
+    const slot = document.getElementById("synonymsSlot");
+    slot.innerHTML = `<span style="color:var(--muted);font-size:0.78rem">Computing 2nd-order ingredient profile &amp; synonym cues...</span>`;
+    try {
+      const syns = await fetchJSON(`/api/clusters/${d.cluster_id}/synonyms?limit=12`);
+      if (!syns.length) {
+        slot.innerHTML = `<span style="color:var(--muted);font-size:0.78rem">No strong distributional synonyms found yet.</span>`;
+        return;
+      }
+      syns.forEach(s => {
+        termTooltipRegistry[String(s.cluster_id)] = {
+          cluster_id: s.cluster_id,
+          canonical_form: s.canonical_form,
+          romanized: s.romanized,
+          variant_key: s.variant_key,
+          doc_count: s.doc_count,
+          english_gloss: s.english_gloss,
+          category: s.category,
+          summary: s.summary,
+        };
+      });
+      slot.innerHTML = syns.map(s => {
+        const tag = s.relation_type === "explicit_synonym_or_substitute"
+          ? "explicit"
+          : (s.relation_type === "distributional_synonym" ? "synonym?" : "related");
+        const border = tag === "explicit" ? "border-color:var(--gold)" : (tag === "synonym?" ? "border-color:var(--green)" : "");
+        return `<span class="chip clickable" style="${border}" data-xlink="${s.cluster_id}">${escapeHtml(s.english_gloss || s.romanized)} · <span class="ar">${escapeHtml(s.canonical_form)}</span> <small>(${tag}, sim ${s.profile_similarity})</small></span>`;
+      }).join("");
+      bindCrosslinks(slot);
+    } catch (err) {
+      slot.innerHTML = `<span style="color:var(--red)">Error: ${escapeHtml(err.message)}</span>`;
+    }
+  });
+
+  function renderRecipeDiffData(diff) {
+    const slot = document.getElementById("recipeDiffSlot");
+    const coreChips = (diff.core_ingredients || []).slice(0, 14).map(t =>
+      `<span class="chip clickable" style="border-color:var(--green)" data-xlink="${t.cluster_id}">${escapeHtml(t.english_gloss || t.romanized)} <small>(${t.shared_in_versions}/${diff.versions_compared})</small></span>`
+    ).join("");
+    const llm = diff.llm_comparison;
+    const llmHtml = llm ? `
+      <div class="dossier-box" style="margin:0.5rem 0">
+        <div class="dossier-gloss">Lemonade Recipe Comparison</div>
+        <div class="dossier-summary">${escapeHtml(llm.preparation_summary || "")}</div>
+        ${(llm.key_differences || []).map(k => `<div style="font-size:0.78rem;margin:0.25rem 0"><b>${escapeHtml(k.manuscript)}:</b> ${escapeHtml(k.distinctive_elements)}</div>`).join("")}
+        ${(llm.substitutions_and_synonyms || []).length ? `<div class="dossier-etym"><b>Substitutions &amp; Synonyms:</b> ${llm.substitutions_and_synonyms.map(escapeHtml).join(" · ")}</div>` : ""}
+      </div>
+    ` : "";
+    const verHtml = (diff.versions || []).map(v => `
+      <div class="tl-row" style="flex-direction:column;gap:0.25rem;margin-top:0.35rem">
+        <div><b>${v.date_ah ? v.date_ah + " AH" : "undated"}</b> · ${escapeHtml(v.doc_id)} <span class="badge independent">${escapeHtml(v.source_type)}</span></div>
+        <div class="chips">
+          ${(v.shared_ingredients || []).slice(0, 6).map(t => `<span class="chip clickable" style="font-size:0.74rem;border-color:var(--green)" data-xlink="${t.cluster_id}">${escapeHtml(t.english_gloss || t.romanized)}</span>`).join("")}
+          ${(v.unique_ingredients || []).slice(0, 5).map(t => `<span class="chip clickable" style="font-size:0.74rem;border-color:var(--orange)" data-xlink="${t.cluster_id}">+ ${escapeHtml(t.english_gloss || t.romanized)}</span>`).join("")}
+        </div>
+      </div>
+    `).join("");
+    slot.innerHTML = `
+      ${llmHtml}
+      <div style="margin:0.35rem 0 0.25rem;color:var(--muted);font-size:0.74rem">Core shared ingredients across ${diff.versions_compared} manuscripts (green = shared, orange = unique addition):</div>
+      <div class="chips">${coreChips || "<span>No shared co-occurring rare ingredients.</span>"}</div>
+      ${verHtml}
+    `;
+    bindCrosslinks(slot);
+  }
+
+  document.getElementById("loadDiffBtn").addEventListener("click", async () => {
+    document.getElementById("recipeDiffSlot").textContent = "Computing ingredient matrix across manuscripts...";
+    const diff = await fetchJSON(`/api/clusters/${d.cluster_id}/recipe-diff`);
+    renderRecipeDiffData(diff);
+  });
+
+  document.getElementById("llmDiffBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("llmDiffBtn");
+    btn.disabled = true;
+    btn.textContent = "Comparing...";
+    try {
+      const model = document.getElementById("modelSelect").value || null;
+      const diff = await fetchJSON(`/api/clusters/${d.cluster_id}/recipe-diff/compare`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, provider: "lemonade", include_embeddings: false }),
+      });
+      renderRecipeDiffData(diff);
+    } catch (err) {
+      alert("Recipe comparison failed: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Compare w/ Lemonade";
+    }
+  });
+
+  if (cy && currentView === "texts") {
+    const docSet = new Set(d.documents.map(x => x.doc_id));
+    cy.nodes().forEach(n => n.style("opacity", docSet.has(n.id()) ? 1 : 0.22));
+    cy.edges().forEach(e => {
+      const keep = docSet.has(e.source().id()) && docSet.has(e.target().id());
+      e.style("opacity", keep ? 0.9 : 0.08);
+    });
+  }
+}
+
+async function selectCluster(cid, pushTrail = true) {
+  selectedClusterId = cid;
+  document.querySelectorAll(".cluster-item").forEach(el => {
+    el.classList.toggle("selected", Number(el.dataset.cid) === cid);
+  });
+  const d = await fetchJSON(`/api/clusters/${cid}`);
+  const label = (d.dossier && d.dossier.transliteration) || d.romanized || d.canonical_form;
+  if (pushTrail) {
+    if (!navTrail.length || navTrail[navTrail.length - 1].cluster_id !== cid) {
+      navTrail.push({ cluster_id: cid, label });
+    }
+  } else if (!navTrail.length) {
+    navTrail = [{ cluster_id: cid, label }];
+  }
+  renderClusterDetail(d);
+  syncUrlHash();
+  if (currentView === "map") renderTradeRouteMap(cid);
+}

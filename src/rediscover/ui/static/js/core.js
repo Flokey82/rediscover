@@ -1,0 +1,339 @@
+const PALETTE = [
+  "#58a6ff", "#f0883e", "#3fb950", "#bc8cff", "#ff7b72",
+  "#39c5cf", "#e3b341", "#f778ba", "#79c0ff", "#a5d6ff"
+];
+const commColor = (c) => PALETTE[(c ?? 0) % PALETTE.length];
+
+let currentView = "texts";
+let activeDomain = "arabic_premodern";
+let cy = null;
+let selectedClusterId = null;
+let termTooltipRegistry = {};
+let navTrail = []; // [{cluster_id, label}]
+
+function registerTooltipTerms(termsMap) {
+  if (!termsMap) return;
+  for (const [k, v] of Object.entries(termsMap)) {
+    termTooltipRegistry[String(k)] = v;
+  }
+}
+
+function renderLinkedEnglish(text, links) {
+  if (!text) return "";
+  if (!links || !links.length) return formatBold(text);
+  // Sort non-overlapping spans and render clickable tooltipped spans
+  const sorted = [...links].sort((a, b) => a.start - b.start);
+  let out = "";
+  let pos = 0;
+  for (const lk of sorted) {
+    if (lk.start < pos || lk.end > text.length) continue;
+    out += formatBold(text.slice(pos, lk.start));
+    const t = termTooltipRegistry[String(lk.cluster_id)];
+    const cls = t && t.english_gloss ? "xlink analyzed" : "xlink";
+    out += `<span class="${cls}" data-xlink="${lk.cluster_id}">${escapeHtml(text.slice(lk.start, lk.end))}</span>`;
+    pos = lk.end;
+  }
+  out += formatBold(text.slice(pos));
+  return out;
+}
+
+function renderLinkedArabic(text, arLinks) {
+  if (!text) return "";
+  if (!arLinks || !arLinks.length) return escapeHtml(text);
+  // Replace distinct surface forms longest-first without corrupting HTML tags
+  const unique = [...arLinks].sort((a, b) => b.surface_form.length - a.surface_form.length);
+  const tokens = [];
+  let work = text;
+  unique.forEach((lk, i) => {
+    if (!lk.surface_form || lk.surface_form.length < 3) return;
+    const marker = `\uE000${i}\uE001`;
+    if (work.includes(lk.surface_form)) {
+      work = work.split(lk.surface_form).join(marker);
+      tokens.push({ marker, lk });
+    }
+  });
+  let escaped = escapeHtml(work);
+  for (const { marker, lk } of tokens) {
+    const t = termTooltipRegistry[String(lk.cluster_id)];
+    const cls = t && t.english_gloss ? "xlink analyzed" : "xlink";
+    const span = `<span class="${cls}" data-xlink="${lk.cluster_id}">${escapeHtml(lk.surface_form)}</span>`;
+    escaped = escaped.split(marker).join(span);
+  }
+  return escaped;
+}
+
+const tooltipEl = document.getElementById("termTooltip");
+
+function showTooltipFor(cid, evt) {
+  const t = termTooltipRegistry[String(cid)];
+  if (!t) return;
+  const sum = t.summary ? (t.summary.length > 190 ? t.summary.slice(0, 187) + "…" : t.summary) : "";
+  tooltipEl.innerHTML = `
+    <div class="tt-head">
+      <b style="color:#fff;font-size:0.95rem">${escapeHtml(t.romanized || t.canonical_form)}</b>
+      <span class="ar" style="font-size:1.05rem;color:#c9d6e8">${escapeHtml(t.canonical_form)}</span>
+      <span class="ar rasm-pill" style="font-size:0.8rem">${escapeHtml(t.variant_key)}</span>
+    </div>
+    ${t.english_gloss
+      ? `<div class="tt-gloss">${escapeHtml(t.english_gloss)}</div>`
+      : `<div style="color:var(--accent);font-size:0.78rem;margin-bottom:0.25rem">Not yet analyzed — click to drill in &amp; translate</div>`}
+    ${sum ? `<div class="tt-sum">${escapeHtml(sum)}</div>` : ""}
+    <div class="tt-foot">
+      <span><b>${t.doc_count}</b> manuscripts</span>
+      ${t.category ? `<span class="badge category">${escapeHtml(t.category)}</span>` : ""}
+      ${t.is_mystery ? `<span class="badge mystery">mystery</span>` : ""}
+      <span style="margin-left:auto;color:var(--accent)">Click to open →</span>
+    </div>
+  `;
+  tooltipEl.style.display = "block";
+  positionTooltip(evt);
+}
+
+function positionTooltip(evt) {
+  const pad = 14;
+  const rect = tooltipEl.getBoundingClientRect();
+  let x = evt.clientX + pad;
+  let y = evt.clientY + pad;
+  if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+  tooltipEl.style.left = Math.max(8, x) + "px";
+  tooltipEl.style.top = Math.max(8, y) + "px";
+}
+
+function hideTooltip() {
+  tooltipEl.style.display = "none";
+}
+
+function bindCrosslinks(rootEl) {
+  rootEl.querySelectorAll("[data-xlink]").forEach(el => {
+    const cid = Number(el.dataset.xlink);
+    el.addEventListener("mouseenter", (e) => showTooltipFor(cid, e));
+    el.addEventListener("mousemove", positionTooltip);
+    el.addEventListener("mouseleave", hideTooltip);
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideTooltip();
+      selectCluster(cid, true);
+    });
+  });
+}
+
+async function loadDomains() {
+  const sel = document.getElementById("domainSelect");
+  try {
+    const res = await fetchJSON("/api/domains");
+    activeDomain = res.default_domain || "arabic_premodern";
+    if (res.domains && res.domains.length) {
+      sel.innerHTML = res.domains
+        .map(d => `<option value="${escapeHtml(d.domain)}" ${d.domain === activeDomain ? "selected" : ""}>${escapeHtml(d.domain)} (${d.documents})</option>`)
+        .join("");
+    }
+  } catch {}
+}
+
+async function fetchJSON(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatBold(s) {
+  return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>");
+}
+
+async function loadModels() {
+  const sel = document.getElementById("modelSelect");
+  try {
+    const m = await fetchJSON("/api/llm/models");
+    if (!m.online || !m.models.length) {
+      sel.innerHTML = `<option value="">Lemonade offline</option>`;
+      return;
+    }
+    sel.innerHTML = m.models
+      .map(id => `<option value="${escapeHtml(id)}" ${id === m.default_model ? "selected" : ""}>${escapeHtml(id)}</option>`)
+      .join("");
+  } catch {
+    sel.innerHTML = `<option value="">Lemonade unreachable</option>`;
+  }
+}
+
+async function loadStats() {
+  const s = await fetchJSON(`/api/stats?domain=${encodeURIComponent(activeDomain)}`);
+  document.getElementById("statsStrip").innerHTML = `
+    <span>Docs: <b>${s.documents}</b></span>
+    <span>Clean Clusters: <b>${s.clusters_clean.toLocaleString()}</b></span>
+    <span>Dossiers: <b style="color:var(--green)">${s.dossiers || 0}</b></span>
+    <span>Communities: <b>${s.doc_communities}</b> / <b>${s.guild_communities}</b></span>
+  `;
+}
+
+const PROVENANCE = {
+  witness: ["Witness", "Primary-source evidence: text actually attested in the manuscripts"],
+  dictionary: ["Dictionary", "Official reference lexicon lookup (al-ʿAyn, Dozy, LSJ, Lewis & Short, Wiktionary)"],
+  lexicon: ["Reference", "Curated scholarly etymon lexicon (not computed from our corpus)"],
+  algorithm: ["Algorithm", "Computed by Rediscover (phonetic keys, co-occurrence, alignment) — a lead, not proof"],
+  ai: ["AI hypothesis", "Generated by a local LLM — unverified until a human checks it"],
+  human: ["Human verified", "Checked and confirmed by a human curator"],
+  estimate: ["Estimate", "Approximate date, not from a dated witness"],
+};
+function prov(kind) {
+  const p = PROVENANCE[kind] || [kind, ""];
+  return `<span class="prov prov-${kind}" title="${escapeHtml(p[1])}">${escapeHtml(p[0])}</span>`;
+}
+
+function formatDomainYear(y, dom = activeDomain) {
+  if (y == null || y === "") return "undated";
+  const n = Number(y);
+  if (Number.isNaN(n)) return String(y);
+  if (dom === "arabic_premodern") return `${n} AH`;
+  if (n < 0) return `${Math.abs(n)} BCE`;
+  return `${n} CE`;
+}
+
+const DOMAIN_UI_CONFIG = {
+  arabic_premodern: {
+    datasets: [
+      ["", "All datasets (OpenITI + Genizah + Cookbooks + OCR)"],
+      ["openiti", "OpenITI Medicine & Botany"],
+      ["cookbook_dietetics", "Cookbooks & Dietetics"],
+      ["genizah_pgp", "Cairo Genizah (PGP)"],
+      ["ocr", "OCR Manuscript Scans"],
+    ],
+    presets: [
+      ["unattested", "★ Not in Dicts", "Absent from al-ʿAyn, Dozy & Arabic Wiktionary"],
+      ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
+      ["cookbooks", "🍲 Cookbooks", "Cookbooks & Dietetics crossover terms"],
+      ["genizah", "📜 Genizah", "Cairo Genizah prescriptions & trade letters"],
+      ["ocr", "🖼️ OCR Crops", "Handwritten Wellcome MS Arabic 9 OCR crops"],
+      ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
+    ],
+  },
+  greek_ancient: {
+    datasets: [
+      ["", "All Greek datasets (First1KGreek + Dietetics + Papyrus)"],
+      ["first1kgreek", "First1KGreek Medicine & Botany"],
+      ["cookbook_dietetics", "Greek Dietetics (Galen / Hippocrates)"],
+      ["greek_papyrus", "Greco-Egyptian Medical Papyrus"],
+    ],
+    presets: [
+      ["unattested", "★ Not in LSJ/Wikt", "Absent from Perseus LSJ & Ancient Greek Wiktionary"],
+      ["unrecorded_variant", "★ Iotacism Vars", "Unrecorded Byzantine/papyrus spelling variants"],
+      ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
+      ["cookbooks", "🍲 Dietetics", "Greek food & regimen treatises"],
+      ["papyrus", "📜 Papyrus", "Greco-Egyptian medical papyrus witnesses"],
+      ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
+    ],
+  },
+  latin_medieval: {
+    datasets: [
+      ["", "All Latin datasets (Roman + Medieval Herbals + Cookery)"],
+      ["latin_classical", "Classical Roman Medicine & Botany (Cato/Celsus/Pliny)"],
+      ["medieval_herbal", "Medieval Monastic Herbals (Strabo / Macer Floridus)"],
+      ["medieval_latin", "Early Medieval Latin (Isidore of Seville)"],
+      ["cookbook_dietetics", "Roman & Frankish Cookery (Apicius / Anthimus)"],
+    ],
+    presets: [
+      ["unattested", "★ Not in L&S/Wikt", "Absent from Lewis & Short & Latin Wiktionary"],
+      ["unrecorded_variant", "★ Med. Spelling", "Unrecorded medieval orthographic variants"],
+      ["herbal", "🌿 Med. Herbals", "Walafrid Strabo & Macer Floridus herbals"],
+      ["cookbooks", "🍲 Cookbooks", "Apicius & Anthimus culinary/dietetic recipes"],
+      ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
+      ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
+    ],
+  },
+  historical_technical: {
+    datasets: [["", "All historical technical texts"]],
+    presets: [
+      ["mysteries", "🔍 Mysteries", "Unidentified mysteries"],
+      ["collections", "⭐ Collections", "Saved collections"],
+    ],
+  },
+};
+
+function syncDomainChrome() {
+  const cfg = DOMAIN_UI_CONFIG[activeDomain] || DOMAIN_UI_CONFIG.arabic_premodern;
+  const dsSel = document.getElementById("datasetFilter");
+  if (dsSel) {
+    dsSel.innerHTML = cfg.datasets.map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join("");
+  }
+  const presetBar = document.getElementById("discoveryPresets");
+  if (presetBar) {
+    presetBar.innerHTML = cfg.presets
+      .map(([p, lbl, tip]) => `<button class="preset-pill" data-preset="${escapeHtml(p)}" title="${escapeHtml(tip)}">${escapeHtml(lbl)}</button>`)
+      .join("");
+    presetBar.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => applyDiscoveryPreset(btn.dataset.preset));
+    });
+  }
+}
+
+function applyDiscoveryPreset(p) {
+  if (p === "collections") { openCollectionsDrawer(); return; }
+  document.getElementById("clusterSearch").value = "";
+  document.getElementById("docRange").value = "2-999";
+  document.getElementById("minVariants").value = "1";
+  document.getElementById("kindFilter").value = "";
+  document.getElementById("categoryFilter").value = "";
+  document.getElementById("datasetFilter").value = "";
+  document.getElementById("dictFilter").value = "";
+  document.getElementById("mysteriesOnly").checked = false;
+  document.getElementById("homographsOnly").checked = false;
+  document.getElementById("analyzedOnly").checked = false;
+  if (p === "unattested") {
+    document.getElementById("dictFilter").value = "unattested";
+    if (activeDomain === "arabic_premodern") {
+      document.getElementById("datasetFilter").value = "openiti";
+      document.getElementById("minVariants").value = "2";
+    }
+  } else if (p === "unrecorded_variant") {
+    document.getElementById("dictFilter").value = "unrecorded_variant";
+  } else if (p === "mysteries") {
+    document.getElementById("mysteriesOnly").checked = true;
+  } else if (p === "cookbooks") {
+    document.getElementById("datasetFilter").value = "cookbook_dietetics";
+  } else if (p === "genizah") {
+    document.getElementById("datasetFilter").value = "genizah_pgp";
+  } else if (p === "ocr") {
+    document.getElementById("datasetFilter").value = "ocr";
+  } else if (p === "papyrus") {
+    document.getElementById("datasetFilter").value = "greek_papyrus";
+  } else if (p === "herbal") {
+    document.getElementById("datasetFilter").value = "medieval_herbal";
+  }
+  updateFilterBadge();
+  loadClusters();
+}
+
+function syncUrlHash() {
+  const parts = [`domain=${encodeURIComponent(activeDomain)}`, `view=${encodeURIComponent(currentView)}`];
+  if (selectedClusterId) parts.push(`cluster=${selectedClusterId}`);
+  const h = "#" + parts.join("&");
+  if (window.location.hash !== h) history.replaceState(null, "", h);
+  try {
+    localStorage.setItem("rediscover_state", JSON.stringify({ domain: activeDomain, view: currentView, cluster: selectedClusterId }));
+  } catch {}
+}
+
+function readSavedState() {
+  const out = {};
+  if (window.location.hash && window.location.hash.length > 1) {
+    for (const kv of window.location.hash.slice(1).split("&")) {
+      const [k, v] = kv.split("=");
+      if (k && v) out[k] = decodeURIComponent(v);
+    }
+    if (out.domain || out.view || out.cluster) return out;
+  }
+  try {
+    const raw = localStorage.getItem("rediscover_state");
+    if (raw) return JSON.parse(raw) || {};
+  } catch {}
+  return out;
+}

@@ -1,16 +1,16 @@
 {
-  "evaluated_at": "2026-11-25T15:49:41",
+  "evaluated_at": "2026-11-25T15:59:35",
   "bridges_total": 80,
-  "trilingual_total": 42,
+  "trilingual_total": 47,
   "latin_attachment_precision": {
     "exact_hint": {
       "precision": 1.0,
-      "correct": 19,
+      "correct": 22,
       "unverifiable": 3
     },
     "ALL": {
       "precision": 1.0,
-      "correct": 26,
+      "correct": 31,
       "needs_review": 13,
       "unverifiable": 3
     },
@@ -20,37 +20,37 @@
     },
     "stem_hint": {
       "precision": 1.0,
-      "correct": 7
+      "correct": 9
     }
   },
   "precision_method": "Lexicon-based: Latin cluster stem must match the curated Latin equivalent of the bridge's Greek term. Bridges whose Greek term has no curated Latin equivalent are 'unverifiable' (e.g. most english_pivot links) and need human review.",
   "dictionary_gloss_agreement": {
-    "checked": 22,
-    "agree": 17,
-    "rate": 0.773,
+    "checked": 25,
+    "agree": 22,
+    "rate": 0.88,
     "note": "Independent check on exact/phonetic lexicon hits: does Lewis & Short/Wiktionary's gloss agree with the known meaning?"
   },
   "english_pivot_samples_for_review": [
-    "strobilon ↔ pineis ('pine' ~ 'Pine nut / stone pine (Pinus pinea)')",
-    "melanthion ↔ cuminum ('cumin' ~ 'Black cumin (Nigella sativa)')",
     "phlegma ↔ pituitae ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
-    "amarakon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
-    "glaykion ↔ papaveris ('poppy' ~ 'Horned poppy juice (Glaucium corniculatu')",
-    "kinnabari ↔ minium ('native cinnabar' ~ 'Cinnabar (mercuric sulfide / dragon's bl')",
     "strobilon ↔ pineis ('pine' ~ 'Pine nut / stone pine (Pinus pinea)')",
-    "eyphorbion ↔ tithymalli ('A kind of spurge' ~ 'Euphorbium spurge resin (Euphorbia resin')",
-    "amarakon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
+    "melanthiou ↔ cuminum ('cumin' ~ 'Black cumin (Nigella sativa)')",
+    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
+    "glaykiou ↔ papaveris ('poppy' ~ 'Horned poppy juice (Glaucium corniculatu')",
     "phlegma ↔ pituitae ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
+    "strobilon ↔ pineis ('pine' ~ 'Pine nut / stone pine (Pinus pinea)')",
+    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
     "pissan ↔ pineis ('pine' ~ 'Pitch / pine tar')",
     "petroselinon ↔ apio ('parsley (with fragrant leaves)' ~ 'Rock parsley (Petroselinum)')",
-    "amarakon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')"
+    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
+    "glaykiou ↔ papaveris ('poppy' ~ 'Horned poppy juice (Glaucium corniculatu')",
+    "mastiche ↔ lentisci ('The mastic-tree (Pistacia lentiscus)' ~ 'Mastic resin (Pistacia lentiscus)')"
   ],
   "gold_negatives_checked": 5,
   "gold_negatives_hit": [],
   "lexicon_trilingual_recall": {
-    "expected_in_db": 70,
-    "found_in_top_bridges": 25,
-    "recall": 0.357,
+    "expected_in_db": 68,
+    "found_in_top_bridges": 22,
+    "recall": 0.324,
     "note": "Recall is bounded by the top-N bridge cut (limit_cognates) shown in the UI."
   },
   "explicit_synonym_evidence": [
@@ -121,6 +121,11 @@
     },
     {
       "domain": "greek_ancient",
+      "language": "Arabic",
+      "statements": 1
+    },
+    {
+      "domain": "greek_ancient",
       "language": "Armenian",
       "statements": 1
     },
@@ -147,7 +152,7 @@
     {
       "domain": "greek_ancient",
       "language": "Latin (Romans)",
-      "statements": 35
+      "statements": 36
     },
     {
       "domain": "greek_ancient",

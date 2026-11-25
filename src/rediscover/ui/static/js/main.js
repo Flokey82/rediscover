@@ -1,0 +1,212 @@
+document.getElementById("toggleDrawerBtn").addEventListener("click", () => {
+  const m = document.querySelector("main");
+  const collapsed = m.classList.toggle("drawer-collapsed");
+  document.getElementById("toggleDrawerBtn").textContent = collapsed ? "⇐ Show Pane" : "⇔ Pane";
+  if (cy) setTimeout(() => cy.resize(), 80);
+});
+
+document.getElementById("closeFolioModal").addEventListener("click", () => {
+  document.getElementById("folioModal").style.display = "none";
+});
+document.getElementById("folioModal").addEventListener("click", (e) => {
+  if (e.target.id === "folioModal") e.target.style.display = "none";
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.getElementById("folioModal").style.display = "none";
+  const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA" || document.activeElement.tagName === "SELECT");
+  if (!inInput && e.key === "/") {
+    e.preventDefault();
+    const inp = document.getElementById("clusterSearch");
+    if (inp) { inp.focus(); inp.select(); }
+    return;
+  }
+  if (!inInput && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    const items = Array.from(document.querySelectorAll("#clusterList .cluster-item"));
+    if (items.length) {
+      e.preventDefault();
+      let idx = items.findIndex(el => Number(el.dataset.cid) === selectedClusterId);
+      idx = e.key === "ArrowDown" ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx <= 0 ? 0 : idx - 1);
+      const target = items[idx];
+      if (target) {
+        target.scrollIntoView({ block: "nearest" });
+        selectCluster(Number(target.dataset.cid));
+      }
+    }
+    return;
+  }
+  if (currentView === "triage" && !inInput) {
+    if (e.key === "1") submitTriageVerdict("real_discovery");
+    else if (e.key === "2") submitTriageVerdict("known_term");
+    else if (e.key === "3") submitTriageVerdict("ocr_noise");
+    else if (e.key === "4") submitTriageVerdict("homograph");
+    else if (e.key.toLowerCase() === "s") { triageState.idx++; drawTriageCard(); }
+  }
+});
+
+function updateFilterBadge() {
+  const parts = [];
+  const dr = document.getElementById("docRange").value;
+  const mv = document.getElementById("minVariants").value;
+  const kf = document.getElementById("kindFilter").value;
+  const cf = document.getElementById("categoryFilter").value;
+  const ds = document.getElementById("datasetFilter").value;
+  const df = document.getElementById("dictFilter").value;
+  const mo = document.getElementById("mysteriesOnly").checked;
+  const ho = document.getElementById("homographsOnly").checked;
+  const ao = document.getElementById("analyzedOnly").checked;
+  if (dr !== "2-999") parts.push(`${dr}d`);
+  if (Number(mv) > 1) parts.push(`≥${mv}v`);
+  if (kf) parts.push(kf);
+  if (cf) parts.push(cf);
+  if (ds) parts.push(ds);
+  if (df) parts.push(df);
+  if (mo) parts.push("mysteries");
+  if (ho) parts.push("homographs");
+  if (ao) parts.push("translated");
+  const badge = document.getElementById("activeFilterBadge");
+  const resetBtn = document.getElementById("resetFiltersBtn");
+  if (badge) badge.textContent = parts.length ? `(${parts.slice(0, 3).join(" · ")}${parts.length > 3 ? "…" : ""})` : "";
+  if (resetBtn) resetBtn.style.display = parts.length ? "inline-block" : "none";
+}
+
+function resetSidebarFilters() {
+  document.getElementById("clusterSearch").value = "";
+  document.getElementById("docRange").value = activeDomain === "arabic_premodern" ? "2-4" : "2-999";
+  document.getElementById("minVariants").value = activeDomain === "arabic_premodern" ? "2" : "1";
+  document.getElementById("kindFilter").value = "";
+  document.getElementById("categoryFilter").value = "";
+  document.getElementById("datasetFilter").value = "";
+  document.getElementById("dictFilter").value = "";
+  document.getElementById("mysteriesOnly").checked = false;
+  document.getElementById("homographsOnly").checked = false;
+  document.getElementById("analyzedOnly").checked = false;
+  updateFilterBadge();
+}
+
+document.getElementById("toggleFiltersBtn").addEventListener("click", () => {
+  const body = document.getElementById("sidebarFiltersBody");
+  const caret = document.getElementById("filtersCaret");
+  const open = body.style.display === "none";
+  body.style.display = open ? "block" : "none";
+  caret.textContent = open ? "▾" : "▸";
+});
+document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+  resetSidebarFilters();
+  loadClusters();
+  if (currentView === "guilds") renderGuildNetwork();
+});
+
+document.querySelectorAll("[data-preset]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const p = btn.dataset.preset;
+    if (p === "collections") { openCollectionsDrawer(); return; }
+    // Reset sidebar filters cleanly then apply preset
+    document.getElementById("clusterSearch").value = "";
+    document.getElementById("docRange").value = "2-999";
+    document.getElementById("minVariants").value = "1";
+    document.getElementById("kindFilter").value = "";
+    document.getElementById("categoryFilter").value = "";
+    document.getElementById("datasetFilter").value = "";
+    document.getElementById("dictFilter").value = "";
+    document.getElementById("mysteriesOnly").checked = false;
+    document.getElementById("homographsOnly").checked = false;
+    document.getElementById("analyzedOnly").checked = false;
+    if (p === "unattested") {
+      document.getElementById("dictFilter").value = "unattested";
+      if (activeDomain === "arabic_premodern") {
+        document.getElementById("datasetFilter").value = "openiti";
+        document.getElementById("minVariants").value = "2";
+      }
+    } else if (p === "mysteries") {
+      document.getElementById("mysteriesOnly").checked = true;
+    } else if (p === "cookbooks") {
+      document.getElementById("datasetFilter").value = "cookbook_dietetics";
+    } else if (p === "genizah") {
+      document.getElementById("datasetFilter").value = "genizah_pgp";
+    } else if (p === "ocr") {
+      document.getElementById("datasetFilter").value = "ocr";
+    }
+    updateFilterBadge();
+    loadClusters();
+  });
+});
+
+document.querySelectorAll(".tab").forEach(t => {
+  t.addEventListener("click", () => switchView(t.dataset.view));
+});
+document.getElementById("graphMode").addEventListener("change", () => {
+  syncTextToolbarMode();
+  if (currentView === "texts") renderTextNetwork();
+});
+document.getElementById("hideIsolated").addEventListener("change", () => {
+  if (currentView === "texts") renderTextNetwork();
+});
+document.getElementById("genizahBridgesOnly").addEventListener("change", () => {
+  if (currentView === "texts") renderTextNetwork();
+});
+document.querySelectorAll(".graph-ds").forEach(cb => {
+  cb.addEventListener("change", () => {
+    if (currentView === "texts") renderTextNetwork();
+  });
+});
+document.getElementById("graphStatusPill").addEventListener("click", showHiddenManuscripts);
+
+document.getElementById("edgeThreshold").addEventListener("input", (e) => {
+  const suffix = (currentView === "texts" && document.getElementById("graphMode").value === "containment") ? "%" : "";
+  document.getElementById("thresholdVal").textContent = e.target.value + suffix;
+});
+document.getElementById("edgeThreshold").addEventListener("change", () => {
+  if (currentView === "texts") renderTextNetwork();
+  else if (currentView === "guilds") renderGuildNetwork();
+});
+document.getElementById("fitBtn").addEventListener("click", () => cy && cy.fit(undefined, 30));
+document.getElementById("relayoutBtn").addEventListener("click", () => {
+  if (currentView === "texts") renderTextNetwork();
+  else if (currentView === "guilds") renderGuildNetwork();
+});
+["docRange", "minVariants", "kindFilter", "categoryFilter", "datasetFilter", "dictFilter", "mysteriesOnly", "homographsOnly", "analyzedOnly"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => {
+    updateFilterBadge();
+    loadClusters();
+    if (currentView === "guilds") renderGuildNetwork();
+  });
+});
+document.getElementById("clusterSearch").addEventListener("input", () => loadClusters());
+
+document.getElementById("domainSelect").addEventListener("change", (e) => {
+  activeDomain = e.target.value;
+  selectedClusterId = null;
+  syncDomainChrome();
+  resetSidebarFilters();
+  syncTextToolbarMode();
+  syncUrlHash();
+  loadStats();
+  loadClusters();
+  if (currentView === "texts") renderTextNetwork();
+  else if (currentView === "guilds") renderGuildNetwork();
+  else if (currentView === "search") renderSearchView();
+});
+
+loadDomains().then(async () => {
+  const saved = readSavedState();
+  const sel = document.getElementById("domainSelect");
+  if (saved.domain && Array.from(sel.options).some(o => o.value === saved.domain)) {
+    activeDomain = saved.domain;
+    sel.value = saved.domain;
+  }
+  syncDomainChrome();
+  resetSidebarFilters();
+  loadModels();
+  await loadStats();
+  await loadClusters();
+  const initialView = saved.view || "texts";
+  if (initialView && initialView !== "texts") {
+    switchView(initialView);
+  } else {
+    syncTextToolbarMode();
+    renderTextNetwork();
+  }
+  if (saved.cluster) {
+    try { await selectCluster(Number(saved.cluster), false); } catch {}
+  }
+});
