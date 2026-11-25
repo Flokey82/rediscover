@@ -2001,12 +2001,13 @@ class RediscoverStore:
                     ar_links.append({"surface_form": surf, "cluster_id": cid_other})
             o["arabic_links"] = ar_links
 
-            # English translation cross-links (passage co-occurring clusters first, then analyzed glossary)
+            # English translation cross-links (passage co-occurring clusters get fuzzy phonetic matching;
+            # global analyzed dossiers outside the passage require exact folded/transliterated matches!)
             if en_trans:
                 p_cids = {int(ent["cluster_id"]) for ent in p_entries}
-                cand_list = [crosslink_terms[c] for c in p_cids if c in crosslink_terms]
+                cand_list = [{**crosslink_terms[c], "_in_passage": True} for c in p_cids if c in crosslink_terms]
                 cand_list += [
-                    t for tid, t in analyzed_terms.items() if tid not in p_cids
+                    {**t, "_in_passage": False} for tid, t in analyzed_terms.items() if tid not in p_cids
                 ]
                 o["english_links"] = find_english_crosslinks(
                     en_trans, cand_list, exclude_cluster_id=cluster_id
@@ -2161,10 +2162,12 @@ class RediscoverStore:
     ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
         """Resolve clickable cross-links & tooltip metadata for any newly translated English snippet."""
         terms: dict[int, dict[str, Any]] = {}
+        passage_cids: set[int] = set()
         if passage_id is not None:
             p_terms, _ = self.get_passage_crosslinks(
                 [passage_id], domain=domain, exclude_cluster_id=exclude_cluster_id
             )
+            passage_cids = set(p_terms.keys())
             terms.update(p_terms)
         analyzed = self.get_analyzed_tooltip_terms(domain=domain, exclude_cluster_id=exclude_cluster_id)
         for tid, tmeta in analyzed.items():
@@ -2193,7 +2196,13 @@ class RediscoverStore:
                     },
                 )
 
-        candidates = prepare_crosslink_candidates(list(terms.values()))
+        # When passage_id is known, only terms actually attested in that passage allow fuzzy phonetic matching;
+        # global analyzed glossary entries outside the passage require exact folded/transliterated matches.
+        tagged_terms = [
+            {**tmeta, "_in_passage": (passage_id is None or tid in passage_cids)}
+            for tid, tmeta in terms.items()
+        ]
+        candidates = prepare_crosslink_candidates(tagged_terms)
         links = find_english_crosslinks(english_text, candidates, exclude_cluster_id=exclude_cluster_id)
         used_terms = {str(lk["cluster_id"]): terms[lk["cluster_id"]] for lk in links if lk["cluster_id"] in terms}
         return links, used_terms

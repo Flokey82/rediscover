@@ -333,6 +333,22 @@ def test_english_translation_crosslinks_on_real_recipe_passage() -> None:
     assert matched[104] == "'anzar"
     assert matched[105] == "Aqrabādhīn"
 
+    # Regression: ordinary English words must never collide via consonant skeletons with unrelated Arabic terms
+    noisy_passage = (
+        "In Greek, it cures poisons and is hung to prevent illness; "
+        "it is corrected by being cooked in syrup and excites lust."
+    )
+    noisy_cands = prepare_crosslink_candidates(
+        [
+            {"cluster_id": 201, "canonical_form": "غاريقون", "romanized": "Ghārīqūn", "english_gloss": "Agarikon", "_in_passage": False},
+            {"cluster_id": 202, "canonical_form": "بابونج", "romanized": "Bābūnj", "english_gloss": "Chamomile", "_in_passage": False},
+            {"cluster_id": 203, "canonical_form": "غذائها", "romanized": "Ghidhā'", "english_gloss": "Nutrients", "_in_passage": False},
+            {"cluster_id": 204, "canonical_form": "خوانيق", "romanized": "Khawānīq", "english_gloss": "Throat ailments", "_in_passage": False},
+            {"cluster_id": 205, "canonical_form": "اقراصا", "romanized": "Aqrāṣā", "english_gloss": "Pastilles", "_in_passage": True},
+        ]
+    )
+    assert find_english_crosslinks(noisy_passage, noisy_cands) == []
+
 
 def test_recipe_diff_synonyms_and_cross_dataset_bridges(tmp_path: Path) -> None:
     d1 = tmp_path / "0428IbnSina.Recipe.mARkdown"
