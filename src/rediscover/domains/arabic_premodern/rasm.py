@@ -224,7 +224,9 @@ ROMANIZE_MAP: dict[str, str] = {
 
 
 def romanize_arabic(text: str) -> str:
-    """Instant, readable scholarly Latin transliteration for unvocalized Arabic text."""
+    """Instant, readable scholarly Latin transliteration for unvocalized Arabic or Judaeo-Arabic text."""
+    if is_hebrew_script(text):
+        text = judeo_arabic_to_arabic_approx(text)
     cleaned = strip_diacritics(text)
     if not cleaned:
         return ""

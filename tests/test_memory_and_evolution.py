@@ -511,3 +511,60 @@ def test_scan_sifter_decks_and_vault_survival(tmp_path: Path) -> None:
     assert saved[0]["scan_id"] == "pgp:101"
     assert saved[0]["note"] == "Looks like an eye salve"
     store2.close()
+
+
+def test_kraken_model_routing_and_hebrew_ocr_bridge(tmp_path: Path) -> None:
+    from rediscover.core.pipeline import run_pipeline
+    from rediscover.domains.arabic_premodern.pack import ArabicPremodernPack
+    from rediscover.domains.arabic_premodern.rasm import romanize_arabic
+    from rediscover.ocr.adapters.kraken_wsl import list_kraken_models, resolve_kraken_model
+    from rediscover.ocr.schema import OcrDocument, OcrPage
+
+    models = list_kraken_models()
+    ids = {m["id"] for m in models}
+    assert {"arabic_muharaf", "hebrew_biblia", "hebrew_sephardi", "arabic_tarima"} <= ids
+
+    # Auto-routing respects Arabic-script Genizah vs Judaeo-Arabic / Hebrew / Sephardi
+    assert resolve_kraken_model(preset="auto", languages="Arabic", title="T-S Ar.40.1")["id"] == "arabic_muharaf"
+    assert resolve_kraken_model(preset="auto", languages="Judaeo-Arabic", title="T-S 13J1.1")["id"] == "hebrew_biblia"
+    assert resolve_kraken_model(preset="auto", languages="Hebrew", script_guess="Sephardi")["id"] == "hebrew_sephardi"
+    assert resolve_kraken_model(preset="auto", title="Wellcome MS Hebrew A16")["id"] == "hebrew_biblia"
+    assert resolve_kraken_model(preset="hebrew_sephardi", languages="Arabic")["id"] == "hebrew_sephardi"
+
+    # Hebrew-script Judaeo-Arabic romanization + rasm bridging from .ocr.json into OpenITI cluster
+    assert romanize_arabic("אפסנתין") == "afsntīn"
+
+    ocr_file = tmp_path / "genizah_heb_test.ocr.json"
+    OcrDocument(
+        doc_id="genizah_heb_test",
+        title="Genizah Judaeo-Arabic Recipe",
+        pages=[
+            OcrPage(
+                page_num=1,
+                image_path="folio_0001.jpg",
+                text="יוכד אפסנתין ושראב",
+                engine="kraken_wsl",
+                model_used="hebrew_biblia.mlmodel",
+            )
+        ],
+    ).save(ocr_file)
+
+    ar_file = tmp_path / "0313Razi.Test.mARkdown"
+    ar_file.write_text("#OpenITI#\n#META#Header#End#\nويؤخذ أفسنتين مع عسل\n", encoding="utf-8")
+
+    db_path = tmp_path / "heb_ocr.db"
+    store = RediscoverStore(db_path)
+    pack = ArabicPremodernPack(min_rasm_len=4)
+    run_pipeline(
+        pack=pack,
+        store=store,
+        corpus_files=[ocr_file, ar_file],
+        metadata_by_filename={},
+        reference_vocab=set(),
+        high_freq_vocab=set(),
+        min_docs=2,
+    )
+    rows = store.conn.execute("SELECT canonical_form, doc_count FROM clusters").fetchall()
+    # Both Arabic 'أفسنتين' and Hebrew-script Kraken OCR 'אפסנתין' collapse into the SAME dotless rasm cluster!
+    assert any(int(r["doc_count"]) == 2 for r in rows)
+    store.close()

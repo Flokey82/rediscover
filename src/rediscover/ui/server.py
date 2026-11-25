@@ -60,6 +60,10 @@ from rediscover.core.store import RediscoverStore
 from rediscover.domains.arabic_premodern.dictionaries import OfficialDictionaryIndex
 from rediscover.domains.classical_etymons import lookup_classical_etymons
 from rediscover.domains.syriac.corpus import SyriacEtymonIndex
+from rediscover.ocr.adapters.kraken_wsl import (
+    list_kraken_models,
+    resolve_kraken_model,
+)
 from rediscover.ocr.iiif import (
     fetch_iiif_folios,
     resolve_iiif_manifest,
@@ -403,7 +407,7 @@ def create_app(
         }
 
     def _job_iiif_ocr_ingest(payload: dict[str, Any], report) -> dict[str, Any]:
-        """Unified 1-click workflow: optional IIIF Download -> Kraken WSL2 HTR (+ optional Gemini) -> Auto-Ingest."""
+        """Unified 1-click workflow: optional IIIF Download -> Kraken WSL2 HTR -> Auto-Ingest -> Auto-Translate."""
         import re as _re
         from rediscover.core.network import build_networks
         from rediscover.core.pipeline import load_reference_vocab, run_pipeline
@@ -415,14 +419,19 @@ def create_app(
         safe_name = _re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_name).strip("_") or "ocr_manuscript"
         title = str(payload.get("title") or safe_name)
         region = str(payload.get("region") or "")
+        languages = str(payload.get("languages") or "")
+        script_guess = str(payload.get("script_guess") or "")
         images_dir = Path(str(payload.get("images_dir") or (data_root / "scans" / safe_name)))
         allow_gemini = bool(payload.get("allow_gemini", False))
         auto_ingest = bool(payload.get("auto_ingest", True))
+        auto_translate = bool(payload.get("auto_translate", False))
+        translate_model = payload.get("translate_model") or None
         engine = str(payload.get("engine") or "kraken_wsl").strip()
         if engine not in {"kraken_wsl", "lemonade_vlm", "kraken_vlm_hybrid"}:
             engine = "kraken_wsl"
         lemonade_model = payload.get("lemonade_model") or payload.get("model") or None
-        kmodel = str(payload.get("kraken_model") or "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel")
+        kraken_preset = payload.get("kraken_preset") or payload.get("kraken_script") or None
+        explicit_kmodel = payload.get("kraken_model") or None
 
         if engine in {"lemonade_vlm", "kraken_vlm_hybrid"}:
             dl_models = router.list_downloaded_models()
@@ -442,7 +451,7 @@ def create_app(
             start_p = int(payload.get("start_page", 1))
             max_p = int(payload.get("max_pages", 3))
             width = int(payload.get("width", 1600))
-            report(0.10, f"Downloading {max_p} folio(s) from IIIF -> {images_dir.name}...")
+            report(0.08, f"Downloading {max_p} folio(s) from IIIF -> {images_dir.name}...")
             info = fetch_iiif_folios(
                 manifest_url=manifest_url, out_dir=images_dir, start_page=start_p, max_pages=max_p, width=width
             )
@@ -453,12 +462,30 @@ def create_app(
         if not images_dir.exists():
             raise ValueError(f"Scan folder not found: {images_dir}")
 
+        kinfo = resolve_kraken_model(
+            preset=kraken_preset,
+            languages=languages,
+            script_guess=script_guess,
+            title=title,
+            explicit_path=explicit_kmodel,
+        )
+        kmodel = kinfo["path"]
+        lang_hint = (
+            "Medieval Hebrew or Judaeo-Arabic manuscript"
+            if kinfo.get("script") == "hebrew"
+            else "premodern Arabic manuscript"
+        )
+
         eng_label = (
             f"Lemonade Vision VLM ({lemonade_model})"
             if engine == "lemonade_vlm"
-            else (f"Kraken + Lemonade Vision ({lemonade_model})" if engine == "kraken_vlm_hybrid" else "WSL2 Kraken HTR")
+            else (
+                f"Kraken [{kinfo['label']}] + Lemonade Vision ({lemonade_model})"
+                if engine == "kraken_vlm_hybrid"
+                else f"WSL2 Kraken HTR [{kinfo['label']}]"
+            )
         )
-        report(0.35, f"Running {eng_label} on {images_dir.name}" + (" (+ Gemini escalation)..." if allow_gemini else "..."))
+        report(0.28, f"Running {eng_label} on {images_dir.name}" + (" (+ Gemini escalation)..." if allow_gemini else "..."))
         corpus_dir = data_root / "corpora" / ("openiti" if dom == "arabic_premodern" else dom) / "target"
         corpus_dir.mkdir(parents=True, exist_ok=True)
         out_json = corpus_dir / f"{safe_name}.ocr.json"
@@ -475,11 +502,12 @@ def create_app(
             title=title,
             region=region,
             domain=dom,
+            language_hint=lang_hint,
             output_json=out_json,
         )
         ingested_stats: dict[str, Any] = {}
         if auto_ingest:
-            report(0.75, f"Auto-ingesting {out_json.name} into '{dom}' & rebuilding networks...")
+            report(0.65, f"Auto-ingesting {out_json.name} into '{dom}' & rebuilding networks...")
             files = sorted(
                 p for p in corpus_dir.glob("*") if p.is_file() and (p.name.endswith(".ocr.json") or p.suffix != ".json")
             )
@@ -515,7 +543,7 @@ def create_app(
                 )
                 build_networks(store=s_local, domain=dom)
                 s_local.restore_curation()
-                report(0.92, "Syncing official dictionaries against updated clusters...")
+                report(0.84, "Syncing official dictionaries against updated clusters...")
                 didx = _dict_index_for(dom)
                 if didx.stats().get("loaded"):
                     s_local.sync_dictionary_statuses(didx, domain=dom)
@@ -523,14 +551,87 @@ def create_app(
             finally:
                 s_local.close()
 
+        translated_pages = 0
+        translation_disagreements = 0
+        translation_error = ""
+        if auto_translate:
+            s_tr = RediscoverStore(db_p)
+            try:
+                if auto_ingest:
+                    prows = s_tr.conn.execute(
+                        "SELECT passage_id, seq_idx, raw_text FROM passages WHERE doc_id = ? ORDER BY seq_idx ASC",
+                        (safe_name,),
+                    ).fetchall()
+                    targets = [
+                        (int(r["passage_id"]), int(r["seq_idx"]), str(r["raw_text"] or "").strip())
+                        for r in prows
+                        if str(r["raw_text"] or "").strip()
+                    ]
+                else:
+                    targets = [
+                        (None, idx, str(pg.text or "").strip())
+                        for idx, pg in enumerate(ocr_doc.pages)
+                        if str(pg.text or "").strip()
+                    ]
+                for idx, (pid, seq, raw_txt) in enumerate(targets, 1):
+                    hints = s_tr.get_passage_glossary_hints(pid, dom) if pid is not None else []
+                    frac = 0.88 + 0.11 * ((idx - 1) / max(1, len(targets)))
+                    report(
+                        frac,
+                        f"Translating folio {idx}/{len(targets)} of {safe_name} on Lemonade"
+                        + (f" ({len(hints)} glossary hints)..." if hints else "..."),
+                    )
+                    res = translate_passage(
+                        router=router,
+                        arabic_text=raw_txt[:3200],
+                        target_term=None,
+                        model=translate_model,
+                        provider="lemonade",
+                        domain=dom,
+                        glossary_hints=hints,
+                    )
+                    dis = res.get("disagreements") or []
+                    translation_disagreements += len(dis)
+                    s_tr.save_passage_translation(
+                        dom,
+                        safe_name,
+                        seq,
+                        res["english"],
+                        model_used=res.get("model_used") or (translate_model or ""),
+                        notes={"hints_used": res.get("hints_used") or [], "disagreements": dis},
+                    )
+                    translated_pages += 1
+            except Exception as exc:
+                translation_error = str(exc)
+            finally:
+                s_tr.close()
+
+        tr_note = ""
+        if auto_translate:
+            if translated_pages:
+                tr_note = f" & translated {translated_pages} passage(s)" + (
+                    f" ({translation_disagreements} glossary disagreement(s) flagged!)" if translation_disagreements else ""
+                )
+            elif translation_error:
+                tr_note = f" (auto-translate failed: {translation_error})"
+
         return {
             "doc_id": safe_name,
+            "kraken_model_id": kinfo["id"],
+            "kraken_model_label": kinfo["label"],
             "downloaded_folios": dl_count,
             "ocr_pages": len(ocr_doc.pages),
             "output_json": str(out_json),
             "auto_ingested": auto_ingest,
+            "auto_translated": auto_translate,
+            "translated_pages": translated_pages,
+            "translation_disagreements": translation_disagreements,
             "stats": ingested_stats,
-            "summary": f"OCR Studio complete: {len(ocr_doc.pages)} page(s) transcribed for {safe_name}" + (" & auto-ingested into DB!" if auto_ingest else f" -> {out_json.name}"),
+            "summary": (
+                f"OCR Studio complete [{kinfo['id']}]: {len(ocr_doc.pages)} page(s) transcribed for {safe_name}"
+                + (" & auto-ingested into DB" if auto_ingest else f" -> {out_json.name}")
+                + tr_note
+            ),
         }
 
     def _job_research_plan(payload: dict[str, Any], report) -> dict[str, Any]:
@@ -1272,6 +1373,11 @@ def create_app(
             return {"query": q, "language": language, "count": len(hits), "results": hits}
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Wellcome Catalogue search failed: {exc}")
+
+    @app.get("/api/ocr/kraken-models")
+    def api_ocr_kraken_models() -> dict[str, Any]:
+        """List installed WSL2 Kraken HTR model presets (Arabic Muharaf/TariMa + Medieval Hebrew BiblIA/Sephardi)."""
+        return {"models": list_kraken_models()}
 
     @app.post("/api/ocr/vision-preview")
     def api_ocr_vision_preview(req: VisionOcrPreviewRequest) -> dict[str, Any]:

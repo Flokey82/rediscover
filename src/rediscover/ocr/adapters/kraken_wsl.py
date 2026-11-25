@@ -10,6 +10,97 @@ from typing import Any
 
 from rediscover.ocr.schema import OcrLine, OcrPage, OcrWord
 
+# Pre-installed WSL2 Kraken HTR model presets
+KRAKEN_MODELS: dict[str, dict[str, Any]] = {
+    "arabic_muharaf": {
+        "id": "arabic_muharaf",
+        "label": "Arabic Naskh (Muharaf HTR)",
+        "path": "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel",
+        "script": "arabic",
+        "rtl": True,
+        "description": "Best general model for premodern Arabic manuscripts (Naskh/Ruq'ah).",
+    },
+    "hebrew_biblia": {
+        "id": "hebrew_biblia",
+        "label": "Medieval Hebrew / Judaeo-Arabic (BiblIA General)",
+        "path": "/home/frohrweck/kraken-models/hebrew_biblia.mlmodel",
+        "script": "hebrew",
+        "rtl": True,
+        "description": "All-hand medieval Hebrew & Judaeo-Arabic HTR (82% conf on MS Hebrew A16).",
+    },
+    "hebrew_sephardi": {
+        "id": "hebrew_sephardi",
+        "label": "Medieval Hebrew / Genizah (Sephardi Bookhand)",
+        "path": "/home/frohrweck/kraken-models/hebrew_sephardi.mlmodel",
+        "script": "hebrew",
+        "rtl": True,
+        "description": "Sephardi & Maghrebi bookhand model (tailored for Cairo Genizah hands).",
+    },
+    "arabic_tarima": {
+        "id": "arabic_tarima",
+        "label": "Arabic Classical (TariMa HTR)",
+        "path": "/home/frohrweck/kraken-models/tarima_manuscript_best.mlmodel",
+        "script": "arabic",
+        "rtl": True,
+        "description": "Alternative premodern Arabic manuscript model (TariMa).",
+    },
+}
+
+
+def list_kraken_models() -> list[dict[str, Any]]:
+    """Return ordered list of configured WSL2 Kraken HTR model presets."""
+    return [dict(v) for v in KRAKEN_MODELS.values()]
+
+
+def resolve_kraken_model(
+    preset: str | None = None,
+    languages: str = "",
+    script_guess: str = "",
+    title: str = "",
+    explicit_path: str | None = None,
+) -> dict[str, Any]:
+    """Resolve the best WSL2 Kraken .mlmodel preset from explicit choice or manuscript metadata.
+
+    Pure Arabic-script Genizah scans (languages='Arabic', no Hebrew/Judaeo) stay on `arabic_muharaf`.
+    Hebrew-script / Judaeo-Arabic / Aramaic scans route to `hebrew_biblia` (or `hebrew_sephardi`
+    when Sephardi/Maghrebi is specified).
+    """
+    ep = (explicit_path or "").strip()
+    if ep:
+        for v in KRAKEN_MODELS.values():
+            if v["path"] == ep:
+                return dict(v)
+        low_ep = ep.lower()
+        scr = "hebrew" if any(k in low_ep for k in ("hebrew", "biblia", "sephardi")) else "arabic"
+        return {
+            "id": "custom",
+            "label": Path(ep).name,
+            "path": ep,
+            "script": scr,
+            "rtl": True,
+            "description": "Custom Kraken model path",
+        }
+
+    p = (preset or "").strip().lower()
+    if p in KRAKEN_MODELS:
+        return dict(KRAKEN_MODELS[p])
+
+    lang_hint = f"{languages} {script_guess}".lower()
+    title_hint = (title or "").lower()
+    combined = f"{lang_hint} {title_hint}"
+
+    if "sephardi" in combined or "maghrebi" in combined:
+        if any(k in combined for k in ("hebrew", "judaeo", "judeo", "geniza", "t-s")):
+            return dict(KRAKEN_MODELS["hebrew_sephardi"])
+
+    if any(k in lang_hint for k in ("judaeo", "judeo", "hebrew", "aramaic")):
+        return dict(KRAKEN_MODELS["hebrew_biblia"])
+
+    if any(k in title_hint for k in ("hebrew", "judaeo", "judeo", "heb.", "ms heb")):
+        return dict(KRAKEN_MODELS["hebrew_biblia"])
+
+    return dict(KRAKEN_MODELS["arabic_muharaf"])
+
 
 def windows_to_wsl_path(path: Path) -> str:
     resolved = str(path.resolve())

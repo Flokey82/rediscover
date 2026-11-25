@@ -535,7 +535,7 @@ function _syncFolioModalView() {
     link.style.display = "inline-block";
     reocr.style.display = "inline-block";
     reocr.disabled = false;
-    reocr.textContent = "⚡ Re-OCR w/ Kraken";
+    reocr.textContent = "⚡ Kraken OCR + Translate";
   } else {
     link.style.display = "none";
     reocr.style.display = "none";

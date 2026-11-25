@@ -463,17 +463,26 @@ async function renderOcrAudit() {
       <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;margin-bottom:0.45rem">
         <span style="font-size:0.74rem;color:var(--muted)">Engine:</span>
         <select id="studioEngineSel" style="width:auto;font-size:0.75rem">
-          <option value="kraken_wsl">Kraken WSL2 (Muharaf HTR — best for Naskh + word crops)</option>
+          <option value="kraken_wsl">Kraken WSL2 (Local HTR + exact word crops)</option>
           <option value="lemonade_vlm">🎲 Hail Mary: Lemonade Multimodal Vision VLM</option>
           <option value="kraken_vlm_hybrid">Hybrid: Kraken bboxes + Lemonade Vision refinement</option>
+        </select>
+        <span style="font-size:0.74rem;color:var(--muted)">Kraken Model:</span>
+        <select id="studioKrakenModelSel" style="width:auto;font-size:0.75rem">
+          <option value="auto">Auto-detect (Arabic vs Hebrew)</option>
+          <option value="arabic_muharaf">Arabic Naskh (Muharaf HTR)</option>
+          <option value="hebrew_biblia">Medieval Hebrew / Judaeo-Arabic (BiblIA)</option>
+          <option value="hebrew_sephardi">Medieval Hebrew / Genizah (Sephardi)</option>
+          <option value="arabic_tarima">Arabic Classical (TariMa HTR)</option>
         </select>
         <span id="studioVisionCapBadge" style="font-size:0.72rem;color:var(--muted)"></span>
       </div>
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center">
         <button class="btn" id="studioPreviewBtn" style="font-size:0.74rem">🖼️ Preview Scan First</button>
-        <button class="btn primary" id="studioRunAllBtn" style="font-size:0.74rem">⚡ Download + OCR + Auto-Ingest</button>
-        <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer"><input type="checkbox" id="studioGeminiCb" style="width:auto" /> Escalate damaged lines to Gemini Vision</label>
+        <button class="btn primary" id="studioRunAllBtn" style="font-size:0.74rem">⚡ Download + OCR + Ingest + Translate</button>
+        <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer"><input type="checkbox" id="studioTranslateCb" style="width:auto" checked /> Auto-translate w/ Lemonade</label>
         <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer"><input type="checkbox" id="studioIngestCb" style="width:auto" checked /> Auto-ingest into DB</label>
+        <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:0.3rem;cursor:pointer"><input type="checkbox" id="studioGeminiCb" style="width:auto" /> Gemini escalation</label>
         <span id="studioStatusMsg" style="font-size:0.75rem;color:#7ee787"></span>
       </div>
     </div>
@@ -518,6 +527,9 @@ async function renderOcrAudit() {
     btn.addEventListener("click", async () => {
       const folder = scanFolders[Number(btn.dataset.reocrFolder)];
       if (!folder) return;
+      const kPreset = (document.getElementById("studioKrakenModelSel") && document.getElementById("studioKrakenModelSel").value) || "auto";
+      const autoTr = document.getElementById("studioTranslateCb") ? document.getElementById("studioTranslateCb").checked : false;
+      const trModel = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
       btn.disabled = true;
       btn.textContent = "Queued in Mission Control ✓";
       await fetchJSON("/api/jobs", {
@@ -526,15 +538,18 @@ async function renderOcrAudit() {
         body: JSON.stringify({
           domain: activeDomain,
           job_type: "iiif_ocr_ingest",
-          title: `Re-OCR + Auto-Ingest: ${folder.folder}`,
+          title: `Re-OCR${autoTr ? " + Translate" : ""} [${kPreset}]: ${folder.folder}`,
           payload: {
             domain: activeDomain,
             doc_id: folder.folder,
             title: folder.title,
             images_dir: folder.images_dir,
+            kraken_preset: kPreset,
             skip_download: true,
             allow_gemini: document.getElementById("studioGeminiCb").checked,
             auto_ingest: true,
+            auto_translate: autoTr,
+            translate_model: trModel,
           },
         }),
       });
@@ -573,6 +588,8 @@ async function renderOcrAudit() {
     const docId = document.getElementById("studioDocId").value.trim() || "iiif_manuscript";
     const [sp, mp] = (document.getElementById("studioPages").value || "1,3").split(",").map(x => Number(x.trim()) || 1);
     const engine = document.getElementById("studioEngineSel").value || "kraken_wsl";
+    const kPreset = (document.getElementById("studioKrakenModelSel") && document.getElementById("studioKrakenModelSel").value) || "auto";
+    const autoTr = document.getElementById("studioTranslateCb") ? document.getElementById("studioTranslateCb").checked : false;
     const selVal = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || "";
     const visModel = selectedModelSupportsVision() ? selVal : defaultVisionModel;
     if (!url) return alert("Paste an IIIF manifest URL first.");
@@ -584,7 +601,7 @@ async function renderOcrAudit() {
       body: JSON.stringify({
         domain: activeDomain,
         job_type: "iiif_ocr_ingest",
-        title: `OCR Studio (${engine}): ${docId} (${mp} folios from p.${sp})`,
+        title: `OCR Studio (${engine}/${kPreset}${autoTr ? "+Tr" : ""}): ${docId} (${mp} folios from p.${sp})`,
         payload: {
           domain: activeDomain,
           manifest_url: url,
@@ -593,9 +610,12 @@ async function renderOcrAudit() {
           start_page: sp,
           max_pages: mp,
           engine,
+          kraken_preset: kPreset,
           lemonade_model: engine === "kraken_wsl" ? null : visModel,
           allow_gemini: document.getElementById("studioGeminiCb").checked,
           auto_ingest: document.getElementById("studioIngestCb").checked,
+          auto_translate: autoTr,
+          translate_model: selVal || null,
         },
       }),
     });

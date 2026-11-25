@@ -20,6 +20,17 @@ const SIFTER_VERDICT_LABELS = {
   damaged_unreadable: ["💔 Too Damaged", "#f85149"],
 };
 
+function inferSifterKrakenPreset(item, aiRes = null) {
+  const hint = `${(item && item.languages) || ""} ${(aiRes && aiRes.script) || ""} ${(item && item.title) || ""}`.toLowerCase();
+  if ((hint.includes("sephardi") || hint.includes("maghrebi")) && (hint.includes("hebrew") || hint.includes("judaeo") || hint.includes("judeo"))) {
+    return "hebrew_sephardi";
+  }
+  if (hint.includes("judaeo") || hint.includes("judeo") || hint.includes("hebrew") || hint.includes("aramaic")) {
+    return "hebrew_biblia";
+  }
+  return "arabic_muharaf";
+}
+
 async function renderSifterView() {
   document.getElementById("cy").style.display = "none";
   document.getElementById("graphToolbar").style.display = "none";
@@ -172,10 +183,27 @@ async function drawActiveSifterCard() {
         ${item.description ? `<div style="font-size:0.78rem;color:#c9d6e8;margin-bottom:0.5rem;line-height:1.45">${escapeHtml(item.description)}</div>` : `<div style="font-size:0.76rem;color:#ffd866;margin-bottom:0.5rem">★ No catalog description yet — pure unclassified fragment!</div>`}
         ${item.tags ? `<div style="font-size:0.71rem;color:var(--muted);margin-bottom:0.55rem"><b>Tags:</b> ${escapeHtml(item.tags.slice(0, 180))}</div>` : ""}
 
-        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.55rem">
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.45rem">
           <button class="btn primary" id="sfAiTagBtn" style="font-size:0.74rem" disabled>👁 Auto-Classify w/ Lemonade Vision</button>
           <button class="btn" id="sfVisionOcrBtn" style="font-size:0.74rem;border-color:#bc8cff88;color:#e0c8ff" disabled>🎲 Hail Mary OCR</button>
-          <button class="btn" id="sfQueueOcrBtn" style="font-size:0.74rem;border-color:#f0883e88;color:#ffa657">⚡ Queue Kraken OCR</button>
+        </div>
+        <div style="background:#0d131d;border:1px solid #f0883e44;border-radius:7px;padding:0.48rem 0.58rem;margin-bottom:0.55rem">
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin-bottom:0.35rem">
+            <span style="font-size:0.71rem;color:var(--muted)">Kraken HTR:</span>
+            <select id="sfKrakenModelSel" style="flex:1;min-width:170px;font-size:0.73rem;padding:0.2rem 0.4rem">
+              <option value="arabic_muharaf">Arabic Naskh (Muharaf HTR)</option>
+              <option value="hebrew_biblia">Medieval Hebrew / Judaeo-Arabic (BiblIA)</option>
+              <option value="hebrew_sephardi">Medieval Hebrew / Genizah (Sephardi)</option>
+              <option value="arabic_tarima">Arabic Classical (TariMa HTR)</option>
+              <option value="auto">Auto-detect from metadata</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+            <button class="btn" id="sfQueueOcrBtn" style="font-size:0.74rem;border-color:#f0883e88;color:#ffa657;font-weight:700">⚡ Kraken OCR → Ingest → Translate</button>
+            <label style="font-size:0.72rem;color:var(--muted);display:flex;align-items:center;gap:0.25rem;cursor:pointer">
+              <input type="checkbox" id="sfAutoTranslateCb" style="width:auto" checked /> Auto-translate w/ Lemonade
+            </label>
+          </div>
         </div>
         <div id="sfAiResultSlot" style="margin-bottom:0.6rem"></div>
 
@@ -194,12 +222,18 @@ async function drawActiveSifterCard() {
     </div>
   `;
 
+  const sfKrakenSel = document.getElementById("sfKrakenModelSel");
+  if (sfKrakenSel) sfKrakenSel.value = inferSifterKrakenPreset(item, null);
+
   slot.querySelectorAll("[data-sf-verdict]").forEach(btn => {
     btn.addEventListener("click", () => submitSifterVerdict(btn.dataset.sfVerdict));
   });
   document.getElementById("sfSkipBtn").addEventListener("click", () => { sifterIdx++; drawActiveSifterCard(); });
   document.getElementById("sfQueueOcrBtn").addEventListener("click", async () => {
     const b = document.getElementById("sfQueueOcrBtn");
+    const preset = (document.getElementById("sfKrakenModelSel") && document.getElementById("sfKrakenModelSel").value) || "auto";
+    const autoTr = document.getElementById("sfAutoTranslateCb") ? document.getElementById("sfAutoTranslateCb").checked : true;
+    const trModel = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
     b.disabled = true;
     b.textContent = "Queued in Mission Control ✓";
     const safeId = item.scan_id.replace(/[^A-Za-z0-9_.-]+/g, "_");
@@ -209,8 +243,21 @@ async function drawActiveSifterCard() {
       body: JSON.stringify({
         domain: activeDomain,
         job_type: "iiif_ocr_ingest",
-        title: `Sifter OCR: ${item.shelfmark}`,
-        payload: { domain: activeDomain, manifest_url: item.manifest_url, doc_id: safeId, title: item.title, start_page: sifterFolioIdx + 1, max_pages: 2, auto_ingest: true },
+        title: `Sifter OCR${autoTr ? " + Translate" : ""} [${preset}]: ${item.shelfmark}`,
+        payload: {
+          domain: activeDomain,
+          manifest_url: item.manifest_url,
+          doc_id: safeId,
+          title: item.title,
+          languages: item.languages || "",
+          script_guess: (sifterCurrentAi && sifterCurrentAi.script) || "",
+          kraken_preset: preset,
+          start_page: sifterFolioIdx + 1,
+          max_pages: 2,
+          auto_ingest: true,
+          auto_translate: autoTr,
+          translate_model: trModel,
+        },
       }),
     });
   });
@@ -277,6 +324,10 @@ async function runSifterAiTag() {
       body: JSON.stringify({ image_url: cur.image_url, model: chosenVision }),
     });
     sifterCurrentAi = res;
+    const kSel = document.getElementById("sfKrakenModelSel");
+    if (kSel && sifterItems[sifterIdx]) {
+      kSel.value = inferSifterKrakenPreset(sifterItems[sifterIdx], res);
+    }
     slot.innerHTML = `
       <div style="background:#171c2b;border:1px solid #bc8cff66;border-radius:7px;padding:0.5rem 0.65rem;font-size:0.76rem">
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-bottom:0.25rem">
@@ -353,7 +404,7 @@ async function renderSifterClassifiedList() {
               </div>
               <div style="display:flex;gap:0.35rem;align-items:center">
                 <button class="btn" data-sfc-view="${i}" style="padding:0.14rem 0.45rem;font-size:0.71rem">🖼️ View Scan</button>
-                <button class="btn primary" data-sfc-ocr="${i}" style="padding:0.14rem 0.45rem;font-size:0.71rem">⚡ Queue OCR</button>
+                <button class="btn primary" data-sfc-ocr="${i}" style="padding:0.14rem 0.45rem;font-size:0.71rem">⚡ OCR + Translate</button>
               </div>
             </div>
             ${it.ai_summary ? `<div style="font-size:0.76rem;color:#c9d6e8;margin-top:0.25rem">👁 ${escapeHtml(it.ai_summary)}</div>` : ""}
@@ -377,14 +428,29 @@ async function renderSifterClassifiedList() {
       const it = items[Number(btn.dataset.sfcOcr)];
       btn.disabled = true; btn.textContent = "Queued ✓";
       const safeId = it.scan_id.replace(/[^A-Za-z0-9_.-]+/g, "_");
+      const preset = inferSifterKrakenPreset(it, { script: it.script_guess || "" });
+      const trModel = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
       await fetchJSON("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           domain: activeDomain,
           job_type: "iiif_ocr_ingest",
-          title: `Sifter OCR: ${it.shelfmark}`,
-          payload: { domain: activeDomain, manifest_url: it.manifest_url, doc_id: safeId, title: it.title, start_page: 1, max_pages: 2, auto_ingest: true },
+          title: `Sifter OCR + Translate [${preset}]: ${it.shelfmark}`,
+          payload: {
+            domain: activeDomain,
+            manifest_url: it.manifest_url,
+            doc_id: safeId,
+            title: it.title,
+            languages: it.languages || "",
+            script_guess: it.script_guess || "",
+            kraken_preset: preset,
+            start_page: 1,
+            max_pages: 2,
+            auto_ingest: true,
+            auto_translate: true,
+            translate_model: trModel,
+          },
         }),
       });
     });

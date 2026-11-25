@@ -422,6 +422,14 @@ def translate_passage(
     p = _domain_profile(domain)
     hints = list(glossary_hints or [])
     target_line = f"Target term of interest: {target_term}\n" if target_term else ""
+    has_hebrew = any("\u05d0" <= ch <= "\u05ea" for ch in arabic_text)
+    script_note = (
+        "Note: This passage is written in Hebrew script (Medieval Judaeo-Arabic — Arabic in Hebrew letters — "
+        "or Medieval Hebrew; possibly from manuscript HTR). Reconstruct obvious single-letter OCR slips conservatively "
+        "from context and mark genuinely illegible spans as [?].\n"
+        if has_hebrew
+        else ""
+    )
 
     if hints:
         tag_map = {
@@ -461,7 +469,7 @@ def translate_passage(
             "}"
         )
         user_prompt = (
-            f"{target_line}Corpus glossary hints for rare terms in this passage:\n"
+            f"{target_line}{script_note}Corpus glossary hints for rare terms in this passage:\n"
             + "\n".join(hint_lines)
             + f"\n\nHistorical passage ({p['language_label']}):\n{arabic_text}"
         )
@@ -520,7 +528,7 @@ def translate_passage(
     )
     text, model_used = router.chat_text(
         system_prompt=sys_prompt,
-        user_prompt=f"{target_line}Historical passage ({p['language_label']}):\n{arabic_text}",
+        user_prompt=f"{target_line}{script_note}Historical passage ({p['language_label']}):\n{arabic_text}",
         model=model,
         role="triage",
         provider=provider,
