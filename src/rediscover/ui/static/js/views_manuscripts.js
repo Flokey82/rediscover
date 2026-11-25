@@ -5,10 +5,14 @@ let msSort = "closest";
 let msSearch = "";
 let activeManuscriptId = null;
 let msDetailTab = "open";
+let msReaderPage = 1;
+let msReaderOnlyUntrans = false;
+let msReaderCancelBatch = false;
 
-function openManuscriptWorkbench(docId) {
+function openManuscriptWorkbench(docId, startTab = "open") {
   activeManuscriptId = docId;
-  msDetailTab = "open";
+  msDetailTab = startTab;
+  msReaderPage = 1;
   switchView("manuscripts");
 }
 
@@ -244,6 +248,8 @@ async function renderSingleManuscript(pane, docId) {
             </div>
           `).join("")}
         </div>` : `<div class="empty-state">No cross-linked manuscripts found for this scope.</div>`;
+    } else if (msDetailTab === "read") {
+      tabHtml = `<div id="msReaderSlot" class="empty-state">Loading manuscript passages &amp; saved translations...</div>`;
     } else {
       tabHtml = solvedWords.length ? `
         <div style="display:flex;flex-direction:column;gap:0.35rem">
@@ -297,6 +303,7 @@ async function renderSingleManuscript(pane, docId) {
 
         <div class="subtab-bar">
           <button class="subtab ${msDetailTab === "open" ? "active" : ""}" data-ms-tab="open">Open Words <span class="count-pill">${prog.open_terms}</span></button>
+          <button class="subtab ${msDetailTab === "read" ? "active" : ""}" data-ms-tab="read">📖 Read &amp; Translate <span class="count-pill">${prog.translated_passages || 0}/${prog.total_passages || 0}</span></button>
           <button class="subtab ${msDetailTab === "hotspots" ? "active" : ""}" data-ms-tab="hotspots">🔥 Mystery Hotspots <span class="count-pill">${hotspots.length}</span></button>
           <button class="subtab ${msDetailTab === "xlinks" ? "active" : ""}" data-ms-tab="xlinks">🔗 Cross-Linked Manuscripts <span class="count-pill">${xlinks.length}</span></button>
           <button class="subtab ${msDetailTab === "solved" ? "active" : ""}" data-ms-tab="solved">✓ Solved <span class="count-pill">${prog.solved_terms}</span></button>
@@ -373,12 +380,210 @@ async function renderSingleManuscript(pane, docId) {
         e.stopPropagation();
         activeManuscriptId = el.dataset.jumpMs;
         msDetailTab = "open";
+        msReaderPage = 1;
         renderManuscriptsView();
       });
     });
+
+    if (msDetailTab === "read") {
+      await loadManuscriptReader(doc.doc_id);
+    }
   } catch (err) {
     pane.innerHTML = `<div class="empty-state" style="color:var(--red)">Error loading manuscript: ${escapeHtml(err.message)} <br/><button class="btn" id="msErrBack" style="margin-top:0.5rem">← Back</button></div>`;
     const b = document.getElementById("msErrBack");
     if (b) b.addEventListener("click", () => { activeManuscriptId = null; renderManuscriptsView(); });
+  }
+}
+
+async function loadManuscriptReader(docId) {
+  const slot = document.getElementById("msReaderSlot");
+  if (!slot) return;
+  msReaderCancelBatch = false;
+  slot.innerHTML = `<div class="empty-state">Loading passages (page ${msReaderPage})...</div>`;
+  try {
+    const qp = new URLSearchParams({
+      doc_id: docId,
+      page: String(msReaderPage),
+      page_size: "10",
+      only_untranslated: String(msReaderOnlyUntrans),
+    });
+    const data = await fetchJSON(`/api/manuscripts/reader?${qp}`);
+    registerTooltipTerms(data.crosslink_terms);
+    const doc = data.document;
+    const isRtl = doc.domain === "arabic_premodern";
+    const passages = data.passages || [];
+    const remaining = Math.max(0, data.total_passages - data.translated_count);
+    const pageUntrans = passages.filter(p => !p.english);
+
+    slot.className = "";
+    slot.innerHTML = `
+      <div class="occ-card" style="margin-bottom:0.65rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap">
+        <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+          <span style="font-size:0.78rem;color:var(--muted)">Translated <b style="color:#7ee787">${data.translated_count}</b> / <b>${data.total_passages}</b> passages</span>
+          ${pageUntrans.length ? `<button class="btn primary" id="rdTransPageBtn" style="font-size:0.73rem;padding:0.2rem 0.55rem">▶ Translate This Page (${pageUntrans.length})</button>` : ""}
+          <button class="btn" id="rdStopBtn" style="display:none;font-size:0.73rem;padding:0.2rem 0.55rem;border-color:#f85149;color:#ff8b85">⏹ Stop</button>
+          ${remaining > 0 ? `<button class="btn" id="rdQueueChunkBtn" style="font-size:0.72rem;padding:0.2rem 0.5rem">⚡ Queue Next 10</button>` : ""}
+          ${remaining > 0 ? `<button class="btn" id="rdQueueAllBtn" style="font-size:0.72rem;padding:0.2rem 0.5rem;border-color:#bc8cff88;color:#e0c8ff">⚡ Queue All Remaining (${remaining})</button>` : ""}
+          <button class="btn" id="rdCopyMdBtn" style="font-size:0.72rem;padding:0.2rem 0.5rem">📋 Copy Bilingual MD</button>
+        </div>
+        <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+          <label style="font-size:0.73rem;color:var(--muted);display:flex;align-items:center;gap:0.25rem;cursor:pointer">
+            <input type="checkbox" id="rdOnlyUntransCb" style="width:auto" ${msReaderOnlyUntrans ? "checked" : ""} /> Untranslated only
+          </label>
+          <button class="btn" id="rdPrevBtn" style="padding:0.15rem 0.45rem;font-size:0.72rem" ${data.page <= 1 ? "disabled" : ""}>← Prev</button>
+          <span style="font-size:0.74rem;color:var(--muted)">Page <b>${data.page}</b> / ${data.total_pages}</span>
+          <button class="btn" id="rdNextBtn" style="padding:0.15rem 0.45rem;font-size:0.72rem" ${data.page >= data.total_pages ? "disabled" : ""}>Next →</button>
+        </div>
+      </div>
+      <div id="rdBatchStatus" style="font-size:0.76rem;color:#7ee787;margin-bottom:0.45rem"></div>
+      <div style="display:flex;flex-direction:column;gap:0.55rem">
+        ${passages.length ? passages.map(p => `
+          <div class="occ-card" style="margin:0" id="rdCard_${p.seq_idx}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;margin-bottom:0.35rem;flex-wrap:wrap">
+              <span style="font-size:0.76rem;color:var(--muted)">
+                <b>Passage #${p.seq_idx + 1}</b>${p.heading ? " · " + escapeHtml(p.heading) : ""}${p.page_ref ? " · p." + escapeHtml(p.page_ref) : ""}
+                ${p.terms && p.terms.length ? ` · <span style="color:#ffd866">${p.terms.length} rare term${p.terms.length > 1 ? "s" : ""}</span>` : ""}
+              </span>
+              <div style="display:flex;gap:0.35rem;align-items:center">
+                <span id="rdModel_${p.seq_idx}" style="font-size:0.69rem;color:var(--muted)">${p.model_used ? escapeHtml(p.model_used) : ""}</span>
+                <button class="btn" data-rd-trans="${p.seq_idx}" style="padding:0.14rem 0.5rem;font-size:0.71rem">${p.english ? "↻ Re-translate" : "Translate"}</button>
+              </div>
+            </div>
+            <div class="evo-diff-grid" style="margin-top:0">
+              <div class="occ-text ${isRtl ? "ar" : ""}" style="margin:0;line-height:1.75;background:#0d131d;padding:0.55rem 0.65rem;border-radius:6px;border:1px solid var(--border)">
+                ${highlightHotspotPassage(p.raw_text, p.terms)}
+              </div>
+              <div id="rdEn_${p.seq_idx}" style="font-size:0.81rem;line-height:1.6;background:#101a26;padding:0.55rem 0.65rem;border-radius:6px;border:1px solid ${p.english ? "#3fb95055" : "var(--border)"};color:${p.english ? "#e6edf3" : "var(--muted)"}">
+                ${p.english ? renderLinkedEnglish(p.english, p.english_links) : "<i>Not translated yet — click Translate or ▶ Translate This Page.</i>"}
+              </div>
+            </div>
+          </div>
+        `).join("") : `<div class="empty-state">${msReaderOnlyUntrans ? "🎉 Every passage in this manuscript is translated!" : "No passages found."}</div>`}
+      </div>
+    `;
+
+    bindCrosslinks(slot);
+    slot.querySelectorAll("[data-hs-cid]").forEach(el => {
+      el.addEventListener("click", () => selectCluster(Number(el.dataset.hsCid)));
+    });
+
+    async function translateOneSeq(seq) {
+      const btn = slot.querySelector(`[data-rd-trans="${seq}"]`);
+      const enBox = document.getElementById(`rdEn_${seq}`);
+      const mEl = document.getElementById(`rdModel_${seq}`);
+      if (btn) { btn.disabled = true; btn.textContent = "Translating..."; }
+      if (enBox) enBox.innerHTML = `<span style="color:var(--muted)">Translating on Lemonade...</span>`;
+      try {
+        const model = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
+        const res = await fetchJSON("/api/manuscripts/translate-passage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ doc_id: docId, seq_idx: Number(seq), model }),
+        });
+        registerTooltipTerms(res.crosslink_terms);
+        if (enBox) {
+          enBox.style.borderColor = "#3fb95055";
+          enBox.style.color = "#e6edf3";
+          enBox.innerHTML = renderLinkedEnglish(res.english, res.english_links);
+          bindCrosslinks(enBox);
+        }
+        if (mEl) mEl.textContent = res.model_used || "";
+        if (btn) { btn.disabled = false; btn.textContent = "↻ Re-translate"; }
+        return true;
+      } catch (err) {
+        if (enBox) enBox.innerHTML = `<span style="color:var(--red)">Error: ${escapeHtml(err.message)}</span>`;
+        if (btn) { btn.disabled = false; btn.textContent = "Retry"; }
+        return false;
+      }
+    }
+
+    slot.querySelectorAll("[data-rd-trans]").forEach(btn => {
+      btn.addEventListener("click", () => translateOneSeq(Number(btn.dataset.rdTrans)));
+    });
+
+    const pageBtn = document.getElementById("rdTransPageBtn");
+    const stopBtn = document.getElementById("rdStopBtn");
+    const statEl = document.getElementById("rdBatchStatus");
+    if (pageBtn) {
+      pageBtn.addEventListener("click", async () => {
+        msReaderCancelBatch = false;
+        pageBtn.disabled = true;
+        if (stopBtn) stopBtn.style.display = "inline-block";
+        let done = 0;
+        for (const p of pageUntrans) {
+          if (msReaderCancelBatch) break;
+          if (statEl) statEl.textContent = `Translating passage #${p.seq_idx + 1} (${done + 1}/${pageUntrans.length})...`;
+          const ok = await translateOneSeq(p.seq_idx);
+          if (ok) done++;
+        }
+        if (stopBtn) stopBtn.style.display = "none";
+        pageBtn.disabled = false;
+        if (statEl) statEl.textContent = msReaderCancelBatch
+          ? `Stopped after translating ${done} passage(s) (all saved to Curation Vault).`
+          : `✓ Translated ${done} passage(s) on this page (saved to Curation Vault).`;
+      });
+    }
+    if (stopBtn) {
+      stopBtn.addEventListener("click", () => { msReaderCancelBatch = true; stopBtn.disabled = true; });
+    }
+
+    const queueBatch = async (maxChunks, label) => {
+      const model = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
+      await fetchJSON("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: doc.domain,
+          job_type: "translate_manuscript",
+          title: `Translate ${label}: ${doc.doc_id}`,
+          payload: { doc_id: doc.doc_id, max_chunks: maxChunks, start_seq: 0, model },
+        }),
+      });
+      if (statEl) {
+        statEl.innerHTML = `Queued <b>${escapeHtml(label)}</b> in <b style="cursor:pointer;text-decoration:underline" id="rdJumpMission">Mission Control</b> — each passage saves live as it finishes!`;
+        const jm = document.getElementById("rdJumpMission");
+        if (jm) jm.addEventListener("click", () => switchView("mission"));
+      }
+    };
+
+    const q10 = document.getElementById("rdQueueChunkBtn");
+    if (q10) q10.addEventListener("click", () => queueBatch(10, "Next 10 Chunks"));
+    const qAll = document.getElementById("rdQueueAllBtn");
+    if (qAll) qAll.addEventListener("click", () => {
+      if (remaining > 30 && !confirm(`Queue all ${remaining} remaining passages of ${doc.doc_id} for background translation on Lemonade? (You can cancel anytime in Mission Control and keep everything translated so far.)`)) {
+        return;
+      }
+      queueBatch(0, `All ${remaining} Passages`);
+    });
+
+    const cpMd = document.getElementById("rdCopyMdBtn");
+    if (cpMd) {
+      cpMd.addEventListener("click", async () => {
+        cpMd.textContent = "...";
+        try {
+          const res = await fetchJSON(`/api/manuscripts/translation-export?doc_id=${encodeURIComponent(docId)}`);
+          await navigator.clipboard.writeText(res.markdown || "");
+          cpMd.textContent = "📋 Copied ✓";
+          setTimeout(() => { cpMd.textContent = "📋 Copy Bilingual MD"; }, 1800);
+        } catch (err) {
+          cpMd.textContent = "📋 Copy Bilingual MD";
+          alert("Copy failed: " + err.message);
+        }
+      });
+    }
+
+    document.getElementById("rdOnlyUntransCb").addEventListener("change", (e) => {
+      msReaderOnlyUntrans = e.target.checked;
+      msReaderPage = 1;
+      loadManuscriptReader(docId);
+    });
+    document.getElementById("rdPrevBtn").addEventListener("click", () => {
+      if (msReaderPage > 1) { msReaderPage--; loadManuscriptReader(docId); }
+    });
+    document.getElementById("rdNextBtn").addEventListener("click", () => {
+      if (msReaderPage < data.total_pages) { msReaderPage++; loadManuscriptReader(docId); }
+    });
+  } catch (err) {
+    slot.innerHTML = `<div class="empty-state" style="color:var(--red)">Failed to load reader: ${escapeHtml(err.message)}</div>`;
   }
 }

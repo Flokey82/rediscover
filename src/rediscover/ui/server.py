@@ -30,8 +30,10 @@ from rediscover.core.memory import (
 )
 from rediscover.core.manuscripts import (
     find_cooccurring_unknown_hotspots,
+    get_manuscript_reader_page,
     get_manuscript_workbench,
     list_manuscript_progress,
+    render_bilingual_manuscript_markdown,
 )
 from rediscover.core.exporter import export_fair_release
 from rediscover.core.jobs import JobManager
@@ -172,6 +174,12 @@ class VisionOcrPreviewRequest(BaseModel):
     language_hint: str = "premodern Arabic or Judaeo-Arabic manuscript"
 
 
+class TranslateDocPassageRequest(BaseModel):
+    doc_id: str
+    seq_idx: int
+    model: str | None = None
+
+
 def create_app(
     db_path: Path | str = Path("data/rediscover.db"),
     domain: str = "arabic_premodern",
@@ -255,6 +263,59 @@ def create_app(
             "evolved": evolved,
             "rephrasing_discarded": unchanged,
             "summary": f"Re-analyzed {len(targets)} stale dossiers: {evolved} evolved (old kept), {unchanged} unchanged phrasing (old discarded)",
+        }
+
+    def _job_translate_manuscript(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Translate a manuscript in chunks (or in full) and persist every passage to the Curation Vault."""
+        doc_id = str(payload.get("doc_id") or "").strip()
+        if not doc_id:
+            raise ValueError("doc_id is required")
+        model = payload.get("model") or None
+        start_seq = int(payload.get("start_seq", 0))
+        max_chunks = int(payload.get("max_chunks", 0))  # 0 => all remaining
+        overwrite = bool(payload.get("overwrite", False))
+
+        s_local = RediscoverStore(db_p)
+        try:
+            drow = s_local.conn.execute("SELECT title, domain FROM documents WHERE doc_id = ?", (doc_id,)).fetchone()
+            if not drow:
+                raise ValueError(f"Manuscript '{doc_id}' not found")
+            dom = str(drow["domain"])
+            title = str(drow["title"] or doc_id)
+            existing = s_local.get_doc_passage_translations(dom, doc_id)
+            prows = s_local.conn.execute(
+                "SELECT seq_idx, raw_text FROM passages WHERE doc_id = ? AND seq_idx >= ? ORDER BY seq_idx ASC",
+                (doc_id, start_seq),
+            ).fetchall()
+            targets = [
+                r for r in prows
+                if str(r["raw_text"] or "").strip()
+                and (overwrite or not (int(r["seq_idx"]) in existing and existing[int(r["seq_idx"])].get("english")))
+            ]
+            if max_chunks > 0:
+                targets = targets[:max_chunks]
+            if not targets:
+                return {"doc_id": doc_id, "translated": 0, "summary": f"All passages in '{title}' are already translated!"}
+            done = 0
+            for idx, r in enumerate(targets, 1):
+                seq = int(r["seq_idx"])
+                report((idx - 1) / len(targets), f"[{idx}/{len(targets)}] Translating passage #{seq + 1} of {doc_id}...")
+                res = translate_passage(
+                    router=router,
+                    arabic_text=str(r["raw_text"])[:3200],
+                    target_term=None,
+                    model=model,
+                    provider="lemonade",
+                    domain=dom,
+                )
+                s_local.save_passage_translation(dom, doc_id, seq, res["english"], model_used=res.get("model_used") or (model or ""))
+                done += 1
+        finally:
+            s_local.close()
+        return {
+            "doc_id": doc_id,
+            "translated": done,
+            "summary": f"Translated {done} passage(s) of {doc_id} (saved to Curation Vault)",
         }
 
     def _job_fetch_iiif(payload: dict[str, Any], report) -> dict[str, Any]:
@@ -494,6 +555,7 @@ def create_app(
             "dict_sync": _job_dict_sync,
             "analyze_batch": _job_analyze_batch,
             "reanalyze_stale": _job_reanalyze_stale,
+            "translate_manuscript": _job_translate_manuscript,
             "fetch_iiif": _job_fetch_iiif,
             "ocr_kraken": _job_ocr_kraken,
             "iiif_ocr_ingest": _job_iiif_ocr_ingest,
@@ -1389,6 +1451,75 @@ def create_app(
                 limit_words=limit_words,
                 limit_hotspots=limit_hotspots,
             )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/manuscripts/reader")
+    def api_manuscript_reader(
+        doc_id: str = Query(...),
+        page: int = Query(1, ge=1),
+        page_size: int = Query(10, ge=1, le=30),
+        only_untranslated: bool = Query(False),
+    ) -> dict[str, Any]:
+        try:
+            return get_manuscript_reader_page(
+                store=store,
+                doc_id=doc_id,
+                page=page,
+                page_size=page_size,
+                only_untranslated=only_untranslated,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/manuscripts/translate-passage")
+    def api_manuscript_translate_passage(req: TranslateDocPassageRequest) -> dict[str, Any]:
+        row = store.conn.execute(
+            """
+            SELECT p.passage_id, p.seq_idx, p.raw_text, d.domain
+            FROM passages p JOIN documents d ON d.doc_id = p.doc_id
+            WHERE p.doc_id = ? AND p.seq_idx = ?
+            """,
+            (req.doc_id, req.seq_idx),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Passage not found")
+        dom = str(row["domain"])
+        try:
+            res = translate_passage(
+                router=router,
+                arabic_text=str(row["raw_text"] or "")[:3200],
+                target_term=None,
+                model=req.model or None,
+                provider="lemonade",
+                domain=dom,
+            )
+            saved = store.save_passage_translation(
+                domain=dom,
+                doc_id=req.doc_id,
+                seq_idx=int(row["seq_idx"]),
+                english=res["english"],
+                model_used=res.get("model_used") or (req.model or ""),
+            )
+            links, terms = store.resolve_english_crosslinks_for_passage(
+                english_text=res["english"],
+                domain=dom,
+                passage_id=int(row["passage_id"]),
+            )
+            return {
+                **saved,
+                "passage_id": int(row["passage_id"]),
+                "english_links": links,
+                "crosslink_terms": terms,
+            }
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Passage translation failed: {exc}")
+
+    @app.get("/api/manuscripts/translation-export")
+    def api_manuscript_translation_export(doc_id: str = Query(...)) -> dict[str, Any]:
+        try:
+            md = render_bilingual_manuscript_markdown(store, doc_id)
+            return {"doc_id": doc_id, "markdown": md}
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 

@@ -384,6 +384,15 @@ def get_manuscript_workbench(
 
     total_n = len(crows)
     solved_n = verified_n + analyzed_n
+    total_passages = int(
+        store.conn.execute("SELECT COUNT(*) FROM passages WHERE doc_id = ?", (doc_id,)).fetchone()[0]
+    )
+    translated_passages = int(
+        store.conn.execute(
+            "SELECT COUNT(*) FROM passage_translations WHERE domain = ? AND doc_id = ? AND english != ''",
+            (domain, doc_id),
+        ).fetchone()[0]
+    )
     return {
         "document": doc,
         "scope": eff_scope,
@@ -394,12 +403,169 @@ def get_manuscript_workbench(
             "solved_terms": solved_n,
             "open_terms": max(0, total_n - solved_n),
             "pct_complete": round(100.0 * solved_n / max(1, total_n), 1) if total_n else 100.0,
+            "total_passages": total_passages,
+            "translated_passages": translated_passages,
         },
         "open_words": open_words[:limit_words],
         "solved_words": solved_words[:limit_words],
         "hotspot_passages": hotspots,
         "crosslinked_manuscripts": crosslinked[:18],
     }
+
+
+def get_manuscript_reader_page(
+    store: RediscoverStore,
+    doc_id: str,
+    page: int = 1,
+    page_size: int = 10,
+    only_untranslated: bool = False,
+) -> dict[str, Any]:
+    """Return a paginated, cross-linked bilingual reader view of a manuscript's passages."""
+    doc_row = store.conn.execute(
+        "SELECT doc_id, title, author, date_ah, date_ce, region, domain, source_type, token_count, metadata_json "
+        "FROM documents WHERE doc_id = ?",
+        (doc_id,),
+    ).fetchone()
+    if not doc_row:
+        raise ValueError(f"Manuscript '{doc_id}' not found")
+    doc = dict(doc_row)
+    meta = json.loads(doc.pop("metadata_json", "{}") or "{}")
+    doc["iiif_url"] = str(meta.get("IIIF") or meta.get("iiif_url") or "").strip()
+    domain = doc["domain"]
+
+    trans_map = store.get_doc_passage_translations(domain, doc_id)
+    all_rows = store.conn.execute(
+        "SELECT passage_id, seq_idx, heading, page_ref, raw_text FROM passages WHERE doc_id = ? ORDER BY seq_idx ASC",
+        (doc_id,),
+    ).fetchall()
+    total_passages = len(all_rows)
+    translated_count = sum(1 for r in all_rows if int(r["seq_idx"]) in trans_map and trans_map[int(r["seq_idx"])].get("english"))
+
+    filtered = (
+        [r for r in all_rows if not (int(r["seq_idx"]) in trans_map and trans_map[int(r["seq_idx"])].get("english"))]
+        if only_untranslated
+        else all_rows
+    )
+    total_filtered = len(filtered)
+    total_pages = max(1, (total_filtered + page_size - 1) // page_size)
+    cur_page = max(1, min(page, total_pages))
+    start = (cur_page - 1) * page_size
+    slice_rows = filtered[start : start + page_size]
+
+    # Attach rare/unknown cluster terms appearing in each visible passage for clickable inline highlights
+    pids = [int(r["passage_id"]) for r in slice_rows]
+    terms_by_pid: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    if pids:
+        ph = ",".join("?" for _ in pids)
+        trows = store.conn.execute(
+            f"""
+            SELECT DISTINCT o.passage_id, c.cluster_id, o.surface_form, c.canonical_form, c.dict_status,
+                   dos.english_gloss, dos.transliteration
+            FROM occurrences o
+            JOIN clusters c ON c.cluster_id = o.cluster_id
+            LEFT JOIN dossiers dos ON dos.cluster_id = c.cluster_id
+            WHERE o.passage_id IN ({ph}) AND c.near_known_flag = 0
+            """,
+            pids,
+        ).fetchall()
+        for tr in trows:
+            is_open = not bool(tr["english_gloss"] and str(tr["english_gloss"]).strip())
+            terms_by_pid[int(tr["passage_id"])].append(
+                {
+                    "cluster_id": int(tr["cluster_id"]),
+                    "surface_form": tr["surface_form"],
+                    "canonical_form": tr["canonical_form"],
+                    "romanized": tr["transliteration"] or store._romanize_for_domain(domain, tr["canonical_form"]),
+                    "dict_status": tr["dict_status"] or "unchecked",
+                    "english_gloss": tr["english_gloss"] or "",
+                    "is_open": is_open,
+                }
+            )
+
+    passages_out: list[dict[str, Any]] = []
+    all_xlink_terms: dict[str, Any] = {}
+    for r in slice_rows:
+        pid = int(r["passage_id"])
+        seq = int(r["seq_idx"])
+        tr_info = trans_map.get(seq) or {}
+        en = str(tr_info.get("english") or "")
+        en_links: list[dict[str, Any]] = []
+        if en:
+            try:
+                en_links, xterms = store.resolve_english_crosslinks_for_passage(
+                    english_text=en, domain=domain, passage_id=pid
+                )
+                all_xlink_terms.update(xterms)
+            except Exception:
+                pass
+        passages_out.append(
+            {
+                "passage_id": pid,
+                "seq_idx": seq,
+                "heading": r["heading"] or "",
+                "page_ref": r["page_ref"] or "",
+                "raw_text": r["raw_text"] or "",
+                "english": en,
+                "model_used": tr_info.get("model_used") or "",
+                "updated_at": tr_info.get("updated_at") or "",
+                "terms": terms_by_pid.get(pid, []),
+                "english_links": en_links,
+            }
+        )
+
+    return {
+        "document": doc,
+        "page": cur_page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "total_passages": total_passages,
+        "total_filtered": total_filtered,
+        "translated_count": translated_count,
+        "only_untranslated": only_untranslated,
+        "passages": passages_out,
+        "crosslink_terms": all_xlink_terms,
+    }
+
+
+def render_bilingual_manuscript_markdown(store: RediscoverStore, doc_id: str) -> str:
+    """Export a clean Markdown bilingual edition (original + saved English translations) of a manuscript."""
+    doc_row = store.conn.execute(
+        "SELECT doc_id, title, author, date_ah, region, domain, source_type FROM documents WHERE doc_id = ?",
+        (doc_id,),
+    ).fetchone()
+    if not doc_row:
+        raise ValueError(f"Manuscript '{doc_id}' not found")
+    doc = dict(doc_row)
+    domain = doc["domain"]
+    trans_map = store.get_doc_passage_translations(domain, doc_id)
+    rows = store.conn.execute(
+        "SELECT seq_idx, heading, page_ref, raw_text FROM passages WHERE doc_id = ? ORDER BY seq_idx ASC",
+        (doc_id,),
+    ).fetchall()
+
+    lines = [
+        f"# {doc['title']} (`{doc['doc_id']}`)",
+        "",
+        f"- **Domain:** `{domain}` | **Author:** {doc['author'] or '—'} | **Region:** {doc['region'] or '—'} | **Source:** `{doc['source_type']}`",
+        f"- **Translated Passages:** {len(trans_map)} / {len(rows)}",
+        "",
+    ]
+    for r in rows:
+        seq = int(r["seq_idx"])
+        hdr = f"## Passage #{seq + 1}" + (f" — {r['heading']}" if r["heading"] else "") + (f" (p.{r['page_ref']})" if r["page_ref"] else "")
+        lines.append(hdr)
+        lines.append("")
+        lines.append("> " + str(r["raw_text"] or "").replace("\n", "\n> "))
+        lines.append("")
+        tr = trans_map.get(seq)
+        if tr and tr.get("english"):
+            lines.append(f"**English ({tr.get('model_used') or 'Lemonade'}):**")
+            lines.append("")
+            lines.append(tr["english"])
+        else:
+            lines.append("*(Not yet translated)*")
+        lines.append("")
+    return "\n".join(lines)
 
 
 def find_cooccurring_unknown_hotspots(

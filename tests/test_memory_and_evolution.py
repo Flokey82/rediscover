@@ -369,3 +369,36 @@ def test_iiif_url_propagates_to_cluster_occurrences_and_manuscript_workbench(tmp
     wb = get_manuscript_workbench(store, "PGP_1001", scope="all_rare")
     assert wb["document"]["iiif_url"] == "https://cudl.lib.cam.ac.uk/iiif/MS-TS-TEST-1"
     store.close()
+
+
+def test_manuscript_reader_chunk_translation_export_and_vault_survival(tmp_path: Path) -> None:
+    from rediscover.core.manuscripts import get_manuscript_reader_page, render_bilingual_manuscript_markdown
+
+    db_path = tmp_path / "reader.db"
+    store, _, _ = _seed_store(db_path)
+
+    page0 = get_manuscript_reader_page(store, "0313Razi.Hawi", page=1, page_size=5)
+    assert page0["total_passages"] == 1
+    assert page0["translated_count"] == 0
+    assert len(page0["passages"][0]["terms"]) == 2
+
+    store.save_passage_translation(
+        "arabic_premodern", "0313Razi.Hawi", 0, "Take **wormwood** with **black cumin** in a syrup.", "mock-model"
+    )
+    page1 = get_manuscript_reader_page(store, "0313Razi.Hawi", page=1, page_size=5)
+    assert page1["translated_count"] == 1
+    assert "wormwood" in page1["passages"][0]["english"]
+    assert page1["passages"][0]["model_used"] == "mock-model"
+
+    md = render_bilingual_manuscript_markdown(store, "0313Razi.Hawi")
+    assert "Passage #1" in md and "wormwood" in md
+
+    # Survives full DB deletion via CurationVault!
+    store.close()
+    db_path.unlink()
+    store2, _, _ = _seed_store(db_path)
+    store2.restore_curation()
+    page2 = get_manuscript_reader_page(store2, "0313Razi.Hawi", page=1, page_size=5)
+    assert page2["translated_count"] == 1
+    assert "wormwood" in page2["passages"][0]["english"]
+    store2.close()

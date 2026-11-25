@@ -202,6 +202,7 @@ class RediscoverStore:
             main_notes = int(self.conn.execute("SELECT COUNT(*) FROM cluster_notes").fetchone()[0])
             main_revs = int(self.conn.execute("SELECT COUNT(*) FROM dossier_revisions").fetchone()[0])
             main_act = int(self.conn.execute("SELECT COUNT(*) FROM activity_log").fetchone()[0])
+            main_ptrans = int(self.conn.execute("SELECT COUNT(*) FROM passage_translations").fetchone()[0])
             if (
                 main_dossiers < vstats.get("dossiers", 0)
                 or main_cols < vstats.get("collections", 0)
@@ -209,6 +210,7 @@ class RediscoverStore:
                 or main_notes < vstats.get("cluster_notes", 0)
                 or main_revs < vstats.get("dossier_revisions", 0)
                 or main_act < vstats.get("activity_log", 0)
+                or main_ptrans < vstats.get("passage_translations", 0)
             ):
                 self.vault.restore_into_store(self.conn)
         except sqlite3.Error:
@@ -355,6 +357,20 @@ class RediscoverStore:
                 )
                 """
             )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS passage_translations (
+                    domain TEXT NOT NULL,
+                    doc_id TEXT NOT NULL,
+                    seq_idx INTEGER NOT NULL,
+                    english TEXT NOT NULL DEFAULT '',
+                    model_used TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY (domain, doc_id, seq_idx)
+                )
+                """
+            )
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_ptrans_doc ON passage_translations(domain, doc_id)")
 
     # ------------------------------------------------------------- computed cache
     def cluster_signature(self) -> str:
@@ -877,6 +893,38 @@ class RediscoverStore:
             )
             sid = int(cur.lastrowid)
         return {"snapshot_id": sid, "payload": payload}
+
+    def save_passage_translation(
+        self,
+        domain: str,
+        doc_id: str,
+        seq_idx: int,
+        english: str,
+        model_used: str = "",
+    ) -> dict[str, Any]:
+        """Persist a full manuscript passage translation keyed by stable (domain, doc_id, seq_idx)."""
+        clean = english.strip()
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO passage_translations (domain, doc_id, seq_idx, english, model_used, updated_at)
+                VALUES (?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(domain, doc_id, seq_idx) DO UPDATE SET
+                    english = excluded.english,
+                    model_used = excluded.model_used,
+                    updated_at = datetime('now')
+                """,
+                (domain, doc_id, int(seq_idx), clean, model_used),
+            )
+        self._after_curation_write()
+        return {"domain": domain, "doc_id": doc_id, "seq_idx": int(seq_idx), "english": clean, "model_used": model_used}
+
+    def get_doc_passage_translations(self, domain: str, doc_id: str) -> dict[int, dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT seq_idx, english, model_used, updated_at FROM passage_translations WHERE domain = ? AND doc_id = ?",
+            (domain, doc_id),
+        ).fetchall()
+        return {int(r["seq_idx"]): dict(r) for r in rows}
 
     def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
         rows = self.conn.execute(

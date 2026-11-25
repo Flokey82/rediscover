@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS cluster_notes (
     updated_at TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (domain, variant_key)
 );
+CREATE TABLE IF NOT EXISTS passage_translations (
+    domain TEXT NOT NULL,
+    doc_id TEXT NOT NULL,
+    seq_idx INTEGER NOT NULL,
+    english TEXT NOT NULL DEFAULT '',
+    model_used TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (domain, doc_id, seq_idx)
+);
 CREATE TABLE IF NOT EXISTS dossier_revisions (
     domain TEXT NOT NULL,
     variant_key TEXT NOT NULL,
@@ -113,6 +122,7 @@ SIMPLE_TABLES: dict[str, tuple[str, ...]] = {
     "triage_reviews": ("domain", "variant_key", "canonical_form", "romanized", "verdict", "note", "created_at"),
     "ocr_flags": ("domain", "target_type", "target_key", "status", "note", "snippet", "created_at"),
     "cluster_notes": ("domain", "variant_key", "canonical_form", "romanized", "note", "updated_at"),
+    "passage_translations": ("domain", "doc_id", "seq_idx", "english", "model_used", "updated_at"),
 }
 
 APPEND_TABLES: dict[str, tuple[str, ...]] = {
@@ -202,7 +212,7 @@ class CurationVault:
         """Re-attach vault curation to current cluster IDs (insert-missing; never overwrites newer rows)."""
         restored = {
             "dossiers": 0, "collections": 0, "triage_reviews": 0, "ocr_flags": 0,
-            "cluster_notes": 0, "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
+            "cluster_notes": 0, "passage_translations": 0, "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
         }
         key_to_cid: dict[tuple[str, str], int] = {
             (r[0], r[1]): int(r[2])
