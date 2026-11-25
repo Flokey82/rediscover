@@ -303,7 +303,7 @@ def create_app(
     def _job_iiif_ocr_ingest(payload: dict[str, Any], report) -> dict[str, Any]:
         """Unified 1-click workflow: optional IIIF Download -> Kraken WSL2 HTR (+ optional Gemini) -> Auto-Ingest."""
         import re as _re
-        from rediscover.core.network import build_and_save_networks
+        from rediscover.core.network import build_networks
         from rediscover.core.pipeline import load_reference_vocab, run_pipeline
         from rediscover.domains.registry import get_domain_pack
 
@@ -401,7 +401,7 @@ def create_app(
                     high_freq_vocab=hf_vocab,
                     min_docs=2,
                 )
-                build_and_save_networks(s_local, domain=dom)
+                build_networks(store=s_local, domain=dom)
                 s_local.restore_curation()
                 report(0.92, "Syncing official dictionaries against updated clusters...")
                 didx = _dict_index_for(dom)
