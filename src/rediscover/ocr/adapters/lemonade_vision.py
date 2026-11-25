@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import re
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -32,6 +34,55 @@ Return ONLY a valid JSON object:
   ],
   "english_translation": "Best-effort English translation of the legible text (or empty string if nothing could be read)."
 }"""
+
+
+def _has_repetition_loop(text: str) -> bool:
+    """Detect runaway VLM repetition loops (e.g. a 10-60 char chunk repeated 4+ times at the tail)."""
+    if len(text) < 120:
+        return False
+    tail = text[-320:]
+    return bool(re.search(r"(.{8,65}?)\1{3,}", tail))
+
+
+def _collapse_line_repetition(line: str) -> str:
+    """Trim runaway repeated phrases inside a single VLM-generated line."""
+    return re.sub(r"(.{8,65}?)\1{2,}", r"\1 …", line).strip()
+
+
+def _salvage_truncated_ocr_json(content: str) -> dict[str, Any]:
+    """Best-effort recovery when a VLM hits max_tokens or a repetition loop before closing JSON."""
+    conf_m = re.search(r'"confidence"\s*:\s*([0-9.]+)', content)
+    dmg_m = re.search(r'"damaged"\s*:\s*(true|false)', content, re.I)
+    notes_m = re.search(r'"damage_notes"\s*:\s*"((?:[^"\\]|\\.)*)"', content)
+    tr_m = re.search(r'"english_translation"\s*:\s*"((?:[^"\\]|\\.)*)"', content)
+
+    lines: list[str] = []
+    lm = re.search(r'"lines"\s*:\s*\[(.*)', content, re.S)
+    if lm:
+        chunk = lm.group(1)
+        # Stop before english_translation if present
+        end_idx = chunk.find('"english_translation"')
+        if end_idx != -1:
+            chunk = chunk[:end_idx]
+        for s in re.findall(r'"((?:[^"\\]|\\.)*)"', chunk):
+            cleaned = _collapse_line_repetition(s.replace('\\"', '"').replace("\\n", " "))
+            if cleaned and (not lines or cleaned != lines[-1]):
+                lines.append(cleaned)
+        # If there's a partial unclosed final string, salvage its non-repeated prefix
+        if not lines:
+            partial = re.search(r'"([^"\n]{6,220})', chunk)
+            if partial:
+                lines.append(_collapse_line_repetition(partial.group(1)))
+
+    notes = (notes_m.group(1) if notes_m else "").strip()
+    notes = (notes + " " if notes else "") + "[VLM output truncated / repetition-loop guarded]"
+    return {
+        "confidence": float(conf_m.group(1)) if conf_m else 0.45,
+        "damaged": True if (not dmg_m or dmg_m.group(1).lower() == "true") else False,
+        "damage_notes": notes,
+        "lines": lines[:40],
+        "english_translation": (tr_m.group(1) if tr_m else "").strip(),
+    }
 
 
 def _encode_image_data_uri(image_path: Path) -> str:
@@ -71,13 +122,16 @@ def transcribe_page_lemonade(
                 ],
             },
         ],
-        "temperature": 0.05,
-        "max_tokens": 2500,
+        "temperature": 0.15,
+        "frequency_penalty": 0.35,
+        "presence_penalty": 0.1,
+        "max_tokens": 1800,
         "stream": True,
         "chat_template_kwargs": {"enable_thinking": False},
     }
 
     content_parts: list[str] = []
+    loop_aborted = False
     with httpx.Client(timeout=rt.timeout) as client:
         with client.stream(
             "POST",
@@ -105,13 +159,21 @@ def transcribe_page_lemonade(
                     delta = choices[0].get("delta") or {}
                     if delta.get("content"):
                         content_parts.append(str(delta["content"]))
+                        if len(content_parts) % 25 == 0 and _has_repetition_loop("".join(content_parts)):
+                            loop_aborted = True
+                            break
 
     content = "".join(content_parts)
-    parsed = extract_json_object(content)
-    raw_lines = [str(ln).strip() for ln in (parsed.get("lines") or []) if str(ln).strip()]
+    try:
+        parsed = extract_json_object(content)
+    except ValueError:
+        parsed = _salvage_truncated_ocr_json(content)
+    raw_lines = [_collapse_line_repetition(str(ln)) for ln in (parsed.get("lines") or []) if str(ln).strip()]
     conf = float(parsed.get("confidence", 0.75))
-    damaged = bool(parsed.get("damaged", False))
+    damaged = bool(parsed.get("damaged", False)) or loop_aborted
     notes = str(parsed.get("damage_notes", ""))
+    if loop_aborted and "repetition" not in notes.lower():
+        notes = (notes + " " if notes else "") + "[Stopped VLM repetition loop early]"
     translation = str(parsed.get("english_translation") or parsed.get("translation") or "").strip()
 
     full_text = "\n".join(raw_lines)

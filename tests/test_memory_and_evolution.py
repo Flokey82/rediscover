@@ -568,3 +568,20 @@ def test_kraken_model_routing_and_hebrew_ocr_bridge(tmp_path: Path) -> None:
     # Both Arabic 'أفسنتين' and Hebrew-script Kraken OCR 'אפסנתין' collapse into the SAME dotless rasm cluster!
     assert any(int(r["doc_count"]) == 2 for r in rows)
     store.close()
+
+
+def test_vlm_repetition_loop_and_truncated_json_salvage() -> None:
+    from rediscover.ocr.adapters.lemonade_vision import _has_repetition_loop, _salvage_truncated_ocr_json
+
+    broken = (
+        '```json\n{\n "confidence": 0.75,\n "damaged": true,\n '
+        '"damage_notes": "Heavy staining",\n "lines": [\n '
+        '"[?] תשיע וזכור תורת [?] תשיע וזכור תורת [?] תשיע וזכור תורת [?] תשיע וזכור תורת [?] תש'
+    )
+    assert _has_repetition_loop(broken) is True
+    salvaged = _salvage_truncated_ocr_json(broken)
+    assert salvaged["confidence"] == 0.75
+    assert salvaged["damaged"] is True
+    assert len(salvaged["lines"]) == 1
+    assert "…" in salvaged["lines"][0]
+    assert "truncated" in salvaged["damage_notes"].lower()

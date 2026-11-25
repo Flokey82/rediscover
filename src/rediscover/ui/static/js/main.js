@@ -82,21 +82,24 @@ document.getElementById("folioReocrBtn").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Queued in Mission Control ✓";
   const trModel = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
+  const grabWhole = st.folios.length > 0 && st.folios.length <= 6;
+  const startP = grabWhole ? 1 : (st.idx + 1);
+  const maxP = grabWhole ? st.folios.length : Math.min(3, Math.max(1, st.folios.length - st.idx));
   await fetchJSON("/api/jobs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       domain: activeDomain,
       job_type: "iiif_ocr_ingest",
-      title: `Kraken OCR + Ingest + Translate: ${st.docId || st.title}`,
+      title: `Kraken OCR + Ingest + Translate: ${st.docId || st.title} (${maxP}p)`,
       payload: {
         domain: activeDomain,
         manifest_url: st.manifestUrl,
         doc_id: st.docId || st.title.slice(0, 40),
         title: st.title,
         kraken_preset: "auto",
-        start_page: st.idx + 1,
-        max_pages: Math.min(3, Math.max(1, st.folios.length - st.idx)),
+        start_page: startP,
+        max_pages: maxP,
         auto_ingest: true,
         auto_translate: true,
         translate_model: trModel,

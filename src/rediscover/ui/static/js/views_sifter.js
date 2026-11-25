@@ -234,8 +234,12 @@ async function drawActiveSifterCard() {
     const preset = (document.getElementById("sfKrakenModelSel") && document.getElementById("sfKrakenModelSel").value) || "auto";
     const autoTr = document.getElementById("sfAutoTranslateCb") ? document.getElementById("sfAutoTranslateCb").checked : true;
     const trModel = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
+    const totalPages = sifterCurrentFolios.length || 2;
+    const grabWholeFragment = totalPages <= 6;
+    const startPage = grabWholeFragment ? 1 : (sifterFolioIdx + 1);
+    const maxPages = grabWholeFragment ? totalPages : 3;
     b.disabled = true;
-    b.textContent = "Queued in Mission Control ✓";
+    b.textContent = `Queued (${maxPages} ${maxPages === 1 ? "side" : "sides"}) in Mission Control ✓`;
     const safeId = item.scan_id.replace(/[^A-Za-z0-9_.-]+/g, "_");
     await fetchJSON("/api/jobs", {
       method: "POST",
@@ -243,7 +247,7 @@ async function drawActiveSifterCard() {
       body: JSON.stringify({
         domain: activeDomain,
         job_type: "iiif_ocr_ingest",
-        title: `Sifter OCR${autoTr ? " + Translate" : ""} [${preset}]: ${item.shelfmark}`,
+        title: `Sifter OCR${autoTr ? " + Translate" : ""} [${preset}]: ${item.shelfmark} (${maxPages}p)`,
         payload: {
           domain: activeDomain,
           manifest_url: item.manifest_url,
@@ -252,8 +256,8 @@ async function drawActiveSifterCard() {
           languages: item.languages || "",
           script_guess: (sifterCurrentAi && sifterCurrentAi.script) || "",
           kraken_preset: preset,
-          start_page: sifterFolioIdx + 1,
-          max_pages: 2,
+          start_page: startPage,
+          max_pages: maxPages,
           auto_ingest: true,
           auto_translate: autoTr,
           translate_model: trModel,
@@ -288,6 +292,13 @@ async function drawActiveSifterCard() {
       if (zBtn) zBtn.disabled = false;
       if (aiBtn) aiBtn.disabled = false;
       if (vBtn) vBtn.disabled = false;
+      const qBtn = document.getElementById("sfQueueOcrBtn");
+      if (qBtn && !qBtn.disabled) {
+        const n = sifterCurrentFolios.length;
+        qBtn.textContent = n <= 6
+          ? `⚡ Kraken OCR → Ingest → Translate (all ${n} ${n === 1 ? "side" : "sides"})`
+          : `⚡ Kraken OCR → Ingest → Translate (3 folios from p.${sifterFolioIdx + 1})`;
+      }
       const im = document.getElementById("sfMainImg");
       if (im) im.addEventListener("click", () => openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx));
     };
