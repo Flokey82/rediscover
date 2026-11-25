@@ -165,6 +165,13 @@ class ActivityEventRequest(BaseModel):
     detail: str = ""
 
 
+class VisionOcrPreviewRequest(BaseModel):
+    image_url: str = ""
+    local_path: str = ""
+    model: str | None = None
+    language_hint: str = "premodern Arabic or Judaeo-Arabic manuscript"
+
+
 def create_app(
     db_path: Path | str = Path("data/rediscover.db"),
     domain: str = "arabic_premodern",
@@ -309,7 +316,24 @@ def create_app(
         images_dir = Path(str(payload.get("images_dir") or (data_root / "scans" / safe_name)))
         allow_gemini = bool(payload.get("allow_gemini", False))
         auto_ingest = bool(payload.get("auto_ingest", True))
+        engine = str(payload.get("engine") or "kraken_wsl").strip()
+        if engine not in {"kraken_wsl", "lemonade_vlm", "kraken_vlm_hybrid"}:
+            engine = "kraken_wsl"
+        lemonade_model = payload.get("lemonade_model") or payload.get("model") or None
         kmodel = str(payload.get("kraken_model") or "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel")
+
+        if engine in {"lemonade_vlm", "kraken_vlm_hybrid"}:
+            dl_models = router.list_downloaded_models()
+            vis_ids = [m["id"] for m in dl_models if "vision" in (m.get("labels") or [])]
+            if not vis_ids:
+                raise ValueError("No vision-capable models are downloaded on Lemonade Server.")
+            if lemonade_model and lemonade_model not in vis_ids:
+                raise ValueError(
+                    f"Selected Lemonade model '{lemonade_model}' does not have 'vision' capability. "
+                    f"Pick a vision model such as: {', '.join(vis_ids[:5])}"
+                )
+            if not lemonade_model:
+                lemonade_model = router.pick_best_model(role="vision")
 
         dl_count = 0
         if manifest_url and not payload.get("skip_download"):
@@ -327,13 +351,19 @@ def create_app(
         if not images_dir.exists():
             raise ValueError(f"Scan folder not found: {images_dir}")
 
-        report(0.35, f"Running WSL2 Kraken HTR on {images_dir.name}" + (" (+ Gemini damaged-line escalation)..." if allow_gemini else "..."))
+        eng_label = (
+            f"Lemonade Vision VLM ({lemonade_model})"
+            if engine == "lemonade_vlm"
+            else (f"Kraken + Lemonade Vision ({lemonade_model})" if engine == "kraken_vlm_hybrid" else "WSL2 Kraken HTR")
+        )
+        report(0.35, f"Running {eng_label} on {images_dir.name}" + (" (+ Gemini escalation)..." if allow_gemini else "..."))
         corpus_dir = data_root / "corpora" / ("openiti" if dom == "arabic_premodern" else dom) / "target"
         corpus_dir.mkdir(parents=True, exist_ok=True)
         out_json = corpus_dir / f"{safe_name}.ocr.json"
         ocr_rt = HybridOcrRouter(
-            local_engine="kraken_wsl",
+            local_engine=engine,
             lemonade_url=lemonade_url,
+            lemonade_model=lemonade_model,
             kraken_model=kmodel,
             allow_gemini_escalation=allow_gemini,
         )
@@ -493,19 +523,28 @@ def create_app(
         try:
             models = router.list_downloaded_models()
             chat_models = [m["id"] for m in models if "chat" in (m.get("labels") or [])]
+            vision_models = [m["id"] for m in models if "vision" in (m.get("labels") or [])]
+            capabilities = {m["id"]: list(m.get("labels") or []) for m in models}
             default_model = router.pick_best_model(role="dossier")
+            default_vision = router.pick_best_model(role="vision") if vision_models else None
             return {
                 "online": True,
                 "lemonade_url": router.lemonade_url,
                 "default_model": default_model,
+                "default_vision_model": default_vision,
                 "models": chat_models,
+                "vision_models": vision_models,
+                "capabilities": capabilities,
             }
         except Exception as exc:
             return {
                 "online": False,
                 "lemonade_url": router.lemonade_url,
                 "default_model": None,
+                "default_vision_model": None,
                 "models": [],
+                "vision_models": [],
+                "capabilities": {},
                 "error": str(exc),
             }
 
@@ -1120,6 +1159,95 @@ def create_app(
             return {"query": q, "language": language, "count": len(hits), "results": hits}
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Wellcome Catalogue search failed: {exc}")
+
+    @app.post("/api/ocr/vision-preview")
+    def api_ocr_vision_preview(req: VisionOcrPreviewRequest) -> dict[str, Any]:
+        """'Hail Mary' live single-folio diplomatic OCR using a vision-capable Lemonade multimodal model."""
+        import tempfile
+        import httpx as _httpx
+        from rediscover.ocr.adapters.lemonade_vision import transcribe_page_lemonade
+
+        try:
+            dl_models = router.list_downloaded_models()
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Lemonade Server unreachable: {exc}")
+
+        vis_ids = [m["id"] for m in dl_models if "vision" in (m.get("labels") or [])]
+        if not vis_ids:
+            raise HTTPException(status_code=400, detail="No vision-capable models are downloaded on Lemonade Server.")
+
+        chosen = (req.model or "").strip() or None
+        if chosen and chosen not in vis_ids:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Model '{chosen}' is text-only (no 'vision' capability). "
+                    f"Switch the top Lemonade selector to a 👁 vision model, e.g.: {', '.join(vis_ids[:6])}"
+                ),
+            )
+        if not chosen:
+            chosen = router.pick_best_model(role="vision")
+
+        tmp_path: Path | None = None
+        try:
+            if req.local_path:
+                scans_root = (data_root / "scans").resolve()
+                img_path = (scans_root / req.local_path).resolve()
+                try:
+                    img_path.relative_to(scans_root)
+                except ValueError:
+                    raise HTTPException(status_code=400, detail="Invalid local scan path")
+                if not img_path.exists():
+                    raise HTTPException(status_code=404, detail="Local scan image not found")
+            elif req.image_url:
+                url = req.image_url.strip()
+                if url.startswith("/api/scans/image?path="):
+                    rel = url.split("path=", 1)[1]
+                    from urllib.parse import unquote
+                    scans_root = (data_root / "scans").resolve()
+                    img_path = (scans_root / unquote(rel)).resolve()
+                    img_path.relative_to(scans_root)
+                elif url.startswith("http://") or url.startswith("https://"):
+                    with _httpx.Client(timeout=45.0, follow_redirects=True) as client:
+                        resp = client.get(url)
+                        resp.raise_for_status()
+                        content = resp.content
+                    fd, tname = tempfile.mkstemp(suffix=".jpg", prefix="rediscover_vlm_")
+                    import os as _os
+                    _os.close(fd)
+                    tmp_path = Path(tname)
+                    tmp_path.write_bytes(content)
+                    img_path = tmp_path
+                else:
+                    raise HTTPException(status_code=400, detail="Provide a valid local_path or http(s) image_url")
+            else:
+                raise HTTPException(status_code=400, detail="Provide either local_path or image_url")
+
+            page = transcribe_page_lemonade(
+                image_path=img_path,
+                page_num=1,
+                router=router,
+                model=chosen,
+                language_hint=req.language_hint or "premodern Arabic or Judaeo-Arabic manuscript",
+            )
+            return {
+                "model_used": page.engine.replace("lemonade:", "") or chosen,
+                "confidence": page.confidence,
+                "damaged": page.damaged_flag,
+                "damage_notes": page.damage_notes,
+                "lines": [ln.text for ln in page.lines],
+                "full_text": page.text,
+            }
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Lemonade Vision OCR failed: {exc}")
+        finally:
+            if tmp_path and tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
 
     @app.post("/api/translate")
     def api_translate(req: TranslateRequest) -> dict[str, Any]:

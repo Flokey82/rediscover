@@ -248,6 +248,16 @@ function renderMarkdown(md) {
   return `<div class="md-body">${out.join("\n")}</div>`;
 }
 
+let visionModelsList = [];
+let visionModelsSet = new Set();
+let defaultVisionModel = "";
+
+function selectedModelSupportsVision() {
+  const sel = document.getElementById("modelSelect");
+  const val = sel ? sel.value : "";
+  return Boolean(val && visionModelsSet.has(val));
+}
+
 async function loadModels() {
   const sel = document.getElementById("modelSelect");
   try {
@@ -256,8 +266,14 @@ async function loadModels() {
       sel.innerHTML = `<option value="">Lemonade offline</option>`;
       return;
     }
+    visionModelsList = m.vision_models || [];
+    visionModelsSet = new Set(visionModelsList);
+    defaultVisionModel = m.default_vision_model || visionModelsList[0] || "";
     sel.innerHTML = m.models
-      .map(id => `<option value="${escapeHtml(id)}" ${id === m.default_model ? "selected" : ""}>${escapeHtml(id)}</option>`)
+      .map(id => {
+        const isVis = visionModelsSet.has(id);
+        return `<option value="${escapeHtml(id)}" ${id === m.default_model ? "selected" : ""}>${isVis ? "👁 " : ""}${escapeHtml(id)}</option>`;
+      })
       .join("");
   } catch {
     sel.innerHTML = `<option value="">Lemonade unreachable</option>`;
@@ -448,11 +464,16 @@ function _syncFolioModalView() {
   const lbl = document.getElementById("folioPageLabel");
   const link = document.getElementById("folioManifestLink");
   const reocr = document.getElementById("folioReocrBtn");
+  const visBtn = document.getElementById("folioVisionBtn");
+  const ocrRes = document.getElementById("folioOcrResult");
   const stat = document.getElementById("folioModalStatus");
+
+  if (ocrRes) { ocrRes.style.display = "none"; ocrRes.innerHTML = ""; }
 
   if (!st.folios.length) {
     img.style.display = "none";
     prev.style.display = next.style.display = lbl.style.display = "none";
+    if (visBtn) visBtn.style.display = "none";
     return;
   }
   const cur = st.folios[st.idx] || st.folios[0];
@@ -460,6 +481,23 @@ function _syncFolioModalView() {
   img.src = cur.image_url;
   stat.style.display = "none";
   document.getElementById("folioModalTitle").textContent = `${st.title}${cur.label ? " · " + cur.label : ""}`;
+  if (visBtn) {
+    const canScan = Boolean(cur.image_url && !cur.image_url.startsWith("/api/folio/"));
+    visBtn.style.display = canScan ? "inline-block" : "none";
+    visBtn.disabled = false;
+    const selVal = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || "";
+    if (selectedModelSupportsVision()) {
+      visBtn.textContent = "🎲 Hail Mary Vision OCR";
+      visBtn.title = `Try diplomatic OCR with selected vision model: ${selVal}`;
+    } else if (defaultVisionModel) {
+      visBtn.textContent = "🎲 Hail Mary Vision OCR";
+      visBtn.title = `Selected model '${selVal || "none"}' is text-only — will auto-use vision model '${defaultVisionModel}'`;
+    } else {
+      visBtn.textContent = "🎲 No Vision Model";
+      visBtn.disabled = true;
+      visBtn.title = "No vision-capable models detected on Lemonade Server";
+    }
+  }
   if (st.folios.length > 1) {
     prev.style.display = next.style.display = lbl.style.display = "inline-block";
     lbl.textContent = `Page ${st.idx + 1} / ${st.folios.length}`;

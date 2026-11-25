@@ -17,6 +17,63 @@ document.getElementById("folioPrevBtn").addEventListener("click", () => {
 document.getElementById("folioNextBtn").addEventListener("click", () => {
   if (folioViewerState.idx < folioViewerState.folios.length - 1) { folioViewerState.idx++; _syncFolioModalView(); }
 });
+document.getElementById("folioVisionBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("folioVisionBtn");
+  const out = document.getElementById("folioOcrResult");
+  const cur = folioViewerState.folios[folioViewerState.idx];
+  if (!cur || !cur.image_url) return;
+  const selModel = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || "";
+  const chosenVision = selectedModelSupportsVision() ? selModel : defaultVisionModel;
+  if (!chosenVision) {
+    alert("No vision-capable Lemonade model found. Download or select a model labeled 'vision'.");
+    return;
+  }
+  const switchedNote = (!selectedModelSupportsVision() && selModel)
+    ? `<div style="font-size:0.71rem;color:#ffd866;margin-bottom:0.4rem">ℹ Selected <code>${escapeHtml(selModel)}</code> is text-only — auto-routed to vision model <code>${escapeHtml(chosenVision)}</code>.</div>`
+    : "";
+  btn.disabled = true;
+  btn.textContent = "🎲 Reading folio...";
+  out.style.display = "block";
+  out.innerHTML = `${switchedNote}<div style="font-size:0.78rem;color:var(--muted)">Running diplomatic multimodal OCR on <b>${escapeHtml(chosenVision)}</b>... (may take 15–45s on large vision models)</div>`;
+  try {
+    const langHint = activeDomain === "greek_ancient"
+      ? "Ancient or Byzantine Greek manuscript"
+      : (activeDomain === "latin_medieval" ? "medieval Latin manuscript" : "premodern Arabic or Judaeo-Arabic manuscript");
+    const res = await fetchJSON("/api/ocr/vision-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image_url: cur.image_url,
+        model: chosenVision,
+        language_hint: langHint,
+      }),
+    });
+    const isRtl = activeDomain === "arabic_premodern";
+    const confPct = Math.round((res.confidence || 0) * 100);
+    out.innerHTML = `
+      ${switchedNote}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.4rem;flex-wrap:wrap">
+        <b style="color:#e0c8ff;font-size:0.82rem">🎲 Lemonade Vision OCR</b>
+        <button class="btn" id="copyVisionOcrBtn" style="padding:0.12rem 0.45rem;font-size:0.7rem">📋 Copy</button>
+      </div>
+      <div style="font-size:0.71rem;color:var(--muted);margin-bottom:0.45rem">
+        Model: <code>${escapeHtml(res.model_used)}</code> · Confidence: <b>${confPct}%</b>${res.damaged ? " · <span style='color:#f0883e'>⚠ damaged</span>" : ""}
+        ${res.damage_notes && res.damage_notes !== "none" ? `<div style="margin-top:0.15rem">Notes: ${escapeHtml(res.damage_notes)}</div>` : ""}
+      </div>
+      <div class="${isRtl ? "ar" : ""}" style="font-size:${isRtl ? "1.05rem" : "0.84rem"};line-height:1.75;color:#fff;white-space:pre-wrap;background:#0d131d;padding:0.6rem;border-radius:6px;border:1px solid var(--border)">${escapeHtml(res.full_text || "(no text returned)")}</div>
+      <div style="font-size:0.69rem;color:var(--muted);margin-top:0.4rem">⚠ Experimental VLM hypothesis — verify against the scan on the left (VLMs can hallucinate fluent words on cursive script).</div>
+    `;
+    const cp = document.getElementById("copyVisionOcrBtn");
+    if (cp) cp.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(res.full_text || ""); cp.textContent = "📋 Copied ✓"; } catch {}
+    });
+  } catch (err) {
+    out.innerHTML = `${switchedNote}<div style="color:var(--red);font-size:0.78rem">${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🎲 Hail Mary Vision OCR";
+  }
+});
 document.getElementById("folioReocrBtn").addEventListener("click", async () => {
   const btn = document.getElementById("folioReocrBtn");
   const st = folioViewerState;

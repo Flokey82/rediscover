@@ -171,14 +171,18 @@
         <button class="btn" id="folioPrevBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem">← Prev</button>
         <span id="folioPageLabel" style="display:none;font-size:0.76rem;color:var(--muted)"></span>
         <button class="btn" id="folioNextBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem">Next →</button>
+        <button class="btn" id="folioVisionBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem;border-color:#bc8cff88;color:#e0c8ff" title="Experimental: try reading this fragment live with a vision-capable Lemonade multimodal model">🎲 Hail Mary Vision OCR</button>
         <button class="btn primary" id="folioReocrBtn" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem">⚡ Re-OCR w/ Kraken</button>
         <a class="btn" id="folioManifestLink" href="#" target="_blank" rel="noopener" style="display:none;padding:0.18rem 0.55rem;font-size:0.74rem;text-decoration:none">IIIF ↗</a>
         <button class="btn" id="closeFolioModal">Close (Esc)</button>
       </div>
     </div>
     <div id="folioModalStatus" style="display:none;padding:0.5rem 1rem;font-size:0.78rem;color:var(--muted);text-align:center"></div>
-    <div style="overflow:auto;padding:0.5rem;text-align:center">
-      <img id="folioModalImg" src="" alt="Full Manuscript Folio" />
+    <div id="folioModalBody" style="display:flex;gap:0.75rem;overflow:auto;padding:0.6rem;align-items:flex-start;justify-content:center">
+      <div style="flex:1;min-width:0;text-align:center">
+        <img id="folioModalImg" src="" alt="Full Manuscript Folio" style="margin:0 auto" />
+      </div>
+      <div id="folioOcrResult" style="display:none;width:360px;max-height:76vh;overflow:auto;background:var(--panel-alt);border:1px solid #bc8cff66;border-radius:8px;padding:0.7rem;text-align:left;flex-shrink:0"></div>
     </div>
   </div>
 </div>
