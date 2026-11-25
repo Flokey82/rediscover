@@ -164,7 +164,7 @@ function renderClusterDetail(d) {
         <span style="display:flex;gap:0.3rem;align-items:center">
           <button class="btn" data-flag-occ="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem;${isFlagged ? "border-color:#f85149;color:#ff8b85" : ""}">${isFlagged ? "🚩 Flagged OCR" : "🚩 Broken OCR"}</button>
           ${canTranslate ? `<button class="btn" data-rcard-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem" title="Extract structured English Recipe Card">📋 Recipe Card</button>` : ""}
-          ${canTranslate && !o.english_translation ? `<button class="btn" data-trans-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem">Translate</button>` : ""}
+          ${canTranslate ? `<button class="btn" data-trans-idx="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem" title="${o.english_translation ? "Re-translate this snippet with the currently selected Lemonade model" : "Translate this snippet into English"}">${o.english_translation ? "↻ Re-translate" : "Translate"}</button>` : ""}
         </span>
       </div>
       ${o.bbox_json ? `<div style="margin-bottom:0.4rem"><img src="/api/crop/${o.occ_id}" data-folio-occ="${o.occ_id}" data-folio-label="${escapeHtml(o.doc_id + ' · ' + o.surface_form)}" alt="Manuscript crop (click to zoom full folio)" title="Click to open zoomable full folio with highlight" style="max-width:100%;max-height:64px;border-radius:4px;border:1px solid var(--accent);cursor:zoom-in" onerror="this.style.display='none'" /></div>` : ""}
@@ -428,7 +428,10 @@ function renderClusterDetail(d) {
         const slot = document.getElementById(`transSlot_${idx}`);
         slot.innerHTML = `<div class="occ-en">${renderLinkedEnglish(res.english, res.english_links)}</div>`;
         bindCrosslinks(slot);
-        btn.remove();
+        o.english_translation = res.english;
+        btn.disabled = false;
+        btn.textContent = "↻ Re-translate";
+        btn.title = "Re-translate this snippet with the currently selected Lemonade model";
       } catch (err) {
         btn.disabled = false;
         btn.textContent = "Retry";
