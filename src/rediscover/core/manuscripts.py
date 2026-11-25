@@ -489,6 +489,7 @@ def get_manuscript_reader_page(
         seq = int(r["seq_idx"])
         tr_info = trans_map.get(seq) or {}
         en = str(tr_info.get("english") or "")
+        notes = tr_info.get("notes") if isinstance(tr_info.get("notes"), dict) else {}
         en_links: list[dict[str, Any]] = []
         if en:
             try:
@@ -508,6 +509,8 @@ def get_manuscript_reader_page(
                 "english": en,
                 "model_used": tr_info.get("model_used") or "",
                 "updated_at": tr_info.get("updated_at") or "",
+                "hints_used": notes.get("hints_used") or [],
+                "disagreements": notes.get("disagreements") or [],
                 "terms": terms_by_pid.get(pid, []),
                 "english_links": en_links,
             }
@@ -562,6 +565,14 @@ def render_bilingual_manuscript_markdown(store: RediscoverStore, doc_id: str) ->
             lines.append(f"**English ({tr.get('model_used') or 'Lemonade'}):**")
             lines.append("")
             lines.append(tr["english"])
+            dis = (tr.get("notes") or {}).get("disagreements") or []
+            if dis:
+                lines.append("")
+                lines.append("**Contextual Glossary Disagreements:**")
+                for dg in dis:
+                    lines.append(
+                        f"- **{dg.get('term', '')}**: glossary `{dg.get('existing_gloss', '')}` → context suggests `{dg.get('suggested_reading', '')}` — _{dg.get('reason', '')}_"
+                    )
         else:
             lines.append("*(Not yet translated)*")
         lines.append("")

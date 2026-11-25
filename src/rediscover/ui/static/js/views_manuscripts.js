@@ -453,8 +453,8 @@ async function loadManuscriptReader(docId) {
               <div class="occ-text ${isRtl ? "ar" : ""}" style="margin:0;line-height:1.75;background:#0d131d;padding:0.55rem 0.65rem;border-radius:6px;border:1px solid var(--border)">
                 ${highlightHotspotPassage(p.raw_text, p.terms)}
               </div>
-              <div id="rdEn_${p.seq_idx}" style="font-size:0.81rem;line-height:1.6;background:#101a26;padding:0.55rem 0.65rem;border-radius:6px;border:1px solid ${p.english ? "#3fb95055" : "var(--border)"};color:${p.english ? "#e6edf3" : "var(--muted)"}">
-                ${p.english ? renderLinkedEnglish(p.english, p.english_links) : "<i>Not translated yet — click Translate or ▶ Translate This Page.</i>"}
+              <div id="rdEn_${p.seq_idx}" style="font-size:0.81rem;line-height:1.6;background:#101a26;padding:0.55rem 0.65rem;border-radius:6px;border:1px solid ${(p.disagreements && p.disagreements.length) ? "#f0883e88" : (p.english ? "#3fb95055" : "var(--border)")};color:${p.english ? "#e6edf3" : "var(--muted)"}">
+                ${p.english ? renderLinkedEnglish(p.english, p.english_links) + renderTranslationDisagreements(p.disagreements, p.hints_used) : "<i>Not translated yet — click Translate or ▶ Translate This Page.</i>"}
               </div>
             </div>
           </div>
@@ -466,13 +466,16 @@ async function loadManuscriptReader(docId) {
     slot.querySelectorAll("[data-hs-cid]").forEach(el => {
       el.addEventListener("click", () => selectCluster(Number(el.dataset.hsCid)));
     });
+    slot.querySelectorAll("[data-dis-cid]").forEach(el => {
+      el.addEventListener("click", () => selectCluster(Number(el.dataset.disCid)));
+    });
 
     async function translateOneSeq(seq) {
       const btn = slot.querySelector(`[data-rd-trans="${seq}"]`);
       const enBox = document.getElementById(`rdEn_${seq}`);
       const mEl = document.getElementById(`rdModel_${seq}`);
       if (btn) { btn.disabled = true; btn.textContent = "Translating..."; }
-      if (enBox) enBox.innerHTML = `<span style="color:var(--muted)">Translating on Lemonade...</span>`;
+      if (enBox) enBox.innerHTML = `<span style="color:var(--muted)">Translating on Lemonade (with corpus glossary hints)...</span>`;
       try {
         const model = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
         const res = await fetchJSON("/api/manuscripts/translate-passage", {
@@ -482,10 +485,13 @@ async function loadManuscriptReader(docId) {
         });
         registerTooltipTerms(res.crosslink_terms);
         if (enBox) {
-          enBox.style.borderColor = "#3fb95055";
+          enBox.style.borderColor = (res.disagreements && res.disagreements.length) ? "#f0883e88" : "#3fb95055";
           enBox.style.color = "#e6edf3";
-          enBox.innerHTML = renderLinkedEnglish(res.english, res.english_links);
+          enBox.innerHTML = renderLinkedEnglish(res.english, res.english_links) + renderTranslationDisagreements(res.disagreements, res.hints_used);
           bindCrosslinks(enBox);
+          enBox.querySelectorAll("[data-dis-cid]").forEach(el => {
+            el.addEventListener("click", () => selectCluster(Number(el.dataset.disCid)));
+          });
         }
         if (mEl) mEl.textContent = res.model_used || "";
         if (btn) { btn.disabled = false; btn.textContent = "↻ Re-translate"; }

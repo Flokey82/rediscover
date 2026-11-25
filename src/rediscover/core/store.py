@@ -365,12 +365,16 @@ class RediscoverStore:
                     seq_idx INTEGER NOT NULL,
                     english TEXT NOT NULL DEFAULT '',
                     model_used TEXT NOT NULL DEFAULT '',
+                    notes_json TEXT NOT NULL DEFAULT '{}',
                     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
                     PRIMARY KEY (domain, doc_id, seq_idx)
                 )
                 """
             )
             self.conn.execute("CREATE INDEX IF NOT EXISTS idx_ptrans_doc ON passage_translations(domain, doc_id)")
+            pt_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(passage_translations)").fetchall()}
+            if "notes_json" not in pt_cols:
+                self.conn.execute("ALTER TABLE passage_translations ADD COLUMN notes_json TEXT NOT NULL DEFAULT '{}'")
 
     # ------------------------------------------------------------- computed cache
     def cluster_signature(self) -> str:
@@ -901,30 +905,128 @@ class RediscoverStore:
         seq_idx: int,
         english: str,
         model_used: str = "",
+        notes: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Persist a full manuscript passage translation keyed by stable (domain, doc_id, seq_idx)."""
         clean = english.strip()
+        notes_str = json.dumps(notes or {}, ensure_ascii=False)
         with self.conn:
             self.conn.execute(
                 """
-                INSERT INTO passage_translations (domain, doc_id, seq_idx, english, model_used, updated_at)
-                VALUES (?, ?, ?, ?, ?, datetime('now'))
+                INSERT INTO passage_translations (domain, doc_id, seq_idx, english, model_used, notes_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
                 ON CONFLICT(domain, doc_id, seq_idx) DO UPDATE SET
                     english = excluded.english,
                     model_used = excluded.model_used,
+                    notes_json = excluded.notes_json,
                     updated_at = datetime('now')
                 """,
-                (domain, doc_id, int(seq_idx), clean, model_used),
+                (domain, doc_id, int(seq_idx), clean, model_used, notes_str),
             )
         self._after_curation_write()
-        return {"domain": domain, "doc_id": doc_id, "seq_idx": int(seq_idx), "english": clean, "model_used": model_used}
+        return {
+            "domain": domain,
+            "doc_id": doc_id,
+            "seq_idx": int(seq_idx),
+            "english": clean,
+            "model_used": model_used,
+            "notes": notes or {},
+        }
 
     def get_doc_passage_translations(self, domain: str, doc_id: str) -> dict[int, dict[str, Any]]:
         rows = self.conn.execute(
-            "SELECT seq_idx, english, model_used, updated_at FROM passage_translations WHERE domain = ? AND doc_id = ?",
+            "SELECT seq_idx, english, model_used, notes_json, updated_at FROM passage_translations WHERE domain = ? AND doc_id = ?",
             (domain, doc_id),
         ).fetchall()
-        return {int(r["seq_idx"]): dict(r) for r in rows}
+        out: dict[int, dict[str, Any]] = {}
+        for r in rows:
+            d = dict(r)
+            try:
+                d["notes"] = json.loads(d.pop("notes_json", "{}") or "{}")
+            except Exception:
+                d["notes"] = {}
+            out[int(r["seq_idx"])] = d
+        return out
+
+    def get_passage_glossary_hints(
+        self, passage_id: int, domain: str, max_hints: int = 15
+    ) -> list[dict[str, Any]]:
+        """Collect corpus knowledge (human-verified glosses, AI dossiers, dictionary glosses & explicit synonyms)
+        for all rare clusters occurring inside a specific passage."""
+        rows = self.conn.execute(
+            """
+            SELECT DISTINCT
+                c.cluster_id, o.surface_form, c.canonical_form, c.variant_key,
+                c.dict_status, c.dict_meta_json,
+                d.english_gloss, d.transliteration, d.category, d.confidence,
+                d.is_mystery, d.human_verified
+            FROM occurrences o
+            JOIN clusters c ON c.cluster_id = o.cluster_id
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE o.passage_id = ? AND c.near_known_flag = 0
+            """,
+            (int(passage_id),),
+        ).fetchall()
+        if not rows:
+            return []
+        cids = [int(r["cluster_id"]) for r in rows]
+        ph = ",".join("?" for _ in cids)
+        syn_map: dict[int, list[str]] = {}
+        for sr in self.conn.execute(
+            f"SELECT cluster_id, language, foreign_form FROM explicit_synonyms WHERE cluster_id IN ({ph}) LIMIT 40",
+            cids,
+        ).fetchall():
+            syn_map.setdefault(int(sr["cluster_id"]), []).append(f"{sr['language']}: {sr['foreign_form']}")
+
+        hints: list[dict[str, Any]] = []
+        seen_cids: set[int] = set()
+        for r in rows:
+            cid = int(r["cluster_id"])
+            if cid in seen_cids:
+                continue
+            dm = json.loads(r["dict_meta_json"] or "{}")
+            wikt = str(dm.get("wiktionary_gloss") or "").strip()
+            dos_gloss = str(r["english_gloss"] or "").strip()
+            syns = syn_map.get(cid, [])[:3]
+            if not dos_gloss and not wikt and not syns:
+                continue
+            seen_cids.add(cid)
+            if dos_gloss and r["human_verified"]:
+                source = "human_verified"
+                prio = 0
+                gloss = dos_gloss
+            elif dos_gloss:
+                source = "ai_dossier"
+                prio = 1
+                gloss = dos_gloss
+            elif wikt:
+                source = "dictionary"
+                prio = 2
+                gloss = wikt
+            else:
+                source = "explicit_synonym"
+                prio = 3
+                gloss = "; ".join(syns)
+            rom = str(r["transliteration"] or "") or self._romanize_for_domain(domain, r["canonical_form"])
+            hints.append(
+                {
+                    "_prio": prio,
+                    "cluster_id": cid,
+                    "surface_form": r["surface_form"],
+                    "canonical_form": r["canonical_form"],
+                    "romanized": rom,
+                    "gloss": gloss,
+                    "category": r["category"] or "",
+                    "confidence": r["confidence"] or "",
+                    "is_mystery": bool(r["is_mystery"]),
+                    "source": source,
+                    "explicit_synonyms": syns,
+                }
+            )
+        hints.sort(key=lambda x: (x["_prio"], x["romanized"]))
+        for h in hints:
+            h.pop("_prio", None)
+        return hints[:max_hints]
 
     def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
         rows = self.conn.execute(

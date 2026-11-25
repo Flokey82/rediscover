@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS passage_translations (
     seq_idx INTEGER NOT NULL,
     english TEXT NOT NULL DEFAULT '',
     model_used TEXT NOT NULL DEFAULT '',
+    notes_json TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (domain, doc_id, seq_idx)
 );
@@ -122,7 +123,7 @@ SIMPLE_TABLES: dict[str, tuple[str, ...]] = {
     "triage_reviews": ("domain", "variant_key", "canonical_form", "romanized", "verdict", "note", "created_at"),
     "ocr_flags": ("domain", "target_type", "target_key", "status", "note", "snippet", "created_at"),
     "cluster_notes": ("domain", "variant_key", "canonical_form", "romanized", "note", "updated_at"),
-    "passage_translations": ("domain", "doc_id", "seq_idx", "english", "model_used", "updated_at"),
+    "passage_translations": ("domain", "doc_id", "seq_idx", "english", "model_used", "notes_json", "updated_at"),
 }
 
 APPEND_TABLES: dict[str, tuple[str, ...]] = {
@@ -149,6 +150,10 @@ class CurationVault:
         self.conn = sqlite3.connect(str(self.path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(VAULT_SCHEMA)
+        pt_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(passage_translations)").fetchall()}
+        if "notes_json" not in pt_cols:
+            with self.conn:
+                self.conn.execute("ALTER TABLE passage_translations ADD COLUMN notes_json TEXT NOT NULL DEFAULT '{}'")
 
     @property
     def export_path(self) -> Path:

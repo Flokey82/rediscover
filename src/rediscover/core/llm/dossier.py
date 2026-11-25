@@ -411,28 +411,125 @@ def translate_passage(
     model: str | None = None,
     provider: str = "lemonade",
     domain: str = "arabic_premodern",
-) -> dict[str, str]:
-    """Translate a historical medical/botanical/culinary snippet (Arabic, Greek, Latin) into English."""
+    glossary_hints: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Translate a historical medical/botanical/culinary passage (Arabic, Greek, Latin) into English.
+
+    When `glossary_hints` are provided (human-verified glosses, AI-inferred dossiers, dictionary glosses,
+    or explicit synonyms for rare terms in this passage), feeds them to the LLM as corpus priors while
+    explicitly allowing the LLM to DISAGREE and report why in `disagreements`.
+    """
     p = _domain_profile(domain)
+    hints = list(glossary_hints or [])
+    target_line = f"Target term of interest: {target_term}\n" if target_term else ""
+
+    if hints:
+        tag_map = {
+            "human_verified": "HUMAN VERIFIED",
+            "ai_dossier": "AI HYPOTHESIS",
+            "dictionary": "DICTIONARY",
+            "explicit_synonym": "PRIMARY SYNONYM",
+        }
+        hint_lines = []
+        for h in hints:
+            src_tag = tag_map.get(h.get("source", ""), "GLOSSARY")
+            if h.get("source") == "ai_dossier" and h.get("confidence"):
+                src_tag += f", conf={h['confidence']}"
+            syn_part = f" | explicit synonyms: {', '.join(h['explicit_synonyms'])}" if h.get("explicit_synonyms") else ""
+            hint_lines.append(
+                f"- cluster_id={h['cluster_id']} | {h['surface_form']} ({h['romanized']}) "
+                f"[{src_tag}]: {h['gloss']}{syn_part}"
+            )
+        sys_prompt = (
+            f"You are an expert philological translator of {p['role_desc']}.\n"
+            f"Translate the provided {p['language_label']} passage into clear, faithful English, keeping rare "
+            "drug/plant/mineral names transliterated in parentheses alongside their English equivalent when known.\n\n"
+            "You are given corpus glossary hints (human-verified or AI-inferred) for rare words in this passage.\n"
+            "IMPORTANT:\n"
+            "1. Use a hint when it fits the passage context so translations stay consistent.\n"
+            "2. You are EXPLICITLY ALLOWED TO DISAGREE with any hint if this passage's grammar, recipe context, "
+            "homograph sense, or scribal error clearly calls for a different reading.\n"
+            "3. Whenever you disagree with a hint, translate according to the actual context AND add an entry "
+            "to `disagreements` explaining why. If all hints fit, return `\"disagreements\": []`.\n\n"
+            "Return ONLY a valid JSON object:\n"
+            "{\n"
+            '  "english": "Clear, faithful English translation of the passage.",\n'
+            '  "disagreements": [\n'
+            '    {"cluster_id": 123, "term": "transliterated/surface term", "existing_gloss": "hint gloss", '
+            '"suggested_reading": "meaning indicated by this passage", "reason": "1-sentence explanation of why context disagrees"}\n'
+            "  ]\n"
+            "}"
+        )
+        user_prompt = (
+            f"{target_line}Corpus glossary hints for rare terms in this passage:\n"
+            + "\n".join(hint_lines)
+            + f"\n\nHistorical passage ({p['language_label']}):\n{arabic_text}"
+        )
+        try:
+            parsed, model_used = router.chat_json(
+                system_prompt=sys_prompt,
+                user_prompt=user_prompt,
+                model=model,
+                role="triage",
+                provider=provider,
+                temperature=0.15,
+                max_tokens=1100,
+            )
+            english = str(parsed.get("english") or "").strip()
+            raw_dis = parsed.get("disagreements")
+            disagreements: list[dict[str, Any]] = []
+            if isinstance(raw_dis, list):
+                for item in raw_dis:
+                    if not isinstance(item, dict):
+                        continue
+                    if not (item.get("term") or item.get("suggested_reading") or item.get("reason")):
+                        continue
+                    disagreements.append(
+                        {
+                            "cluster_id": int(item["cluster_id"]) if str(item.get("cluster_id") or "").isdigit() else None,
+                            "term": str(item.get("term") or "").strip(),
+                            "existing_gloss": str(item.get("existing_gloss") or "").strip(),
+                            "suggested_reading": str(item.get("suggested_reading") or "").strip(),
+                            "reason": str(item.get("reason") or "").strip(),
+                        }
+                    )
+            if english:
+                return {
+                    "english": english,
+                    "model_used": model_used,
+                    "hints_used": [
+                        {
+                            "cluster_id": h["cluster_id"],
+                            "romanized": h["romanized"],
+                            "gloss": h["gloss"],
+                            "source": h["source"],
+                        }
+                        for h in hints
+                    ],
+                    "disagreements": disagreements,
+                }
+        except Exception:
+            # Graceful fallback to plain-text translation if a model struggles with strict JSON
+            pass
+
     sys_prompt = (
         f"You are an expert translator of {p['role_desc']}. "
         f"Translate the provided {p['language_label']} snippet into clear, faithful English. "
         "Keep rare drug/plant/mineral names transliterated in parentheses alongside their English equivalent when known. "
         "Output ONLY the English translation, with no preamble."
     )
-    hint = f"Target term of interest: {target_term}\n" if target_term else ""
     text, model_used = router.chat_text(
         system_prompt=sys_prompt,
-        user_prompt=f"{hint}Historical passage ({p['language_label']}):\n{arabic_text}",
+        user_prompt=f"{target_line}Historical passage ({p['language_label']}):\n{arabic_text}",
         model=model,
         role="triage",
         provider=provider,
         temperature=0.15,
-        max_tokens=600,
+        max_tokens=800,
         disable_thinking=True,
         stream=True,
     )
-    return {"english": text, "model_used": model_used}
+    return {"english": text, "model_used": model_used, "hints_used": [], "disagreements": []}
 
 
 def get_recipe_card_system_prompt(domain: str = "arabic_premodern") -> str:

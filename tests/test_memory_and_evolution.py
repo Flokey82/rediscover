@@ -402,3 +402,64 @@ def test_manuscript_reader_chunk_translation_export_and_vault_survival(tmp_path:
     assert page2["translated_count"] == 1
     assert "wormwood" in page2["passages"][0]["english"]
     store2.close()
+
+
+def test_glossary_hints_and_llm_disagreement_reporting(tmp_path: Path) -> None:
+    from rediscover.core.llm.dossier import translate_passage
+    from rediscover.core.manuscripts import get_manuscript_reader_page, render_bilingual_manuscript_markdown
+
+    db_path = tmp_path / "hints.db"
+    store, c1, _ = _seed_store(db_path)
+    store.verify_dossier(c1, english_gloss="Myrrh-resin (old wrong guess)", category="plant", human_verified=False)
+
+    pid = int(store.conn.execute("SELECT passage_id FROM passages WHERE doc_id='0313Razi.Hawi' LIMIT 1").fetchone()[0])
+    hints = store.get_passage_glossary_hints(pid, "arabic_premodern")
+    assert len(hints) == 1
+    assert hints[0]["cluster_id"] == c1
+    assert "Myrrh-resin" in hints[0]["gloss"]
+
+    captured_prompts: list[str] = []
+
+    class _DisagreeRouter:
+        def chat_json(self, system_prompt: str, user_prompt: str, **kwargs: Any) -> tuple[dict[str, Any], str]:
+            captured_prompts.append(user_prompt)
+            return (
+                {
+                    "english": "Take wormwood (afsantin) with black cumin in syrup.",
+                    "disagreements": [
+                        {
+                            "cluster_id": c1,
+                            "term": "afsantin",
+                            "existing_gloss": "Myrrh-resin (old wrong guess)",
+                            "suggested_reading": "Wormwood (Artemisia absinthium)",
+                            "reason": "Paired with black cumin in a bitter stomachic syrup, clearly wormwood rather than myrrh.",
+                        }
+                    ],
+                },
+                "mock-lemonade-27b",
+            )
+
+    res = translate_passage(
+        router=_DisagreeRouter(),
+        arabic_text="ويؤخذ أفسنتين مع شونيز في شراب",
+        domain="arabic_premodern",
+        glossary_hints=hints,
+    )
+    assert "Myrrh-resin" in captured_prompts[0]
+    assert len(res["disagreements"]) == 1
+    assert res["disagreements"][0]["suggested_reading"] == "Wormwood (Artemisia absinthium)"
+
+    store.save_passage_translation(
+        "arabic_premodern",
+        "0313Razi.Hawi",
+        0,
+        res["english"],
+        model_used=res["model_used"],
+        notes={"hints_used": res["hints_used"], "disagreements": res["disagreements"]},
+    )
+    reader = get_manuscript_reader_page(store, "0313Razi.Hawi")
+    assert len(reader["passages"][0]["disagreements"]) == 1
+    md = render_bilingual_manuscript_markdown(store, "0313Razi.Hawi")
+    assert "Contextual Glossary Disagreements" in md
+    assert "Wormwood (Artemisia absinthium)" in md
+    store.close()

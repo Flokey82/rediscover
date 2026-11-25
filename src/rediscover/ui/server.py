@@ -284,7 +284,7 @@ def create_app(
             title = str(drow["title"] or doc_id)
             existing = s_local.get_doc_passage_translations(dom, doc_id)
             prows = s_local.conn.execute(
-                "SELECT seq_idx, raw_text FROM passages WHERE doc_id = ? AND seq_idx >= ? ORDER BY seq_idx ASC",
+                "SELECT passage_id, seq_idx, raw_text FROM passages WHERE doc_id = ? AND seq_idx >= ? ORDER BY seq_idx ASC",
                 (doc_id, start_seq),
             ).fetchall()
             targets = [
@@ -297,9 +297,16 @@ def create_app(
             if not targets:
                 return {"doc_id": doc_id, "translated": 0, "summary": f"All passages in '{title}' are already translated!"}
             done = 0
+            dis_count = 0
             for idx, r in enumerate(targets, 1):
                 seq = int(r["seq_idx"])
-                report((idx - 1) / len(targets), f"[{idx}/{len(targets)}] Translating passage #{seq + 1} of {doc_id}...")
+                pid = int(r["passage_id"])
+                hints = s_local.get_passage_glossary_hints(pid, dom)
+                report(
+                    (idx - 1) / len(targets),
+                    f"[{idx}/{len(targets)}] Translating passage #{seq + 1} of {doc_id}"
+                    + (f" (with {len(hints)} glossary hints)..." if hints else "..."),
+                )
                 res = translate_passage(
                     router=router,
                     arabic_text=str(r["raw_text"])[:3200],
@@ -307,15 +314,26 @@ def create_app(
                     model=model,
                     provider="lemonade",
                     domain=dom,
+                    glossary_hints=hints,
                 )
-                s_local.save_passage_translation(dom, doc_id, seq, res["english"], model_used=res.get("model_used") or (model or ""))
+                dis = res.get("disagreements") or []
+                dis_count += len(dis)
+                s_local.save_passage_translation(
+                    dom,
+                    doc_id,
+                    seq,
+                    res["english"],
+                    model_used=res.get("model_used") or (model or ""),
+                    notes={"hints_used": res.get("hints_used") or [], "disagreements": dis},
+                )
                 done += 1
         finally:
             s_local.close()
         return {
             "doc_id": doc_id,
             "translated": done,
-            "summary": f"Translated {done} passage(s) of {doc_id} (saved to Curation Vault)",
+            "disagreements": dis_count,
+            "summary": f"Translated {done} passage(s) of {doc_id}" + (f" ({dis_count} glossary disagreement(s) flagged!)" if dis_count else " (saved to Curation Vault)"),
         }
 
     def _job_fetch_iiif(payload: dict[str, Any], report) -> dict[str, Any]:
@@ -1324,6 +1342,7 @@ def create_app(
     @app.post("/api/translate")
     def api_translate(req: TranslateRequest) -> dict[str, Any]:
         try:
+            hints = store.get_passage_glossary_hints(req.passage_id, req.domain) if req.passage_id is not None else []
             res = translate_passage(
                 router=router,
                 arabic_text=req.arabic_text,
@@ -1331,6 +1350,7 @@ def create_app(
                 model=req.model or None,
                 provider=req.provider,
                 domain=req.domain,
+                glossary_hints=hints,
             )
             if req.cluster_id is not None and req.occ_id is not None and res.get("english"):
                 try:
@@ -1486,6 +1506,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="Passage not found")
         dom = str(row["domain"])
         try:
+            hints = store.get_passage_glossary_hints(int(row["passage_id"]), dom)
             res = translate_passage(
                 router=router,
                 arabic_text=str(row["raw_text"] or "")[:3200],
@@ -1493,13 +1514,16 @@ def create_app(
                 model=req.model or None,
                 provider="lemonade",
                 domain=dom,
+                glossary_hints=hints,
             )
+            notes = {"hints_used": res.get("hints_used") or [], "disagreements": res.get("disagreements") or []}
             saved = store.save_passage_translation(
                 domain=dom,
                 doc_id=req.doc_id,
                 seq_idx=int(row["seq_idx"]),
                 english=res["english"],
                 model_used=res.get("model_used") or (req.model or ""),
+                notes=notes,
             )
             links, terms = store.resolve_english_crosslinks_for_passage(
                 english_text=res["english"],
@@ -1509,6 +1533,8 @@ def create_app(
             return {
                 **saved,
                 "passage_id": int(row["passage_id"]),
+                "hints_used": notes["hints_used"],
+                "disagreements": notes["disagreements"],
                 "english_links": links,
                 "crosslink_terms": terms,
             }

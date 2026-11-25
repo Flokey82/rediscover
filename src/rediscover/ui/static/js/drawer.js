@@ -430,8 +430,11 @@ function renderClusterDetail(d) {
         });
         registerTooltipTerms(res.crosslink_terms);
         const slot = document.getElementById(`transSlot_${idx}`);
-        slot.innerHTML = `<div class="occ-en">${renderLinkedEnglish(res.english, res.english_links)}</div>`;
+        slot.innerHTML = `<div class="occ-en">${renderLinkedEnglish(res.english, res.english_links)}${renderTranslationDisagreements(res.disagreements, res.hints_used)}</div>`;
         bindCrosslinks(slot);
+        slot.querySelectorAll("[data-dis-cid]").forEach(el => {
+          el.addEventListener("click", () => selectCluster(Number(el.dataset.disCid)));
+        });
         o.english_translation = res.english;
         btn.disabled = false;
         btn.textContent = "↻ Re-translate";

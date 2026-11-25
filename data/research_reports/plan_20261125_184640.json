@@ -1,0 +1,286 @@
+{
+  "plan_id": "plan_20261125_184640",
+  "domain": "arabic_premodern",
+  "generated_at": "2026-11-25T18:48:35.680611+00:00",
+  "goal": "Complete manuscript 'wellcome_ms_arabic_9' (wellcome_ms_arabic_9 — currently 100.0% solved, 0 open terms remaining) by researching its unsolved words and cross-linked witnesses.",
+  "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+  "markdown_path": "data\\research_reports\\plan_20261125_184640.md",
+  "finding_count": 2,
+  "findings": [
+    {
+      "cluster_id": 314580,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 43 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "هكهن",
+        "romanized": "al-Kahīn / Ha-Kohen",
+        "variant_key": "هكهں",
+        "variant_forms": {
+          "هكهن": 99
+        },
+        "doc_count": 43,
+        "total_occurrences": 99,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 414,
+        "regions": [
+          "Egypt & Genizah",
+          "Yemen & Red Sea"
+        ],
+        "core_co_ingredients": [
+          "Arīkhut",
+          "hmshāūī",
+          "Isrā'īl",
+          "līdīʿtk",
+          "shmīnīt",
+          "shījīʿ"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܚܟܗܘܢ",
+            "romanized": "ḥkhwn",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "PGP760_ENA401028__PGP760",
+            "date_ah": 414,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5859_TS12369__PGP5859",
+            "date_ah": 441,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP475_BLOR55448__PGP475",
+            "date_ah": 442,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP699_ENA280517__PGP699",
+            "date_ah": 444,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP1252_TSAr1824__PGP1252",
+            "date_ah": 483,
+            "region": "Misr_Fustat",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "PGP2581_Halper340__PGP2581",
+            "date_ah": 486,
+            "region": "Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5409_TS1219__PGP5409",
+            "date_ah": 487,
+            "region": "Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5431_TS10J162__PGP5431",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5361_TS8J55__PGP5361",
+            "date_ah": 497,
+            "region": "Fustat",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "PGP9232_TS12627__PGP9232",
+            "date_ah": 497,
+            "region": "Fustat",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP760_ENA401028__PGP760",
+            "passage_key": "PGP760_ENA401028__PGP760:0",
+            "surface_form": "הכהן",
+            "ocr_suspect": false,
+            "snippet": "ואכד אלקלם יום אלכמיס ליא א]ב דתשפג ליצירה ב]ן והב ננ מוהוב 【הכהן】 בן מבארך סט בן יע]קב ננ עמאר בן נחמיה ננ ישועה בן משה ננ ver"
+          },
+          {
+            "doc_id": "PGP5859_TS12369__PGP5859",
+            "passage_key": "PGP5859_TS12369__PGP5859:0",
+            "surface_form": "הכהן",
+            "ocr_suspect": false,
+            "snippet": "ם. כבר פירטתי לך, אדוני, את החשבון שהשאיר אצלי אדוני אבו עלי 【הכהן】 , אקווה שקראת אותו וקיבלת את החי ורבע דינרים מאדוני ורבי אבו"
+          },
+          {
+            "doc_id": "PGP475_BLOR55448__PGP475",
+            "passage_key": "PGP475_BLOR55448__PGP475:0",
+            "surface_form": "הכהן",
+            "ocr_suspect": false,
+            "snippet": "לנסק אדירנו ואצילנו ואבירנו כבוד גדולת קדושת מרי ורבנא אברהם 【הכהן】 שר העדה הוד הזקינים פאר הכהנים ואתבעת דלך באלברכות בעד אלתרח"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Ha-Kohen — The Priest",
+        "category": "person_source",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "The term refers to a member of the Jewish priestly class (Kohen). In these Judaeo-Arabic manuscripts from Fustat and Alexandria, it is used as a formal title or surname for prominent community members, often appearing in legal, commercial, and genealogical contexts.",
+        "etymology_and_variants": "Hebrew 'Kohen' (priest), rendered in Arabic script as הכהן (al-Kahīn). Variants include the plural 'hkhnīm' (priests) observed in the ingredient guild neighbors."
+      }
+    },
+    {
+      "cluster_id": 314636,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 25 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "ربينو",
+        "romanized": "Rabbēnū",
+        "variant_key": "رٮٮٮو",
+        "variant_forms": {
+          "ربينو": 43
+        },
+        "doc_count": 25,
+        "total_occurrences": 43,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 454,
+        "regions": [
+          "Egypt & Genizah",
+          "Levant / Syria",
+          "Maghrib & Sicily"
+        ],
+        "core_co_ingredients": [
+          "Isrā'īl",
+          "hzqn",
+          "hnbūn",
+          "htlmīdīm",
+          "hbūṭḥ",
+          "hūtīq"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܪܘܪܒܢܐ",
+            "romanized": "rwrbnʾ",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܪܘܪܒܢ",
+            "romanized": "rwrbn",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܪܒܢ",
+            "romanized": "rbn",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "PGP1084_TS13J264__PGP1084",
+            "date_ah": 454,
+            "region": "Jerusalem",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP2428_ENANS1719__PGP2428",
+            "date_ah": 472,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5426_BodlMShebd7519__PGP5426",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP1696_TS12780__PGP1696",
+            "date_ah": 488,
+            "region": "Misr_Fustat",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "PGP9080_TS10J1127__PGP9080",
+            "date_ah": 532,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP3316_TS13J2027__PGP3316",
+            "date_ah": 534,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP9143_TSNS2648TS13J2112__PGP9143",
+            "date_ah": 535,
+            "region": "Fez",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP16846_MossII1091__PGP16846",
+            "date_ah": 563,
+            "region": "Misr_Fustat",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "PGP27414_TS822NLI577101__PGP27414",
+            "date_ah": 563,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP29057_TSNS32134__PGP29057",
+            "date_ah": 563,
+            "region": "Misr_Fustat",
+            "occurrences": 7
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP1084_TS13J264__PGP1084",
+            "passage_key": "PGP1084_TS13J264__PGP1084:0",
+            "surface_form": "ורבינו",
+            "ocr_suspect": false,
+            "snippet": "א יעזוב ואנא בעד אלפסח אן שא אללה אבתדי אנסך לך אגדה אלתהלים 【ורבינו】 יצחק וולדה מסאפרין אלי בעד אלפסח אלי צור ודמשק פאן ארדתם תכת"
+          },
+          {
+            "doc_id": "PGP1084_TS13J264__PGP1084",
+            "passage_key": "PGP1084_TS13J264__PGP1084:0",
+            "surface_form": "ורבינו",
+            "ocr_suspect": false,
+            "snippet": "ף מא אכתא[ר] ושלומך ירבה ויגדל [ור א]בון ור יצחק יכצוך אלסלם 【ורבינו】 יצחק ור ברוך יכצוך"
+          },
+          {
+            "doc_id": "PGP2428_ENANS1719__PGP2428",
+            "passage_key": "PGP2428_ENANS1719__PGP2428:0",
+            "surface_form": "רבינו",
+            "ocr_suspect": false,
+            "snippet": "תיק תפארת הזקינים נ[זר התלמידים הסופר המהיר מה[יר] בתורת משה 【רבינו】 השוחר פני אלהיו בכל יום . . . . . . . . .]. . . . בר כב גד ק"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Rabbeinu — Our Rabbi (honorific title)",
+        "category": "person_source",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A Judeo-Arabic honorific title used to refer to esteemed religious scholars, sages, or community leaders. In these manuscripts, it frequently precedes the names of specific individuals (e.g., Isaac, Nehorai, Joseph, Samuel) to denote their authority and sanctity within the Jewish community.",
+        "etymology_and_variants": "Derived from the Hebrew 'Rabbi' (my master/teacher) combined with the Arabic possessive suffix '-nā' (our). Observed variants include the dotless rasm form and various Judeo-Arabic orthographic renderings."
+      }
+    }
+  ]
+}

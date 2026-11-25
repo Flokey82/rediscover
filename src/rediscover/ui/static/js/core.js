@@ -149,6 +149,30 @@ function formatBold(s) {
   return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>");
 }
 
+function renderTranslationDisagreements(disagreements, hintsUsed) {
+  const dis = Array.isArray(disagreements) ? disagreements : [];
+  const hints = Array.isArray(hintsUsed) ? hintsUsed : [];
+  const hintPill = hints.length
+    ? `<div style="font-size:0.69rem;color:var(--muted);margin-top:0.35rem" title="${escapeHtml(hints.map(h => h.romanized + ': ' + h.gloss).join(' · '))}">📚 Grounded with <b>${hints.length}</b> corpus glossary hint${hints.length > 1 ? "s" : ""}${dis.length ? ` · <span style="color:#ffa657;font-weight:700">⚡ ${dis.length} disagreement${dis.length > 1 ? "s" : ""}</span>` : " · ✓ all aligned"}</div>`
+    : "";
+  if (!dis.length) return hintPill;
+  const rows = dis.map(d => `
+    <div style="margin-top:0.3rem;padding:0.35rem 0.5rem;background:#26180a;border:1px solid #f0883e66;border-radius:6px;font-size:0.74rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap">
+        <b style="color:#ffd866">⚡ ${escapeHtml(d.term || "Term")}</b>
+        ${d.cluster_id ? `<button class="btn" data-dis-cid="${d.cluster_id}" style="padding:0.08rem 0.4rem;font-size:0.68rem">Inspect Term →</button>` : ""}
+      </div>
+      <div style="margin-top:0.15rem">
+        <span style="color:#ffb4a2">Glossary:</span> ${escapeHtml(d.existing_gloss || "—")}
+        <span style="color:var(--muted);margin:0 0.25rem">→</span>
+        <span style="color:#7ee787">Context:</span> <b>${escapeHtml(d.suggested_reading || "—")}</b>
+      </div>
+      ${d.reason ? `<div style="color:#d0dcef;margin-top:0.15rem;font-style:italic">${escapeHtml(d.reason)}</div>` : ""}
+    </div>
+  `).join("");
+  return `${hintPill}<div style="margin-top:0.25rem">${rows}</div>`;
+}
+
 function renderMarkdown(md) {
   if (!md) return "";
   const fmtInline = (txt) => {
