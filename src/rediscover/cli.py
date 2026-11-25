@@ -734,6 +734,8 @@ def build_network_cmd(
 @app.command("analyze")
 def analyze_cmd(
     db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+    domain: str = typer.Option("arabic_premodern", help="Domain to analyze (arabic_premodern | greek_ancient | latin_medieval)"),
+    dict_status: Optional[str] = typer.Option(None, help="Only clusters with this dictionary status (e.g. unattested, not_in_dicts)"),
     limit: int = typer.Option(10, help="Number of rare clusters to analyze & translate"),
     min_docs: int = typer.Option(2, help="Min manuscripts"),
     max_docs: Optional[int] = typer.Option(4, help="Max manuscripts (use 4 for rare tail, omit for all)"),
@@ -749,11 +751,13 @@ def analyze_cmd(
     router = LLMRouter(lemonade_url=base_url)
     try:
         candidates = store.top_clusters(
+            domain=domain,
             limit=limit * 3,
             exclude_near_known=True,
             min_docs=min_docs,
             max_docs=max_docs,
             min_variants=min_variants,
+            dict_status=dict_status,
         )
         done = 0
         for c in candidates:
@@ -1037,3 +1041,315 @@ def report(
         html_out.parent.mkdir(parents=True, exist_ok=True)
         html_out.write_text(html_doc, encoding="utf-8")
         console.print(f"Wrote RTL HTML report -> [green]{html_out}[/green]")
+
+
+# =====================================================================================
+# Safety, reproducibility, evaluation & automation commands
+# =====================================================================================
+
+ALL_LANG_DOMAINS = ("arabic_premodern", "greek_ancient", "latin_medieval")
+
+
+def _dict_index_for_domain(domain: str):
+    if domain in {"greek_ancient", "latin_medieval"}:
+        from rediscover.domains.classical_dictionaries import ClassicalDictionaryIndex
+
+        fname = "official_dict_greek.json" if domain == "greek_ancient" else "official_dict_latin.json"
+        return ClassicalDictionaryIndex(DEFAULT_DATA_DIR / "vocabs" / fname, domain=domain)
+    return OfficialDictionaryIndex(DEFAULT_DATA_DIR / "vocabs" / "official_dictionaries.json")
+
+
+@app.command("backup")
+def backup_cmd(
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+    keep: int = typer.Option(3, help="Number of rotating full-DB backups to keep"),
+) -> None:
+    """Consistent online backup of rediscover.db + curation vault sync + git-trackable curation JSON."""
+    from rediscover.core.curation import backup_database
+
+    store = RediscoverStore(db_path)
+    try:
+        counts = store.sync_curation()
+        export = store.vault.export_path if store.vault else None
+    finally:
+        store.close()
+    dest = backup_database(db_path, db_path.parent / "backups", keep=keep)
+    console.print(f"[bold green]Curation vault synced:[/bold green] {counts}")
+    console.print(f"  Git-trackable curation export -> [cyan]{export}[/cyan]")
+    console.print(f"  Full DB backup ({dest.stat().st_size / 1e6:,.0f} MB) -> [cyan]{dest}[/cyan] (keeping last {keep})")
+
+
+@app.command("curation")
+def curation_cmd(
+    action: str = typer.Argument("stats", help="stats | export | restore | import"),
+    path: Optional[Path] = typer.Option(None, help="JSON file for 'import' (defaults to data/curation/curation_export.json)"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Manage the rebuild-proof Curation Vault (dossiers, verified glosses, bookmarks, triage, OCR flags)."""
+    store = RediscoverStore(db_path)
+    try:
+        vault = store.vault
+        if vault is None:
+            console.print("[red]Curation vault disabled.[/red]")
+            raise typer.Exit(code=1)
+        if action == "export":
+            console.print(f"[green]Synced:[/green] {store.sync_curation()} -> {vault.export_path}")
+        elif action == "restore":
+            console.print(f"[green]Restored into rediscover.db:[/green] {store.restore_curation()}")
+        elif action == "import":
+            src = path or vault.export_path
+            console.print(f"[green]Imported into vault:[/green] {vault.import_json(src)}")
+            console.print(f"[green]Restored into rediscover.db:[/green] {store.restore_curation()}")
+        else:
+            console.print(f"[bold]Curation vault[/bold] ({vault.path}): {vault.stats()}")
+    finally:
+        store.close()
+
+
+@app.command("mine-synonyms")
+def mine_synonyms_cmd(
+    domain: str = typer.Option("all", help="arabic_premodern | greek_ancient | latin_medieval | all"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Harvest explicit 'called in Persian / Greek / Berber / Syriac ...' statements from the primary sources."""
+    from rediscover.core.synonyms import mine_explicit_synonyms
+
+    targets = ALL_LANG_DOMAINS if domain == "all" else (domain,)
+    store = RediscoverStore(db_path)
+    try:
+        for dom in targets:
+            res = mine_explicit_synonyms(store, dom)
+            console.print(
+                f"[bold green]{dom}[/bold green]: {res['mined']} explicit synonym statements "
+                f"({res.get('anchored_to_clusters', 0)} anchored to rare clusters) — {res['by_language']}"
+            )
+    finally:
+        store.close()
+
+
+@app.command("build-xlinks")
+def build_xlinks_cmd(
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+    limit_cognates: int = typer.Option(80, help="Top-N cross-lingual bridges to enrich (UI default 80)"),
+    limit_guild: int = typer.Option(30, help="Max non-cognate guild candidates (UI default 30)"),
+) -> None:
+    """Precompute & cache cross-lingual bridges so the Cross-Cultural tab loads instantly."""
+    import time
+
+    from rediscover.core.cross_lingual import get_cross_lingual_bridges_cached
+
+    store = RediscoverStore(db_path)
+    syr = SyriacEtymonIndex(db_path.parent / "vocabs" / "syriac_etymons.json")
+    try:
+        t0 = time.time()
+        res = get_cross_lingual_bridges_cached(store, syr, limit_cognates=limit_cognates, limit_guild_candidates=limit_guild, force=True)
+    finally:
+        store.close()
+    console.print(
+        f"[bold green]Cross-lingual cache built in {time.time() - t0:.1f}s:[/bold green] "
+        f"{res['cognate_bridge_count']} bridges, {res.get('trilingual_bridge_count', 0)} live 3-way, "
+        f"{len(res.get('unknown_translation_candidates', []))} Ar↔Gr + {len(res.get('unknown_latin_candidates', []))} Ar↔La guild candidates"
+    )
+
+
+@app.command("eval-xlinks")
+def eval_xlinks_cmd(
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Score the cross-lingual matcher against gold positives/negatives; writes data/eval/xling_eval_latest.json."""
+    from rediscover.core.cross_lingual import get_cross_lingual_bridges_cached
+    from rediscover.core.xling_eval import evaluate_cross_lingual, write_eval_report
+
+    store = RediscoverStore(db_path)
+    syr = SyriacEtymonIndex(db_path.parent / "vocabs" / "syriac_etymons.json")
+    try:
+        res = get_cross_lingual_bridges_cached(store, syr)
+        report = evaluate_cross_lingual(store, res)
+    finally:
+        store.close()
+    out = write_eval_report(report, db_path.parent / "eval")
+    table = Table(title="Latin attachment precision by match kind")
+    for col in ("kind", "precision", "correct", "incorrect", "unverifiable", "needs_review"):
+        table.add_column(col)
+    for kind, v in sorted(report["latin_attachment_precision"].items()):
+        table.add_row(kind, str(v.get("precision")), str(v.get("correct", 0)), str(v.get("incorrect", 0)), str(v.get("unverifiable", 0)), str(v.get("needs_review", 0)))
+    console.print(table)
+    for s in report.get("english_pivot_samples_for_review", [])[:12]:
+        console.print(f"  [dim]pivot for review:[/dim] {s}")
+    console.print(f"Gold negatives hit: [bold]{len(report['gold_negatives_hit'])}/{report['gold_negatives_checked']}[/bold] {report['gold_negatives_hit']}")
+    console.print(f"Lexicon 3-way recall: {report['lexicon_trilingual_recall']}")
+    console.print(f"Report -> [cyan]{out}[/cyan]")
+
+
+@app.command("expand")
+def expand_cmd(
+    target: str = typer.Argument(..., help="genizah | greek-galen | papyri | greek-byzantine | latin-receptaria"),
+    to: int = typer.Option(1000, help="genizah: total Genizah documents to export"),
+    max_works: int = typer.Option(40, help="greek-galen: max additional Galenic treatises to add"),
+    rebuild: bool = typer.Option(False, help="Re-run the domain pipeline + networks after expanding"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Top up partially-sampled corpora we already integrate (one command per source)."""
+    if target == "genizah":
+        res = fetch_pgp_genizah_medical(
+            cache_dir=DEFAULT_DATA_DIR / "corpora" / "pgp",
+            out_dir=DEFAULT_DATA_DIR / "corpora" / "openiti" / "target",
+            max_docs=to,
+            force=False,
+        )
+        console.print(f"[bold green]Genizah now exports {res['exported_docs']} documents[/bold green] ({res['metadata_matches']} metadata matches)")
+        if rebuild:
+            run(
+                corpus_dir=DEFAULT_DATA_DIR / "corpora" / "openiti" / "target",
+                domain="arabic_premodern",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "arabic_layer0_general.json",
+                extra_vocab=None,
+                db_path=db_path,
+                min_docs=2,
+                min_key_len=4,
+            )
+    elif target == "greek-galen":
+        from rediscover.domains.greek_ancient.fetcher import fetch_galen_extended
+
+        res = fetch_galen_extended(DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target", max_works=max_works)
+        console.print(f"[bold green]Added {res['added']} Galenic treatises[/bold green] (manifest now {res['manifest_works']} Greek works)")
+        if rebuild:
+            fetch_greek_cmd(
+                target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+                background_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "background",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
+                db_path=db_path,
+            )
+    elif target in {"papyri", "greek-byzantine", "latin-receptaria"}:
+        notes = {
+            "papyri": "Papyri.info/DCLP has no open medical-subject API; requires a sparse clone of papyri/idp.data + EpiDoc keyword filtering (roadmap).",
+            "greek-byzantine": "Oribasius, Aetius, Paul of Aegina & Alexander of Tralles are NOT in First1KGreek's open TEI; they need CMG PDF editions + OCR (roadmap).",
+            "latin-receptaria": "Marcellus Empiricus, Scribonius Largus & Pseudo-Apuleius are not in Perseus/Latin Library; Corpus Corporum or IIIF + OCR needed (roadmap).",
+        }
+        console.print(f"[yellow]Not automatable yet:[/yellow] {notes[target]}")
+    else:
+        console.print(f"[red]Unknown expand target '{target}'.[/red]")
+        raise typer.Exit(code=1)
+
+
+@app.command("rebuild-all")
+def rebuild_all_cmd(
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+    skip_arabic: bool = typer.Option(False, help="Skip the (slow) 350-document Arabic re-ingestion"),
+    skip_backup: bool = typer.Option(False, help="Skip the pre-rebuild DB backup"),
+) -> None:
+    """Reproduce every domain from local manifests: ingest → dictionaries → synonyms → xlinks → eval (curation auto-restored)."""
+    if not skip_backup and db_path.exists():
+        backup_cmd(db_path=db_path, keep=3)
+    if not skip_arabic:
+        console.rule("[bold]Arabic (OpenITI + Genizah + Cookbooks + OCR)")
+        run(
+            corpus_dir=DEFAULT_DATA_DIR / "corpora" / "openiti" / "target",
+            domain="arabic_premodern",
+            vocab_path=DEFAULT_DATA_DIR / "vocabs" / "arabic_layer0_general.json",
+            extra_vocab=None,
+            db_path=db_path,
+            min_docs=2,
+            min_key_len=4,
+        )
+    console.rule("[bold]Ancient Greek (First1KGreek)")
+    fetch_greek_cmd(
+        target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+        background_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "background",
+        vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
+        db_path=db_path,
+    )
+    console.rule("[bold]Classical & Medieval Latin")
+    fetch_latin_cmd(
+        target_dir=DEFAULT_DATA_DIR / "corpora" / "latin_medieval" / "target",
+        background_dir=DEFAULT_DATA_DIR / "corpora" / "latin_medieval" / "background",
+        vocab_path=DEFAULT_DATA_DIR / "vocabs" / "layer0_latin_general.json",
+        db_path=db_path,
+    )
+    console.rule("[bold]Official dictionaries, synonyms, cross-links, evaluation")
+    store = RediscoverStore(db_path)
+    try:
+        for dom in ALL_LANG_DOMAINS:
+            didx = _dict_index_for_domain(dom)
+            if didx.stats().get("loaded"):
+                console.print(f"  {dom} dict sync: {store.sync_dictionary_statuses(didx, domain=dom)}")
+        console.print(f"  Curation restored: {store.restore_curation()}")
+    finally:
+        store.close()
+    mine_synonyms_cmd(domain="all", db_path=db_path)
+    build_xlinks_cmd(db_path=db_path, limit_cognates=80, limit_guild=30)
+    eval_xlinks_cmd(db_path=db_path)
+    console.print("[bold green]Rebuild complete.[/bold green]")
+
+
+@app.command("nightly")
+def nightly_cmd(
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+    domains: str = typer.Option("greek_ancient,latin_medieval,arabic_premodern", help="Comma-separated domains"),
+    dossiers_per_domain: int = typer.Option(8, help="New Lemonade dossiers per domain (unattested clusters first)"),
+    research: bool = typer.Option(True, help="Also run the Autonomous Researcher per domain"),
+    base_url: str = typer.Option(DEFAULT_LEMONADE_URL, help="Lemonade Server API base URL"),
+) -> None:
+    """Unattended overnight run: backup → new dossiers → research reports → xlinks → eval → log to RESEARCH_ROADMAP.md."""
+    from datetime import datetime
+
+    from rediscover.core.cross_lingual import get_cross_lingual_bridges_cached
+    from rediscover.core.xling_eval import evaluate_cross_lingual, write_eval_report
+
+    started = datetime.now()
+    log: list[str] = []
+    backup_cmd(db_path=db_path, keep=3)
+    router = LLMRouter(lemonade_url=base_url)
+    syr = SyriacEtymonIndex(db_path.parent / "vocabs" / "syriac_etymons.json")
+    store = RediscoverStore(db_path)
+    try:
+        for dom in [d.strip() for d in domains.split(",") if d.strip()]:
+            done, new_glosses = 0, []
+            for dstat in ("unattested", "unrecorded_variant", None):
+                if done >= dossiers_per_domain:
+                    break
+                cands = store.top_clusters(domain=dom, limit=dossiers_per_domain * 4, min_docs=2, dict_status=dstat)
+                for c in cands:
+                    if done >= dossiers_per_domain:
+                        break
+                    if c.get("english_gloss"):
+                        continue
+                    try:
+                        dos = analyze_cluster(store=store, router=router, cluster_id=int(c["cluster_id"]), role="dossier")
+                        done += 1
+                        new_glosses.append(f"{c['romanized']} → {dos.get('english_gloss', '')}")
+                    except Exception as exc:  # Lemonade offline etc.
+                        log.append(f"- `{dom}`: dossier error ({exc.__class__.__name__}); stopping this domain")
+                        break
+            log.append(f"- `{dom}`: **{done}** new AI dossiers" + (f" — e.g. {'; '.join(new_glosses[:4])}" if new_glosses else ""))
+            if research:
+                try:
+                    plan = propose_research_plan(store, syriac_index=syr, domain=dom, max_targets=5)
+                    rep = execute_research_plan(
+                        store=store, router=router, reports_dir=db_path.parent / "research_reports",
+                        plan=plan, syriac_index=syr, run_llm=True,
+                    )
+                    log.append(f"  - research report: `{Path(rep['markdown_path']).name}`")
+                except Exception as exc:
+                    log.append(f"  - research skipped ({exc.__class__.__name__})")
+        xres = get_cross_lingual_bridges_cached(store, syr, force=True)
+        report = evaluate_cross_lingual(store, xres)
+        write_eval_report(report, db_path.parent / "eval")
+        prec = report["latin_attachment_precision"].get("ALL", {}).get("precision")
+        log.append(
+            f"- cross-lingual: {xres['cognate_bridge_count']} bridges, {xres.get('trilingual_bridge_count', 0)} live 3-way; "
+            f"Latin-attachment precision = {prec}; gold negatives hit = {len(report['gold_negatives_hit'])}"
+        )
+        store.sync_curation()
+    finally:
+        store.close()
+
+    roadmap = Path("RESEARCH_ROADMAP.md")
+    header = "## 4. Automated Nightly Log"
+    entry = f"\n### {started:%Y-%m-%d %H:%M} (took {(datetime.now() - started).seconds // 60} min)\n" + "\n".join(log) + "\n"
+    if roadmap.exists():
+        txt = roadmap.read_text(encoding="utf-8")
+        if header not in txt:
+            txt += f"\n---\n\n{header}\n\n> Appended automatically by `rediscover nightly`. AI dossiers are hypotheses until human-verified.\n"
+        roadmap.write_text(txt + entry, encoding="utf-8")
+    console.print("[bold green]Nightly run complete.[/bold green]\n" + "\n".join(log))

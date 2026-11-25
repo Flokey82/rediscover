@@ -111,6 +111,12 @@ def is_known_latin(normalized_token: str, reference_vocab: set[str]) -> bool:
         return True
     if normalized_token in reference_vocab:
         return True
+    # Enclitic host words: 'ique', 'quodcum', 'aquaque', 'hocne' -> known host + -que/-cum/-ve/-ne
+    for enc in ("que", "cum", "ve", "ne"):
+        if normalized_token.endswith(enc):
+            host = normalized_token[: -len(enc)]
+            if len(host) <= 2 or host in LATIN_STOPWORDS or host in reference_vocab:
+                return True
     return False
 
 
@@ -155,6 +161,10 @@ def _clean_html_paragraphs(raw: str) -> list[str]:
         cleaned = " ".join(cleaned.split()).strip()
         # Skip boilerplate footer links
         if cleaned.lower().startswith(("the latin library", "the classics page", "medieval latin")):
+            continue
+        # Skip English navigation / editorial headings (e.g. "Isidore of Seville: The Etymologies")
+        eng_hits = len(re.findall(r"\b(?:the|and|of|page|library|classics|home|christian|book|etymologies)\b", cleaned.lower()))
+        if eng_hits >= 2 and eng_hits / max(1, len(LATIN_WORD_RE.findall(cleaned))) > 0.08:
             continue
         if len(LATIN_WORD_RE.findall(cleaned)) >= 5:
             paras.append(cleaned)

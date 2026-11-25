@@ -173,18 +173,60 @@ CREATE TABLE IF NOT EXISTS triage_reviews (
 
 
 class RediscoverStore:
-    def __init__(self, db_path: Path | str) -> None:
+    def __init__(self, db_path: Path | str, enable_vault: bool = True) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA_SQL)
         self._ensure_columns()
+        self.vault = None
+        if enable_vault:
+            from rediscover.core.curation import CurationVault
+
+            self.vault = CurationVault(self.db_path.parent / "curation" / "curation.db")
+            self._auto_restore_curation()
+
+    # ------------------------------------------------------------- curation vault
+    def _auto_restore_curation(self) -> None:
+        """If the main DB is missing curation that the rebuild-proof vault holds, re-attach it."""
+        if self.vault is None:
+            return
+        try:
+            vstats = self.vault.stats()
+            if not any(vstats.values()):
+                return
+            main_dossiers = int(self.conn.execute("SELECT COUNT(*) FROM dossiers").fetchone()[0])
+            main_cols = int(self.conn.execute("SELECT COUNT(*) FROM collections").fetchone()[0])
+            main_tri = int(self.conn.execute("SELECT COUNT(*) FROM triage_reviews").fetchone()[0])
+            if main_dossiers < vstats["dossiers"] or main_cols < vstats["collections"] or main_tri < vstats["triage_reviews"]:
+                self.vault.restore_into_store(self.conn)
+        except sqlite3.Error:
+            pass
+
+    def _after_curation_write(self) -> None:
+        if self.vault is None:
+            return
+        try:
+            self.vault.sync_from_store(self.conn)
+        except sqlite3.Error:
+            pass
+
+    def restore_curation(self) -> dict[str, int]:
+        if self.vault is None:
+            return {}
+        return self.vault.restore_into_store(self.conn)
+
+    def sync_curation(self) -> dict[str, int]:
+        if self.vault is None:
+            return {}
+        return self.vault.sync_from_store(self.conn)
 
     def _ensure_columns(self) -> None:
         """Non-destructive migration for Phase 1 DBs upgraded to later phases."""
         for table, col_def in (
             ("documents", "community_id INTEGER"),
+            ("documents", "date_ce INTEGER"),
             ("clusters", "community_id INTEGER"),
             ("clusters", "dict_status TEXT NOT NULL DEFAULT 'unchecked'"),
             ("clusters", "dict_meta_json TEXT NOT NULL DEFAULT '{}'"),
@@ -199,6 +241,76 @@ class RediscoverStore:
             if col_name not in cols:
                 with self.conn:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_def}")
+        with self.conn:
+            # Unified Common-Era chronology: Arabic rows store Hijri years in date_ah; all others store CE/BCE.
+            self.conn.execute(
+                """
+                UPDATE documents SET date_ce = CASE
+                    WHEN domain = 'arabic_premodern' AND date_ah IS NOT NULL AND date_ah > 0
+                        THEN CAST(ROUND(622 + date_ah * 0.9702) AS INTEGER)
+                    WHEN domain = 'arabic_premodern' THEN NULL
+                    ELSE date_ah END
+                WHERE date_ce IS NULL AND date_ah IS NOT NULL
+                """
+            )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS computed_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    signature TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS explicit_synonyms (
+                    syn_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    domain TEXT NOT NULL,
+                    cluster_id INTEGER,
+                    anchor_form TEXT NOT NULL DEFAULT '',
+                    language TEXT NOT NULL,
+                    foreign_form TEXT NOT NULL,
+                    doc_id TEXT NOT NULL,
+                    passage_id INTEGER,
+                    context TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_syn_cluster ON explicit_synonyms(cluster_id)")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_syn_domain ON explicit_synonyms(domain, language)")
+
+    # ------------------------------------------------------------- computed cache
+    def cluster_signature(self) -> str:
+        """Cheap fingerprint of all cluster + dossier + dict state; changes whenever a rebuild/sync happens."""
+        parts = [
+            f"{r[0]}:{r[1]}:{r[2]}"
+            for r in self.conn.execute(
+                "SELECT domain, COUNT(*), COALESCE(MAX(cluster_id), 0) FROM clusters GROUP BY domain ORDER BY domain"
+            ).fetchall()
+        ]
+        d = self.conn.execute("SELECT COUNT(*), COALESCE(MAX(created_at), '') FROM dossiers").fetchone()
+        ds = self.conn.execute(
+            "SELECT COUNT(*) FROM clusters WHERE dict_status NOT IN ('unchecked', 'in_classical_dict')"
+        ).fetchone()
+        return "|".join(parts) + f"|dos:{d[0]}:{d[1]}|dict:{ds[0]}"
+
+    def get_cached(self, key: str, signature: str) -> Any | None:
+        row = self.conn.execute(
+            "SELECT signature, payload_json FROM computed_cache WHERE cache_key = ?", (key,)
+        ).fetchone()
+        if row and row["signature"] == signature:
+            return json.loads(row["payload_json"])
+        return None
+
+    def put_cached(self, key: str, signature: str, payload: Any) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO computed_cache (cache_key, signature, payload_json, created_at) "
+                "VALUES (?, ?, ?, datetime('now'))",
+                (key, signature, json.dumps(payload, ensure_ascii=False)),
+            )
 
     def close(self) -> None:
         self.conn.close()
@@ -225,6 +337,7 @@ class RediscoverStore:
                 """,
                 (domain, target_type, target_key, status, note, snippet[:260]),
             )
+        self._after_curation_write()
         return {
             "domain": domain,
             "target_type": target_type,
@@ -240,6 +353,7 @@ class RediscoverStore:
                 "DELETE FROM ocr_flags WHERE domain = ? AND target_type = ? AND target_key = ?",
                 (domain, target_type, target_key),
             )
+        self._after_curation_write()
         return cur.rowcount > 0
 
     def list_ocr_flags(
@@ -330,6 +444,7 @@ class RediscoverStore:
                         curator_note.strip(),
                     ),
                 )
+        self._after_curation_write()
         return self.get_dossier(cluster_id) or {}
 
     def add_bookmark(
@@ -353,6 +468,7 @@ class RediscoverStore:
                 """,
                 (domain, cname, variant_key, canonical_form, romanized, note.strip()),
             )
+        self._after_curation_write()
         return {"domain": domain, "collection_name": cname, "variant_key": variant_key}
 
     def remove_bookmark(self, domain: str, collection_name: str, variant_key: str) -> bool:
@@ -361,6 +477,7 @@ class RediscoverStore:
                 "DELETE FROM collections WHERE domain = ? AND collection_name = ? AND variant_key = ?",
                 (domain, collection_name, variant_key),
             )
+        self._after_curation_write()
         return cur.rowcount > 0
 
     def list_collections(self, domain: str = "arabic_premodern") -> list[dict[str, Any]]:
@@ -404,6 +521,7 @@ class RediscoverStore:
                 """,
                 (domain, variant_key, canonical_form, romanized, verdict, note.strip()),
             )
+        self._after_curation_write()
         return self.get_triage_metrics(domain=domain)
 
     def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
@@ -594,14 +712,20 @@ class RediscoverStore:
     def upsert_document(
         self, doc: DocumentRecord, passages: list[PassageRecord]
     ) -> dict[int, int]:
+        if doc.date_ah is None:
+            date_ce = None
+        elif doc.domain == "arabic_premodern":
+            date_ce = int(round(622 + doc.date_ah * 0.9702)) if doc.date_ah > 0 else None
+        else:
+            date_ce = doc.date_ah
         with self.conn:
             self.conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc.doc_id,))
             self.conn.execute(
                 """
                 INSERT INTO documents (
                     doc_id, uri, title, author, date_ah, region, genre,
-                    domain, source_type, token_count, metadata_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    domain, source_type, token_count, metadata_json, date_ce
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     doc.doc_id,
@@ -615,6 +739,7 @@ class RediscoverStore:
                     doc.source_type,
                     doc.token_count,
                     json.dumps(doc.metadata, ensure_ascii=False),
+                    date_ce,
                 ),
             )
             seq_to_id: dict[int, int] = {}
@@ -855,6 +980,7 @@ class RediscoverStore:
                     json.dumps(dossier.get("raw_json", {}), ensure_ascii=False),
                 ),
             )
+        self._after_curation_write()
 
     def update_cluster_semantics(
         self,

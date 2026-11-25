@@ -8,13 +8,27 @@ venv/
 dist/
 build/
 .pytest_cache/
+.ruff_cache/
 
-# Local data, corpora, databases, models
-data/
+# Large rebuildable data (kept local, reproducible via `rediscover rebuild-all`)
+data/*
 *.db
 *.db-shm
 *.db-wal
 *.sqlite*
+
+# ...but DO track small, irreplaceable or reproducibility-critical artifacts:
+!data/curation/
+data/curation/*
+!data/curation/*.json
+
+!data/research_reports/
+!data/eval/
+
+!data/corpora/
+data/corpora/**
+!data/corpora/**/
+!data/corpora/**/manifest.json
 
 # Environment & IDE
 .env

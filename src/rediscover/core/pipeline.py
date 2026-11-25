@@ -284,5 +284,9 @@ def run_pipeline(
     clusters.sort(key=lambda c: (c.near_known_flag, -c.doc_count, -c.total_occurrences))
     store.insert_clusters_and_occurrences(clusters, kept_occs, passage_id_map)
     store.restore_dossiers(pack.name, dossier_snapshot)
+    # Re-attach any rebuild-proof vault curation (dossiers/bookmarks/triage/flags) to the new cluster IDs
+    if getattr(store, "vault", None) is not None:
+        store.restore_curation()
+        store.sync_curation()
 
     return store.summary_stats(domain=pack.name)

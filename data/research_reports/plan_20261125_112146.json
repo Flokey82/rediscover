@@ -1,0 +1,762 @@
+{
+  "plan_id": "plan_20261125_112146",
+  "domain": "arabic_premodern",
+  "generated_at": "2026-11-25T11:26:10.138931+00:00",
+  "goal": "Investigate high-signal unlexicalized / unrecorded-variant / cross-dataset clusters, produce URI-grounded dossiers with Syriac & spatiotemporal context, and document findings with strict separation of Primary Witness Evidence vs. AI Working Hypotheses.",
+  "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+  "markdown_path": "data\\research_reports\\plan_20261125_112146.md",
+  "finding_count": 6,
+  "findings": [
+    {
+      "cluster_id": 124479,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 29 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "اريكوت",
+        "romanized": "Arīkhut",
+        "variant_key": "ارٮكوٮ",
+        "variant_forms": {
+          "اريكوت": 51
+        },
+        "doc_count": 29,
+        "total_occurrences": 51,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 405,
+        "regions": [
+          "Egypt & Genizah",
+          "Maghrib & Sicily"
+        ],
+        "core_co_ingredients": [
+          "Ha-Shalūm",
+          "ʿkshīū",
+          "shlḥtī",
+          "lshlūḥ",
+          "Mīṭb",
+          "drīshūt"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܪܟܬܐ",
+            "romanized": "rktʾ",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܐܪܝܟܬܐ",
+            "romanized": "ʾryktʾ",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܪܟܝܟܐܝܬ",
+            "romanized": "rkykʾyt",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "date_ah": 405,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5685_ENA280510__PGP5685",
+            "date_ah": 431,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1254_TSMisc2519__PGP1254",
+            "date_ah": 437,
+            "region": "Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5903_TS13J286__PGP5903",
+            "date_ah": 437,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5859_TS12369__PGP5859",
+            "date_ah": 441,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP716_ENA28054__PGP716",
+            "date_ah": 441,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1713_TS16174__PGP1713",
+            "date_ah": 443,
+            "region": "Sūsa",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP2060_TS8J202__PGP2060",
+            "date_ah": 448,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5713_ENANS2215__PGP5713",
+            "date_ah": 449,
+            "region": "Tinnīs",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1491_TS10J1027__PGP1491",
+            "date_ah": 452,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:0",
+            "surface_form": "אריכות",
+            "ocr_suspect": false,
+            "snippet": "ע׳׳א ייתן לך אלוהים, אדוננו וגדולנו ונכבדנו, 【אריכות】 ימים, ויתמיד את הגנתך ואת אושרך…. וימנע ממך כל רע ברחמיו. אנ"
+          },
+          {
+            "doc_id": "PGP5685_ENA280510__PGP5685",
+            "passage_key": "PGP5685_ENA280510__PGP5685:0",
+            "surface_form": "אריכות",
+            "ocr_suspect": false,
+            "snippet": "recto אדוני ורבי, ייתן לך אלוהים 【אריכות】 ימים ויתמיד את שלומך .... .... כי יצאת, אחי, מבלי להודיע לי"
+          },
+          {
+            "doc_id": "PGP5685_ENA280510__PGP5685",
+            "passage_key": "PGP5685_ENA280510__PGP5685:0",
+            "surface_form": "אריכות",
+            "ocr_suspect": false,
+            "snippet": "o לאדוני וראשי אבו יחיא נהוראי בי\"ר נסים נ\"נ, ייתן לו אלוהים 【אריכות】 ימים ויתמיד את חסדיו לו; מיצחק בן (עלי נ\"נ מג'אני)."
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Arīkhut — Longevity / Long life",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "In these specific Judeo-Arabic contexts, the term does not refer to a botanical or medicinal substance, but rather to the abstract concept of 'longevity' or 'length of days.' It is a standard formulaic expression used in epistolary benedictions to wish the recipient a long life.",
+        "etymology_and_variants": "Derived from the Arabic root r-kh-ṣ (رخص) or more likely the root ʾ-r-kh (أرخ) via the adjective 'arīkh' (long/extended). The term appears in these manuscripts as a common formulaic noun in blessings."
+      }
+    },
+    {
+      "cluster_id": 124519,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 24 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "دريشوت",
+        "romanized": "Darīshūt",
+        "variant_key": "درٮسوٮ",
+        "variant_forms": {
+          "دريشوت": 71
+        },
+        "doc_count": 24,
+        "total_occurrences": 71,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 405,
+        "regions": [
+          "Egypt & Genizah",
+          "Maghrib & Sicily"
+        ],
+        "core_co_ingredients": [
+          "Ha-Shalūm",
+          "Mīṭb",
+          "shūlḥ",
+          "htmūrh",
+          "Arīkhut",
+          "hdīnrīm"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܕܪܫܬ",
+            "romanized": "drsht",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "date_ah": 405,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "date_ah": 431,
+            "region": "Amalfi",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "PGP5685_ENA280510__PGP5685",
+            "date_ah": 431,
+            "region": "Misr_Fustat",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "PGP5903_TS13J286__PGP5903",
+            "date_ah": 437,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP716_ENA28054__PGP716",
+            "date_ah": 441,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP3104_TS12215__PGP3104",
+            "date_ah": 443,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP2060_TS8J202__PGP2060",
+            "date_ah": 448,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1491_TS10J1027__PGP1491",
+            "date_ah": 452,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP6065_TSMisc2837__PGP6065",
+            "date_ah": 452,
+            "region": "Misr_Fustat",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "PGP5604_BodlMShebc2840__PGP5604",
+            "date_ah": 455,
+            "region": "Misr_Fustat",
+            "occurrences": 6
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:2",
+            "surface_form": "דרישות",
+            "ocr_suspect": false,
+            "snippet": "אליו הגיעו ואם נמשיך לשלוח שאלות. ואלוהים ….; קבל נא, נכבדי, 【דרישות】 שלום מכובדות ונעלות ביותר. עבדך אבו אלפרג׳ בן רורתי (מצד האם"
+          },
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "passage_key": "PGP3873_TS8Ja1__PGP3873:0",
+            "surface_form": "דרישות",
+            "ocr_suspect": false,
+            "snippet": "אצלך, כי הלוא לבי יוצא אליך. אני שולח לך, הדרת אחי, את מיטב 【דרישות】 השלום ולאדון אבו אברהים אסמאעיל ולאדון margin (1–8) אבו יצחק"
+          },
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "passage_key": "PGP3873_TS8Ja1__PGP3873:0",
+            "surface_form": "דרישות",
+            "ocr_suspect": false,
+            "snippet": "עיל ולאדון margin (1–8) אבו יצחק ולאדון אבו אלחסן שמאר, מיטב 【דרישות】 השלום; והודע לאדון אבו אלפצל בן סלמאן שהלכנו אל יחנא, אני וה"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Formal greetings or inquiries",
+        "category": "linguistic_or_ocr_noise",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "In the provided manuscript contexts, the term does not function as a medical or botanical substance, but rather as a linguistic element within Judeo-Arabic epistolary correspondence. It refers to formal requests, inquiries, or the expression of 'demands of peace' (greetings) within letters.",
+        "etymology_and_variants": "Arabic root d-r-sh (to seek, to request, or to study). The form 'darīshūt' (plural) appears here in the context of formal epistolary formulas common in Mediterranean trade and communal correspondence."
+      }
+    },
+    {
+      "cluster_id": 124557,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 21 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "امعايه",
+        "romanized": "Amʿāʾ",
+        "variant_key": "امعاٮه",
+        "variant_forms": {
+          "امعايه": 61
+        },
+        "doc_count": 21,
+        "total_occurrences": 61,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 238,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Maghrib & Sicily",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [],
+        "syriac_cognates": [
+          {
+            "syriac": "ܡܥܘܗܝ",
+            "romanized": "mʿwhy",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܡܥܝܗ",
+            "romanized": "mʿyh",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܡܥܗ",
+            "romanized": "mʿh",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "0238IbnHabibQurtubi.MukhtasarFiTibb",
+            "date_ah": 238,
+            "region": "Andalus",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0255Jahiz.Hayawan",
+            "date_ah": 255,
+            "region": "Iraq",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0259HunaynIbnIshaq.SharhJalinusLiIfidhimiya",
+            "date_ah": 259,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "date_ah": 260,
+            "region": "Daylam",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0275Ustath.TibacHayawanLiAristutalis",
+            "date_ah": 275,
+            "region": "Iraq",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0300IbnShahdaKarkhi.MinaLiAbuqrat",
+            "date_ah": 300,
+            "region": "Iraq",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0410AbuSahlNili.TalkhisTafsirJalinus",
+            "date_ah": 410,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 5
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0238IbnHabibQurtubi.MukhtasarFiTibb",
+            "passage_key": "0238IbnHabibQurtubi.MukhtasarFiTibb:40",
+            "surface_form": "أمعائه",
+            "ocr_suspect": false,
+            "snippet": "في المرهمات التي توضع على الأورام الحارة ، ويطعمها من كان في 【أمعائه】 قرحة ، ويحتقن بها من كان في بطنه أو أمعائه بتر وقروح . قال ع"
+          },
+          {
+            "doc_id": "0238IbnHabibQurtubi.MukhtasarFiTibb",
+            "passage_key": "0238IbnHabibQurtubi.MukhtasarFiTibb:40",
+            "surface_form": "أمعائه",
+            "ocr_suspect": false,
+            "snippet": "ويطعمها من كان في أمعائه قرحة ، ويحتقن بها من كان في بطنه أو 【أمعائه】 بتر وقروح . قال عبد الملك : والسمك الطري : كله في الجملة بار"
+          },
+          {
+            "doc_id": "0255Jahiz.Hayawan",
+            "passage_key": "0255Jahiz.Hayawan:1474",
+            "surface_form": "أمعائه",
+            "ocr_suspect": false,
+            "snippet": "والمرعى له عقب وقال أبو النجم : [من الرجز] والمرو يلقيه إلى 【أمعائه】 ... في سرطم ماد على التوائه يمور في الحلق على علبائه ... تمع"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Intestines / Bowels",
+        "category": "anatomy",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "The term refers to the intestinal tract or bowels. In the provided medical contexts, it is frequently associated with pathologies such as ulcers (qurḥ), obstructions (thifl), and worms (dīdān), and is a primary site for the administration of enemas (yuḥtaqan) and purgatives.",
+        "etymology_and_variants": "Arabic (plural of amʿāʾ, singular amʿā). The observed variant 'امعايه' (amʿāīh) in the rasm skeleton represents a common scribal orthographic variation or a slight phonetic shift in manuscript transcription of the plural form."
+      }
+    },
+    {
+      "cluster_id": 124744,
+      "stream": "unrecorded_scribal_variant",
+      "rationale": "Exact spelling absent from official dictionaries with 2 orthographies across 13 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "يلذعها",
+        "romanized": "Yalḏaʿuhā",
+        "variant_key": "ٮلدعها",
+        "variant_forms": {
+          "يلذعها": 19,
+          "تلذعها": 18
+        },
+        "doc_count": 13,
+        "total_occurrences": 37,
+        "attestation_kind": "independent",
+        "dict_status": "unrecorded_variant",
+        "earliest_date_ah": 260,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Maghrib & Sicily",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "date_ah": 260,
+            "region": "Daylam",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 12
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.MansuriFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0453CaliIbnRidwan.TacaliqLiTafsirJalinus",
+            "date_ah": 453,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0629CabdLatifBaghdadi.SharhFusulAbuqrat",
+            "date_ah": 629,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0646IbnBaytarAndalusi.JamicLiMufradat",
+            "date_ah": 646,
+            "region": "Andalus",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "passage_key": "0260IbnSahlTabari.FirdawsHikmaFiTibb:113",
+            "surface_form": "فيلذعها",
+            "ocr_suspect": false,
+            "snippet": "معدة لثقل الورم \" على المعدة \" أو لسيل مادة الورم إلى المعدة 【فيلذعها】 فتتحرك المعدة لدفع ذلك عنها بالفواق، فاما السدد فإن كان في ع"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:673",
+            "surface_form": "تلذعها",
+            "ocr_suspect": false,
+            "snippet": "ن كتابه في تدبير المطعم: الأطعمة تضر بالمعدة على جهات إما أن 【تلذعها】 بحدتها كما يفعل البورق أو تلطخها بلزوجتها كما يفعل اللعاب وا"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:717",
+            "surface_form": "يلذعها",
+            "ocr_suspect": false,
+            "snippet": "الخامسة من المنافع إذا تقيأ صفراء تبعه خفقان فم المعدة لأنه 【يلذعها】 . السادسة من الثانية من أبيذيميا: إذا كان كرب وقلق عن المعدة"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "To sting or irritate (the stomach/intestines)",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "This is a verbal form describing a physiological sensation or action, specifically the sharp, stinging, or irritating effect of certain substances (often acrid or hot drugs) on the mucous membranes of the stomach or intestines. In medical texts, it describes how sharp substances provoke the organ to expel morbid humors or waste through irritation.",
+        "etymology_and_variants": "Arabic root y-l-dh-ʿ (ي-ل-ذ-ع), meaning to sting, bite, or irritate. The variants 'yilḏaʿuhā' (he/it stings it) and 'talḏaʿuhā' (she/it stings it) represent standard grammatical shifts in subject/gender rather than lexical changes."
+      }
+    },
+    {
+      "cluster_id": 125215,
+      "stream": "rare_multivariant_mystery",
+      "rationale": "Rare multi-variant cluster (7 docs) awaiting English dossier & recipe diff.",
+      "primary_evidence": {
+        "canonical_form": "اغلوقن",
+        "romanized": "Aghlūqn",
+        "variant_key": "اعلوڡں",
+        "variant_forms": {
+          "اغلوقن": 129,
+          "اعلوقن": 1
+        },
+        "doc_count": 7,
+        "total_occurrences": 130,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 313,
+        "regions": [
+          "Iraq",
+          "Levant / Syria",
+          "Persia & Central Asia",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "Afsantīn"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0460IbnBakhtishuc.RisalaFiTibb",
+            "date_ah": 460,
+            "region": "",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0470IbnAbiSadiqNisaburi.SharhFusulAbuqrat",
+            "date_ah": 470,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0587MuwaffaqDinIbnMutran.BustanAtibba",
+            "date_ah": 587,
+            "region": "",
+            "occurrences": 15
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0646IbnBaytarAndalusi.JamicLiMufradat",
+            "date_ah": 646,
+            "region": "Andalus",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0685IbnQuffKaraki.SharhFusulAbuqrat",
+            "date_ah": 685,
+            "region": "",
+            "occurrences": 2
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:36",
+            "surface_form": "أغلوقن",
+            "ocr_suspect": false,
+            "snippet": "والصبر تنقية جيدة متواترة فإن لم ينجع فبشحم الحنظل والخربق. 【أغلوقن】 قال العلة التي لها تكثر السوداء في العروق إما أن يكون الكبد"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:85",
+            "surface_form": "أغلوقن",
+            "ocr_suspect": false,
+            "snippet": "أمن منه. النبض الكبير أصحاب التشنج يموتون وأبدانهم بعد حارة 【أغلوقن】 إذا كان بالتشنج علة تدعو إلى إخراج الدم فلا يخرج إلا بمقدار"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:94",
+            "surface_form": "اغلوقن",
+            "ocr_suspect": false,
+            "snippet": "【اغلوقن】 قال إذا كان بالمريض تشنج واحتاج إلى استفراغ الدم فلا يستفرغ"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Aghlūqn — Likely a corruption of a Greek name or title",
+        "category": "person_source",
+        "is_mystery": true,
+        "confidence": "low",
+        "summary": "The term appears in contexts referring to an authority or a specific text, often following 'said' (qāla) or 'in' (fī). Given the co-occurrence with 'Abuqrāṭ' (Hippocrates) and the phonetic structure, it is likely a corrupted transcription of a Greek name or a specific medical treatise, though its exact identity remains elusive in the provided corpus.",
+        "etymology_and_variants": "Likely a Greek-derived name or title subject to significant tashif (dot-shifting) or phonetic transcription errors; variants include 'Aghlūqn' and 'A'lūqn'."
+      }
+    },
+    {
+      "cluster_id": 125399,
+      "stream": "rare_multivariant_mystery",
+      "rationale": "Rare multi-variant cluster (6 docs) awaiting English dossier & recipe diff.",
+      "primary_evidence": {
+        "canonical_form": "درخميات",
+        "romanized": "Dirkhmiyāt",
+        "variant_key": "درحمٮاٮ",
+        "variant_forms": {
+          "درخميات": 123,
+          "درحميات": 1
+        },
+        "doc_count": 6,
+        "total_occurrences": 124,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 313,
+        "regions": [
+          "Iraq",
+          "Maghrib & Sicily",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "Asmānjūnī",
+          "Balghamīyā",
+          "kīmūsā",
+          "Yūnānī",
+          "zhūmh",
+          "drkhmīā"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "date_ah": 610,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0646IbnBaytarAndalusi.JamicLiMufradat",
+            "date_ah": 646,
+            "region": "Andalus",
+            "occurrences": 22
+          },
+          {
+            "doc_id": "0696AshrafIbnYusufTurkumani.Muctamid",
+            "date_ah": 696,
+            "region": "",
+            "occurrences": 4
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:42",
+            "surface_form": "درخميات",
+            "ocr_suspect": false,
+            "snippet": "ع أصحاب السوداء إذا أكل أو شرب يابسا كما يشرب الافتيمون أربع 【درخميات】 مع سكنجبين وملح الحاشا يقرب فعله من الافتيمون بذر البادروج ي"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:727",
+            "surface_form": "درخميات",
+            "ocr_suspect": false,
+            "snippet": "الهيضة النعنع يسكن القيء ويطيب المعدة النمام إن شرب منه أربع 【درخميات】 سكن القيء ورق النمام البرى إن شرب سكن القيء والسفرجل نافع من"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:795",
+            "surface_form": "درخميات",
+            "ocr_suspect": false,
+            "snippet": "لغما يدق وينخل بالحريرة ويشرب منه تسعون حبة من خرنوب وهو خمس 【درخميات】 ويسقى منه أكثر بشراب العسل ينفع من القولنج والرياح المرافية"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Dirkhmiyāt — unit of weight/measure",
+        "category": "measurement",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A specific unit of weight or volume used in premodern pharmacology and culinary recipes. It appears to be a variant or specific application of the 'dirham' (drachm) system, often used to quantify ingredients like oils, syrups, or honey in complex medicinal compounds.",
+        "etymology_and_variants": "Derived from the Arabic 'dirham' (درهم), likely a pluralized or modified form (dirkhmiyāt) used specifically in certain regional or manuscript traditions to denote a specific quantity. The rasm variants (درحميات) suggest a common scribal dot-shift (tashif) between the 'kh' (خ) and 'h' (ح) characters."
+      }
+    }
+  ]
+}

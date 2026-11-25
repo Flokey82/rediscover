@@ -1,0 +1,772 @@
+{
+  "plan_id": "plan_20261125_111251",
+  "domain": "arabic_premodern",
+  "generated_at": "2026-11-25T11:17:31.031115+00:00",
+  "goal": "Investigate high-signal unlexicalized / unrecorded-variant / cross-dataset clusters, produce URI-grounded dossiers with Syriac & spatiotemporal context, and document findings with strict separation of Primary Witness Evidence vs. AI Working Hypotheses.",
+  "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+  "markdown_path": "data\\research_reports\\plan_20261125_111251.md",
+  "finding_count": 6,
+  "findings": [
+    {
+      "cluster_id": 124455,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 41 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "يشرال",
+        "romanized": "Isrā'īl",
+        "variant_key": "ٮسرال",
+        "variant_forms": {
+          "يشرال": 62
+        },
+        "doc_count": 41,
+        "total_occurrences": 62,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 405,
+        "regions": [
+          "Egypt & Genizah",
+          "Levant / Syria",
+          "Maghrib & Sicily"
+        ],
+        "core_co_ingredients": [
+          "ʿkshīū",
+          "bīqshtī",
+          "arīkūt",
+          "shlḥtī",
+          "mktbīm",
+          "lshlūḥ"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܝܣܪܐܝܠ",
+            "romanized": "ysrʾyl",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܐܝܣܪܝܠ",
+            "romanized": "ʾysryl",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܐܝܣܪܐܝܠ",
+            "romanized": "ʾysrʾyl",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "date_ah": 405,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1713_TS16174__PGP1713",
+            "date_ah": 443,
+            "region": "Sūsa",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP1171_TS13J622__PGP1171",
+            "date_ah": 444,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP2060_TS8J202__PGP2060",
+            "date_ah": 448,
+            "region": "Alexandria",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5879_TS12794__PGP5879",
+            "date_ah": 449,
+            "region": "al-Mahdiyya",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP1084_TS13J264__PGP1084",
+            "date_ah": 454,
+            "region": "Jerusalem",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5422_DK2303altXIX__PGP5422",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "PGP5423_Halper394__PGP5423",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5426_BodlMShebd7519__PGP5426",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5431_TS10J162__PGP5431",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:0",
+            "surface_form": "ישראל",
+            "ocr_suspect": false,
+            "snippet": "ו, יוסיף לו אותה אלוהים. התפלאתי ביותר על שנפסקו מכתבי אדוני 【ישראל】 נטר׳׳ח, וכי לא ראינו ממנו לא מכתב ולא הוראות. עיינתי אפוא במ"
+          },
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:2",
+            "surface_form": "ישראל",
+            "ocr_suspect": false,
+            "snippet": "י ושים לב … לברר כל עניין כפי שביקשתי ממך, בענייניו של אדוני 【ישראל】 , יעזור לו אלוהים, ומה סיבת העיכוב במכתביו ואם כל השאלות ששל"
+          },
+          {
+            "doc_id": "PGP1713_TS16174__PGP1713",
+            "passage_key": "PGP1713_TS16174__PGP1713:1",
+            "surface_form": "ישראל",
+            "ocr_suspect": false,
+            "snippet": "לוהים יתעלה יודע; ממנו אבקש שתהיה האחרית לטובה, לנו ולך ולכל 【ישראל】 .... (32-17) (שלחתי לך מכתב) ובו פירוט חשבונו של אדוני אבו ע"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Israel — Proper name (Israel/the Jewish people)",
+        "category": "person_source",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "The term refers to the proper name 'Israel' or the collective people of Israel. In the provided manuscript contexts, it appears in Judeo-Arabic correspondence as a reference to a specific individual (e.g., 'my lord Israel') or to the community at large, rather than as a botanical or pharmacological agent.",
+        "etymology_and_variants": "Hebrew origin (Yisra'el). The variants in the manuscripts reflect the standard Judeo-Arabic spelling of the name."
+      }
+    },
+    {
+      "cluster_id": 124467,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 32 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "هنكبد",
+        "romanized": "al-Nakhib",
+        "variant_key": "هٮكٮد",
+        "variant_forms": {
+          "هنكبد": 48
+        },
+        "doc_count": 32,
+        "total_occurrences": 48,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 405,
+        "regions": [
+          "Egypt & Genizah",
+          "Maghrib & Sicily",
+          "Yemen & Red Sea"
+        ],
+        "core_co_ingredients": [
+          "arīkūt",
+          "hshlūm",
+          "Mīṭb",
+          "shīshlḥ",
+          "shkīrūt",
+          "ʿkshīū"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "date_ah": 405,
+            "region": "Misr_Fustat",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "PGP1491_TS10J1027__PGP1491",
+            "date_ah": 452,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5604_BodlMShebc2840__PGP5604",
+            "date_ah": 455,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5606_BodlMShebc2861__PGP5606",
+            "date_ah": 457,
+            "region": "Sicily",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP9547_MossVII179__PGP9547",
+            "date_ah": 458,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP29848_F190844C__PGP29848",
+            "date_ah": 467,
+            "region": "Alexandria",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5589_BodlMSheba323__PGP5589",
+            "date_ah": 472,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1252_TSAr1824__PGP1252",
+            "date_ah": 483,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5423_Halper394__PGP5423",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5431_TS10J162__PGP5431",
+            "date_ah": 487,
+            "region": "Alexandria",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:0",
+            "surface_form": "הנכבד",
+            "ocr_suspect": false,
+            "snippet": "׳ח, וכי לא ראינו ממנו לא מכתב ולא הוראות. עיינתי אפוא במכתבך 【הנכבד】 , אך אינך מזכיר אותו אף פעם אחת, אף אינך (כותב) אם קיבלת ממנ"
+          },
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:0",
+            "surface_form": "הנכבד",
+            "ocr_suspect": false,
+            "snippet": "יו נ׳׳ע. וגם זה היה מכתב על שמו, וביקשתי ממך ….; והגיע מכתבך 【הנכבד】 לראשונה ואתא כותב ששלחת הכול. חי אלוהים, דבר לא הגיע אלינו ו"
+          },
+          {
+            "doc_id": "PGP1136_TS13J361__PGP1136",
+            "passage_key": "PGP1136_TS13J361__PGP1136:0",
+            "surface_form": "הנכבד",
+            "ocr_suspect": false,
+            "snippet": "ניצחון וכוח, ומפני היותו רחוק מאתנו; ונוסף על כך העדר אדוננו 【הנכבד】 , אבו אסחק בן עטא, אלוהים ישמור עליו, (שהיה) עמו. היינו במצב"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Al-Nakhib — The Honorable/Esteemed",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "This term is not a botanical or pharmacological substance, but rather a formal honorific adjective used in epistolary contexts. It is used to address or describe a person of high social, religious, or communal standing, typically appearing in the salutations or descriptions of respected figures in Judeo-Arabic correspondence.",
+        "etymology_and_variants": "Arabic origin (from the root n-kh-b, meaning 'to select' or 'to choose'). The variants provided in the rasm/surface forms (הנכבד) reflect the Hebrew script used for Judeo-Arabic, where the term functions as a standard respectful title."
+      }
+    },
+    {
+      "cluster_id": 124469,
+      "stream": "unattested_in_dictionaries",
+      "rationale": "Absent from official dictionaries (exact & dotless rasm) yet independently attested across 30 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "هشلوم",
+        "romanized": "Ha-Shalūm",
+        "variant_key": "هسلوم",
+        "variant_forms": {
+          "هشلوم": 56
+        },
+        "doc_count": 30,
+        "total_occurrences": 56,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 431,
+        "regions": [
+          "Egypt & Genizah",
+          "Maghrib & Sicily",
+          "Yemen & Red Sea"
+        ],
+        "core_co_ingredients": [
+          "arīkūt",
+          "Mīṭb",
+          "drīshūt",
+          "shūlḥ",
+          "hdīnrīm",
+          "ʿkshīū"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "date_ah": 431,
+            "region": "Amalfi",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "PGP5685_ENA280510__PGP5685",
+            "date_ah": 431,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1254_TSMisc2519__PGP1254",
+            "date_ah": 437,
+            "region": "Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP5903_TS13J286__PGP5903",
+            "date_ah": 437,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP5859_TS12369__PGP5859",
+            "date_ah": 441,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP716_ENA28054__PGP716",
+            "date_ah": 441,
+            "region": "Misr_Fustat",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1713_TS16174__PGP1713",
+            "date_ah": 443,
+            "region": "Sūsa",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP2060_TS8J202__PGP2060",
+            "date_ah": 448,
+            "region": "Alexandria",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "PGP1491_TS10J1027__PGP1491",
+            "date_ah": 452,
+            "region": "Misr_Fustat",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "PGP6065_TSMisc2837__PGP6065",
+            "date_ah": 452,
+            "region": "Misr_Fustat",
+            "occurrences": 4
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "passage_key": "PGP3873_TS8Ja1__PGP3873:0",
+            "surface_form": "השלום",
+            "ocr_suspect": false,
+            "snippet": "כי הלוא לבי יוצא אליך. אני שולח לך, הדרת אחי, את מיטב דרישות 【השלום】 ולאדון אבו אברהים אסמאעיל ולאדון margin (1–8) אבו יצחק ולאדו"
+          },
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "passage_key": "PGP3873_TS8Ja1__PGP3873:0",
+            "surface_form": "השלום",
+            "ocr_suspect": false,
+            "snippet": "דון margin (1–8) אבו יצחק ולאדון אבו אלחסן שמאר, מיטב דרישות 【השלום】 ; והודע לאדון אבו אלפצל בן סלמאן שהלכנו אל יחנא, אני והאדון"
+          },
+          {
+            "doc_id": "PGP3873_TS8Ja1__PGP3873",
+            "passage_key": "PGP3873_TS8Ja1__PGP3873:0",
+            "surface_form": "השלום",
+            "ocr_suspect": false,
+            "snippet": "והאדון אבו עמראן בן עלי ב.... verso קבל ממני את מיטב דרישות 【השלום】 ומסור לכל אנשינן דרישות שלום ממני."
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Shalūm — Peace or well-being",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "In these specific manuscript contexts, the term does not refer to a botanical or medicinal substance, but rather to the concept of 'peace' or 'well-being' used in social and epistolary formulas. It appears in greetings, inquiries about health/status, and formal closings in Judeo-Arabic correspondence.",
+        "etymology_and_variants": "Semitic origin (Hebrew/Arabic 'Sh-L-M'), referring to peace, completeness, or well-being. The variants in the rasm are consistent with standard Semitic roots for peace."
+      }
+    },
+    {
+      "cluster_id": 124624,
+      "stream": "unrecorded_scribal_variant",
+      "rationale": "Exact spelling absent from official dictionaries with 2 orthographies across 17 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "تجفيفها",
+        "romanized": "Tajfīfuhā",
+        "variant_key": "ٮحڡٮڡها",
+        "variant_forms": {
+          "تجفيفها": 86,
+          "تحفيفها": 1
+        },
+        "doc_count": 17,
+        "total_occurrences": 87,
+        "attestation_kind": "independent",
+        "dict_status": "unrecorded_variant",
+        "earliest_date_ah": 259,
+        "regions": [
+          "Egypt & Genizah",
+          "Iraq",
+          "Levant / Syria",
+          "Maghrib & Sicily",
+          "Other / Unspecified",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "trṭībhā",
+          "aqrāṣā"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0259HunaynIbnIshaq.JalinusFiUstuqussat",
+            "date_ah": 259,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0259HunaynIbnIshaq.SinacaSaghiraLiJalinus",
+            "date_ah": 259,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 24
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.MansuriFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 19
+          },
+          {
+            "doc_id": "0395IbnJazzar.Ictimad",
+            "date_ah": 395,
+            "region": "Maghrib",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 11
+          },
+          {
+            "doc_id": "0550AbuSacidCalai.TaqwimAdwiya",
+            "date_ah": 550,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0557IbnZuhr.TaysirFiMudawat",
+            "date_ah": 557,
+            "region": "",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0595IbnRushdHafid.KulliyyatFiTibb",
+            "date_ah": 595,
+            "region": "Andalus",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0259HunaynIbnIshaq.JalinusFiUstuqussat",
+            "passage_key": "0259HunaynIbnIshaq.JalinusFiUstuqussat:37",
+            "surface_form": "بتجفيفها",
+            "ocr_suspect": false,
+            "snippet": "ا أن يستحيل بعضها إلى بعض بإسخان بعضها لبعض، أو بتبريدها، أو 【بتجفيفها】 ، أو ترطيبها. وعلم أن مما تقدم فبين من أمر استحالة الجوهر فى"
+          },
+          {
+            "doc_id": "0259HunaynIbnIshaq.SinacaSaghiraLiJalinus",
+            "passage_key": "0259HunaynIbnIshaq.SinacaSaghiraLiJalinus:45",
+            "surface_form": "تجفيفها",
+            "ocr_suspect": false,
+            "snippet": "أن تكون رياضة أعضاء البدن كلها بالسواء، ولا يكون ترطيبها، أو 【تجفيفها】 ، أو غير ذلك مما يفعل بها على مثال واحد. وسنشرح ذلك شرحا أكث"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:154",
+            "surface_form": "كتجفيفها",
+            "ocr_suspect": false,
+            "snippet": "من الخشونة إلا أنه لا يلحج ولا يرسخ في المسام كتلك ولا يجفف 【كتجفيفها】 فلهذا ليس يجلب وجعا في حال وأما عصير الحلبة فهو في لزوجته شب"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Tajfīf way/process (drying/desiccation)",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A technical pharmacological and physiological term referring to the process of drying or desiccation. In the context of Galenic humoral medicine, it describes one of the primary modes of transformation (alongside heating, cooling, and moistening) used to alter the temperament of substances or the bodily humors.",
+        "etymology_and_variants": "Arabic root j-f-f (to dry). The observed variant 'تحفيفها' (taḥfīfuhā) is a clear case of tashif (dot-shift/misreading) where the 'jīm' (ج) was misread as a 'ḥā' (ح)."
+      }
+    },
+    {
+      "cluster_id": 125398,
+      "stream": "rare_multivariant_mystery",
+      "rationale": "Rare multi-variant cluster (6 docs) awaiting English dossier & recipe diff.",
+      "primary_evidence": {
+        "canonical_form": "بديغورس",
+        "romanized": "Badiġūrus",
+        "variant_key": "ٮدٮعورس",
+        "variant_forms": {
+          "بديغورس": 196,
+          "بديغورش": 7,
+          "بذيغورس": 2,
+          "بديعورش": 1,
+          "بديعورس": 1
+        },
+        "doc_count": 6,
+        "total_occurrences": 207,
+        "attestation_kind": "independent",
+        "dict_status": "unattested",
+        "earliest_date_ah": 313,
+        "regions": [
+          "Egypt & Genizah",
+          "Maghrib & Sicily",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0395IbnJazzar.Ictimad",
+            "date_ah": 395,
+            "region": "Maghrib",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0646IbnBaytarAndalusi.JamicLiMufradat",
+            "date_ah": 646,
+            "region": "Andalus",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0696AshrafIbnYusufTurkumani.Muctamid",
+            "date_ah": 696,
+            "region": "",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0753CizzDinJaldaki.DurratGhawwas",
+            "date_ah": 753,
+            "region": "",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:48",
+            "surface_form": "بديغورس",
+            "ocr_suspect": false,
+            "snippet": "ما ذكر ومن البلغم عصارة أي غالس ينقى الدماغ من المنخرين. قال 【بديغورس】 حب البلسان ينقى الرأس ماء البصل إذا اسعط به ينقى الرأس الجند"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:135",
+            "surface_form": "بديغورس",
+            "ocr_suspect": false,
+            "snippet": "وضع على اليافوخ. للصداع العارض من احتراق الشمس البرنجاسف قال 【بديغورس】 خاصيته النفع من وجع الرأس البارد إذا كمد به وتكميده بالطبخ و"
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.HawiFiTibb",
+            "passage_key": "0313IbnZakariyyaRazi.HawiFiTibb:287",
+            "surface_form": "بديغورس",
+            "ocr_suspect": false,
+            "snippet": "د البصر لاجتماع شيء عند حدقته يحتاج أن يحلل. دياسقوريدوس قال 【بديغورس】 خاصيتها حدة البصر وتقويته إن خلط عصارة الكاكنج المنوم بعسل و"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Pedanius Dioscorides — Greek physician and pharmacologist",
+        "category": "person_source",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "Refers to the classical Greek physician Dioscorides, whose authority is frequently cited in Islamic medical literature to validate pharmacological properties. The term appears in contexts discussing the temperament, dosage, and therapeutic actions of various drugs, often serving as the ultimate arbiter of materia medica efficacy.",
+        "etymology_and_variants": "Greek origin (Πεδάνειος Διοσκορίδης / Dioscorides). Observed Arabic variants include 'بديغورس' (standard), 'بديغورش' (tashif of the final consonant), and 'بديعورس' (dot-shift/tashif of the 'ghayn' to 'ayn')."
+      }
+    },
+    {
+      "cluster_id": 125085,
+      "stream": "rare_multivariant_mystery",
+      "rationale": "Rare multi-variant cluster (8 docs) awaiting English dossier & recipe diff.",
+      "primary_evidence": {
+        "canonical_form": "جوارشن",
+        "romanized": "Juwārshun",
+        "variant_key": "حوارسں",
+        "variant_forms": {
+          "جوارشن": 144
+        },
+        "doc_count": 8,
+        "total_occurrences": 144,
+        "attestation_kind": "independent",
+        "dict_status": "dozy_only",
+        "earliest_date_ah": 260,
+        "regions": [
+          "Iraq",
+          "Maghrib & Sicily",
+          "Persia & Central Asia",
+          "Yemen & Red Sea",
+          "al-Andalus"
+        ],
+        "core_co_ingredients": [
+          "nānkhūāh",
+          "Bawāsīr",
+          "Maṭbūkha",
+          "Frārīj",
+          "khūlnjān",
+          "mthrūdīṭūs"
+        ],
+        "syriac_cognates": [
+          {
+            "syriac": "ܓܪܝܨܢ",
+            "romanized": "gryṣn",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܓܪܫܘܢ",
+            "romanized": "grshwn",
+            "match_type": "exact_consonant_skeleton"
+          },
+          {
+            "syriac": "ܓܪܣܝܢ",
+            "romanized": "grsyn",
+            "match_type": "exact_consonant_skeleton"
+          }
+        ],
+        "witnesses": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "date_ah": 260,
+            "region": "Daylam",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0313IbnZakariyyaRazi.MansuriFiTibb",
+            "date_ah": 313,
+            "region": "Jibal",
+            "occurrences": 6
+          },
+          {
+            "doc_id": "0320Israili.AghdhiyaWaAdwiya",
+            "date_ah": 320,
+            "region": "Maghrib",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0428IbnSina.QanunFiTibb",
+            "date_ah": 428,
+            "region": "Mawarannahr",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0610IbnHubal.MukhtaratFiTibb",
+            "date_ah": 610,
+            "region": "",
+            "occurrences": 17
+          },
+          {
+            "doc_id": "0619NajibDinSamarqandi.UsulTarkibAdwiya",
+            "date_ah": 619,
+            "region": "",
+            "occurrences": 6
+          },
+          {
+            "doc_id": "0646IbnBaytarAndalusi.JamicLiMufradat",
+            "date_ah": 646,
+            "region": "Andalus",
+            "occurrences": 9
+          },
+          {
+            "doc_id": "0696AshrafIbnYusufTurkumani.Muctamid",
+            "date_ah": 696,
+            "region": "",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "passage_key": "0260IbnSahlTabari.FirdawsHikmaFiTibb:109",
+            "surface_form": "جوارشن",
+            "ocr_suspect": false,
+            "snippet": "ل الفلفل، الشربة منه وزن مثقال، وان وجد فيها حموضة وتخما شرب 【جوارشن】 الكموني وماء الخيار و الفنداديقون والدواء الفلافلي، وأقوى من"
+          },
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "passage_key": "0260IbnSahlTabari.FirdawsHikmaFiTibb:109",
+            "surface_form": "جوارشن",
+            "ocr_suspect": false,
+            "snippet": "اصطمخيقون وبأيارج فيقرا، وان كان فيها تخم شرب حب السكبينج أو 【جوارشن】 الانجداني الأسود، وان ضعف عن الهضم شرب الطريفل الأصغر والفنج"
+          },
+          {
+            "doc_id": "0260IbnSahlTabari.FirdawsHikmaFiTibb",
+            "passage_key": "0260IbnSahlTabari.FirdawsHikmaFiTibb:109",
+            "surface_form": "جوارشن",
+            "ocr_suspect": false,
+            "snippet": "اني الأسود، وان ضعف عن الهضم شرب الطريفل الأصغر والفنجنوش أو 【جوارشن】 البلاذر، وضمدها بمرهمات قابضة مثل الذي يعمل بورق الكرم والتف"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Juwārshun — Spiced electuary or medicinal paste",
+        "category": "compound_drug",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A common premodern pharmaceutical preparation consisting of powdered spices and aromatics mixed with a vehicle (such as honey, syrup, or water) to form a paste or electuary. It is frequently used as a digestive aid, a carminative to relieve bloating, or a vehicle for more potent drugs, often appearing in complex recipes alongside ingredients like *khūlnjān* and *asātīr*.",
+        "etymology_and_variants": "Likely of Persian origin (*juwārshun*), referring to a specific class of compounded medicinal pastes. Variants include the plural form *juwārshnāt*."
+      }
+    }
+  ]
+}

@@ -10,12 +10,16 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from rediscover.core.cross_lingual import (
-    compute_cross_lingual_bridges,
     find_cross_lingual_for_cluster,
+    get_cross_lingual_bridges_cached,
 )
+from rediscover.core.synonyms import explicit_synonym_summary, list_explicit_synonyms
+from rediscover.core.witnesses import compare_witnesses
+from rediscover.core.xling_eval import evaluate_cross_lingual, write_eval_report
 from rediscover.core.exporter import export_fair_release
 from rediscover.core.jobs import JobManager
 from rediscover.core.llm.client import DEFAULT_LEMONADE_URL, LLMRouter
@@ -141,15 +145,24 @@ def create_app(
     reports_dir = data_root / "research_reports"
     exports_dir = data_root / "exports"
 
+    def _dict_index_for(dom: str) -> Any:
+        if dom in {"greek_ancient", "latin_medieval"}:
+            from rediscover.domains.classical_dictionaries import ClassicalDictionaryIndex
+
+            fname = "official_dict_greek.json" if dom == "greek_ancient" else "official_dict_latin.json"
+            return ClassicalDictionaryIndex(data_root / "vocabs" / fname, domain=dom)
+        return dict_index
+
     def _job_dict_sync(payload: dict[str, Any], report) -> dict[str, Any]:
         dom = payload.get("domain", domain)
-        report(0.15, "Loading official Arabic dictionaries index...")
-        if not dict_index.stats().get("loaded"):
-            raise RuntimeError("Official dictionary index not built yet (run 'rediscover fetch-dicts')")
-        report(0.45, f"Cross-checking clusters in '{dom}' against Lisān/al-ʿAyn/Dozy/Wiktionary...")
+        didx = _dict_index_for(dom)
+        report(0.15, f"Loading official dictionaries index for {dom}...")
+        if not didx.stats().get("loaded"):
+            raise RuntimeError(f"Official dictionary index for {dom} not built yet (run 'rediscover fetch-dicts' / 'fetch-classical-dicts')")
+        report(0.45, f"Cross-checking clusters in '{dom}' against official dictionaries...")
         s_local = RediscoverStore(db_p)
         try:
-            counts = s_local.sync_dictionary_statuses(dict_index, domain=dom)
+            counts = s_local.sync_dictionary_statuses(didx, domain=dom)
         finally:
             s_local.close()
         return {"counts": counts, "summary": f"Dictionary sync complete: {counts}"}
@@ -297,7 +310,8 @@ def create_app(
             job_manager.stop()
             store.close()
 
-    app = FastAPI(title="Rediscover Explorer", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="Rediscover Explorer", version="0.5.0", lifespan=lifespan)
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get("/")
     def index() -> FileResponse:
@@ -425,7 +439,48 @@ def create_app(
         else:
             detail["syriac_cognates"] = []
             detail["classical_etymons"] = []
+        try:
+            detail["explicit_synonyms"] = list_explicit_synonyms(store, cluster_id=cluster_id, limit=20)
+        except Exception:
+            detail["explicit_synonyms"] = []
         return detail
+
+    @app.get("/api/clusters/{cluster_id}/witnesses")
+    def api_cluster_witnesses(
+        cluster_id: int,
+        max_witnesses: int = Query(5, ge=2, le=10),
+        window_tokens: int = Query(12, ge=4, le=30),
+    ) -> dict[str, Any]:
+        try:
+            return compare_witnesses(store, cluster_id, max_witnesses=max_witnesses, window_tokens=window_tokens)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/synonyms/explicit")
+    def api_explicit_synonyms(
+        active_domain: str | None = Query(None, alias="domain"),
+        cluster_id: int | None = Query(None),
+        language: str | None = Query(None),
+        limit: int = Query(100, ge=1, le=500),
+    ) -> dict[str, Any]:
+        return {
+            "summary": explicit_synonym_summary(store),
+            "items": list_explicit_synonyms(store, domain=active_domain, cluster_id=cluster_id, language=language, limit=limit),
+        }
+
+    @app.get("/api/eval/cross-lingual")
+    def api_eval_cross_lingual(refresh: bool = Query(False)) -> dict[str, Any]:
+        latest = data_root / "eval" / "xling_eval_latest.json"
+        if latest.exists() and not refresh:
+            return json.loads(latest.read_text(encoding="utf-8"))
+        res = get_cross_lingual_bridges_cached(store, syriac_index=syriac_index)
+        report = evaluate_cross_lingual(store, res)
+        write_eval_report(report, data_root / "eval")
+        return report
+
+    @app.get("/api/curation/stats")
+    def api_curation_stats() -> dict[str, Any]:
+        return {"vault": store.vault.stats() if store.vault else {}, "vault_path": str(store.vault.path) if store.vault else ""}
 
     @app.get("/api/syriac/stats")
     def api_syriac_stats() -> dict[str, Any]:
@@ -470,14 +525,16 @@ def create_app(
 
     @app.get("/api/cross-lingual/bridges")
     def api_cross_lingual_bridges(
-        limit_cognates: int = Query(60, ge=5, le=150),
+        limit_cognates: int = Query(80, ge=5, le=150),
         limit_guild: int = Query(30, ge=5, le=80),
+        refresh: bool = Query(False),
     ) -> dict[str, Any]:
-        return compute_cross_lingual_bridges(
+        return get_cross_lingual_bridges_cached(
             store=store,
             syriac_index=syriac_index,
             limit_cognates=limit_cognates,
             limit_guild_candidates=limit_guild,
+            force=refresh,
         )
 
     @app.get("/api/cross-lingual/cluster/{cluster_id}")
@@ -717,11 +774,7 @@ def create_app(
             ).fetchall()
         }
         if active_domain in {"greek_ancient", "latin_medieval"}:
-            from rediscover.domains.classical_dictionaries import ClassicalDictionaryIndex
-
-            fname = "official_dict_greek.json" if active_domain == "greek_ancient" else "official_dict_latin.json"
-            cidx = ClassicalDictionaryIndex(db_path.parent / "vocabs" / fname, domain=active_domain)
-            return {**cidx.stats(), "cluster_status_counts": counts}
+            return {**_dict_index_for(active_domain).stats(), "cluster_status_counts": counts}
         return {**dict_index.stats(), "cluster_status_counts": counts}
 
     @app.post("/api/dictionaries/sync")

@@ -1,0 +1,204 @@
+[
+  {
+    "url": "https://www.thelatinlibrary.com/cato/cato.agri.html",
+    "filename": "0160BCECato.DeAgriCultura.html",
+    "doc_id": "0160BCECato.DeAgriCultura",
+    "title": "De Agri Cultura (Cato the Elder — Herbal & Wine Remedies)",
+    "author": "Cato the Elder",
+    "date_ah": -160,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0160BCECato.DeAgriCultura"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/vitruvius/vitruvius7.html",
+    "filename": "0025BCEVitruvius.DeArchitectura7_Pigments.html",
+    "doc_id": "0025BCEVitruvius.DeArchitectura7_Pigments",
+    "title": "De Architectura Book VII (Vitruvius — Minerals, Cinnabar & Pigments)",
+    "author": "Vitruvius",
+    "date_ah": -25,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0025BCEVitruvius.DeArchitectura7_Pigments"
+  },
+  {
+    "rel_path": "phi0836/phi002/phi0836.phi002.perseus-lat6.xml",
+    "filename": "0035Celsus.DeMedicina.xml",
+    "doc_id": "0035Celsus.DeMedicina",
+    "title": "De Medicina (Aulus Cornelius Celsus)",
+    "author": "Celsus",
+    "date_ah": 35,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0035Celsus.DeMedicina"
+  },
+  {
+    "rel_path": "phi0845/phi002/phi0845.phi002.perseus-lat3.xml",
+    "filename": "0065Columella.DeReRustica.xml",
+    "doc_id": "0065Columella.DeReRustica",
+    "title": "De Re Rustica (Columella — Veterinary Medicine, Herbal Wines & Preserves)",
+    "author": "Columella",
+    "date_ah": 65,
+    "region": "Hispania / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0065Columella.DeReRustica"
+  },
+  {
+    "shared_file": "_raw_0077Pliny.NaturalisHistoria_full.xml",
+    "rel_path": "phi0978/phi001/phi0978.phi001.perseus-lat2.xml",
+    "filename": "0077Pliny.NaturalisHistoria_BotanyRemedies.txt",
+    "books": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+    ],
+    "doc_id": "0077Pliny.NaturalisHistoria_BotanyRemedies",
+    "title": "Naturalis Historia Books XX–XXVII (Pliny — Botanical Materia Medica)",
+    "author": "Pliny the Elder",
+    "date_ah": 77,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0077Pliny.NaturalisHistoria_BotanyRemedies"
+  },
+  {
+    "shared_file": "_raw_0077Pliny.NaturalisHistoria_full.xml",
+    "rel_path": "phi0978/phi001/phi0978.phi001.perseus-lat2.xml",
+    "filename": "0077Pliny.NaturalisHistoria_AnimalRemedies.txt",
+    "books": [
+      28,
+      29,
+      30,
+      31,
+      32
+    ],
+    "doc_id": "0077Pliny.NaturalisHistoria_AnimalRemedies",
+    "title": "Naturalis Historia Books XXVIII–XXXII (Pliny — Animal & Aquatic Remedies)",
+    "author": "Pliny the Elder",
+    "date_ah": 77,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0077Pliny.NaturalisHistoria_AnimalRemedies"
+  },
+  {
+    "shared_file": "_raw_0077Pliny.NaturalisHistoria_full.xml",
+    "rel_path": "phi0978/phi001/phi0978.phi001.perseus-lat2.xml",
+    "filename": "0077Pliny.NaturalisHistoria_MineralsMetals.txt",
+    "books": [
+      33,
+      34,
+      35,
+      36,
+      37
+    ],
+    "doc_id": "0077Pliny.NaturalisHistoria_MineralsMetals",
+    "title": "Naturalis Historia Books XXXIII–XXXVII (Pliny — Minerals, Metals & Stones)",
+    "author": "Pliny the Elder",
+    "date_ah": 77,
+    "region": "Italy / Rome",
+    "source_type": "latin_classical",
+    "uri": "latin_medieval:0077Pliny.NaturalisHistoria_MineralsMetals"
+  },
+  {
+    "filename": "0400Apicius.DeReCoquinaria.txt",
+    "doc_id": "0400Apicius.DeReCoquinaria",
+    "title": "De Re Coquinaria (Apicius — Roman Cookbook & Spices)",
+    "author": "Apicius",
+    "date_ah": 400,
+    "region": "Italy / Rome",
+    "source_type": "cookbook_dietetics",
+    "uri": "latin_medieval:0400Apicius.DeReCoquinaria"
+  },
+  {
+    "page": "De observatione ciborum",
+    "filename": "0511Anthimus.DeObservationeCiborum.txt",
+    "doc_id": "0511Anthimus.DeObservationeCiborum",
+    "title": "De Observatione Ciborum (Anthimus — Frankish Court Medical Dietetics)",
+    "author": "Anthimus",
+    "date_ah": 511,
+    "region": "Gaul / Frankish Kingdom",
+    "source_type": "cookbook_dietetics",
+    "uri": "latin_medieval:0511Anthimus.DeObservationeCiborum"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/isidore/4.shtml",
+    "filename": "0625Isidore.Etymologiae04_Medicina.shtml",
+    "doc_id": "0625Isidore.Etymologiae04_Medicina",
+    "title": "Etymologiae Book IV: De Medicina (Isidore of Seville)",
+    "author": "Isidore of Seville",
+    "date_ah": 625,
+    "region": "Hispania / Seville",
+    "source_type": "medieval_latin",
+    "uri": "latin_medieval:0625Isidore.Etymologiae04_Medicina"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/isidore/12.shtml",
+    "filename": "0625Isidore.Etymologiae12_Animalia.shtml",
+    "doc_id": "0625Isidore.Etymologiae12_Animalia",
+    "title": "Etymologiae Book XII: De Animalibus (Isidore of Seville)",
+    "author": "Isidore of Seville",
+    "date_ah": 625,
+    "region": "Hispania / Seville",
+    "source_type": "medieval_latin",
+    "uri": "latin_medieval:0625Isidore.Etymologiae12_Animalia"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/isidore/16.shtml",
+    "filename": "0625Isidore.Etymologiae16_LapidesMetalla.shtml",
+    "doc_id": "0625Isidore.Etymologiae16_LapidesMetalla",
+    "title": "Etymologiae Book XVI: De Lapidibus et Metallis (Isidore of Seville)",
+    "author": "Isidore of Seville",
+    "date_ah": 625,
+    "region": "Hispania / Seville",
+    "source_type": "medieval_latin",
+    "uri": "latin_medieval:0625Isidore.Etymologiae16_LapidesMetalla"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/isidore/17.shtml",
+    "filename": "0625Isidore.Etymologiae17_Botanica.shtml",
+    "doc_id": "0625Isidore.Etymologiae17_Botanica",
+    "title": "Etymologiae Book XVII: De Rebus Rusticiss / Botany & Spices (Isidore)",
+    "author": "Isidore of Seville",
+    "date_ah": 625,
+    "region": "Hispania / Seville",
+    "source_type": "medieval_latin",
+    "uri": "latin_medieval:0625Isidore.Etymologiae17_Botanica"
+  },
+  {
+    "url": "https://www.thelatinlibrary.com/isidore/20.shtml",
+    "filename": "0625Isidore.Etymologiae20_Cibaria.shtml",
+    "doc_id": "0625Isidore.Etymologiae20_Cibaria",
+    "title": "Etymologiae Book XX: Foods, Wines & Vessels (Isidore of Seville)",
+    "author": "Isidore of Seville",
+    "date_ah": 625,
+    "region": "Hispania / Seville",
+    "source_type": "cookbook_dietetics",
+    "uri": "latin_medieval:0625Isidore.Etymologiae20_Cibaria"
+  },
+  {
+    "page": "Hortulus",
+    "filename": "0840WalafridStrabo.Hortulus.txt",
+    "doc_id": "0840WalafridStrabo.Hortulus",
+    "title": "Hortulus / De Cultura Hortorum (Walafrid Strabo — Carolingian Abbey Herbal)",
+    "author": "Walafrid Strabo",
+    "date_ah": 840,
+    "region": "Germany / Reichenau",
+    "source_type": "medieval_herbal",
+    "uri": "latin_medieval:0840WalafridStrabo.Hortulus"
+  },
+  {
+    "page": "De viribus herbarum",
+    "filename": "1070MacerFloridus.DeViribusHerbarum.txt",
+    "doc_id": "1070MacerFloridus.DeViribusHerbarum",
+    "title": "De Viribus Herbarum / Macer Floridus (Odo of Meung — Medieval Herbal)",
+    "author": "Odo of Meung (Macer Floridus)",
+    "date_ah": 1070,
+    "region": "France / Loire Valley",
+    "source_type": "medieval_herbal",
+    "uri": "latin_medieval:1070MacerFloridus.DeViribusHerbarum"
+  }
+]

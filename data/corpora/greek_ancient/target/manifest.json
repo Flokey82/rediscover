@@ -1,0 +1,211 @@
+[
+  {
+    "rel_path": "tlg0656/tlg001/tlg0656.tlg001.1st1K-grc1.xml",
+    "doc_id": "0065Dioscorides.DeMateriaMedica",
+    "title": "De Materia Medica (Pedanius Dioscorides)",
+    "author": "Dioscorides",
+    "date_ah": 65,
+    "region": "Anatolia / Cilicia",
+    "source_type": "first1kgreek",
+    "filename": "0065Dioscorides.DeMateriaMedica.xml",
+    "uri": "first1kgreek:tlg0656/tlg001/tlg0656.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0656/tlg002/tlg0656.tlg002.1st1K-grc1.xml",
+    "doc_id": "0065Dioscorides.DeSimplicibus",
+    "title": "Euporista / De Simplicibus Medicinis (Dioscorides)",
+    "author": "Dioscorides",
+    "date_ah": 65,
+    "region": "Anatolia / Cilicia",
+    "source_type": "first1kgreek",
+    "filename": "0065Dioscorides.DeSimplicibus.xml",
+    "uri": "first1kgreek:tlg0656/tlg002/tlg0656.tlg002.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0643/tlg001/tlg0643.tlg001.1st1K-grc1.xml",
+    "doc_id": "0100AnonLondinensis.MedicalPapyrus",
+    "title": "Anonymus Londinensis (Greco-Egyptian Medical Papyrus)",
+    "author": "Anonymous (Egypt)",
+    "date_ah": 100,
+    "region": "Egypt",
+    "source_type": "greek_papyrus",
+    "filename": "0100AnonLondinensis.MedicalPapyrus.xml",
+    "uri": "first1kgreek:tlg0643/tlg001/tlg0643.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0564/tlg001/tlg0564.tlg001.1st1K-grc1.xml",
+    "doc_id": "0100RufusEphesius.MedicalWorks",
+    "title": "Medical Treatises (Rufus of Ephesus)",
+    "author": "Rufus of Ephesus",
+    "date_ah": 100,
+    "region": "Ephesus / Egypt",
+    "source_type": "first1kgreek",
+    "filename": "0100RufusEphesius.MedicalWorks.xml",
+    "uri": "first1kgreek:tlg0564/tlg001/tlg0564.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0565/tlg001/tlg0565.tlg001.1st1K-grc1.xml",
+    "doc_id": "0110Soranus.Gynaecia",
+    "title": "Gynaecia (Soranus of Ephesus)",
+    "author": "Soranus of Ephesus",
+    "date_ah": 110,
+    "region": "Ephesus / Rome",
+    "source_type": "first1kgreek",
+    "filename": "0110Soranus.Gynaecia.xml",
+    "uri": "first1kgreek:tlg0565/tlg001/tlg0565.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0565/tlg002/tlg0565.tlg002.1st1K-grc1.xml",
+    "doc_id": "0110Soranus.DeSignisFracturarum",
+    "title": "De Signis Fracturarum (Soranus)",
+    "author": "Soranus of Ephesus",
+    "date_ah": 110,
+    "region": "Ephesus / Rome",
+    "source_type": "first1kgreek",
+    "filename": "0110Soranus.DeSignisFracturarum.xml",
+    "uri": "first1kgreek:tlg0565/tlg002/tlg0565.tlg002.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0022/tlg001/tlg0022.tlg001.1st1K-grc1.xml",
+    "doc_id": "0150BCENicander.Theriaca",
+    "title": "Theriaca (Venomous Bites & Antidotes)",
+    "author": "Nicander",
+    "date_ah": -150,
+    "region": "Anatolia / Colophon",
+    "source_type": "first1kgreek",
+    "filename": "0150BCENicander.Theriaca.xml",
+    "uri": "first1kgreek:tlg0022/tlg001/tlg0022.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0022/tlg002/tlg0022.tlg002.1st1K-grc1.xml",
+    "doc_id": "0150BCENicander.Alexipharmaca",
+    "title": "Alexipharmaca (Poisons & Counter-Drugs)",
+    "author": "Nicander",
+    "date_ah": -150,
+    "region": "Anatolia / Colophon",
+    "source_type": "first1kgreek",
+    "filename": "0150BCENicander.Alexipharmaca.xml",
+    "uri": "first1kgreek:tlg0022/tlg002/tlg0022.tlg002.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0093/tlg001/tlg0093.tlg001.1st1K-grc1.xml",
+    "doc_id": "0287BCETheophrastus.HistoriaPlantarum",
+    "title": "Historia Plantarum (Enquiry into Plants)",
+    "author": "Theophrastus",
+    "date_ah": -287,
+    "region": "Greece / Athens",
+    "source_type": "first1kgreek",
+    "filename": "0287BCETheophrastus.HistoriaPlantarum.xml",
+    "uri": "first1kgreek:tlg0093/tlg001/tlg0093.tlg001.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0093/tlg002/tlg0093.tlg002.1st1K-grc1.xml",
+    "doc_id": "0287BCETheophrastus.DeCausisPlantarum",
+    "title": "De Causis Plantarum",
+    "author": "Theophrastus",
+    "date_ah": -287,
+    "region": "Greece / Athens",
+    "source_type": "first1kgreek",
+    "filename": "0287BCETheophrastus.DeCausisPlantarum.xml",
+    "uri": "first1kgreek:tlg0093/tlg002/tlg0093.tlg002.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0093/tlg003/tlg0093.tlg003.1st1K-grc1.xml",
+    "doc_id": "0287BCETheophrastus.DeLapidibus",
+    "title": "De Lapidibus (On Stones & Minerals)",
+    "author": "Theophrastus",
+    "date_ah": -287,
+    "region": "Greece / Athens",
+    "source_type": "first1kgreek",
+    "filename": "0287BCETheophrastus.DeLapidibus.xml",
+    "uri": "first1kgreek:tlg0093/tlg003/tlg0093.tlg003.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0093/tlg005/tlg0093.tlg005.1st1K-grc1.xml",
+    "doc_id": "0287BCETheophrastus.DeOdoribus",
+    "title": "De Odoribus (On Aromatics & Perfumes)",
+    "author": "Theophrastus",
+    "date_ah": -287,
+    "region": "Greece / Athens",
+    "source_type": "first1kgreek",
+    "filename": "0287BCETheophrastus.DeOdoribus.xml",
+    "uri": "first1kgreek:tlg0093/tlg005/tlg0093.tlg005.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0057/tlg037/tlg0057.tlg037.1st1K-grc1.xml",
+    "doc_id": "0200Galen.DeAlimentorumFacultatibus",
+    "title": "De Alimentorum Facultatibus (Properties of Foods — Dietetics)",
+    "author": "Galen",
+    "date_ah": 200,
+    "region": "Pergamon / Rome",
+    "source_type": "cookbook_dietetics",
+    "filename": "0200Galen.DeAlimentorumFacultatibus.xml",
+    "uri": "first1kgreek:tlg0057/tlg037/tlg0057.tlg037.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0057/tlg075/tlg0057.tlg075.1st1K-grc1.xml",
+    "doc_id": "0200Galen.DeSimpliciumMedicamentorum",
+    "title": "De Simplicium Medicamentorum Temperamentis (Simple Drugs)",
+    "author": "Galen",
+    "date_ah": 200,
+    "region": "Pergamon / Rome",
+    "source_type": "first1kgreek",
+    "filename": "0200Galen.DeSimpliciumMedicamentorum.xml",
+    "uri": "first1kgreek:tlg0057/tlg075/tlg0057.tlg075.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0057/tlg076/tlg0057.tlg076.1st1K-grc1.xml",
+    "doc_id": "0200Galen.DeCompositioneSecundumLocos",
+    "title": "De Compositione Medicamentorum Secundum Locos (Compound Drugs by Place)",
+    "author": "Galen",
+    "date_ah": 200,
+    "region": "Pergamon / Rome",
+    "source_type": "first1kgreek",
+    "filename": "0200Galen.DeCompositioneSecundumLocos.xml",
+    "uri": "first1kgreek:tlg0057/tlg076/tlg0057.tlg076.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0057/tlg077/tlg0057.tlg077.1st1K-grc1.xml",
+    "doc_id": "0200Galen.DeCompositionePerGenera",
+    "title": "De Compositione Medicamentorum Per Genera (Katagenes!)",
+    "author": "Galen",
+    "date_ah": 200,
+    "region": "Pergamon / Rome",
+    "source_type": "first1kgreek",
+    "filename": "0200Galen.DeCompositionePerGenera.xml",
+    "uri": "first1kgreek:tlg0057/tlg077/tlg0057.tlg077.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0057/tlg078/tlg0057.tlg078.1st1K-grc1.xml",
+    "doc_id": "0200Galen.DeAntidotis",
+    "title": "De Antidotis (Theriac & Compound Antidotes)",
+    "author": "Galen",
+    "date_ah": 200,
+    "region": "Pergamon / Rome",
+    "source_type": "first1kgreek",
+    "filename": "0200Galen.DeAntidotis.xml",
+    "uri": "first1kgreek:tlg0057/tlg078/tlg0057.tlg078.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0627/tlg010/tlg0627.tlg010.1st1K-grc1.xml",
+    "doc_id": "0400BCEHippocrates.DeVictu",
+    "title": "De Victu / Regimen (Hippocratic Dietetics)",
+    "author": "Hippocratic Corpus",
+    "date_ah": -400,
+    "region": "Greece / Cos",
+    "source_type": "cookbook_dietetics",
+    "filename": "0400BCEHippocrates.DeVictu.xml",
+    "uri": "first1kgreek:tlg0627/tlg010/tlg0627.tlg010.1st1K-grc1.xml"
+  },
+  {
+    "rel_path": "tlg0627/tlg023/tlg0627.tlg023.1st1K-grc1.xml",
+    "doc_id": "0400BCEHippocrates.DeAffectionibus",
+    "title": "De Affectionibus (Internal Diseases & Remedies)",
+    "author": "Hippocratic Corpus",
+    "date_ah": -400,
+    "region": "Greece / Cos",
+    "source_type": "first1kgreek",
+    "filename": "0400BCEHippocrates.DeAffectionibus.xml",
+    "uri": "first1kgreek:tlg0627/tlg023/tlg0627.tlg023.1st1K-grc1.xml"
+  }
+]

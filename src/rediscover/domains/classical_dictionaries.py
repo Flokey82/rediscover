@@ -25,6 +25,8 @@ from rediscover.domains.latin_medieval.normalizer import normalize_latin, to_lat
 
 PERSEUS_LSJ_URL = "https://raw.githubusercontent.com/PerseusDL/lexica/master/CTS_XML_TEI/perseus/pdllex/grc/lsj/grc.lsj.perseus-eng1.xml"
 PERSEUS_LS_URL = "https://raw.githubusercontent.com/PerseusDL/lexica/master/CTS_XML_TEI/perseus/pdllex/lat/ls/lat.ls.perseus-eng1.xml"
+PERSEUS_LSJ_BASE = "https://raw.githubusercontent.com/PerseusDL/lexica/master/CTS_XML_TEI/perseus/pdllex/grc/lsj/"
+PERSEUS_LS_BASE = "https://raw.githubusercontent.com/PerseusDL/lexica/master/CTS_XML_TEI/perseus/pdllex/lat/ls/"
 KAIKKI_GREEK_GZ_URL = "https://kaikki.org/dictionary/Ancient%20Greek/kaikki.org-dictionary-AncientGreek.jsonl.gz"
 KAIKKI_LATIN_GZ_URL = "https://kaikki.org/dictionary/Latin/kaikki.org-dictionary-Latin.jsonl.gz"
 
@@ -37,6 +39,61 @@ BETA_TO_GREEK: dict[str, str] = {
 
 ENTRY_KEY_RE = re.compile(r'<entryFree[^>]*\bkey="([^"]+)"')
 GLOSS_TAG_RE = re.compile(r"<(?:tr|hi|gloss)[^>]*>([^<]{2,90})</(?:tr|hi|gloss)>")
+
+# Inflectional endings (normalized, accentless; final sigma written as σ) — longest first.
+# Used for lightweight lemma-stem matching so ordinary inflected forms (θερμαίνειν, λεπτότερον,
+# absinthii, quodcum) are not mistaken for words "absent from official dictionaries".
+GREEK_INFLECTION_ENDINGS = sorted(
+    {
+        "οτεροσ", "οτερον", "οτερα", "οτερου", "οτερουσ", "οτατοσ", "οτατον", "οτατα", "ωτεροσ", "ωτερον",
+        "εστερον", "εστεροσ", "τεροσ", "τερον", "τερα", "τερου", "τατοσ", "τατον", "τατα",
+        "ομενοσ", "ομενον", "ομενη", "ομενων", "ομενου", "ομενα", "ουμενοσ", "ουμενον", "ουμενα",
+        "μενοσ", "μενον", "μενη", "μενων", "μενου", "μενα", "μενην",
+        "ουσαι", "ουσιν", "ουσι", "ουσα", "ουσησ", "ουσαν", "οντοσ", "οντα", "οντεσ", "οντων", "ουντοσ",
+        "ουντα", "ουντεσ", "ουντων", "αντοσ", "αντα", "αντεσ", "αντων", "εντοσ", "εντα", "εντων",
+        "εσθαι", "ασθαι", "ουσθαι", "εσθω", "ονται", "ουνται", "ωνται", "ονται", "εται", "ειται", "αται",
+        "ηται", "ουται", "ηναι", "ησαι", "ασαι", "σασθαι", "θηναι", "ειν", "αιν", "ουν", "ειαι",
+        "ιασ", "ιαν", "ιαι", "ιων", "ιου", "ιον", "ιοσ", "ιοισ", "ιαισ", "εωσ", "ευσ", "εων", "εα",
+        "οισ", "αισ", "ουσ", "ων", "ου", "ον", "οσ", "ασ", "ησ", "εσ", "ην", "αν", "ιν", "υν", "υσ",
+        "ει", "οι", "αι", "η", "α", "ω", "ε", "ι", "υ",
+    },
+    key=len,
+    reverse=True,
+)
+LATIN_INFLECTION_ENDINGS = sorted(
+    {
+        "issimum", "issimus", "issima", "issimis", "ibus", "orum", "arum", "untur", "antur", "entur",
+        "intur", "ntur", "itur", "atur", "etur", "erunt", "issent", "isset", "isse", "abant", "ebant",
+        "ibant", "abat", "ebat", "ibat", "ando", "endo", "andum", "endum", "ent", "unt", "ant", "int",
+        "ior", "ius", "ium", "ias", "ios", "iis", "iorum", "iarum", "iae", "iam", "ii", "io", "ia",
+        "um", "us", "is", "es", "as", "os", "ae", "am", "em",
+        "im", "ur", "at", "et", "it", "a", "e", "i", "o", "u",
+    },
+    key=len,
+    reverse=True,
+)
+LATIN_ENCLITICS = ("que", "ve", "ne", "cum")
+
+
+def inflection_stem(word_norm: str, domain: str, min_stem: int = 4) -> str:
+    """Strip the longest matching inflectional ending, keeping a stem of >= min_stem letters."""
+    w = word_norm or ""
+    if domain == "latin_medieval":
+        w = w.replace("j", "i").replace("v", "u")
+        endings = LATIN_INFLECTION_ENDINGS
+    else:
+        endings = GREEK_INFLECTION_ENDINGS
+    for e in endings:
+        if w.endswith(e) and len(w) - len(e) >= min_stem:
+            return w[: -len(e)]
+    return w
+
+
+def strip_latin_enclitic(word_norm: str) -> str:
+    for enc in LATIN_ENCLITICS:
+        if word_norm.endswith(enc) and len(word_norm) - len(enc) >= 2:
+            return word_norm[: -len(enc)]
+    return word_norm
 
 
 def beta_code_to_greek_norm(beta: str) -> str:
@@ -219,25 +276,33 @@ def fetch_and_build_classical_dictionary(
 
     with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
         if include_perseus:
-            p_url = PERSEUS_LSJ_URL if domain == "greek_ancient" else PERSEUS_LS_URL
-            p_file = cache_dir / ("perseus_lsj.xml" if domain == "greek_ancient" else "perseus_lewis_short.xml")
-            p_name = (
-                "Perseus LSJ (Liddell-Scott-Jones Greek-English Lexicon)"
-                if domain == "greek_ancient"
-                else "Perseus Lewis & Short (A Latin Dictionary)"
+            # Perseus splits LSJ into 27 XML volumes and Lewis & Short into 2 — fetch ALL of them.
+            if domain == "greek_ancient":
+                parts = [(PERSEUS_LSJ_BASE + f"grc.lsj.perseus-eng{i}.xml", cache_dir / f"perseus_lsj_{i:02d}.xml") for i in range(1, 28)]
+                p_name = "Perseus LSJ (Liddell-Scott-Jones Greek-English Lexicon, all 27 volumes)"
+            else:
+                parts = [(PERSEUS_LS_BASE + f"lat.ls.perseus-eng{i}.xml", cache_dir / f"perseus_lewis_short_{i:02d}.xml") for i in range(1, 3)]
+                p_name = "Perseus Lewis & Short (A Latin Dictionary, both volumes)"
+            p_terms_all: set[str] = set()
+            vols_ok = 0
+            for p_url, p_file in parts:
+                if _download_if_missing(client, p_url, p_file, min_bytes=20_000):
+                    p_terms, p_gloss = _parse_perseus_xml(p_file, lang=domain)
+                    p_terms_all.update(p_terms)
+                    for k, v in p_gloss.items():
+                        glosses.setdefault(k, v)
+                    vols_ok += 1
+            classical_terms.update(p_terms_all)
+            sources_meta.append(
+                {
+                    "name": p_name,
+                    "tier": "classical",
+                    "source_url": parts[0][0].rsplit("/", 1)[0],
+                    "volumes_indexed": vols_ok,
+                    "volumes_expected": len(parts),
+                    "terms_indexed": len(p_terms_all),
+                }
             )
-            if _download_if_missing(client, p_url, p_file, min_bytes=500_000):
-                p_terms, p_gloss = _parse_perseus_xml(p_file, lang=domain)
-                classical_terms.update(p_terms)
-                glosses.update(p_gloss)
-                sources_meta.append(
-                    {
-                        "name": p_name,
-                        "tier": "classical",
-                        "source_url": p_url,
-                        "terms_indexed": len(p_terms),
-                    }
-                )
 
         if include_kaikki:
             k_url = KAIKKI_GREEK_GZ_URL if domain == "greek_ancient" else KAIKKI_LATIN_GZ_URL
@@ -287,6 +352,17 @@ class ClassicalDictionaryIndex:
         self.wiktionary: set[str] = set()
         self.phonetic_samples: dict[str, str] = {}
         self.glosses: dict[str, str] = {}
+        self.stem_samples: dict[str, str] = {}
+
+    def _build_stem_index(self) -> None:
+        stems: dict[str, str] = {}
+        # Prefer classical-lexicon headwords (LSJ / Lewis & Short) as stem exemplars
+        for pool in (self.classical, self.wiktionary):
+            for term in pool:
+                st = inflection_stem(term, self.domain)
+                if len(st) >= 4 and st not in stems:
+                    stems[st] = term
+        self.stem_samples = stems
 
     def _ensure_loaded(self) -> bool:
         if not self.index_path.exists():
@@ -301,6 +377,7 @@ class ClassicalDictionaryIndex:
         self.wiktionary = set(data.get("wiktionary", []))
         self.phonetic_samples = data.get("phonetic_samples", {})
         self.glosses = data.get("glosses", {})
+        self._build_stem_index()
         self._mtime = mt
         self._loaded = True
         return True
@@ -342,6 +419,10 @@ class ClassicalDictionaryIndex:
 
         cand_norms = [norm_fn(f) for f in forms]
         cand_norms = [n for n in cand_norms if n]
+        if self.domain == "latin_medieval":
+            # Peel enclitics (-que / -ve / -ne / -cum) so 'quodcum', 'aquaque' resolve to their host word
+            extra = [strip_latin_enclitic(n) for n in cand_norms]
+            cand_norms.extend(e for e in extra if e and e not in cand_norms)
 
         in_classical = any(n in self.classical for n in cand_norms)
         in_wikt = any(n in self.wiktionary for n in cand_norms)
@@ -358,7 +439,22 @@ class ClassicalDictionaryIndex:
                 wgloss = self.glosses[n]
                 break
 
-        if in_classical or in_wikt:
+        lemma_match = ""
+        match_type = "exact" if (in_classical or in_wikt) else ""
+        if not (in_classical or in_wikt):
+            # Inflected form of a dictionary lemma? (e.g. θερμαίνειν <- θερμαίνω, λεπτότερον <- λεπτός)
+            for n in cand_norms:
+                st = inflection_stem(n, self.domain)
+                if len(st) >= 4 and st in self.stem_samples:
+                    lemma_match = self.stem_samples[st]
+                    break
+            if lemma_match:
+                match_type = "inflection_stem"
+                dicts_found.append(f"{classical_label}/Wiktionary (inflected form of {lemma_match})")
+                if not wgloss:
+                    wgloss = self.glosses.get(lemma_match, "")
+
+        if in_classical or in_wikt or lemma_match:
             status = "in_classical_dict"
             phon_match = ""
         else:
@@ -370,10 +466,13 @@ class ClassicalDictionaryIndex:
             if phon_match and not wgloss:
                 wgloss = self.glosses.get(phon_match, "")
             status = "unrecorded_variant" if phon_match else "unattested"
+            match_type = "phonetic_key" if phon_match else "none"
 
         return {
             "dict_status": status,
             "in_dictionaries": dicts_found,
             "wiktionary_gloss": wgloss,
             "rasm_dict_match": phon_match,
+            "lemma_match": lemma_match,
+            "match_type": match_type,
         }

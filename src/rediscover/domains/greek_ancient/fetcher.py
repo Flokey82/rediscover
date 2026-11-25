@@ -244,12 +244,83 @@ def fetch_first1k_greek_corpus(
                 dest.write_bytes(r.content)
             downloaded_bg.append(dest)
 
-    (target_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    # Preserve previously-added extension works (e.g. `rediscover expand greek-galen`)
+    mf_path = target_dir / "manifest.json"
+    if mf_path.exists():
+        try:
+            curated_files = {m["filename"] for m in manifest}
+            for old in json.loads(mf_path.read_text(encoding="utf-8")):
+                if old.get("extension") and old.get("filename") not in curated_files and (target_dir / old["filename"]).exists():
+                    manifest.append(old)
+        except (ValueError, KeyError):
+            pass
+    mf_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "target_downloaded": len(downloaded_target),
         "background_downloaded": len(downloaded_bg),
         "target_dir": str(target_dir),
         "background_dir": str(background_dir),
     }
+
+
+GALEN_TLG = "tlg0057"
+
+
+def fetch_galen_extended(target_dir: Path, max_works: int = 40, timeout: float = 60.0) -> dict[str, Any]:
+    """Extend the Greek corpus with additional Galenic treatises from First1KGreek (97 available).
+
+    New works are appended to manifest.json with `"extension": "galen"` so they survive
+    re-runs of `rediscover fetch-greek`.
+    """
+    target_dir.mkdir(parents=True, exist_ok=True)
+    mf_path = target_dir / "manifest.json"
+    manifest: list[dict[str, Any]] = json.loads(mf_path.read_text(encoding="utf-8")) if mf_path.exists() else []
+    have_paths = {m.get("rel_path") for m in manifest}
+    headers = {"User-Agent": "Rediscover/0.1"}
+    added: list[str] = []
+    skipped = 0
+    with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
+        r = client.get(f"https://api.github.com/repos/OpenGreekAndLatin/First1KGreek/contents/data/{GALEN_TLG}")
+        r.raise_for_status()
+        work_dirs = sorted(x["name"] for x in r.json() if x["type"] == "dir")
+        for wd in work_dirs:
+            if len(added) >= max_works:
+                break
+            rel = f"{GALEN_TLG}/{wd}/{GALEN_TLG}.{wd}.1st1K-grc1.xml"
+            if rel in have_paths:
+                continue
+            fname = f"0200Galen.{wd}.xml"
+            dest = target_dir / fname
+            if not dest.exists() or dest.stat().st_size < 500:
+                rr = client.get(f"{FIRST1K_RAW_BASE}/{rel}")
+                if rr.status_code != 200 or "<TEI" not in rr.text[:1200]:
+                    skipped += 1
+                    continue
+                dest.write_bytes(rr.content)
+            title = wd
+            try:
+                head = dest.read_text(encoding="utf-8", errors="replace")[:6000]
+                import re as _re
+
+                m = _re.search(r"<title[^>]*>([^<]{3,160})</title>", head)
+                if m:
+                    title = " ".join(m.group(1).split())
+            except OSError:
+                pass
+            manifest.append(
+                {
+                    "rel_path": rel,
+                    "doc_id": f"0200Galen.{wd}",
+                    "title": f"{title} (Galen)",
+                    "author": "Galen",
+                    "date_ah": 200,
+                    "region": "Pergamon / Rome",
+                    "source_type": "first1kgreek",
+                    "filename": fname,
+                    "uri": f"first1kgreek:{rel}",
+                    "extension": "galen",
+                }
+            )
+            added.append(fname)
+    mf_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"added": len(added), "skipped": skipped, "manifest_works": len(manifest), "files": added}

@@ -13,6 +13,7 @@ and trace cross-cultural propagation (Greek -> Syriac -> Classical Arabic -> Cai
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import unicodedata
@@ -156,12 +157,12 @@ def _earliest_attestation_for_cluster(
     """Return earliest dated witness + cultural breakdown (source_types) for a cluster."""
     rows = store.conn.execute(
         """
-        SELECT d.doc_id, d.title, d.author, d.date_ah, d.region, d.source_type, COUNT(*) AS hits
+        SELECT d.doc_id, d.title, d.author, d.date_ah, d.date_ce, d.region, d.source_type, COUNT(*) AS hits
         FROM occurrences o
         JOIN documents d ON d.doc_id = o.doc_id
         WHERE o.cluster_id = ?
         GROUP BY d.doc_id
-        ORDER BY d.date_ah ASC NULLS LAST, d.doc_id
+        ORDER BY d.date_ce ASC NULLS LAST, d.doc_id
         """,
         (cluster_id,),
     ).fetchall()
@@ -170,7 +171,9 @@ def _earliest_attestation_for_cluster(
     by_source: dict[str, dict[str, Any]] = {}
     for r in rows:
         raw_date = r["date_ah"]
-        ce_year = hijri_to_ce(raw_date) if domain == "arabic_premodern" else raw_date
+        ce_year = r["date_ce"]
+        if ce_year is None and raw_date is not None:
+            ce_year = hijri_to_ce(raw_date) if domain == "arabic_premodern" else raw_date
         st = r["source_type"] or domain
         rec = {
             "doc_id": r["doc_id"],
@@ -196,6 +199,64 @@ def _earliest_attestation_for_cluster(
     }
 
 
+GLOSS_STOPWORDS = {
+    "with", "from", "used", "plant", "plants", "root", "roots", "seed", "seeds", "juice", "resin",
+    "form", "kind", "type", "species", "medicinal", "genus", "common", "various", "which", "that",
+    "this", "into", "other", "something", "made", "make", "having", "being", "also", "especially",
+    "alternative", "spelling", "inflection", "singular", "plural", "genitive", "dative", "accusative",
+    "ablative", "nominative", "vocative", "masculine", "feminine", "neuter", "present", "perfect",
+    "active", "passive", "person", "second", "third", "first", "infinitive", "participle", "tree",
+    "trees", "herb", "herbs", "leaf", "leaves", "drug", "remedy", "compound", "substance", "black",
+    "white", "small", "large", "great", "wild", "greek", "latin", "arabic", "persian", "syriac",
+    "physician", "author", "name", "person", "place", "city", "word", "thing", "part", "parts",
+    "juice", "salve", "ointment", "powder", "sweet", "bitter", "horned", "native", "kind", "sort",
+}
+
+
+def _gloss_tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z]{4,}", (text or "").lower()) if t not in GLOSS_STOPWORDS}
+
+
+def _gloss_head_tokens(text: str, n: int = 3) -> list[str]:
+    """Head NOUNS of a gloss: the last content word of each '/'- or ','-separated phrase before any
+    parenthesis (English noun phrases are head-final: 'stone pine' -> pine, 'sweet marjoram' -> marjoram)."""
+    head = re.split(r"[(;:]", (text or "").lower(), maxsplit=1)[0]
+    out: list[str] = []
+    for phrase in re.split(r"[/,]| or ", head):
+        toks = [t for t in re.findall(r"[a-z]{4,}", phrase) if t not in GLOSS_STOPWORDS]
+        if toks and toks[-1] not in out and toks[-1] not in PIVOT_GENERIC_HEADS:
+            out.append(toks[-1])
+    return out[:n]
+
+
+# Head nouns too generic to pivot a translation on ("basilic VEIN" -> vena, "cinnamon BARK" -> cortex)
+PIVOT_GENERIC_HEADS = {
+    "vein", "veins", "bark", "swelling", "stone", "stones", "water", "wine", "honey", "milk", "salt",
+    "bone", "bones", "blood", "flesh", "skin", "fruit", "flower", "flowers", "body", "head", "disease",
+    "pain", "fever", "food", "meat", "earth", "fire", "metal", "gum", "pitch", "sap", "wood", "grain",
+}
+
+
+def gloss_compatible(meaning_a: str, meaning_b: str) -> bool:
+    """Semantic sanity check between two English glosses (True when either side is unknown).
+
+    Prevents phonetic look-alikes with incompatible dictionary meanings (e.g. Greek `kardamomon`
+    'cardamom' vs. Latin `certaminibus` 'contests') from being reported as cross-lingual links.
+    """
+    ta, tb = _gloss_tokens(meaning_a), _gloss_tokens(meaning_b)
+    if not ta or not tb:
+        return True
+    for x in ta:
+        for y in tb:
+            if x == y or (len(x) >= 5 and len(y) >= 5 and x[:5] == y[:5]):
+                return True
+    return False
+
+
+def _cluster_meaning(c: dict[str, Any]) -> str:
+    return (c.get("english_gloss") or c.get("dict_gloss") or "").strip()
+
+
 def _load_domain_clusters_light(
     store: RediscoverStore,
     domain: str,
@@ -204,7 +265,7 @@ def _load_domain_clusters_light(
     rows = store.conn.execute(
         """
         SELECT c.cluster_id, c.canonical_form, c.variant_key, c.doc_count, c.total_occurrences,
-               c.dict_status, d.english_gloss, d.transliteration, d.category
+               c.dict_status, c.dict_meta_json, d.english_gloss, d.transliteration, d.category
         FROM clusters c
         LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
         WHERE c.domain = ? AND c.near_known_flag = 0
@@ -217,6 +278,10 @@ def _load_domain_clusters_light(
     for r in rows:
         rom = r["transliteration"] or store._romanize_for_domain(domain, r["canonical_form"])
         skel = universal_consonant_skeleton(r["canonical_form"], domain=domain)
+        try:
+            dict_gloss = (json.loads(r["dict_meta_json"] or "{}") or {}).get("wiktionary_gloss", "") or ""
+        except (ValueError, TypeError):
+            dict_gloss = ""
         out.append(
             {
                 "cluster_id": int(r["cluster_id"]),
@@ -228,6 +293,7 @@ def _load_domain_clusters_light(
                 "total_occurrences": int(r["total_occurrences"]),
                 "dict_status": r["dict_status"] or "unchecked",
                 "english_gloss": r["english_gloss"] or "",
+                "dict_gloss": dict_gloss,
                 "category": r["category"] or "",
                 "skeleton": skel,
             }
@@ -289,9 +355,20 @@ def compute_cross_lingual_bridges(
         "mel", "acetum", "unguentum", "emplastrum", "syrupus", "pillulae",
     }
 
-    def _match_live_latin(latin_hint: str, gr_skel: str, ar_skel: str) -> dict[str, Any] | None:
+    # English-gloss pivot index (head content words of official Latin dictionary glosses)
+    la_by_gloss_token: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for lc in la_clusters:
+        if lc["doc_count"] >= 2:
+            for t in _gloss_head_tokens(lc.get("dict_gloss", "")):
+                la_by_gloss_token[t].append(lc)
+
+    def _match_live_latin(
+        latin_hint: str, gr_skel: str, ar_skel: str, meaning: str = ""
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Return (latin_cluster, match_kind). Exact/phonetic hint matches are trusted; looser
+        stem/skeleton fallbacks must pass an English-gloss semantic sanity check."""
         if not la_clusters:
-            return None
+            return None, ""
         # 1. Exact, medieval phonetic-key, or prefix stem match on known Latin etymon hint
         if latin_hint:
             for ltok in re.split(r"[/,\s()]+", latin_hint):
@@ -299,25 +376,42 @@ def compute_cross_lingual_bridges(
                 if len(ln) < 4 or ln in LATIN_GENERIC_HINT_WORDS:
                     continue
                 if ln in la_by_norm:
-                    return la_by_norm[ln][0]
+                    return la_by_norm[ln][0], "exact_hint"
                 lpk = to_latin_phonetic_key(ln)
                 if lpk and lpk in la_by_pkey:
-                    return la_by_pkey[lpk][0]
+                    return la_by_pkey[lpk][0], "phonetic_hint"
                 stem = LATIN_ENDING_RE.sub("", ln)
                 if len(stem) >= 5:
                     for k_ln, lst in la_by_norm.items():
-                        if k_ln.startswith(stem):
-                            return lst[0]
+                        if k_ln.startswith(stem) and gloss_compatible(meaning, _cluster_meaning(lst[0])):
+                            return lst[0], "stem_hint"
                     stem_pk = to_latin_phonetic_key(stem)
                     if stem_pk and len(stem_pk) >= 5:
                         for k_pk, lst in la_by_pkey.items():
-                            if k_pk.startswith(stem_pk):
-                                return lst[0]
-        # 2. Universal consonant-skeleton match (>= 5 consonants to avoid short coincidental collisions)
+                            if k_pk.startswith(stem_pk) and gloss_compatible(meaning, _cluster_meaning(lst[0])):
+                                return lst[0], "stem_hint"
+        # 2. Universal consonant-skeleton match (>= 5 consonants) + semantic sanity check
         for sk in (gr_skel, ar_skel):
             if len(sk) >= 5 and sk in la_by_skel:
-                return la_by_skel[sk][0]
-        return None
+                for cand in la_by_skel[sk]:
+                    if gloss_compatible(meaning, _cluster_meaning(cand)):
+                        return cand, "skeleton"
+        # 3. English-gloss pivot: non-cognate Latin translation whose official dictionary gloss
+        #    shares its HEAD content word with the known meaning (e.g. 'pepper' -> piper)
+        mhead = _gloss_head_tokens(meaning)
+        if mhead:
+            best, best_score = None, 0
+            for t in mhead:
+                for cand in la_by_gloss_token.get(t, []):
+                    chead = _gloss_head_tokens(cand.get("dict_gloss", ""))
+                    if t not in chead:
+                        continue
+                    score = len(set(mhead) & set(chead)) * 10 + min(cand["doc_count"], 9)
+                    if score > best_score:
+                        best, best_score = cand, score
+            if best is not None:
+                return best, "english_pivot"
+        return None, ""
 
     # 1. Discover Known + Newly Discovered Loanword Cognate Pairs (Arabic <-> Greek)
     cognate_pairs: list[dict[str, Any]] = []
@@ -365,7 +459,7 @@ def compute_cross_lingual_bridges(
         # 1b. Pure Phonetic Consonant-Skeleton Discovery (finds UNCATALOGED / UNKNOWN loanwords!)
         if not matched_known and len(ac["skeleton"]) >= 5:
             sk = ac["skeleton"]
-            g_hits = gr_by_skel.get(sk, [])
+            g_hits = [g for g in gr_by_skel.get(sk, []) if gloss_compatible(_cluster_meaning(ac), _cluster_meaning(g))]
             if g_hits:
                 gc = g_hits[0]
                 # Require consonant length >= 5 to avoid short coincidental matches
@@ -409,7 +503,9 @@ def compute_cross_lingual_bridges(
             if syriac_index
             else []
         )
-        lc = _match_live_latin(p["latin_medieval"], gc["skeleton"], ac["skeleton"])
+        lc, latin_match_kind = _match_live_latin(
+            p["latin_medieval"], gc["skeleton"], ac["skeleton"], p["known_meaning"] or _cluster_meaning(ac)
+        )
         la_time = (
             _earliest_attestation_for_cluster(store, lc["cluster_id"], "latin_medieval")
             if lc
@@ -445,7 +541,7 @@ def compute_cross_lingual_bridges(
                     "form": sh["syriac"],
                     "romanized": sh["romanized"],
                     "year_ce": 550,  # Approx Late Antique Syriac transmission stratum (4th-9th c.)
-                    "year_label": "c. 4th–9th c. CE",
+                    "year_label": "≈ 4th–9th c. CE (est.)", "is_estimate": True, "estimate_basis": "Syriac corpus consonant-skeleton cognate; Syriac witness not individually dated",
                     "witness": (sh.get("docs") or ["Digital Syriac Corpus"])[0][:70],
                     "region": "Syria / Mesopotamia",
                 }
@@ -515,19 +611,22 @@ def compute_cross_lingual_bridges(
                     "form": p["latin_medieval"],
                     "romanized": p["latin_medieval"],
                     "year_ce": 1150,
-                    "year_label": "c. 12th c. CE",
-                    "witness": "Circa Instans / Antidotarium tradition",
+                    "year_label": "≈ 12th c. CE (est.)",
+                    "witness": "Circa Instans / Antidotarium tradition (reference lexicon, not an ingested witness)",
                     "region": "Western Europe / Salerno",
+                    "is_estimate": True,
+                    "estimate_basis": "Reference etymon from curated Greco-Arabic-Latin lexicon; no dated Latin witness ingested",
                 }
             )
 
         timeline.sort(key=lambda t: t["year_ce"] if t["year_ce"] is not None else 9999)
-        first_stop = timeline[0] if timeline else None
+        dated_stops = [t for t in timeline if not t.get("is_estimate") and t["year_ce"] is not None]
+        first_stop = dated_stops[0] if dated_stops else (timeline[0] if timeline else None)
         if first_stop:
             first_culture_counts[first_stop["culture"]] += 1
 
         span_years = None
-        dated_years = [t["year_ce"] for t in timeline if t["year_ce"] is not None]
+        dated_years = [t["year_ce"] for t in dated_stops]
         if len(dated_years) >= 2:
             span_years = max(dated_years) - min(dated_years)
 
@@ -536,6 +635,7 @@ def compute_cross_lingual_bridges(
                 "match_kind": p["match_kind"],
                 "is_unknown_discovery": p["is_unknown_discovery"],
                 "is_trilingual": bool(lc),
+                "latin_match_kind": latin_match_kind if lc else "",
                 "similarity": p["similarity"],
                 "known_meaning": p["known_meaning"] or ac.get("english_gloss") or "",
                 "latin_medieval": p["latin_medieval"] or (lc["canonical_form"] if lc else ""),
@@ -552,6 +652,7 @@ def compute_cross_lingual_bridges(
                     "canonical_form": gc["canonical_form"],
                     "romanized": gc["romanized"],
                     "doc_count": gc["doc_count"],
+                    "dict_gloss": gc.get("dict_gloss", ""),
                 },
                 "latin": (
                     {
@@ -559,10 +660,12 @@ def compute_cross_lingual_bridges(
                         "canonical_form": lc["canonical_form"],
                         "romanized": lc["romanized"],
                         "doc_count": lc["doc_count"],
+                        "dict_gloss": lc.get("dict_gloss", ""),
                     }
                     if lc
                     else None
                 ),
+                "dated_strata": len([t for t in timeline if not t.get("is_estimate")]),
                 "syriac_cognates": [
                     {"syriac": h["syriac"], "romanized": h["romanized"]} for h in syr_hits
                 ],
@@ -810,6 +913,10 @@ def find_cross_lingual_for_cluster(
     other_domains = [d for d in ("greek_ancient", "arabic_premodern", "latin_medieval") if d != dom]
     own_skel = universal_consonant_skeleton(detail["canonical_form"], domain=dom)
     own_time = _earliest_attestation_for_cluster(store, cluster_id, dom)
+    own_meaning = (
+        ((detail.get("dossier") or {}).get("english_gloss") or "")
+        or ((detail.get("dict_meta") or {}).get("wiktionary_gloss") or "")
+    )
 
     domain_labels = {
         "greek_ancient": "Ancient Greek",
@@ -952,7 +1059,7 @@ def find_cross_lingual_for_cluster(
                     continue
                 sim = _skeleton_similarity(own_skel, oc["skeleton"])
                 min_sim = 1.0 if len(own_skel) == 4 else 0.85
-                if sim >= min_sim:
+                if sim >= min_sim and gloss_compatible(own_meaning, _cluster_meaning(oc)):
                     seen.add(oc["cluster_id"])
                     ot = _earliest_attestation_for_cluster(store, oc["cluster_id"], other_dom)
                     matches.append(
@@ -1007,16 +1114,47 @@ def find_cross_lingual_for_cluster(
                     "form": syr[0]["syriac"],
                     "romanized": syr[0]["romanized"],
                     "year_ce": 550,
-                    "year_label": "c. 4th–9th c. CE",
+                    "year_label": "≈ 4th–9th c. CE (est.)", "is_estimate": True, "estimate_basis": "Syriac corpus consonant-skeleton cognate; Syriac witness not individually dated",
                     "witness": (syr[0].get("docs") or ["Digital Syriac Corpus"])[0][:60],
                 }
             )
     timeline.sort(key=lambda t: t["year_ce"] if t["year_ce"] is not None else 9999)
+    dated = [t for t in timeline if not t.get("is_estimate") and t["year_ce"] is not None]
     return {
         "cluster_id": cluster_id,
         "domain": dom,
         "universal_skeleton": own_skel,
-        "first_mention": timeline[0] if timeline else None,
+        "first_mention": dated[0] if dated else (timeline[0] if timeline else None),
         "matches": matches,
         "propagation_timeline": timeline,
     }
+
+
+XLINK_CACHE_KEY = "cross_lingual_bridges"
+
+
+def get_cross_lingual_bridges_cached(
+    store: RediscoverStore,
+    syriac_index: SyriacEtymonIndex | None = None,
+    limit_cognates: int = 80,
+    limit_guild_candidates: int = 30,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Precomputed cross-lingual bridges, invalidated automatically whenever clusters, dossiers,
+    or dictionary statuses change (signature-based cache in `computed_cache`)."""
+    key = f"{XLINK_CACHE_KEY}:{limit_cognates}:{limit_guild_candidates}"
+    sig = store.cluster_signature()
+    if not force:
+        cached = store.get_cached(key, sig)
+        if cached is not None:
+            cached["from_cache"] = True
+            return cached
+    res = compute_cross_lingual_bridges(
+        store=store,
+        syriac_index=syriac_index,
+        limit_cognates=limit_cognates,
+        limit_guild_candidates=limit_guild_candidates,
+    )
+    store.put_cached(key, sig, res)
+    res["from_cache"] = False
+    return res
