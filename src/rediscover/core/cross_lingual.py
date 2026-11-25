@@ -1,0 +1,1022 @@
+"""Cross-Language Linking, Unknown Translation Discovery & Cross-Cultural Propagation Timelines.
+
+Links actual ingested clusters across live domains in Rediscover (`greek_ancient` <-> `arabic_premodern`
+<-> Digital Syriac Corpus <-> Medieval Latin) via three complementary signals:
+  1. Exact Classical / Known Greco-Arabic-Latin Equivalence
+  2. Universal Mediterranean Consonant-Skeleton Alignment (discovers UNKNOWN / uncataloged loanwords!)
+  3. Cross-Lingual Recipe-Guild Anchor Projection (discovers potential NON-COGNATE translations / calques
+     that share the same co-occurring anchor ingredients across cultures!)
+
+Also places every linked substance on a unified BCE/CE timeline to identify the First Mention by Culture
+and trace cross-cultural propagation (Greek -> Syriac -> Classical Arabic -> Cairo Genizah -> Cookbooks -> Latin).
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import unicodedata
+from collections import defaultdict
+from typing import Any
+
+from rediscover.core.store import RediscoverStore
+from rediscover.domains.arabic_premodern.rasm import normalize_arabic, romanize_arabic
+from rediscover.domains.classical_etymons import lookup_classical_etymons
+from rediscover.domains.greek_ancient.normalizer import normalize_greek, romanize_greek
+from rediscover.domains.latin_medieval.normalizer import normalize_latin, to_latin_phonetic_key
+from rediscover.domains.syriac.corpus import SyriacEtymonIndex
+
+
+def hijri_to_ce(date_ah: int | None) -> int | None:
+    """Convert a Hijri year (AH) into approximate Common Era year (CE)."""
+    if date_ah is None or date_ah <= 0:
+        return None
+    return int(round(622 + date_ah * 0.9702))
+
+
+def format_year_ce(year: int | None) -> str:
+    if year is None:
+        return "undated"
+    if year < 0:
+        return f"{abs(year)} BCE"
+    return f"{year} CE"
+
+
+# Common Greek inflectional noun/adjective endings stripped lightly for cross-lingual loanword matching
+GREEK_ENDING_RE = re.compile(r"(?:ion|ios|iou|iois|iwn|on|os|ou|ois|es|as|is|in|an|en|wn|oi|ai|a|e)$")
+# Matching Arabic transliterations of Greek suffixes (-ion/-on -> -yūn/-ūn/-īn; -os/-is -> -ūs/-īs)
+ARABIC_GREEK_LOAN_SUFFIX_RE = re.compile(r"(?:يون|ون|ين|وس|يس)$")
+# Common Latin declensional endings stripped lightly for cross-lingual loanword matching
+LATIN_ENDING_RE = re.compile(r"(?:orum|arum|ibus|ium|ius|ior|ea|ia|um|us|is|es|ae|am|em|as|os|a|e|i|o)$")
+
+
+def universal_consonant_skeleton(
+    text: str,
+    domain: str = "arabic_premodern",
+) -> str:
+    """Map Greek, Arabic, Syriac, or Latin terms into a shared Mediterranean consonant skeleton.
+
+    Preserves strong consonantal identity while unifying well-attested historical sound shifts across
+    Greek -> Syriac -> Arabic -> Medieval Latin:
+      - Labials: p/ph/f/b -> P
+      - Velars/Uvulars: k/kh/ch/g/q/gh -> K
+      - Dentals: t/th/d/dh -> T
+      - Sibilants: s/sh/z/x -> S
+      - Liquids/Nasals: r, l, m, n stay distinct
+    """
+    if domain == "greek_ancient":
+        rom = romanize_greek(text)
+        # Peel common Greek declensional suffix when stem remains >= 4 chars
+        stripped = GREEK_ENDING_RE.sub("", rom)
+        if len(stripped) >= 4:
+            rom = stripped
+    elif domain == "latin_medieval":
+        norm_la = normalize_latin(text)
+        stripped_la = LATIN_ENDING_RE.sub("", norm_la)
+        rom = stripped_la if len(stripped_la) >= 4 else norm_la
+    elif domain == "arabic_premodern":
+        norm = normalize_arabic(text)
+        if norm.startswith("ال") and len(norm) >= 5:
+            norm = norm[2:]
+        stripped_ar = ARABIC_GREEK_LOAN_SUFFIX_RE.sub("", norm)
+        if len(stripped_ar) >= 4:
+            norm = stripped_ar
+        rom = romanize_arabic(norm)
+    else:
+        rom = text
+
+    s = unicodedata.normalize("NFKD", rom or "").lower()
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-z]", "", s)
+
+    # Multi-character digraphs first
+    for src, dst in (
+        ("ph", "P"),
+        ("ch", "K"),
+        ("kh", "K"),
+        ("gh", "K"),
+        ("th", "T"),
+        ("dh", "T"),
+        ("sh", "S"),
+        ("ps", "PS"),
+        ("ks", "KS"),
+        ("x", "KS"),
+        ("qu", "K"),
+    ):
+        s = s.replace(src, dst)
+
+    # Single-letter phonetic classes
+    trans = {
+        "p": "P", "f": "P", "b": "P", "v": "P",
+        "k": "K", "c": "K", "q": "K", "g": "K",
+        "t": "T", "d": "T",
+        "s": "S", "z": "S",
+        "r": "R", "l": "L", "m": "M", "n": "N",
+        "j": "K",
+    }
+    out: list[str] = []
+    for ch in s:
+        mapped = trans.get(ch, ch if ch.isupper() else "")
+        if mapped and (not out or out[-1] != mapped):
+            out.append(mapped)
+    return "".join(out)
+
+
+def _skeleton_similarity(a: str, b: str) -> float:
+    """Fast length-normalized Levenshtein similarity between two consonant skeletons."""
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    if abs(len(a) - len(b)) > 1:
+        return 0.0
+    # Check 1-edit distance (sub/ins/del)
+    if len(a) == len(b):
+        diffs = sum(1 for x, y in zip(a, b) if x != y)
+        return round(1.0 - diffs / len(a), 3) if diffs <= 1 else 0.0
+    short, long = (a, b) if len(a) < len(b) else (b, a)
+    i = j = diffs = 0
+    while i < len(short) and j < len(long):
+        if short[i] == long[j]:
+            i += 1
+            j += 1
+        else:
+            diffs += 1
+            if diffs > 1:
+                return 0.0
+            j += 1
+    return round(1.0 - 1.0 / len(long), 3)
+
+
+def _earliest_attestation_for_cluster(
+    store: RediscoverStore,
+    cluster_id: int,
+    domain: str,
+) -> dict[str, Any]:
+    """Return earliest dated witness + cultural breakdown (source_types) for a cluster."""
+    rows = store.conn.execute(
+        """
+        SELECT d.doc_id, d.title, d.author, d.date_ah, d.region, d.source_type, COUNT(*) AS hits
+        FROM occurrences o
+        JOIN documents d ON d.doc_id = o.doc_id
+        WHERE o.cluster_id = ?
+        GROUP BY d.doc_id
+        ORDER BY d.date_ah ASC NULLS LAST, d.doc_id
+        """,
+        (cluster_id,),
+    ).fetchall()
+
+    earliest: dict[str, Any] | None = None
+    by_source: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        raw_date = r["date_ah"]
+        ce_year = hijri_to_ce(raw_date) if domain == "arabic_premodern" else raw_date
+        st = r["source_type"] or domain
+        rec = {
+            "doc_id": r["doc_id"],
+            "title": r["title"] or r["doc_id"],
+            "author": r["author"] or "",
+            "raw_date": raw_date,
+            "year_ce": ce_year,
+            "year_label": format_year_ce(ce_year),
+            "region": r["region"] or "",
+            "source_type": st,
+            "hits": int(r["hits"]),
+        }
+        if earliest is None or (ce_year is not None and (earliest["year_ce"] is None or ce_year < earliest["year_ce"])):
+            earliest = rec
+        prev = by_source.get(st)
+        if prev is None or (ce_year is not None and (prev["year_ce"] is None or ce_year < prev["year_ce"])):
+            by_source[st] = rec
+
+    return {
+        "earliest": earliest,
+        "by_source": by_source,
+        "witness_count": len(rows),
+    }
+
+
+def _load_domain_clusters_light(
+    store: RediscoverStore,
+    domain: str,
+    limit: int = 3500,
+) -> list[dict[str, Any]]:
+    rows = store.conn.execute(
+        """
+        SELECT c.cluster_id, c.canonical_form, c.variant_key, c.doc_count, c.total_occurrences,
+               c.dict_status, d.english_gloss, d.transliteration, d.category
+        FROM clusters c
+        LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+        WHERE c.domain = ? AND c.near_known_flag = 0
+        ORDER BY c.doc_count DESC, c.total_occurrences DESC
+        LIMIT ?
+        """,
+        (domain, limit),
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        rom = r["transliteration"] or store._romanize_for_domain(domain, r["canonical_form"])
+        skel = universal_consonant_skeleton(r["canonical_form"], domain=domain)
+        out.append(
+            {
+                "cluster_id": int(r["cluster_id"]),
+                "domain": domain,
+                "canonical_form": r["canonical_form"],
+                "romanized": rom,
+                "variant_key": r["variant_key"],
+                "doc_count": int(r["doc_count"]),
+                "total_occurrences": int(r["total_occurrences"]),
+                "dict_status": r["dict_status"] or "unchecked",
+                "english_gloss": r["english_gloss"] or "",
+                "category": r["category"] or "",
+                "skeleton": skel,
+            }
+        )
+    return out
+
+
+def compute_cross_lingual_bridges(
+    store: RediscoverStore,
+    syriac_index: SyriacEtymonIndex | None = None,
+    limit_cognates: int = 60,
+    limit_guild_candidates: int = 30,
+) -> dict[str, Any]:
+    """Discover Greek <-> Syriac <-> Arabic/Genizah <-> Live Latin links, first mentions & unknown translations."""
+    ar_clusters = _load_domain_clusters_light(store, "arabic_premodern", limit=3500)
+    gr_clusters = _load_domain_clusters_light(store, "greek_ancient", limit=4500)
+    la_clusters = _load_domain_clusters_light(store, "latin_medieval", limit=5000)
+
+    if not ar_clusters or not gr_clusters:
+        return {
+            "arabic_clusters_scanned": len(ar_clusters),
+            "greek_clusters_scanned": len(gr_clusters),
+            "latin_clusters_scanned": len(la_clusters),
+            "anchor_pair_count": 0,
+            "cognate_bridge_count": 0,
+            "trilingual_bridge_count": 0,
+            "cognate_bridges": [],
+            "unknown_translation_candidates": [],
+            "first_mention_summary": {},
+        }
+
+    # Index Greek clusters by normalized form AND universal consonant skeleton
+    gr_by_norm: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    gr_by_skel: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for gc in gr_clusters:
+        gn = normalize_greek(gc["canonical_form"])
+        if gn:
+            gr_by_norm[gn].append(gc)
+        if len(gc["skeleton"]) >= 4:
+            gr_by_skel[gc["skeleton"]].append(gc)
+
+    # Index Live Latin clusters by normalized form, medieval phonetic key, AND universal consonant skeleton
+    la_by_norm: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    la_by_pkey: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    la_by_skel: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for lc in la_clusters:
+        ln = normalize_latin(lc["canonical_form"])
+        if ln:
+            la_by_norm[ln].append(lc)
+        pk = to_latin_phonetic_key(lc["canonical_form"])
+        if pk:
+            la_by_pkey[pk].append(lc)
+        if len(lc["skeleton"]) >= 4:
+            la_by_skel[lc["skeleton"]].append(lc)
+
+    LATIN_GENERIC_HINT_WORDS = {
+        "vena", "aqua", "oleum", "herba", "pulvis", "radix", "semen", "cortex",
+        "flos", "folia", "succus", "succum", "lapis", "sal", "terra", "vinum",
+        "mel", "acetum", "unguentum", "emplastrum", "syrupus", "pillulae",
+    }
+
+    def _match_live_latin(latin_hint: str, gr_skel: str, ar_skel: str) -> dict[str, Any] | None:
+        if not la_clusters:
+            return None
+        # 1. Exact, medieval phonetic-key, or prefix stem match on known Latin etymon hint
+        if latin_hint:
+            for ltok in re.split(r"[/,\s()]+", latin_hint):
+                ln = normalize_latin(ltok)
+                if len(ln) < 4 or ln in LATIN_GENERIC_HINT_WORDS:
+                    continue
+                if ln in la_by_norm:
+                    return la_by_norm[ln][0]
+                lpk = to_latin_phonetic_key(ln)
+                if lpk and lpk in la_by_pkey:
+                    return la_by_pkey[lpk][0]
+                stem = LATIN_ENDING_RE.sub("", ln)
+                if len(stem) >= 5:
+                    for k_ln, lst in la_by_norm.items():
+                        if k_ln.startswith(stem):
+                            return lst[0]
+                    stem_pk = to_latin_phonetic_key(stem)
+                    if stem_pk and len(stem_pk) >= 5:
+                        for k_pk, lst in la_by_pkey.items():
+                            if k_pk.startswith(stem_pk):
+                                return lst[0]
+        # 2. Universal consonant-skeleton match (>= 5 consonants to avoid short coincidental collisions)
+        for sk in (gr_skel, ar_skel):
+            if len(sk) >= 5 and sk in la_by_skel:
+                return la_by_skel[sk][0]
+        return None
+
+    # 1. Discover Known + Newly Discovered Loanword Cognate Pairs (Arabic <-> Greek)
+    cognate_pairs: list[dict[str, Any]] = []
+    seen_pair: set[tuple[int, int]] = set()
+    anchor_ar_to_gr: dict[int, int] = {}
+
+    for ac in ar_clusters:
+        acid = ac["cluster_id"]
+        # 1a. Known Greco-Arabic classical etymon match against ACTUAL ingested Greek clusters!
+        etymons = lookup_classical_etymons([ac["canonical_form"]], romanized=ac["romanized"], max_results=2)
+        matched_known = False
+        for et in etymons:
+            for gtok in re.split(r"[/,\s()]+", et["greek"]):
+                gn = normalize_greek(gtok)
+                g_cands = gr_by_norm.get(gn, [])
+                if not g_cands and len(gn) >= 5:
+                    # Also check inflected Greek forms starting with same 5-char stem (e.g., ἀγαρικοῦ / ἀγαρικόν)
+                    stem = gn[: max(5, len(gn) - 2)]
+                    for k_gn, lst in gr_by_norm.items():
+                        if k_gn.startswith(stem):
+                            g_cands = lst
+                            break
+                if g_cands:
+                    gc = g_cands[0]
+                    pair_key = (acid, gc["cluster_id"])
+                    if pair_key not in seen_pair:
+                        seen_pair.add(pair_key)
+                        anchor_ar_to_gr.setdefault(acid, gc["cluster_id"])
+                        cognate_pairs.append(
+                            {
+                                "arabic": ac,
+                                "greek": gc,
+                                "match_kind": "known_greco_arabic_bridge",
+                                "similarity": 1.0,
+                                "latin_medieval": et.get("latin", ""),
+                                "known_meaning": et.get("english", ""),
+                                "is_unknown_discovery": False,
+                            }
+                        )
+                        matched_known = True
+                        break
+            if matched_known:
+                break
+
+        # 1b. Pure Phonetic Consonant-Skeleton Discovery (finds UNCATALOGED / UNKNOWN loanwords!)
+        if not matched_known and len(ac["skeleton"]) >= 5:
+            sk = ac["skeleton"]
+            g_hits = gr_by_skel.get(sk, [])
+            if g_hits:
+                gc = g_hits[0]
+                # Require consonant length >= 5 to avoid short coincidental matches
+                pair_key = (acid, gc["cluster_id"])
+                if pair_key not in seen_pair:
+                    seen_pair.add(pair_key)
+                    anchor_ar_to_gr.setdefault(acid, gc["cluster_id"])
+                    cognate_pairs.append(
+                        {
+                            "arabic": ac,
+                            "greek": gc,
+                            "match_kind": "discovered_phonetic_loanword",
+                            "similarity": 0.95,
+                            "latin_medieval": "",
+                            "known_meaning": ac.get("english_gloss") or "",
+                            "is_unknown_discovery": True,
+                        }
+                    )
+
+    # Sort cognate bridges: known high-doc bridges + novel uncataloged phonetic discoveries!
+    cognate_pairs.sort(
+        key=lambda p: (
+            0 if p["match_kind"] == "known_greco_arabic_bridge" else 1,
+            -(p["arabic"]["doc_count"] + p["greek"]["doc_count"]),
+        )
+    )
+
+    # Enrich top cognate bridges with Syriac cognates + LIVE Latin witnesses + Unified CE/BCE Propagation Timeline!
+    enriched_bridges: list[dict[str, Any]] = []
+    first_culture_counts: dict[str, int] = defaultdict(int)
+    anchor_ar_to_la: dict[int, int] = {}
+    trilingual_count = 0
+
+    for p in cognate_pairs[:limit_cognates]:
+        ac = p["arabic"]
+        gc = p["greek"]
+        gr_time = _earliest_attestation_for_cluster(store, gc["cluster_id"], "greek_ancient")
+        ar_time = _earliest_attestation_for_cluster(store, ac["cluster_id"], "arabic_premodern")
+        syr_hits = (
+            syriac_index.lookup_arabic_cognates([ac["canonical_form"]], max_results=2)
+            if syriac_index
+            else []
+        )
+        lc = _match_live_latin(p["latin_medieval"], gc["skeleton"], ac["skeleton"])
+        la_time = (
+            _earliest_attestation_for_cluster(store, lc["cluster_id"], "latin_medieval")
+            if lc
+            else None
+        )
+        if lc:
+            trilingual_count += 1
+            anchor_ar_to_la.setdefault(ac["cluster_id"], lc["cluster_id"])
+
+        # Build unified chronological propagation chain (BCE -> CE)
+        timeline: list[dict[str, Any]] = []
+        if gr_time["earliest"]:
+            ge = gr_time["earliest"]
+            culture_lbl = "Greco-Egyptian Papyrus" if ge["source_type"] == "greek_papyrus" else "Ancient Greek"
+            timeline.append(
+                {
+                    "culture": culture_lbl,
+                    "language": "Greek",
+                    "form": gc["canonical_form"],
+                    "romanized": gc["romanized"],
+                    "year_ce": ge["year_ce"],
+                    "year_label": ge["year_label"],
+                    "witness": ge["doc_id"],
+                    "region": ge["region"] or "Eastern Mediterranean",
+                }
+            )
+        if syr_hits:
+            sh = syr_hits[0]
+            timeline.append(
+                {
+                    "culture": "Late Antique Syriac",
+                    "language": "Syriac",
+                    "form": sh["syriac"],
+                    "romanized": sh["romanized"],
+                    "year_ce": 550,  # Approx Late Antique Syriac transmission stratum (4th-9th c.)
+                    "year_label": "c. 4th–9th c. CE",
+                    "witness": (sh.get("docs") or ["Digital Syriac Corpus"])[0][:70],
+                    "region": "Syria / Mesopotamia",
+                }
+            )
+        for st_key, st_label, lang_lbl in (
+            ("openiti", "Classical Arabic Medicine", "Arabic"),
+            ("cookbook_dietetics", "Arabic Cookbooks & Dietetics", "Arabic"),
+            ("genizah_pgp", "Cairo Genizah (Judaeo-Arabic)", "Judaeo-Arabic"),
+            ("ocr", "Wellcome Arabic MS (OCR)", "Arabic"),
+        ):
+            rec = ar_time["by_source"].get(st_key)
+            if rec:
+                timeline.append(
+                    {
+                        "culture": st_label,
+                        "language": lang_lbl,
+                        "form": ac["canonical_form"],
+                        "romanized": ac["romanized"],
+                        "year_ce": rec["year_ce"],
+                        "year_label": rec["year_label"],
+                        "witness": rec["doc_id"],
+                        "region": rec["region"] or ("Egypt" if st_key == "genizah_pgp" else ""),
+                    }
+                )
+        if lc and la_time:
+            added_live_latin = False
+            for st_key, st_label in (
+                ("latin_classical", "Classical Roman Medicine/Botany"),
+                ("cookbook_dietetics", "Roman/Frankish Cookery (Latin)"),
+                ("medieval_latin", "Early Medieval Latin (Isidore)"),
+                ("medieval_herbal", "Medieval Monastic Herbal (Latin)"),
+            ):
+                rec = la_time["by_source"].get(st_key)
+                if rec:
+                    added_live_latin = True
+                    timeline.append(
+                        {
+                            "culture": st_label,
+                            "language": "Latin",
+                            "form": lc["canonical_form"],
+                            "romanized": lc["romanized"],
+                            "year_ce": rec["year_ce"],
+                            "year_label": rec["year_label"],
+                            "witness": rec["doc_id"],
+                            "region": rec["region"] or "Western Europe",
+                        }
+                    )
+            if not added_live_latin and la_time["earliest"]:
+                le = la_time["earliest"]
+                timeline.append(
+                    {
+                        "culture": "Latin Medical Tradition",
+                        "language": "Latin",
+                        "form": lc["canonical_form"],
+                        "romanized": lc["romanized"],
+                        "year_ce": le["year_ce"],
+                        "year_label": le["year_label"],
+                        "witness": le["doc_id"],
+                        "region": le["region"] or "Western Europe",
+                    }
+                )
+        elif p["latin_medieval"]:
+            timeline.append(
+                {
+                    "culture": "Medieval Latin (Salerno/Toledo)",
+                    "language": "Latin",
+                    "form": p["latin_medieval"],
+                    "romanized": p["latin_medieval"],
+                    "year_ce": 1150,
+                    "year_label": "c. 12th c. CE",
+                    "witness": "Circa Instans / Antidotarium tradition",
+                    "region": "Western Europe / Salerno",
+                }
+            )
+
+        timeline.sort(key=lambda t: t["year_ce"] if t["year_ce"] is not None else 9999)
+        first_stop = timeline[0] if timeline else None
+        if first_stop:
+            first_culture_counts[first_stop["culture"]] += 1
+
+        span_years = None
+        dated_years = [t["year_ce"] for t in timeline if t["year_ce"] is not None]
+        if len(dated_years) >= 2:
+            span_years = max(dated_years) - min(dated_years)
+
+        enriched_bridges.append(
+            {
+                "match_kind": p["match_kind"],
+                "is_unknown_discovery": p["is_unknown_discovery"],
+                "is_trilingual": bool(lc),
+                "similarity": p["similarity"],
+                "known_meaning": p["known_meaning"] or ac.get("english_gloss") or "",
+                "latin_medieval": p["latin_medieval"] or (lc["canonical_form"] if lc else ""),
+                "arabic": {
+                    "cluster_id": ac["cluster_id"],
+                    "canonical_form": ac["canonical_form"],
+                    "romanized": ac["romanized"],
+                    "doc_count": ac["doc_count"],
+                    "dict_status": ac["dict_status"],
+                    "english_gloss": ac["english_gloss"],
+                },
+                "greek": {
+                    "cluster_id": gc["cluster_id"],
+                    "canonical_form": gc["canonical_form"],
+                    "romanized": gc["romanized"],
+                    "doc_count": gc["doc_count"],
+                },
+                "latin": (
+                    {
+                        "cluster_id": lc["cluster_id"],
+                        "canonical_form": lc["canonical_form"],
+                        "romanized": lc["romanized"],
+                        "doc_count": lc["doc_count"],
+                    }
+                    if lc
+                    else None
+                ),
+                "syriac_cognates": [
+                    {"syriac": h["syriac"], "romanized": h["romanized"]} for h in syr_hits
+                ],
+                "first_mention_culture": first_stop["culture"] if first_stop else "Unknown",
+                "first_mention_year": first_stop["year_label"] if first_stop else "undated",
+                "propagation_span_years": span_years,
+                "culture_count": len(timeline),
+                "propagation_timeline": timeline,
+            }
+        )
+
+    # 2. Cross-Lingual Anchor Guild Projection: Discover POTENTIAL UNKNOWN NON-COGNATE TRANSLATIONS!
+    # If Arabic cluster A co-occurs in recipes with anchor drugs {anchor_1, anchor_2, anchor_3}
+    # and Greek cluster G co-occurs with the EXACT SAME Greek anchor drugs, then A <-> G is a
+    # candidate non-cognate translation / calque (even with 0 phonetic similarity!).
+    unknown_candidates: list[dict[str, Any]] = []
+    if len(anchor_ar_to_gr) >= 3:
+        anchor_ar_ids = set(anchor_ar_to_gr.keys())
+        anchor_gr_to_ar = {v: k for k, v in anchor_ar_to_gr.items()}
+        anchor_gr_ids = set(anchor_gr_to_ar.keys())
+
+        # Load Arabic cluster_edges touching anchor_ar_ids
+        ar_profiles: dict[int, dict[int, float]] = defaultdict(dict)
+        ar_placeholders = ",".join("?" for _ in anchor_ar_ids)
+        for r in store.conn.execute(
+            f"""
+            SELECT src_cluster_id, dst_cluster_id, weight
+            FROM cluster_edges
+            WHERE domain = 'arabic_premodern'
+              AND (src_cluster_id IN ({ar_placeholders}) OR dst_cluster_id IN ({ar_placeholders}))
+            """,
+            [*anchor_ar_ids, *anchor_ar_ids],
+        ).fetchall():
+            u, v, w = int(r["src_cluster_id"]), int(r["dst_cluster_id"]), float(r["weight"])
+            if u in anchor_ar_ids and v not in anchor_ar_ids:
+                ar_profiles[v][u] = max(ar_profiles[v].get(u, 0.0), w)
+            if v in anchor_ar_ids and u not in anchor_ar_ids:
+                ar_profiles[u][v] = max(ar_profiles[u].get(v, 0.0), w)
+
+        # Load Greek cluster_edges touching anchor_gr_ids, projecting Greek anchor IDs -> Arabic anchor ID space!
+        gr_profiles: dict[int, dict[int, float]] = defaultdict(dict)
+        gr_placeholders = ",".join("?" for _ in anchor_gr_ids)
+        for r in store.conn.execute(
+            f"""
+            SELECT src_cluster_id, dst_cluster_id, weight
+            FROM cluster_edges
+            WHERE domain = 'greek_ancient'
+              AND (src_cluster_id IN ({gr_placeholders}) OR dst_cluster_id IN ({gr_placeholders}))
+            """,
+            [*anchor_gr_ids, *anchor_gr_ids],
+        ).fetchall():
+            u, v, w = int(r["src_cluster_id"]), int(r["dst_cluster_id"]), float(r["weight"])
+            if u in anchor_gr_ids and v not in anchor_gr_ids:
+                gr_profiles[v][anchor_gr_to_ar[u]] = max(gr_profiles[v].get(anchor_gr_to_ar[u], 0.0), w)
+            if v in anchor_gr_ids and u not in anchor_gr_ids:
+                gr_profiles[u][anchor_gr_to_ar[v]] = max(gr_profiles[u].get(anchor_gr_to_ar[v], 0.0), w)
+
+        ar_by_id = {c["cluster_id"]: c for c in ar_clusters}
+        gr_by_id = {c["cluster_id"]: c for c in gr_clusters}
+
+        # Filter to rich profiles (>= 2 shared anchors) and compute cosine similarity
+        ar_rich = [
+            (cid, prof, math.sqrt(sum(v * v for v in prof.values())))
+            for cid, prof in ar_profiles.items()
+            if len(prof) >= 2 and cid in ar_by_id
+        ][:220]
+        gr_rich = [
+            (cid, prof, math.sqrt(sum(v * v for v in prof.values())))
+            for cid, prof in gr_profiles.items()
+            if len(prof) >= 2 and cid in gr_by_id
+        ][:220]
+
+        for acid, aprof, anorm in ar_rich:
+            if anorm <= 0:
+                continue
+            best_match = None
+            best_sim = 0.0
+            best_shared: list[int] = []
+            for gcid, gprof, gnorm in gr_rich:
+                if gnorm <= 0:
+                    continue
+                shared = [k for k in aprof if k in gprof]
+                if len(shared) < 2:
+                    continue
+                dot = sum(aprof[k] * gprof[k] for k in shared)
+                sim = dot / (anorm * gnorm)
+                if sim > best_sim:
+                    best_sim = sim
+                    best_match = gcid
+                    best_shared = shared
+            if best_match is not None and best_sim >= 0.45:
+                ac = ar_by_id[acid]
+                gc = gr_by_id[best_match]
+                unknown_candidates.append(
+                    {
+                        "arabic": {
+                            "cluster_id": ac["cluster_id"],
+                            "canonical_form": ac["canonical_form"],
+                            "romanized": ac["romanized"],
+                            "doc_count": ac["doc_count"],
+                            "english_gloss": ac["english_gloss"],
+                            "dict_status": ac["dict_status"],
+                        },
+                        "greek": {
+                            "cluster_id": gc["cluster_id"],
+                            "canonical_form": gc["canonical_form"],
+                            "romanized": gc["romanized"],
+                            "doc_count": gc["doc_count"],
+                        },
+                        "guild_cosine": round(best_sim, 3),
+                        "shared_anchor_count": len(best_shared),
+                        "shared_anchors": [
+                            ar_by_id[k]["romanized"] for k in best_shared[:5] if k in ar_by_id
+                        ],
+                        "hypothesis_kind": "non_cognate_recipe_equivalent",
+                    }
+                )
+
+        unknown_candidates.sort(key=lambda x: (-x["shared_anchor_count"], -x["guild_cosine"]))
+
+    # 2b. Arabic <-> Latin Recipe-Guild Anchor Projection (when live Latin anchors exist!)
+    latin_unknown_candidates: list[dict[str, Any]] = []
+    if len(anchor_ar_to_la) >= 3:
+        anchor_ar_la_ids = set(anchor_ar_to_la.keys())
+        anchor_la_to_ar = {v: k for k, v in anchor_ar_to_la.items()}
+        anchor_la_ids = set(anchor_la_to_ar.keys())
+        ar_prof_la: dict[int, dict[int, float]] = defaultdict(dict)
+        la_prof: dict[int, dict[int, float]] = defaultdict(dict)
+
+        ph_ar = ",".join("?" for _ in anchor_ar_la_ids)
+        for r in store.conn.execute(
+            f"""
+            SELECT src_cluster_id, dst_cluster_id, weight
+            FROM cluster_edges
+            WHERE domain = 'arabic_premodern'
+              AND (src_cluster_id IN ({ph_ar}) OR dst_cluster_id IN ({ph_ar}))
+            """,
+            [*anchor_ar_la_ids, *anchor_ar_la_ids],
+        ).fetchall():
+            u, v, w = int(r["src_cluster_id"]), int(r["dst_cluster_id"]), float(r["weight"])
+            if u in anchor_ar_la_ids and v not in anchor_ar_la_ids:
+                ar_prof_la[v][u] = max(ar_prof_la[v].get(u, 0.0), w)
+            if v in anchor_ar_la_ids and u not in anchor_ar_la_ids:
+                ar_prof_la[u][v] = max(ar_prof_la[u].get(v, 0.0), w)
+
+        ph_la = ",".join("?" for _ in anchor_la_ids)
+        for r in store.conn.execute(
+            f"""
+            SELECT src_cluster_id, dst_cluster_id, weight
+            FROM cluster_edges
+            WHERE domain = 'latin_medieval'
+              AND (src_cluster_id IN ({ph_la}) OR dst_cluster_id IN ({ph_la}))
+            """,
+            [*anchor_la_ids, *anchor_la_ids],
+        ).fetchall():
+            u, v, w = int(r["src_cluster_id"]), int(r["dst_cluster_id"]), float(r["weight"])
+            if u in anchor_la_ids and v not in anchor_la_ids:
+                la_prof[v][anchor_la_to_ar[u]] = max(la_prof[v].get(anchor_la_to_ar[u], 0.0), w)
+            if v in anchor_la_ids and u not in anchor_la_ids:
+                la_prof[u][anchor_la_to_ar[v]] = max(la_prof[u].get(anchor_la_to_ar[v], 0.0), w)
+
+        ar_by_id = {c["cluster_id"]: c for c in ar_clusters}
+        la_by_id = {c["cluster_id"]: c for c in la_clusters}
+        ar_rich_la = [
+            (cid, prof, math.sqrt(sum(v * v for v in prof.values())))
+            for cid, prof in ar_prof_la.items()
+            if len(prof) >= 2 and cid in ar_by_id
+        ][:200]
+        la_rich = [
+            (cid, prof, math.sqrt(sum(v * v for v in prof.values())))
+            for cid, prof in la_prof.items()
+            if len(prof) >= 2 and cid in la_by_id
+        ][:200]
+        for acid, aprof, anorm in ar_rich_la:
+            if anorm <= 0:
+                continue
+            best_m = None
+            best_s = 0.0
+            best_sh: list[int] = []
+            for lcid, lprof, lnorm in la_rich:
+                if lnorm <= 0:
+                    continue
+                sh = [k for k in aprof if k in lprof]
+                if len(sh) < 2:
+                    continue
+                sim = sum(aprof[k] * lprof[k] for k in sh) / (anorm * lnorm)
+                if sim > best_s:
+                    best_s, best_m, best_sh = sim, lcid, sh
+            if best_m is not None and best_s >= 0.45:
+                ac = ar_by_id[acid]
+                lc = la_by_id[best_m]
+                latin_unknown_candidates.append(
+                    {
+                        "pair_domains": "arabic_latin",
+                        "arabic": {
+                            "cluster_id": ac["cluster_id"],
+                            "canonical_form": ac["canonical_form"],
+                            "romanized": ac["romanized"],
+                            "doc_count": ac["doc_count"],
+                            "english_gloss": ac["english_gloss"],
+                            "dict_status": ac["dict_status"],
+                        },
+                        "latin": {
+                            "cluster_id": lc["cluster_id"],
+                            "canonical_form": lc["canonical_form"],
+                            "romanized": lc["romanized"],
+                            "doc_count": lc["doc_count"],
+                        },
+                        "guild_cosine": round(best_s, 3),
+                        "shared_anchor_count": len(best_sh),
+                        "shared_anchors": [
+                            ar_by_id[k]["romanized"] for k in best_sh[:5] if k in ar_by_id
+                        ],
+                        "hypothesis_kind": "non_cognate_arabic_latin_equivalent",
+                    }
+                )
+        latin_unknown_candidates.sort(key=lambda x: (-x["shared_anchor_count"], -x["guild_cosine"]))
+
+    return {
+        "arabic_clusters_scanned": len(ar_clusters),
+        "greek_clusters_scanned": len(gr_clusters),
+        "latin_clusters_scanned": len(la_clusters),
+        "anchor_pair_count": len(anchor_ar_to_gr),
+        "latin_anchor_pair_count": len(anchor_ar_to_la),
+        "cognate_bridge_count": len(cognate_pairs),
+        "trilingual_bridge_count": trilingual_count,
+        "cognate_bridges": enriched_bridges,
+        "unknown_translation_candidates": unknown_candidates[:limit_guild_candidates],
+        "unknown_latin_candidates": latin_unknown_candidates[:limit_guild_candidates],
+        "first_mention_summary": dict(first_culture_counts),
+    }
+
+
+def find_cross_lingual_for_cluster(
+    store: RediscoverStore,
+    cluster_id: int,
+    syriac_index: SyriacEtymonIndex | None = None,
+) -> dict[str, Any]:
+    """Build live 3-way cross-language links + First Mention timeline for any Arabic, Greek, or Latin cluster."""
+    detail = store.cluster_detail(cluster_id)
+    if not detail:
+        return {"matches": [], "propagation_timeline": []}
+
+    dom = detail["domain"]
+    other_domains = [d for d in ("greek_ancient", "arabic_premodern", "latin_medieval") if d != dom]
+    own_skel = universal_consonant_skeleton(detail["canonical_form"], domain=dom)
+    own_time = _earliest_attestation_for_cluster(store, cluster_id, dom)
+
+    domain_labels = {
+        "greek_ancient": "Ancient Greek",
+        "arabic_premodern": "Classical Arabic / Genizah",
+        "latin_medieval": "Classical & Medieval Latin",
+    }
+
+    matches: list[dict[str, Any]] = []
+    seen: set[int] = set()
+
+    for other_dom in other_domains:
+        other_clusters = _load_domain_clusters_light(store, other_dom, limit=4500)
+        if not other_clusters:
+            continue
+
+        # 1. Known classical etymon lookup (Arabic -> Greek or Latin)
+        if dom == "arabic_premodern":
+            etymons = lookup_classical_etymons(
+                [detail["canonical_form"]], romanized=detail["romanized"], max_results=3
+            )
+            if other_dom == "greek_ancient":
+                gr_by_norm = defaultdict(list)
+                for oc in other_clusters:
+                    gr_by_norm[normalize_greek(oc["canonical_form"])].append(oc)
+                for et in etymons:
+                    for gtok in re.split(r"[/,\s()]+", et["greek"]):
+                        gn = normalize_greek(gtok)
+                        cands = gr_by_norm.get(gn, [])
+                        if not cands and len(gn) >= 5:
+                            stem = gn[: max(5, len(gn) - 2)]
+                            for k_gn, lst in gr_by_norm.items():
+                                if k_gn.startswith(stem):
+                                    cands = lst
+                                    break
+                        for gc in cands[:1]:
+                            if gc["cluster_id"] not in seen:
+                                seen.add(gc["cluster_id"])
+                                ot = _earliest_attestation_for_cluster(store, gc["cluster_id"], other_dom)
+                                matches.append(
+                                    {
+                                        **gc,
+                                        "match_kind": "known_greco_arabic_bridge",
+                                        "similarity": 1.0,
+                                        "latin_medieval": et.get("latin", ""),
+                                        "earliest": ot["earliest"],
+                                    }
+                                )
+            elif other_dom == "latin_medieval":
+                la_by_norm = defaultdict(list)
+                for oc in other_clusters:
+                    la_by_norm[normalize_latin(oc["canonical_form"])].append(oc)
+                for et in etymons:
+                    for ltok in re.split(r"[/,\s()]+", et.get("latin", "")):
+                        ln = normalize_latin(ltok)
+                        if len(ln) < 4:
+                            continue
+                        cands = la_by_norm.get(ln, [])
+                        if not cands:
+                            stem = LATIN_ENDING_RE.sub("", ln)
+                            if len(stem) >= 5:
+                                for k_ln, lst in la_by_norm.items():
+                                    if k_ln.startswith(stem):
+                                        cands = lst
+                                        break
+                        for lc in cands[:1]:
+                            if lc["cluster_id"] not in seen:
+                                seen.add(lc["cluster_id"])
+                                ot = _earliest_attestation_for_cluster(store, lc["cluster_id"], other_dom)
+                                matches.append(
+                                    {
+                                        **lc,
+                                        "match_kind": "known_greco_arabic_bridge",
+                                        "similarity": 1.0,
+                                        "latin_medieval": lc["canonical_form"],
+                                        "earliest": ot["earliest"],
+                                    }
+                                )
+
+        # 1b. Reverse known classical etymon lookup (Greek or Latin -> Arabic/Greek/Latin)
+        elif dom in {"greek_ancient", "latin_medieval"}:
+            from rediscover.domains.classical_etymons import CLASSICAL_ETYMONS
+
+            own_norm = normalize_greek(detail["canonical_form"]) if dom == "greek_ancient" else normalize_latin(detail["canonical_form"])
+            own_stem = (GREEK_ENDING_RE.sub("", romanize_greek(detail["canonical_form"])) if dom == "greek_ancient" else LATIN_ENDING_RE.sub("", own_norm))
+            matched_ets: list[dict[str, Any]] = []
+            for gr_sc, gr_tr, lat_m, eng_m, _cat, _ar_h in CLASSICAL_ETYMONS:
+                field_txt = gr_sc if dom == "greek_ancient" else lat_m
+                for tok in re.split(r"[/,\s()]+", field_txt):
+                    tn = normalize_greek(tok) if dom == "greek_ancient" else normalize_latin(tok)
+                    if len(tn) < 4:
+                        continue
+                    if tn == own_norm or (len(own_stem) >= 5 and tn.startswith(own_stem[:5])):
+                        matched_ets.append({"greek": gr_sc, "latin": lat_m, "english": eng_m})
+                        break
+            for et in matched_ets[:3]:
+                if other_dom == "arabic_premodern":
+                    for oc in other_clusters:
+                        if oc["cluster_id"] in seen:
+                            continue
+                        ar_et = lookup_classical_etymons([oc["canonical_form"]], romanized=oc["romanized"], max_results=2)
+                        if any(x.get("greek") == et.get("greek") for x in ar_et):
+                            seen.add(oc["cluster_id"])
+                            ot = _earliest_attestation_for_cluster(store, oc["cluster_id"], other_dom)
+                            matches.append({**oc, "match_kind": "known_greco_arabic_bridge", "similarity": 1.0, "latin_medieval": et.get("latin", ""), "earliest": ot["earliest"]})
+                            break
+                elif other_dom == "greek_ancient":
+                    for gtok in re.split(r"[/,\s()]+", et.get("greek", "")):
+                        gn = normalize_greek(gtok)
+                        if len(gn) < 4:
+                            continue
+                        for oc in other_clusters:
+                            if oc["cluster_id"] in seen:
+                                continue
+                            ocn = normalize_greek(oc["canonical_form"])
+                            if ocn == gn or (len(gn) >= 5 and ocn.startswith(gn[: max(5, len(gn) - 2)])):
+                                seen.add(oc["cluster_id"])
+                                ot = _earliest_attestation_for_cluster(store, oc["cluster_id"], other_dom)
+                                matches.append({**oc, "match_kind": "known_greco_arabic_bridge", "similarity": 1.0, "latin_medieval": et.get("latin", ""), "earliest": ot["earliest"]})
+                                break
+                elif other_dom == "latin_medieval":
+                    for ltok in re.split(r"[/,\s()]+", et.get("latin", "")):
+                        ln = normalize_latin(ltok)
+                        if len(ln) < 4:
+                            continue
+                        lpk = to_latin_phonetic_key(ln)
+                        for oc in other_clusters:
+                            if oc["cluster_id"] in seen:
+                                continue
+                            if normalize_latin(oc["canonical_form"]) == ln or (lpk and to_latin_phonetic_key(oc["canonical_form"]) == lpk):
+                                seen.add(oc["cluster_id"])
+                                ot = _earliest_attestation_for_cluster(store, oc["cluster_id"], other_dom)
+                                matches.append({**oc, "match_kind": "known_greco_arabic_bridge", "similarity": 1.0, "latin_medieval": oc["canonical_form"], "earliest": ot["earliest"]})
+                                break
+
+        # 2. Phonetic consonant-skeleton match across live corpora (discovers unknown loanwords across ALL 3 languages!)
+        if len(own_skel) >= 4:
+            dom_added = 0
+            for oc in other_clusters:
+                if oc["cluster_id"] in seen or len(oc["skeleton"]) < 4:
+                    continue
+                sim = _skeleton_similarity(own_skel, oc["skeleton"])
+                min_sim = 1.0 if len(own_skel) == 4 else 0.85
+                if sim >= min_sim:
+                    seen.add(oc["cluster_id"])
+                    ot = _earliest_attestation_for_cluster(store, oc["cluster_id"], other_dom)
+                    matches.append(
+                        {
+                            **oc,
+                            "match_kind": "discovered_phonetic_loanword",
+                            "similarity": sim,
+                            "latin_medieval": oc["canonical_form"] if other_dom == "latin_medieval" else "",
+                            "earliest": ot["earliest"],
+                        }
+                    )
+                    dom_added += 1
+                    if dom_added >= 3:
+                        break
+
+    # Build unified chronological propagation timeline across all matched languages
+    timeline: list[dict[str, Any]] = []
+    if own_time["earliest"]:
+        oe = own_time["earliest"]
+        timeline.append(
+            {
+                "culture": domain_labels.get(dom, dom),
+                "form": detail["canonical_form"],
+                "romanized": detail["romanized"],
+                "year_ce": oe["year_ce"],
+                "year_label": oe["year_label"],
+                "witness": oe["doc_id"],
+            }
+        )
+    added_doms: set[str] = {dom}
+    for m in matches:
+        mdom = m.get("domain", "")
+        if m.get("earliest") and mdom not in added_doms:
+            added_doms.add(mdom)
+            me = m["earliest"]
+            timeline.append(
+                {
+                    "culture": domain_labels.get(mdom, mdom),
+                    "form": m["canonical_form"],
+                    "romanized": m["romanized"],
+                    "year_ce": me["year_ce"],
+                    "year_label": me["year_label"],
+                    "witness": me["doc_id"],
+                }
+            )
+    if syriac_index and dom == "arabic_premodern":
+        syr = syriac_index.lookup_arabic_cognates([detail["canonical_form"]], max_results=1)
+        if syr:
+            timeline.append(
+                {
+                    "culture": "Late Antique Syriac",
+                    "form": syr[0]["syriac"],
+                    "romanized": syr[0]["romanized"],
+                    "year_ce": 550,
+                    "year_label": "c. 4th–9th c. CE",
+                    "witness": (syr[0].get("docs") or ["Digital Syriac Corpus"])[0][:60],
+                }
+            )
+    timeline.sort(key=lambda t: t["year_ce"] if t["year_ce"] is not None else 9999)
+    return {
+        "cluster_id": cluster_id,
+        "domain": dom,
+        "universal_skeleton": own_skel,
+        "first_mention": timeline[0] if timeline else None,
+        "matches": matches,
+        "propagation_timeline": timeline,
+    }

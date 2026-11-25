@@ -1,0 +1,372 @@
+"""Grounded English Philological Dossier & Passage Translation engine."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from itertools import combinations
+from typing import Any
+
+from rediscover.core.llm.client import LLMRouter, cosine_similarity
+from rediscover.core.store import RediscoverStore
+
+DOMAIN_PROFILES: dict[str, dict[str, str]] = {
+    "arabic_premodern": {
+        "role_desc": "premodern Islamicate medicine, pharmacology (materia medica), botany, alchemy, and culinary traditions",
+        "language_label": "premodern Classical Arabic / Judaeo-Arabic",
+        "key_label": "Dotless rasm key",
+        "variant_note": "dot-shift (tashif) / orthographic variants",
+        "date_unit": "AH",
+        "example_gloss": "Shajrina — Syriac compound electuary",
+        "example_translit": "Shajrīnā",
+        "example_terms": "*ghārīqūn*, *īrsā*, *farāsiyūn*",
+    },
+    "greek_ancient": {
+        "role_desc": "Ancient and Late Antique Greek medicine, pharmacology (Dioscorides, Galen, Hippocrates), botany (Theophrastus), toxicology, and Greco-Egyptian medical papyri",
+        "language_label": "Ancient / Koine Greek",
+        "key_label": "Byzantine/papyrological iotacism key",
+        "variant_note": "iotacism / papyrological spelling variants",
+        "date_unit": "CE",
+        "example_gloss": "Agarikon — medicinal larch fungus",
+        "example_translit": "agarikon",
+        "example_terms": "*apsinthion*, *skammonia*, *melanthion*",
+    },
+    "latin_medieval": {
+        "role_desc": "Classical Roman, Late Antique, and Medieval Latin medicine, herbals (Celsus, Pliny, Isidore, Walafrid Strabo, Macer Floridus), and cookery (Apicius, Anthimus)",
+        "language_label": "Classical / Late Antique / Medieval Latin",
+        "key_label": "Medieval Latin phonetic key",
+        "variant_note": "medieval Latin orthographic variants (ae/e, ph/f, h-drop)",
+        "date_unit": "CE",
+        "example_gloss": "Absinthium — wormwood herbal bitter",
+        "example_translit": "absinthium",
+        "example_terms": "*cadmia*, *agaricum*, *foeniculum*",
+    },
+    "historical_technical": {
+        "role_desc": "early modern European metallurgy, assaying, chemistry, and technical patent literature",
+        "language_label": "Early Modern technical English/Latin",
+        "key_label": "Orthographic variant key",
+        "variant_note": "early modern spelling variants",
+        "date_unit": "CE",
+        "example_gloss": "Cupellation — silver/gold refining assay",
+        "example_translit": "cupellation",
+        "example_terms": "*litharge*, *calamine*, *vitriol*",
+    },
+}
+
+
+def _domain_profile(domain: str) -> dict[str, str]:
+    return DOMAIN_PROFILES.get(domain, DOMAIN_PROFILES["arabic_premodern"])
+
+
+def _format_domain_year(year: int | None, domain: str) -> str:
+    if year is None:
+        return "undated"
+    if domain == "arabic_premodern":
+        return f"{year} AH"
+    if year < 0:
+        return f"{abs(year)} BCE"
+    return f"{year} CE"
+
+
+def get_dossier_system_prompt(domain: str = "arabic_premodern") -> str:
+    p = _domain_profile(domain)
+    return f"""You are a historian of {p['role_desc']} assisting a researcher who wants clear English explanations.
+
+Given a rare or unknown {p['language_label']} word cluster (unified by its {p['key_label']}), its observed {p['variant_note']}, co-occurring guild terms, and attested passages from multiple historical manuscripts:
+1. Identify what the term most likely refers to based strictly on the attested contexts and historical knowledge.
+2. Never fabricate certainty: if the evidence is ambiguous or the term is genuinely obscure/unidentified, state that clearly and set "is_mystery": true.
+3. Translate each provided concordance snippet faithfully into clear, natural English (marking the target word in **bold**, and keeping other rare/technical drug, plant, or source names cleanly transliterated—e.g. {p['example_terms']}—so they can be cross-linked).
+4. Return ONLY a valid JSON object matching this exact schema (no extra commentary outside JSON):
+{{
+  "english_gloss": "Concise 2-6 word English label (e.g., '{p['example_gloss']}')",
+  "transliteration": "Clean scholarly Latin transliteration or lemma (e.g., '{p['example_translit']}')",
+  "category": "one of: plant, mineral, animal_product, compound_drug, food_dish, disease_symptom, anatomy, person_source, place, measurement, linguistic_or_ocr_noise, other",
+  "summary": "2-4 sentence plain-English explanation of what it is, its medical/culinary properties or role, and why its cross-manuscript appearance is notable.",
+  "etymology_and_variants": "Likely origin language (Greek, Latin, Syriac, Arabic, Persian, Sanskrit, Berber, Romance, etc.) and brief note on the observed spelling variants.",
+  "confidence": "high | medium | low",
+  "is_mystery": false,
+  "passage_translations": [
+    {{"occ_id": 123, "english": "Clear English translation of the snippet with **target term** highlighted."}}
+  ]
+}}"""
+
+
+DOSSIER_SYSTEM_PROMPT = get_dossier_system_prompt("arabic_premodern")
+
+
+def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
+    dom = detail.get("domain") or "arabic_premodern"
+    p = _domain_profile(dom)
+    variants = ", ".join(f"{k} ({v})" for k, v in list(detail["variant_forms"].items())[:8])
+    guild = ", ".join(
+        f"{n['canonical_form']} ({n.get('romanized', '')})"
+        for n in (detail.get("guild_neighbors") or [])[:8]
+    )
+    docs_summary = ", ".join(
+        f"{d['doc_id']} ({_format_domain_year(d.get('date_ah'), dom)}, {d['region'] or 'unknown region'})"
+        for d in detail.get("documents", [])[:10]
+    )
+
+    # Pick up to max_passages across distinct documents first
+    chosen_occs: list[dict[str, Any]] = []
+    seen_docs: set[str] = set()
+    for o in detail.get("occurrences", []):
+        if o["doc_id"] not in seen_docs:
+            chosen_occs.append(o)
+            seen_docs.add(o["doc_id"])
+            if len(chosen_occs) >= max_passages:
+                break
+    if len(chosen_occs) < max_passages:
+        used_ids = {o["occ_id"] for o in chosen_occs}
+        for o in detail.get("occurrences", []):
+            if o["occ_id"] not in used_ids:
+                chosen_occs.append(o)
+                if len(chosen_occs) >= max_passages:
+                    break
+
+    passages_block = []
+    for o in chosen_occs:
+        date_str = _format_domain_year(o.get("date_ah"), dom)
+        reg_str = o.get("region") or "region unspecified"
+        passages_block.append(
+            f"- occ_id={o['occ_id']} | {o['doc_id']} ({date_str}, {reg_str}) | surface={o['surface_form']}\n"
+            f"  Text: {o['context_before']} 【{o['surface_form']}】 {o['context_after']}"
+        )
+
+    return (
+        f"Domain: {dom} ({p['language_label']})\n"
+        f"Canonical form: {detail['canonical_form']} (approx romanization: {detail.get('romanized', '')})\n"
+        f"{p['key_label']}: {detail['variant_key']}\n"
+        f"Observed variants: {variants}\n"
+        f"Attested in {detail['doc_count']} manuscripts ({detail['total_occurrences']} total occurrences, "
+        f"attestation_kind={detail['attestation_kind']})\n"
+        f"Manuscript timeline: {docs_summary}\n"
+        f"Co-occurring ingredient guild neighbors: {guild or 'none'}\n\n"
+        f"Attested passages to read and translate into English:\n"
+        + "\n".join(passages_block)
+    )
+
+
+def score_cluster_coherence(
+    store: RediscoverStore,
+    router: LLMRouter,
+    cluster_id: int,
+    embedding_model: str | None = None,
+    homograph_threshold: float = 0.42,
+) -> dict[str, Any]:
+    """Embed occurrence contexts across documents using Qwen3-Embedding-8B to detect rasm homographs."""
+    detail = store.cluster_detail(cluster_id)
+    if not detail:
+        raise ValueError(f"Cluster {cluster_id} not found")
+
+    # Take one representative context window per document (up to 10 docs)
+    doc_snippets: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for o in detail.get("occurrences", []):
+        if o["doc_id"] in seen:
+            continue
+        seen.add(o["doc_id"])
+        snippet = f"{o['context_before']} {o['surface_form']} {o['context_after']}".strip()
+        doc_snippets.append((o["doc_id"], snippet))
+        if len(doc_snippets) >= 10:
+            break
+
+    if len(doc_snippets) < 2:
+        return {"cluster_id": cluster_id, "semantic_min_sim": None, "semantic_mean_sim": None, "homograph_flag": False}
+
+    vectors, model_used = router.embed([s for _, s in doc_snippets], model=embedding_model)
+    sims = [cosine_similarity(vectors[i], vectors[j]) for i, j in combinations(range(len(vectors)), 2)]
+    min_sim = round(min(sims), 4)
+    mean_sim = round(sum(sims) / len(sims), 4)
+    homograph = min_sim < homograph_threshold
+
+    store.update_cluster_semantics(
+        cluster_id=cluster_id,
+        semantic_min_sim=min_sim,
+        semantic_mean_sim=mean_sim,
+        homograph_flag=homograph,
+    )
+    return {
+        "cluster_id": cluster_id,
+        "embedding_model": model_used,
+        "docs_embedded": len(doc_snippets),
+        "semantic_min_sim": min_sim,
+        "semantic_mean_sim": mean_sim,
+        "homograph_flag": homograph,
+    }
+
+
+def analyze_cluster(
+    store: RediscoverStore,
+    router: LLMRouter,
+    cluster_id: int,
+    model: str | None = None,
+    provider: str = "lemonade",
+    role: str = "dossier",
+    include_embeddings: bool = False,
+) -> dict[str, Any]:
+    """Generate and cache a grounded English Philological Dossier + passage translations."""
+    detail = store.cluster_detail(cluster_id)
+    if not detail:
+        raise ValueError(f"Cluster {cluster_id} not found")
+
+    dom = detail.get("domain") or "arabic_premodern"
+    user_prompt = build_dossier_prompt(detail)
+    parsed, model_used = router.chat_json(
+        system_prompt=get_dossier_system_prompt(dom),
+        user_prompt=user_prompt,
+        model=model,
+        role=role,
+        provider=provider,
+    )
+
+    dossier_record = {
+        "cluster_id": cluster_id,
+        "model_used": model_used,
+        "english_gloss": str(parsed.get("english_gloss") or "").strip(),
+        "transliteration": str(parsed.get("transliteration") or detail.get("romanized", "")).strip(),
+        "category": str(parsed.get("category") or "other").strip(),
+        "summary": str(parsed.get("summary") or "").strip(),
+        "etymology_and_variants": str(parsed.get("etymology_and_variants") or "").strip(),
+        "confidence": str(parsed.get("confidence") or "medium").strip().lower(),
+        "is_mystery": bool(parsed.get("is_mystery", False)),
+        "passage_translations": parsed.get("passage_translations") or [],
+        "raw_json": parsed,
+    }
+    store.upsert_dossier(dossier_record)
+
+    if include_embeddings:
+        try:
+            sem = score_cluster_coherence(store, router, cluster_id)
+            dossier_record.update(
+                {
+                    "semantic_min_sim": sem["semantic_min_sim"],
+                    "semantic_mean_sim": sem["semantic_mean_sim"],
+                    "homograph_flag": sem["homograph_flag"],
+                }
+            )
+        except Exception:
+            pass
+
+    return store.get_dossier(cluster_id) or dossier_record
+
+
+def analyze_clusters_batch(
+    store: RediscoverStore,
+    router: LLMRouter,
+    limit: int = 20,
+    min_docs: int = 2,
+    max_docs: int | None = 4,
+    min_variants: int = 2,
+    model: str | None = None,
+    provider: str = "lemonade",
+    role: str = "triage",
+    skip_existing: bool = True,
+    include_embeddings: bool = False,
+) -> list[dict[str, Any]]:
+    candidates = store.top_clusters(
+        limit=limit * 3,
+        exclude_near_known=True,
+        min_docs=min_docs,
+        max_docs=max_docs,
+        min_variants=min_variants,
+    )
+    results: list[dict[str, Any]] = []
+    for c in candidates:
+        if skip_existing and c.get("english_gloss"):
+            continue
+        res = analyze_cluster(
+            store=store,
+            router=router,
+            cluster_id=int(c["cluster_id"]),
+            model=model,
+            provider=provider,
+            role=role,
+            include_embeddings=include_embeddings,
+        )
+        results.append(res)
+        if len(results) >= limit:
+            break
+    return results
+
+
+def translate_passage(
+    router: LLMRouter,
+    arabic_text: str,
+    target_term: str | None = None,
+    model: str | None = None,
+    provider: str = "lemonade",
+    domain: str = "arabic_premodern",
+) -> dict[str, str]:
+    """Translate a historical medical/botanical/culinary snippet (Arabic, Greek, Latin) into English."""
+    p = _domain_profile(domain)
+    sys_prompt = (
+        f"You are an expert translator of {p['role_desc']}. "
+        f"Translate the provided {p['language_label']} snippet into clear, faithful English. "
+        "Keep rare drug/plant/mineral names transliterated in parentheses alongside their English equivalent when known. "
+        "Output ONLY the English translation, with no preamble."
+    )
+    hint = f"Target term of interest: {target_term}\n" if target_term else ""
+    text, model_used = router.chat_text(
+        system_prompt=sys_prompt,
+        user_prompt=f"{hint}Historical passage ({p['language_label']}):\n{arabic_text}",
+        model=model,
+        role="triage",
+        provider=provider,
+        temperature=0.15,
+        max_tokens=600,
+        disable_thinking=True,
+        stream=True,
+    )
+    return {"english": text, "model_used": model_used}
+
+
+def get_recipe_card_system_prompt(domain: str = "arabic_premodern") -> str:
+    p = _domain_profile(domain)
+    return f"""You are a historian of {p['role_desc']}.
+Extract a clean, readable structured English Recipe / Preparation Card from the provided {p['language_label']} passage.
+Keep rare/technical drug, plant, or spice names transliterated alongside their English meaning.
+Return ONLY valid JSON:
+{{
+  "title": "Short descriptive English title for this remedy or dish",
+  "preparation_type": "electuary | syrup | ointment | eye_salve | pill | powder | compress | dish | beverage | other",
+  "ingredients": [
+    {{"name": "Ingredient name (with transliteration if rare)", "dosage": "e.g., 3 drachms / 1 part / unspecified", "notes": "brief role or qualifier"}}
+  ],
+  "method_steps": ["Step 1...", "Step 2..."],
+  "ailments_treated": ["ailment or dietary benefit 1", "..."],
+  "warnings_or_notes": "Any humoral cautions, timing, or 'none'"
+}}"""
+
+
+RECIPE_CARD_SYSTEM_PROMPT = get_recipe_card_system_prompt("arabic_premodern")
+
+
+def extract_recipe_card(
+    router: LLMRouter,
+    arabic_text: str,
+    target_term: str | None = None,
+    model: str | None = None,
+    provider: str = "lemonade",
+    domain: str = "arabic_premodern",
+) -> dict[str, Any]:
+    """Extract a structured English Recipe / Preparation Card from an Arabic, Greek, or Latin passage."""
+    p = _domain_profile(domain)
+    hint = f"Focus term: {target_term}\n" if target_term else ""
+    parsed, model_used = router.chat_json(
+        system_prompt=get_recipe_card_system_prompt(domain),
+        user_prompt=f"{hint}Extract a structured English Recipe Card from this {p['language_label']} passage:\n\n{arabic_text}",
+        model=model,
+        role="dossier",
+        provider=provider,
+        temperature=0.1,
+        max_tokens=1200,
+    )
+    return {
+        "title": str(parsed.get("title") or "Historical Preparation"),
+        "preparation_type": str(parsed.get("preparation_type") or "other"),
+        "ingredients": parsed.get("ingredients") if isinstance(parsed.get("ingredients"), list) else [],
+        "method_steps": parsed.get("method_steps") if isinstance(parsed.get("method_steps"), list) else [],
+        "ailments_treated": parsed.get("ailments_treated") if isinstance(parsed.get("ailments_treated"), list) else [],
+        "warnings_or_notes": str(parsed.get("warnings_or_notes") or ""),
+        "model_used": model_used,
+    }

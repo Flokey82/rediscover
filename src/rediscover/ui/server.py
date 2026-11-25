@@ -1,0 +1,849 @@
+"""FastAPI backend for the Rediscover Multi-Domain Network, OCR Crop, RTL Concordance & Dossier Explorer."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+import json
+import queue as _queue
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from pydantic import BaseModel
+
+from rediscover.core.cross_lingual import (
+    compute_cross_lingual_bridges,
+    find_cross_lingual_for_cluster,
+)
+from rediscover.core.exporter import export_fair_release
+from rediscover.core.jobs import JobManager
+from rediscover.core.llm.client import DEFAULT_LEMONADE_URL, LLMRouter
+from rediscover.core.llm.dossier import analyze_cluster, extract_recipe_card, translate_passage
+from rediscover.core.pharmacology import compute_pharmacology_matrix
+from rediscover.core.quality import audit_corpus_ocr_quality
+from rediscover.core.recipes import (
+    compare_recipes_with_llm,
+    discover_synonyms_and_substitutes,
+    extract_recipe_diff,
+    get_cross_dataset_bridges,
+)
+from rediscover.core.researcher import (
+    execute_research_plan,
+    list_research_reports,
+    propose_research_plan,
+)
+from rediscover.core.semantic_search import semantic_search_corpus
+from rediscover.core.spatiotemporal import compute_spatiotemporal_map
+from rediscover.core.static_site import publish_static_showcase
+from rediscover.core.store import RediscoverStore
+from rediscover.domains.arabic_premodern.dictionaries import OfficialDictionaryIndex
+from rediscover.domains.classical_etymons import lookup_classical_etymons
+from rediscover.domains.syriac.corpus import SyriacEtymonIndex
+from rediscover.ocr.iiif import fetch_iiif_folios
+from rediscover.ocr.router import HybridOcrRouter, crop_image_bbox, render_folio_with_highlight
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+class AnalyzeRequest(BaseModel):
+    model: str | None = None
+    provider: str = "lemonade"
+    include_embeddings: bool = True
+
+
+class TranslateRequest(BaseModel):
+    arabic_text: str
+    target_term: str | None = None
+    model: str | None = None
+    provider: str = "lemonade"
+    passage_id: int | None = None
+    domain: str = "arabic_premodern"
+    exclude_cluster_id: int | None = None
+
+
+class FlagRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    target_type: str  # passage | cluster | document
+    target_key: str
+    status: str = "broken_ocr"  # broken_ocr | needs_reocr | verified_clean
+    note: str = ""
+    snippet: str = ""
+
+
+class EnqueueJobRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    job_type: str  # dict_sync | analyze_batch | fetch_iiif | ocr_kraken | research_plan | fair_export
+    title: str
+    payload: dict[str, Any] = {}
+
+
+class ResearchRunRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    plan: dict[str, Any] | None = None
+    max_targets: int = 6
+    model: str | None = None
+    run_llm: bool = True
+
+
+class FairExportRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    version: str = "0.1.0"
+    max_tei_entries: int = 500
+    out_subdir: str | None = None
+
+
+class VerifyDossierRequest(BaseModel):
+    english_gloss: str
+    category: str | None = None
+    is_mystery: bool | None = None
+    curator_note: str = ""
+    human_verified: bool = True
+
+
+class BookmarkRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    collection_name: str = "Favorites"
+    variant_key: str
+    canonical_form: str = ""
+    romanized: str = ""
+    note: str = ""
+
+
+class TriageReviewRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    variant_key: str
+    verdict: str  # real_discovery | known_term | ocr_noise | homograph
+    canonical_form: str = ""
+    romanized: str = ""
+    note: str = ""
+
+
+class RecipeCardRequest(BaseModel):
+    arabic_text: str
+    target_term: str | None = None
+    model: str | None = None
+    domain: str = "arabic_premodern"
+    passage_id: int | None = None
+
+
+def create_app(
+    db_path: Path | str = Path("data/rediscover.db"),
+    domain: str = "arabic_premodern",
+    lemonade_url: str = DEFAULT_LEMONADE_URL,
+) -> FastAPI:
+    db_p = Path(db_path)
+    data_root = db_p.parent
+    store = RediscoverStore(db_p)
+    router = LLMRouter(lemonade_url=lemonade_url)
+    syriac_index = SyriacEtymonIndex(data_root / "vocabs" / "syriac_etymons.json")
+    dict_index = OfficialDictionaryIndex(data_root / "vocabs" / "official_dictionaries.json")
+    reports_dir = data_root / "research_reports"
+    exports_dir = data_root / "exports"
+
+    def _job_dict_sync(payload: dict[str, Any], report) -> dict[str, Any]:
+        dom = payload.get("domain", domain)
+        report(0.15, "Loading official Arabic dictionaries index...")
+        if not dict_index.stats().get("loaded"):
+            raise RuntimeError("Official dictionary index not built yet (run 'rediscover fetch-dicts')")
+        report(0.45, f"Cross-checking clusters in '{dom}' against Lisān/al-ʿAyn/Dozy/Wiktionary...")
+        s_local = RediscoverStore(db_p)
+        try:
+            counts = s_local.sync_dictionary_statuses(dict_index, domain=dom)
+        finally:
+            s_local.close()
+        return {"counts": counts, "summary": f"Dictionary sync complete: {counts}"}
+
+    def _job_analyze_batch(payload: dict[str, Any], report) -> dict[str, Any]:
+        dom = payload.get("domain", domain)
+        cids = [int(x) for x in (payload.get("cluster_ids") or [])]
+        model = payload.get("model") or None
+        s_local = RediscoverStore(db_p)
+        try:
+            if not cids:
+                # Auto-pick top unanalyzed unattested / mystery / bridge clusters
+                limit = int(payload.get("limit", 8))
+                dstat = payload.get("dict_status") or None
+                rows = s_local.top_clusters(domain=dom, limit=limit * 3, exclude_near_known=True, dict_status=dstat)
+                cids = [int(r["cluster_id"]) for r in rows if not r.get("english_gloss")][:limit]
+            done = 0
+            for idx, cid in enumerate(cids, 1):
+                report((idx - 1) / max(1, len(cids)), f"[{idx}/{len(cids)}] Analyzing cluster #{cid} on Lemonade...")
+                analyze_cluster(store=s_local, router=router, cluster_id=cid, model=model, include_embeddings=False)
+                done += 1
+        finally:
+            s_local.close()
+        return {"analyzed": done, "summary": f"Analyzed {done} clusters on Lemonade"}
+
+    def _job_fetch_iiif(payload: dict[str, Any], report) -> dict[str, Any]:
+        url = str(payload.get("manifest_url") or "").strip()
+        if not url:
+            raise ValueError("manifest_url is required")
+        name = str(payload.get("name") or "iiif_batch").strip()
+        out_dir = data_root / "scans" / name
+        start_p = int(payload.get("start_page", 1))
+        max_p = int(payload.get("max_pages", 3))
+        width = int(payload.get("width", 1600))
+        report(0.15, f"Fetching {max_p} folios (from p.{start_p}) via IIIF -> {out_dir}...")
+        info = fetch_iiif_folios(manifest_url=url, out_dir=out_dir, start_page=start_p, max_pages=max_p, width=width)
+        return {**info, "out_dir": str(out_dir), "summary": f"Downloaded {len(info['downloaded_files'])} folios for {info['title']}"}
+
+    def _job_ocr_kraken(payload: dict[str, Any], report) -> dict[str, Any]:
+        images_dir = Path(str(payload.get("images_dir") or ""))
+        if not images_dir.exists():
+            raise ValueError(f"images_dir not found: {images_dir}")
+        doc_id = str(payload.get("doc_id") or images_dir.name)
+        title = str(payload.get("title") or doc_id)
+        region = str(payload.get("region") or "")
+        kmodel = str(payload.get("kraken_model") or "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel")
+        out_json = data_root / "corpora" / "openiti" / "target" / f"{doc_id}.ocr.json"
+        report(0.1, f"Running WSL2 Kraken HTR on {images_dir}...")
+        ocr_rt = HybridOcrRouter(
+            local_engine="kraken_wsl",
+            lemonade_url=lemonade_url,
+            kraken_model=kmodel,
+            allow_gemini_escalation=False,
+        )
+        doc = ocr_rt.process_folder(
+            images_dir=images_dir,
+            doc_id=doc_id,
+            title=title,
+            region=region,
+            domain=payload.get("domain", domain),
+            output_json=out_json,
+        )
+        return {
+            "output_json": str(out_json),
+            "pages": len(doc.pages),
+            "summary": f"Kraken OCR finished {len(doc.pages)} pages -> {out_json.name}",
+        }
+
+    def _job_research_plan(payload: dict[str, Any], report) -> dict[str, Any]:
+        dom = payload.get("domain", domain)
+        s_local = RediscoverStore(db_p)
+        try:
+            plan = payload.get("plan") or propose_research_plan(
+                s_local, syriac_index=syriac_index, domain=dom, max_targets=int(payload.get("max_targets", 6))
+            )
+            return execute_research_plan(
+                store=s_local,
+                router=router,
+                reports_dir=reports_dir,
+                plan=plan,
+                syriac_index=syriac_index,
+                model=payload.get("model") or None,
+                run_llm=bool(payload.get("run_llm", True)),
+                on_progress=report,
+            )
+        finally:
+            s_local.close()
+
+    def _job_fair_export(payload: dict[str, Any], report) -> dict[str, Any]:
+        dom = payload.get("domain", domain)
+        ver = str(payload.get("version") or "0.1.0")
+        sub = str(payload.get("out_subdir") or f"{dom}_v{ver}")
+        out_dir = exports_dir / sub
+        report(0.2, f"Generating FAIR release bundle ({dom} v{ver})...")
+        s_local = RediscoverStore(db_p)
+        try:
+            res = export_fair_release(
+                store=s_local,
+                out_dir=out_dir,
+                domain=dom,
+                dict_index=dict_index,
+                syriac_index=syriac_index,
+                max_tei_entries=int(payload.get("max_tei_entries", 500)),
+                version=ver,
+            )
+        finally:
+            s_local.close()
+        return res
+
+    def _job_publish_site(payload: dict[str, Any], report) -> dict[str, Any]:
+        dom = payload.get("domain", domain)
+        out_dir = data_root / "site"
+        report(0.25, f"Publishing static GitHub Pages showcase ({dom}) -> {out_dir}...")
+        s_local = RediscoverStore(db_p)
+        try:
+            return publish_static_showcase(
+                store=s_local,
+                out_dir=out_dir,
+                domain=dom,
+                syriac_index=syriac_index,
+                max_entries=int(payload.get("max_entries", 250)),
+            )
+        finally:
+            s_local.close()
+
+    job_manager = JobManager(
+        db_p,
+        handlers={
+            "dict_sync": _job_dict_sync,
+            "analyze_batch": _job_analyze_batch,
+            "fetch_iiif": _job_fetch_iiif,
+            "ocr_kraken": _job_ocr_kraken,
+            "research_plan": _job_research_plan,
+            "fair_export": _job_fair_export,
+            "publish_site": _job_publish_site,
+        },
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        job_manager.start()
+        try:
+            yield
+        finally:
+            job_manager.stop()
+            store.close()
+
+    app = FastAPI(title="Rediscover Explorer", version="0.4.0", lifespan=lifespan)
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/api/domains")
+    def api_domains() -> dict[str, Any]:
+        loaded = store.list_loaded_domains()
+        return {"default_domain": domain, "domains": loaded}
+
+    @app.get("/api/stats")
+    def api_stats(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        return store.summary_stats(domain=active_domain)
+
+    @app.get("/api/llm/models")
+    def api_llm_models() -> dict[str, Any]:
+        try:
+            models = router.list_downloaded_models()
+            chat_models = [m["id"] for m in models if "chat" in (m.get("labels") or [])]
+            default_model = router.pick_best_model(role="dossier")
+            return {
+                "online": True,
+                "lemonade_url": router.lemonade_url,
+                "default_model": default_model,
+                "models": chat_models,
+            }
+        except Exception as exc:
+            return {
+                "online": False,
+                "lemonade_url": router.lemonade_url,
+                "default_model": None,
+                "models": [],
+                "error": str(exc),
+            }
+
+    @app.get("/api/graph/texts")
+    def api_graph_texts(
+        active_domain: str = Query(domain, alias="domain"),
+        mode: str = Query("top_k"),
+        top_k: int = Query(3, ge=1, le=15),
+        min_containment: float = Query(0.25, ge=0.05, le=1.0),
+        min_shared: int = Query(5, ge=1),
+        source_types: str | None = Query(None),
+        genizah_bridges_only: bool = Query(False),
+        hide_isolated: bool = Query(True),
+    ) -> dict[str, Any]:
+        sources = [s.strip() for s in source_types.split(",") if s.strip()] if source_types else None
+        data = store.get_text_network(
+            domain=active_domain,
+            min_shared=min_shared,
+            mode=mode,
+            top_k=top_k,
+            min_containment=min_containment,
+            source_types=sources,
+            genizah_bridges_only=genizah_bridges_only,
+            hide_isolated=hide_isolated,
+        )
+        for e in data["edges"]:
+            e["top_terms_romanized"] = [
+                store._romanize_for_domain(active_domain, t) for t in e.get("top_terms", [])
+            ]
+        return data
+
+    @app.get("/api/graph/guilds")
+    def api_graph_guilds(
+        active_domain: str = Query(domain, alias="domain"),
+        limit_nodes: int = Query(90, ge=10, le=250),
+        min_docs: int = Query(2, ge=2),
+        max_docs: int | None = Query(None, ge=2),
+        min_co_docs: int = Query(2, ge=2),
+    ) -> dict[str, Any]:
+        return store.get_guild_network(
+            domain=active_domain,
+            limit_nodes=limit_nodes,
+            min_docs=min_docs,
+            max_docs=max_docs,
+            min_co_docs=min_co_docs,
+        )
+
+    @app.get("/api/clusters")
+    def api_clusters(
+        active_domain: str = Query(domain, alias="domain"),
+        limit: int = Query(100, ge=1, le=500),
+        min_docs: int = Query(2, ge=2),
+        max_docs: int | None = Query(None, ge=2),
+        min_variants: int = Query(1, ge=1),
+        attestation_kind: str | None = Query(None),
+        exclude_near_known: bool = Query(True),
+        q: str | None = Query(None),
+        category: str | None = Query(None),
+        mysteries_only: bool = Query(False),
+        homographs_only: bool = Query(False),
+        analyzed_only: bool = Query(False),
+        source_type: str | None = Query(None),
+        dict_status: str | None = Query(None),
+    ) -> list[dict[str, Any]]:
+        return store.top_clusters(
+            domain=active_domain,
+            limit=limit,
+            exclude_near_known=exclude_near_known,
+            attestation_kind=attestation_kind or None,
+            min_variants=min_variants,
+            min_docs=min_docs,
+            max_docs=max_docs,
+            search=q or None,
+            category=category or None,
+            mysteries_only=mysteries_only,
+            homographs_only=homographs_only,
+            analyzed_only=analyzed_only,
+            source_type=source_type or None,
+            dict_status=dict_status or None,
+        )
+
+    @app.get("/api/clusters/{cluster_id}")
+    def api_cluster_detail(cluster_id: int) -> dict[str, Any]:
+        detail = store.cluster_detail(cluster_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="Cluster not found")
+        if detail.get("domain") == "arabic_premodern":
+            forms = [detail["canonical_form"]] + list((detail.get("variant_forms") or {}).keys())[:4]
+            detail["syriac_cognates"] = syriac_index.lookup_arabic_cognates(forms, max_results=6)
+            detail["classical_etymons"] = lookup_classical_etymons(
+                forms, romanized=detail.get("romanized", ""), max_results=4
+            )
+        else:
+            detail["syriac_cognates"] = []
+            detail["classical_etymons"] = []
+        return detail
+
+    @app.get("/api/syriac/stats")
+    def api_syriac_stats() -> dict[str, Any]:
+        return syriac_index.stats()
+
+    @app.get("/api/syriac/lookup")
+    def api_syriac_lookup(q: str = Query(..., min_length=2)) -> dict[str, Any]:
+        return {
+            "query": q,
+            "matches": syriac_index.lookup_arabic_cognates([q], max_results=10),
+        }
+
+    @app.get("/api/clusters/{cluster_id}/recipe-diff")
+    def api_recipe_diff(cluster_id: int, max_versions: int = Query(8, ge=2, le=15)) -> dict[str, Any]:
+        try:
+            return extract_recipe_diff(store, cluster_id=cluster_id, max_versions=max_versions)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/clusters/{cluster_id}/recipe-diff/compare")
+    def api_recipe_diff_llm(cluster_id: int, req: AnalyzeRequest) -> dict[str, Any]:
+        try:
+            return compare_recipes_with_llm(
+                store=store,
+                router=router,
+                cluster_id=cluster_id,
+                model=req.model or None,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Recipe comparison failed: {exc}")
+
+    @app.get("/api/clusters/{cluster_id}/synonyms")
+    def api_cluster_synonyms(cluster_id: int, limit: int = Query(12, ge=1, le=30)) -> list[dict[str, Any]]:
+        return discover_synonyms_and_substitutes(store, cluster_id=cluster_id, limit=limit)
+
+    @app.get("/api/bridges")
+    def api_bridges(
+        active_domain: str = Query(domain, alias="domain"),
+        limit: int = Query(60, ge=5, le=200),
+    ) -> dict[str, Any]:
+        return get_cross_dataset_bridges(store, domain=active_domain, limit=limit)
+
+    @app.get("/api/cross-lingual/bridges")
+    def api_cross_lingual_bridges(
+        limit_cognates: int = Query(60, ge=5, le=150),
+        limit_guild: int = Query(30, ge=5, le=80),
+    ) -> dict[str, Any]:
+        return compute_cross_lingual_bridges(
+            store=store,
+            syriac_index=syriac_index,
+            limit_cognates=limit_cognates,
+            limit_guild_candidates=limit_guild,
+        )
+
+    @app.get("/api/cross-lingual/cluster/{cluster_id}")
+    def api_cross_lingual_cluster(cluster_id: int) -> dict[str, Any]:
+        return find_cross_lingual_for_cluster(
+            store=store,
+            cluster_id=cluster_id,
+            syriac_index=syriac_index,
+        )
+
+    @app.get("/api/spatiotemporal")
+    def api_spatiotemporal(
+        active_domain: str = Query(domain, alias="domain"),
+        cluster_id: int | None = Query(None),
+    ) -> dict[str, Any]:
+        try:
+            return compute_spatiotemporal_map(store, domain=active_domain, cluster_id=cluster_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/quality/audit")
+    def api_quality_audit(
+        active_domain: str = Query(domain, alias="domain"),
+    ) -> dict[str, Any]:
+        return audit_corpus_ocr_quality(store, domain=active_domain)
+
+    @app.get("/api/flags")
+    def api_list_flags(
+        active_domain: str = Query(domain, alias="domain"),
+        target_type: str | None = Query(None),
+    ) -> list[dict[str, Any]]:
+        return store.list_ocr_flags(domain=active_domain, target_type=target_type)
+
+    @app.post("/api/flags")
+    def api_set_flag(req: FlagRequest) -> dict[str, Any]:
+        if req.target_type not in {"passage", "cluster", "document"}:
+            raise HTTPException(status_code=400, detail="Invalid target_type")
+        return store.upsert_ocr_flag(
+            domain=req.domain,
+            target_type=req.target_type,
+            target_key=req.target_key,
+            status=req.status,
+            note=req.note,
+            snippet=req.snippet,
+        )
+
+    @app.delete("/api/flags")
+    def api_delete_flag(
+        active_domain: str = Query(domain, alias="domain"),
+        target_type: str = Query(...),
+        target_key: str = Query(...),
+    ) -> dict[str, Any]:
+        removed = store.delete_ocr_flag(domain=active_domain, target_type=target_type, target_key=target_key)
+        return {"removed": removed}
+
+    @app.get("/api/crop/{occ_id}")
+    def api_crop_occurrence(occ_id: int) -> Response:
+        info = store.get_occurrence_bbox(occ_id)
+        if not info or not info.get("image_path") or not info.get("bbox"):
+            raise HTTPException(status_code=404, detail="No OCR image crop available for occurrence")
+        png = crop_image_bbox(info["image_path"], info["bbox"])
+        if png is None:
+            raise HTTPException(status_code=404, detail="Could not crop image (install Pillow or verify image path)")
+        return Response(content=png, media_type="image/png")
+
+    @app.get("/api/folio/{occ_id}")
+    def api_folio_occurrence(occ_id: int) -> Response:
+        info = store.get_occurrence_bbox(occ_id)
+        if not info or not info.get("image_path"):
+            raise HTTPException(status_code=404, detail="No manuscript folio image available")
+        jpg = render_folio_with_highlight(info["image_path"], info.get("bbox"))
+        if jpg is None:
+            raise HTTPException(status_code=404, detail="Could not render manuscript folio")
+        return Response(content=jpg, media_type="image/jpeg")
+
+    @app.post("/api/clusters/{cluster_id}/verify")
+    def api_verify_dossier(cluster_id: int, req: VerifyDossierRequest) -> dict[str, Any]:
+        store.verify_dossier(
+            cluster_id=cluster_id,
+            english_gloss=req.english_gloss,
+            category=req.category,
+            is_mystery=req.is_mystery,
+            curator_note=req.curator_note,
+            human_verified=req.human_verified,
+        )
+        return api_cluster_detail(cluster_id)
+
+    @app.get("/api/collections")
+    def api_list_collections(active_domain: str = Query(domain, alias="domain")) -> list[dict[str, Any]]:
+        return store.list_collections(domain=active_domain)
+
+    @app.post("/api/collections")
+    def api_add_bookmark(req: BookmarkRequest) -> dict[str, Any]:
+        return store.add_bookmark(
+            domain=req.domain,
+            collection_name=req.collection_name,
+            variant_key=req.variant_key,
+            canonical_form=req.canonical_form,
+            romanized=req.romanized,
+            note=req.note,
+        )
+
+    @app.delete("/api/collections")
+    def api_remove_bookmark(
+        active_domain: str = Query(domain, alias="domain"),
+        collection_name: str = Query(...),
+        variant_key: str = Query(...),
+    ) -> dict[str, Any]:
+        return {"removed": store.remove_bookmark(active_domain, collection_name, variant_key)}
+
+    @app.get("/api/triage/queue")
+    def api_triage_queue(
+        active_domain: str = Query(domain, alias="domain"),
+        limit: int = Query(20, ge=1, le=50),
+    ) -> dict[str, Any]:
+        return {
+            "metrics": store.get_triage_metrics(domain=active_domain),
+            "queue": store.get_triage_queue(domain=active_domain, limit=limit),
+        }
+
+    @app.post("/api/triage/review")
+    def api_triage_review(req: TriageReviewRequest) -> dict[str, Any]:
+        if req.verdict not in {"real_discovery", "known_term", "ocr_noise", "homograph"}:
+            raise HTTPException(status_code=400, detail="Invalid verdict")
+        return store.record_triage_review(
+            domain=req.domain,
+            variant_key=req.variant_key,
+            verdict=req.verdict,
+            canonical_form=req.canonical_form,
+            romanized=req.romanized,
+            note=req.note,
+        )
+
+    @app.post("/api/recipe-card")
+    def api_recipe_card(req: RecipeCardRequest) -> dict[str, Any]:
+        try:
+            card = extract_recipe_card(
+                router=router,
+                arabic_text=req.arabic_text,
+                target_term=req.target_term,
+                model=req.model or None,
+                domain=req.domain,
+            )
+            return card
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Recipe card extraction failed: {exc}")
+
+    @app.get("/api/pharmacology/matrix")
+    def api_pharmacology_matrix(
+        active_domain: str = Query(domain, alias="domain"),
+        source_type: str | None = Query(None),
+    ) -> dict[str, Any]:
+        return compute_pharmacology_matrix(store, domain=active_domain, source_type=source_type or None)
+
+    @app.get("/api/search/semantic")
+    def api_semantic_search(
+        active_domain: str = Query(domain, alias="domain"),
+        q: str = Query(..., min_length=2),
+        limit: int = Query(20, ge=1, le=50),
+        use_reranker: bool = Query(True),
+    ) -> dict[str, Any]:
+        return semantic_search_corpus(
+            store=store,
+            query=q,
+            domain=active_domain,
+            router=router,
+            limit=limit,
+            use_reranker=use_reranker,
+        )
+
+    @app.post("/api/site/publish")
+    def api_publish_site(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        return job_manager.enqueue(
+            job_type="publish_site",
+            title=f"Publish Static GitHub Pages Showcase ({active_domain})",
+            payload={"domain": active_domain, "max_entries": 250},
+            domain=active_domain,
+        )
+
+    @app.post("/api/clusters/{cluster_id}/analyze")
+    def api_analyze_cluster(cluster_id: int, req: AnalyzeRequest) -> dict[str, Any]:
+        try:
+            analyze_cluster(
+                store=store,
+                router=router,
+                cluster_id=cluster_id,
+                model=req.model or None,
+                provider=req.provider,
+                role="dossier",
+                include_embeddings=req.include_embeddings,
+            )
+            detail = store.cluster_detail(cluster_id)
+            if not detail:
+                raise HTTPException(status_code=404, detail="Cluster not found")
+            return detail
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"LLM analysis failed: {exc}")
+
+    @app.post("/api/translate")
+    def api_translate(req: TranslateRequest) -> dict[str, Any]:
+        try:
+            res = translate_passage(
+                router=router,
+                arabic_text=req.arabic_text,
+                target_term=req.target_term,
+                model=req.model or None,
+                provider=req.provider,
+                domain=req.domain,
+            )
+            links, terms = store.resolve_english_crosslinks_for_passage(
+                english_text=res["english"],
+                domain=req.domain,
+                passage_id=req.passage_id,
+                exclude_cluster_id=req.exclude_cluster_id,
+            )
+            return {**res, "english_links": links, "crosslink_terms": terms}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Translation failed: {exc}")
+
+    @app.get("/api/search")
+    def api_search(
+        active_domain: str = Query(domain, alias="domain"),
+        q: str = Query(..., min_length=2),
+        limit: int = Query(25, ge=1, le=100),
+    ) -> list[dict[str, Any]]:
+        return store.search_passages(q, domain=active_domain, limit=limit)
+
+    @app.get("/api/dictionaries/stats")
+    def api_dict_stats(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        counts = {
+            r["dict_status"]: int(r["n"])
+            for r in store.conn.execute(
+                "SELECT dict_status, COUNT(*) AS n FROM clusters WHERE domain = ? AND near_known_flag = 0 GROUP BY dict_status",
+                (active_domain,),
+            ).fetchall()
+        }
+        if active_domain in {"greek_ancient", "latin_medieval"}:
+            from rediscover.domains.classical_dictionaries import ClassicalDictionaryIndex
+
+            fname = "official_dict_greek.json" if active_domain == "greek_ancient" else "official_dict_latin.json"
+            cidx = ClassicalDictionaryIndex(db_path.parent / "vocabs" / fname, domain=active_domain)
+            return {**cidx.stats(), "cluster_status_counts": counts}
+        return {**dict_index.stats(), "cluster_status_counts": counts}
+
+    @app.post("/api/dictionaries/sync")
+    def api_dict_sync(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        return job_manager.enqueue(
+            "dict_sync",
+            f"Sync official dictionaries ({active_domain})",
+            {"domain": active_domain},
+            domain=active_domain,
+        )
+
+    @app.get("/api/jobs")
+    def api_list_jobs(
+        active_domain: str | None = Query(None, alias="domain"),
+        limit: int = Query(40, ge=1, le=200),
+    ) -> list[dict[str, Any]]:
+        return job_manager.list_jobs(domain=active_domain, limit=limit)
+
+    @app.post("/api/jobs")
+    def api_enqueue_job(req: EnqueueJobRequest) -> dict[str, Any]:
+        return job_manager.enqueue(
+            job_type=req.job_type,
+            title=req.title,
+            payload={"domain": req.domain, **req.payload},
+            domain=req.domain,
+        )
+
+    @app.post("/api/jobs/{job_id}/cancel")
+    def api_cancel_job(job_id: int) -> dict[str, Any]:
+        job = job_manager.cancel(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @app.get("/api/jobs/stream")
+    def api_jobs_stream() -> StreamingResponse:
+        def _gen():
+            q = job_manager.subscribe()
+            try:
+                yield f"data: {json.dumps({'event': 'connected', 'jobs': job_manager.list_jobs(limit=25)})}\n\n"
+                while True:
+                    try:
+                        ev = q.get(timeout=15.0)
+                        yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+                    except _queue.Empty:
+                        yield ": keepalive\n\n"
+            finally:
+                job_manager.unsubscribe(q)
+
+        return StreamingResponse(_gen(), media_type="text/event-stream")
+
+    @app.get("/api/research/plan")
+    def api_propose_research(
+        active_domain: str = Query(domain, alias="domain"),
+        max_targets: int = Query(6, ge=2, le=20),
+    ) -> dict[str, Any]:
+        return propose_research_plan(store, syriac_index=syriac_index, domain=active_domain, max_targets=max_targets)
+
+    @app.post("/api/research/run")
+    def api_run_research(req: ResearchRunRequest) -> dict[str, Any]:
+        plan = req.plan or propose_research_plan(
+            store, syriac_index=syriac_index, domain=req.domain, max_targets=req.max_targets
+        )
+        return job_manager.enqueue(
+            job_type="research_plan",
+            title=f"Auto-Researcher ({plan['target_count']} targets · {plan['plan_id']})",
+            payload={
+                "domain": req.domain,
+                "plan": plan,
+                "model": req.model,
+                "run_llm": req.run_llm,
+            },
+            domain=req.domain,
+        )
+
+    @app.get("/api/research/reports")
+    def api_list_reports() -> list[dict[str, Any]]:
+        return list_research_reports(reports_dir)
+
+    @app.get("/api/research/reports/{plan_id}")
+    def api_get_report(plan_id: str) -> dict[str, Any]:
+        safe = Path(plan_id).name
+        jp = reports_dir / f"{safe}.json"
+        mp = reports_dir / f"{safe}.md"
+        if not jp.exists():
+            raise HTTPException(status_code=404, detail="Research report not found")
+        data = json.loads(jp.read_text(encoding="utf-8"))
+        data["markdown"] = mp.read_text(encoding="utf-8") if mp.exists() else ""
+        return data
+
+    @app.post("/api/export/fair")
+    def api_export_fair(req: FairExportRequest) -> dict[str, Any]:
+        return job_manager.enqueue(
+            job_type="fair_export",
+            title=f"FAIR Release Export ({req.domain} v{req.version})",
+            payload={
+                "domain": req.domain,
+                "version": req.version,
+                "max_tei_entries": req.max_tei_entries,
+                "out_subdir": req.out_subdir,
+            },
+            domain=req.domain,
+        )
+
+    @app.get("/api/export/list")
+    def api_list_exports() -> list[dict[str, Any]]:
+        if not exports_dir.exists():
+            return []
+        out = []
+        for d in sorted(exports_dir.iterdir(), reverse=True):
+            if d.is_dir() and (d / "corpus_lock.json").exists():
+                lock = json.loads((d / "corpus_lock.json").read_text(encoding="utf-8"))
+                out.append(
+                    {
+                        "name": d.name,
+                        "path": str(d.resolve()),
+                        "domain": lock.get("domain"),
+                        "version": lock.get("release_version"),
+                        "generated_at": lock.get("generated_at"),
+                        "files": sorted(f.name for f in d.iterdir() if f.is_file()),
+                    }
+                )
+        return out
+
+    return app

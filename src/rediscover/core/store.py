@@ -1,0 +1,1607 @@
+"""SQLite (+ FTS5) persistence layer for Rediscover."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from rediscover.core.crosslinks import find_english_crosslinks, prepare_crosslink_candidates
+from rediscover.core.models import ClusterRecord, DocumentRecord, OccurrenceRecord, PassageRecord
+from rediscover.core.quality import score_ocr_noise
+from rediscover.domains.arabic_premodern.rasm import romanize_arabic
+from rediscover.domains.greek_ancient.normalizer import romanize_greek
+
+SCHEMA_SQL = """
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS documents (
+    doc_id TEXT PRIMARY KEY,
+    uri TEXT NOT NULL,
+    title TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    date_ah INTEGER,
+    region TEXT NOT NULL DEFAULT '',
+    genre TEXT NOT NULL DEFAULT '',
+    domain TEXT NOT NULL,
+    source_type TEXT NOT NULL DEFAULT 'openiti',
+    token_count INTEGER NOT NULL DEFAULT 0,
+    community_id INTEGER,
+    metadata_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS passages (
+    passage_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_id TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+    seq_idx INTEGER NOT NULL,
+    heading TEXT NOT NULL DEFAULT '',
+    page_ref TEXT NOT NULL DEFAULT '',
+    raw_text TEXT NOT NULL,
+    UNIQUE(doc_id, seq_idx)
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS passages_fts USING fts5(
+    raw_text,
+    content='passages',
+    content_rowid='passage_id'
+);
+
+CREATE TRIGGER IF NOT EXISTS passages_ai AFTER INSERT ON passages BEGIN
+    INSERT INTO passages_fts(rowid, raw_text) VALUES (new.passage_id, new.raw_text);
+END;
+
+CREATE TRIGGER IF NOT EXISTS passages_ad AFTER DELETE ON passages BEGIN
+    INSERT INTO passages_fts(passages_fts, rowid, raw_text) VALUES ('delete', old.passage_id, old.raw_text);
+END;
+
+CREATE TABLE IF NOT EXISTS clusters (
+    cluster_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    domain TEXT NOT NULL,
+    variant_key TEXT NOT NULL,
+    canonical_form TEXT NOT NULL,
+    variant_forms_json TEXT NOT NULL,
+    doc_count INTEGER NOT NULL,
+    total_occurrences INTEGER NOT NULL,
+    idf_score REAL NOT NULL,
+    near_known_flag INTEGER NOT NULL DEFAULT 0,
+    near_known_match TEXT NOT NULL DEFAULT '',
+    max_context_sim REAL NOT NULL DEFAULT 0.0,
+    mean_context_sim REAL NOT NULL DEFAULT 0.0,
+    attestation_kind TEXT NOT NULL DEFAULT 'independent',
+    community_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'candidate',
+    UNIQUE(domain, variant_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_clusters_domain_docs ON clusters(domain, doc_count DESC, idf_score DESC);
+CREATE INDEX IF NOT EXISTS idx_clusters_kind ON clusters(domain, attestation_kind, near_known_flag);
+
+CREATE TABLE IF NOT EXISTS occurrences (
+    occ_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cluster_id INTEGER NOT NULL REFERENCES clusters(cluster_id) ON DELETE CASCADE,
+    doc_id TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+    passage_id INTEGER NOT NULL REFERENCES passages(passage_id) ON DELETE CASCADE,
+    surface_form TEXT NOT NULL,
+    normalized_form TEXT NOT NULL,
+    char_start INTEGER NOT NULL,
+    char_end INTEGER NOT NULL,
+    context_before TEXT NOT NULL,
+    context_after TEXT NOT NULL,
+    bbox_json TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_occ_cluster ON occurrences(cluster_id);
+CREATE INDEX IF NOT EXISTS idx_occ_doc ON occurrences(doc_id);
+CREATE INDEX IF NOT EXISTS idx_occ_passage ON occurrences(passage_id);
+
+CREATE TABLE IF NOT EXISTS doc_edges (
+    domain TEXT NOT NULL,
+    src_doc_id TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+    dst_doc_id TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+    weight REAL NOT NULL,
+    shared_cluster_count INTEGER NOT NULL,
+    independent_shared INTEGER NOT NULL DEFAULT 0,
+    reuse_shared INTEGER NOT NULL DEFAULT 0,
+    edge_type TEXT NOT NULL DEFAULT 'independent',
+    top_terms_json TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (domain, src_doc_id, dst_doc_id)
+);
+
+CREATE TABLE IF NOT EXISTS cluster_edges (
+    domain TEXT NOT NULL,
+    src_cluster_id INTEGER NOT NULL REFERENCES clusters(cluster_id) ON DELETE CASCADE,
+    dst_cluster_id INTEGER NOT NULL REFERENCES clusters(cluster_id) ON DELETE CASCADE,
+    weight REAL NOT NULL,
+    co_passage_count INTEGER NOT NULL,
+    co_doc_count INTEGER NOT NULL,
+    PRIMARY KEY (domain, src_cluster_id, dst_cluster_id)
+);
+
+CREATE TABLE IF NOT EXISTS dossiers (
+    cluster_id INTEGER PRIMARY KEY REFERENCES clusters(cluster_id) ON DELETE CASCADE,
+    model_used TEXT NOT NULL,
+    english_gloss TEXT NOT NULL DEFAULT '',
+    transliteration TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'other',
+    summary TEXT NOT NULL DEFAULT '',
+    etymology_and_variants TEXT NOT NULL DEFAULT '',
+    confidence TEXT NOT NULL DEFAULT 'medium',
+    is_mystery INTEGER NOT NULL DEFAULT 0,
+    semantic_min_sim REAL,
+    semantic_mean_sim REAL,
+    homograph_flag INTEGER NOT NULL DEFAULT 0,
+    passage_translations_json TEXT NOT NULL DEFAULT '[]',
+    raw_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ocr_flags (
+    domain TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'broken_ocr',
+    note TEXT NOT NULL DEFAULT '',
+    snippet TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (domain, target_type, target_key)
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+    domain TEXT NOT NULL DEFAULT 'arabic_premodern',
+    collection_name TEXT NOT NULL,
+    variant_key TEXT NOT NULL,
+    canonical_form TEXT NOT NULL DEFAULT '',
+    romanized TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (domain, collection_name, variant_key)
+);
+
+CREATE TABLE IF NOT EXISTS triage_reviews (
+    domain TEXT NOT NULL DEFAULT 'arabic_premodern',
+    variant_key TEXT NOT NULL,
+    canonical_form TEXT NOT NULL DEFAULT '',
+    romanized TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (domain, variant_key)
+);
+"""
+
+
+class RediscoverStore:
+    def __init__(self, db_path: Path | str) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA_SQL)
+        self._ensure_columns()
+
+    def _ensure_columns(self) -> None:
+        """Non-destructive migration for Phase 1 DBs upgraded to later phases."""
+        for table, col_def in (
+            ("documents", "community_id INTEGER"),
+            ("clusters", "community_id INTEGER"),
+            ("clusters", "dict_status TEXT NOT NULL DEFAULT 'unchecked'"),
+            ("clusters", "dict_meta_json TEXT NOT NULL DEFAULT '{}'"),
+            ("dossiers", "human_verified INTEGER NOT NULL DEFAULT 0"),
+            ("dossiers", "curator_note TEXT NOT NULL DEFAULT ''"),
+        ):
+            cols = {
+                r["name"]
+                for r in self.conn.execute(f"PRAGMA table_info({table})").fetchall()
+            }
+            col_name = col_def.split()[0]
+            if col_name not in cols:
+                with self.conn:
+                    self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_def}")
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def upsert_ocr_flag(
+        self,
+        domain: str,
+        target_type: str,
+        target_key: str,
+        status: str = "broken_ocr",
+        note: str = "",
+        snippet: str = "",
+    ) -> dict[str, Any]:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO ocr_flags (domain, target_type, target_key, status, note, snippet, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(domain, target_type, target_key) DO UPDATE SET
+                    status = excluded.status,
+                    note = excluded.note,
+                    snippet = CASE WHEN excluded.snippet != '' THEN excluded.snippet ELSE ocr_flags.snippet END,
+                    created_at = datetime('now')
+                """,
+                (domain, target_type, target_key, status, note, snippet[:260]),
+            )
+        return {
+            "domain": domain,
+            "target_type": target_type,
+            "target_key": target_key,
+            "status": status,
+            "note": note,
+            "snippet": snippet[:260],
+        }
+
+    def delete_ocr_flag(self, domain: str, target_type: str, target_key: str) -> bool:
+        with self.conn:
+            cur = self.conn.execute(
+                "DELETE FROM ocr_flags WHERE domain = ? AND target_type = ? AND target_key = ?",
+                (domain, target_type, target_key),
+            )
+        return cur.rowcount > 0
+
+    def list_ocr_flags(
+        self, domain: str = "arabic_premodern", target_type: str | None = None
+    ) -> list[dict[str, Any]]:
+        if target_type:
+            rows = self.conn.execute(
+                "SELECT * FROM ocr_flags WHERE domain = ? AND target_type = ? ORDER BY created_at DESC",
+                (domain, target_type),
+            ).fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM ocr_flags WHERE domain = ? ORDER BY created_at DESC",
+                (domain,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_ocr_flags_map(self, domain: str = "arabic_premodern") -> dict[tuple[str, str], dict[str, Any]]:
+        return {
+            (r["target_type"], r["target_key"]): r
+            for r in self.list_ocr_flags(domain=domain)
+        }
+
+    def sync_dictionary_statuses(
+        self,
+        dict_index: Any,
+        domain: str = "arabic_premodern",
+    ) -> dict[str, int]:
+        """Classify all clusters in a domain against official dictionaries without rebuilding."""
+        rows = self.conn.execute(
+            "SELECT cluster_id, canonical_form, variant_key, variant_forms_json FROM clusters WHERE domain = ?",
+            (domain,),
+        ).fetchall()
+        counts: dict[str, int] = {}
+        updates: list[tuple[str, str, int]] = []
+        for r in rows:
+            vforms = json.loads(r["variant_forms_json"])
+            res = dict_index.check_cluster(r["canonical_form"], r["variant_key"], vforms)
+            status = res["dict_status"]
+            counts[status] = counts.get(status, 0) + 1
+            updates.append((status, json.dumps(res, ensure_ascii=False), int(r["cluster_id"])))
+        with self.conn:
+            self.conn.executemany(
+                "UPDATE clusters SET dict_status = ?, dict_meta_json = ? WHERE cluster_id = ?",
+                updates,
+            )
+        return counts
+
+    def verify_dossier(
+        self,
+        cluster_id: int,
+        english_gloss: str,
+        category: str | None = None,
+        is_mystery: bool | None = None,
+        curator_note: str = "",
+        human_verified: bool = True,
+    ) -> dict[str, Any]:
+        """Human-in-the-loop edit & verification of a cluster's English gloss and metadata."""
+        existing = self.get_dossier(cluster_id)
+        if existing:
+            new_cat = category if category is not None else existing.get("category", "other")
+            new_mys = (1 if is_mystery else 0) if is_mystery is not None else (1 if existing.get("is_mystery") else 0)
+            with self.conn:
+                self.conn.execute(
+                    """
+                    UPDATE dossiers
+                    SET english_gloss = ?, category = ?, is_mystery = ?,
+                        human_verified = ?, curator_note = ?
+                    WHERE cluster_id = ?
+                    """,
+                    (english_gloss.strip(), new_cat, new_mys, 1 if human_verified else 0, curator_note.strip(), cluster_id),
+                )
+        else:
+            with self.conn:
+                self.conn.execute(
+                    """
+                    INSERT INTO dossiers (
+                        cluster_id, model_used, english_gloss, category, is_mystery,
+                        confidence, human_verified, curator_note
+                    ) VALUES (?, 'human-curator', ?, ?, ?, 'high', ?, ?)
+                    """,
+                    (
+                        cluster_id,
+                        english_gloss.strip(),
+                        category or "other",
+                        1 if is_mystery else 0,
+                        1 if human_verified else 0,
+                        curator_note.strip(),
+                    ),
+                )
+        return self.get_dossier(cluster_id) or {}
+
+    def add_bookmark(
+        self,
+        domain: str,
+        collection_name: str,
+        variant_key: str,
+        canonical_form: str = "",
+        romanized: str = "",
+        note: str = "",
+    ) -> dict[str, Any]:
+        cname = collection_name.strip() or "Favorites"
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO collections (domain, collection_name, variant_key, canonical_form, romanized, note)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(domain, collection_name, variant_key) DO UPDATE SET
+                    note = excluded.note,
+                    created_at = datetime('now')
+                """,
+                (domain, cname, variant_key, canonical_form, romanized, note.strip()),
+            )
+        return {"domain": domain, "collection_name": cname, "variant_key": variant_key}
+
+    def remove_bookmark(self, domain: str, collection_name: str, variant_key: str) -> bool:
+        with self.conn:
+            cur = self.conn.execute(
+                "DELETE FROM collections WHERE domain = ? AND collection_name = ? AND variant_key = ?",
+                (domain, collection_name, variant_key),
+            )
+        return cur.rowcount > 0
+
+    def list_collections(self, domain: str = "arabic_premodern") -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT col.collection_name, col.variant_key, col.canonical_form, col.romanized, col.note, col.created_at,
+                   c.cluster_id, c.doc_count, c.dict_status, d.english_gloss, d.human_verified
+            FROM collections col
+            LEFT JOIN clusters c ON c.domain = col.domain AND c.variant_key = col.variant_key
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE col.domain = ?
+            ORDER BY col.collection_name ASC, col.created_at DESC
+            """,
+            (domain,),
+        ).fetchall()
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for r in rows:
+            item = dict(r)
+            item["human_verified"] = bool(item.get("human_verified"))
+            grouped.setdefault(r["collection_name"], []).append(item)
+        return [{"name": k, "count": len(v), "items": v} for k, v in grouped.items()]
+
+    def record_triage_review(
+        self,
+        domain: str,
+        variant_key: str,
+        verdict: str,
+        canonical_form: str = "",
+        romanized: str = "",
+        note: str = "",
+    ) -> dict[str, Any]:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO triage_reviews (domain, variant_key, canonical_form, romanized, verdict, note, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(domain, variant_key) DO UPDATE SET
+                    verdict = excluded.verdict,
+                    note = excluded.note,
+                    created_at = datetime('now')
+                """,
+                (domain, variant_key, canonical_form, romanized, verdict, note.strip()),
+            )
+        return self.get_triage_metrics(domain=domain)
+
+    def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
+        rows = self.conn.execute(
+            "SELECT verdict, COUNT(*) AS n FROM triage_reviews WHERE domain = ? GROUP BY verdict",
+            (domain,),
+        ).fetchall()
+        counts = {r["verdict"]: int(r["n"]) for r in rows}
+        total = sum(counts.values())
+        real = counts.get("real_discovery", 0)
+        known = counts.get("known_term", 0)
+        noise = counts.get("ocr_noise", 0)
+        homog = counts.get("homograph", 0)
+        precision_signal = round(100.0 * (real + known) / max(1, total), 1) if total else 0.0
+        noise_rate = round(100.0 * noise / max(1, total), 1) if total else 0.0
+        verified_dossiers = int(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM dossiers d JOIN clusters c ON c.cluster_id = d.cluster_id "
+                "WHERE c.domain = ? AND d.human_verified = 1",
+                (domain,),
+            ).fetchone()[0]
+        )
+        return {
+            "domain": domain,
+            "total_reviewed": total,
+            "verdicts": counts,
+            "signal_precision_pct": precision_signal,
+            "ocr_noise_rate_pct": noise_rate,
+            "homographs_confirmed": homog,
+            "human_verified_dossiers": verified_dossiers,
+        }
+
+    def get_triage_queue(self, domain: str = "arabic_premodern", limit: int = 20) -> list[dict[str, Any]]:
+        """Return prioritized unreviewed clusters (unattested / mysteries / unrecorded variants) for rapid triage."""
+        rows = self.conn.execute(
+            """
+            SELECT c.*, d.english_gloss, d.transliteration, d.category, d.summary, d.is_mystery,
+                   d.confidence, d.human_verified
+            FROM clusters c
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE c.domain = ? AND c.near_known_flag = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM triage_reviews tr
+                  WHERE tr.domain = c.domain AND tr.variant_key = c.variant_key
+              )
+            ORDER BY
+              CASE WHEN c.dict_status = 'unattested' THEN 0
+                   WHEN c.dict_status = 'unrecorded_variant' THEN 1
+                   WHEN d.is_mystery = 1 THEN 2
+                   ELSE 3 END ASC,
+              CASE WHEN d.english_gloss IS NOT NULL AND d.english_gloss != '' THEN 0 ELSE 1 END ASC,
+              c.doc_count DESC
+            LIMIT ?
+            """,
+            (domain, limit),
+        ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["variant_forms"] = json.loads(item["variant_forms_json"])
+            item["dict_meta"] = json.loads(item.get("dict_meta_json") or "{}")
+            item["romanized"] = item.get("transliteration") or self._romanize_for_domain(domain, item["canonical_form"])
+            item["human_verified"] = bool(item.get("human_verified"))
+            samples = self.cluster_samples(int(item["cluster_id"]), per_doc=1, max_docs=2)
+            item["sample_snippets"] = [
+                {
+                    "doc_id": s["doc_id"],
+                    "date_ah": s.get("date_ah"),
+                    "surface_form": s["surface_form"],
+                    "snippet": f"{s['context_before'][-70:]} 【{s['surface_form']}】 {s['context_after'][:70]}".strip(),
+                }
+                for s in samples
+            ]
+            out.append(item)
+        return out
+
+    def snapshot_dossiers(self, domain: str) -> dict[str, dict[str, Any]]:
+        """Snapshot existing LLM dossiers keyed by variant_key so corpus rebuilds never lose them."""
+        rows = self.conn.execute(
+            """
+            SELECT c.variant_key, d.*
+            FROM dossiers d
+            JOIN clusters c ON c.cluster_id = d.cluster_id
+            WHERE c.domain = ?
+            """,
+            (domain,),
+        ).fetchall()
+        out: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            item = dict(r)
+            vkey = item.pop("variant_key")
+            out[vkey] = item
+        return out
+
+    def restore_dossiers(self, domain: str, snapshot: dict[str, dict[str, Any]]) -> int:
+        """Re-attach snapshotted dossiers onto newly created cluster_ids matching variant_key."""
+        if not snapshot:
+            return 0
+        restored = 0
+        rows = self.conn.execute(
+            "SELECT cluster_id, variant_key FROM clusters WHERE domain = ?", (domain,)
+        ).fetchall()
+        with self.conn:
+            for r in rows:
+                old = snapshot.get(r["variant_key"])
+                if not old:
+                    continue
+                self.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO dossiers (
+                        cluster_id, model_used, english_gloss, transliteration, category,
+                        summary, etymology_and_variants, confidence, is_mystery,
+                        semantic_min_sim, semantic_mean_sim, homograph_flag,
+                        passage_translations_json, raw_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        int(r["cluster_id"]),
+                        old["model_used"],
+                        old["english_gloss"],
+                        old["transliteration"],
+                        old["category"],
+                        old["summary"],
+                        old["etymology_and_variants"],
+                        old["confidence"],
+                        old["is_mystery"],
+                        old["semantic_min_sim"],
+                        old["semantic_mean_sim"],
+                        old["homograph_flag"],
+                        old["passage_translations_json"],
+                        old["raw_json"],
+                        old["created_at"],
+                    ),
+                )
+                restored += 1
+        return restored
+
+    def clear_domain(self, domain: str) -> None:
+        # Delete child tables explicitly in dependency order with foreign-key cascade scans disabled
+        # (avoids O(clusters * cluster_edges) unindexed FK scans on large multi-domain databases).
+        self.conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            with self.conn:
+                self.conn.execute("DELETE FROM cluster_edges WHERE domain = ?", (domain,))
+                self.conn.execute("DELETE FROM doc_edges WHERE domain = ?", (domain,))
+                self.conn.execute(
+                    "DELETE FROM dossiers WHERE cluster_id IN (SELECT cluster_id FROM clusters WHERE domain = ?)",
+                    (domain,),
+                )
+                self.conn.execute(
+                    "DELETE FROM occurrences WHERE doc_id IN (SELECT doc_id FROM documents WHERE domain = ?)",
+                    (domain,),
+                )
+                self.conn.execute("DELETE FROM clusters WHERE domain = ?", (domain,))
+                self.conn.execute(
+                    "DELETE FROM passages WHERE doc_id IN (SELECT doc_id FROM documents WHERE domain = ?)",
+                    (domain,),
+                )
+                self.conn.execute("DELETE FROM documents WHERE domain = ?", (domain,))
+        finally:
+            self.conn.execute("PRAGMA foreign_keys = ON")
+
+    def clear_clusters(self, domain: str) -> None:
+        self.conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            with self.conn:
+                self.conn.execute("DELETE FROM cluster_edges WHERE domain = ?", (domain,))
+                self.conn.execute("DELETE FROM doc_edges WHERE domain = ?", (domain,))
+                self.conn.execute(
+                    "DELETE FROM dossiers WHERE cluster_id IN (SELECT cluster_id FROM clusters WHERE domain = ?)",
+                    (domain,),
+                )
+                self.conn.execute(
+                    "DELETE FROM occurrences WHERE cluster_id IN (SELECT cluster_id FROM clusters WHERE domain = ?)",
+                    (domain,),
+                )
+                self.conn.execute("DELETE FROM clusters WHERE domain = ?", (domain,))
+        finally:
+            self.conn.execute("PRAGMA foreign_keys = ON")
+
+    def clear_network(self, domain: str) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM cluster_edges WHERE domain = ?", (domain,))
+            self.conn.execute("DELETE FROM doc_edges WHERE domain = ?", (domain,))
+            self.conn.execute("UPDATE documents SET community_id = NULL WHERE domain = ?", (domain,))
+            self.conn.execute("UPDATE clusters SET community_id = NULL WHERE domain = ?", (domain,))
+
+    def upsert_document(
+        self, doc: DocumentRecord, passages: list[PassageRecord]
+    ) -> dict[int, int]:
+        with self.conn:
+            self.conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc.doc_id,))
+            self.conn.execute(
+                """
+                INSERT INTO documents (
+                    doc_id, uri, title, author, date_ah, region, genre,
+                    domain, source_type, token_count, metadata_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    doc.doc_id,
+                    doc.uri,
+                    doc.title,
+                    doc.author,
+                    doc.date_ah,
+                    doc.region,
+                    doc.genre,
+                    doc.domain,
+                    doc.source_type,
+                    doc.token_count,
+                    json.dumps(doc.metadata, ensure_ascii=False),
+                ),
+            )
+            seq_to_id: dict[int, int] = {}
+            cur = self.conn.cursor()
+            for p in passages:
+                cur.execute(
+                    """
+                    INSERT INTO passages (doc_id, seq_idx, heading, page_ref, raw_text)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (doc.doc_id, p.seq_idx, p.heading, p.page_ref, p.raw_text),
+                )
+                seq_to_id[p.seq_idx] = int(cur.lastrowid)
+            return seq_to_id
+
+    def insert_clusters_and_occurrences(
+        self,
+        clusters: list[ClusterRecord],
+        occurrences_by_key: dict[str, list[OccurrenceRecord]],
+        passage_id_map: dict[tuple[str, int], int],
+    ) -> None:
+        with self.conn:
+            cur = self.conn.cursor()
+            for c in clusters:
+                cur.execute(
+                    """
+                    INSERT INTO clusters (
+                        domain, variant_key, canonical_form, variant_forms_json,
+                        doc_count, total_occurrences, idf_score,
+                        near_known_flag, near_known_match,
+                        max_context_sim, mean_context_sim, attestation_kind, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        c.domain,
+                        c.variant_key,
+                        c.canonical_form,
+                        json.dumps(c.variant_forms, ensure_ascii=False),
+                        c.doc_count,
+                        c.total_occurrences,
+                        c.idf_score,
+                        1 if c.near_known_flag else 0,
+                        c.near_known_match,
+                        c.max_context_sim,
+                        c.mean_context_sim,
+                        c.attestation_kind,
+                        c.status,
+                    ),
+                )
+                cluster_id = int(cur.lastrowid)
+                occs = occurrences_by_key.get(c.variant_key, [])
+                cur.executemany(
+                    """
+                    INSERT INTO occurrences (
+                        cluster_id, doc_id, passage_id, surface_form, normalized_form,
+                        char_start, char_end, context_before, context_after, bbox_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            cluster_id,
+                            o.doc_id,
+                            passage_id_map[(o.doc_id, o.passage_seq)],
+                            o.surface_form,
+                            o.normalized_form,
+                            o.char_start,
+                            o.char_end,
+                            o.context_before,
+                            o.context_after,
+                            json.dumps(o.bbox, ensure_ascii=False) if o.bbox else None,
+                        )
+                        for o in occs
+                    ],
+                )
+
+    def save_network(
+        self,
+        domain: str,
+        doc_edges: list[dict[str, Any]],
+        cluster_edges: list[dict[str, Any]],
+        doc_communities: dict[str, int],
+        cluster_communities: dict[int, int],
+    ) -> None:
+        self.clear_network(domain)
+        with self.conn:
+            self.conn.executemany(
+                """
+                INSERT INTO doc_edges (
+                    domain, src_doc_id, dst_doc_id, weight, shared_cluster_count,
+                    independent_shared, reuse_shared, edge_type, top_terms_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        domain,
+                        e["src_doc_id"],
+                        e["dst_doc_id"],
+                        e["weight"],
+                        e["shared_cluster_count"],
+                        e["independent_shared"],
+                        e["reuse_shared"],
+                        e["edge_type"],
+                        json.dumps(e["top_terms"], ensure_ascii=False),
+                    )
+                    for e in doc_edges
+                ],
+            )
+            self.conn.executemany(
+                """
+                INSERT INTO cluster_edges (
+                    domain, src_cluster_id, dst_cluster_id, weight, co_passage_count, co_doc_count
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        domain,
+                        e["src_cluster_id"],
+                        e["dst_cluster_id"],
+                        e["weight"],
+                        e["co_passage_count"],
+                        e["co_doc_count"],
+                    )
+                    for e in cluster_edges
+                ],
+            )
+            self.conn.executemany(
+                "UPDATE documents SET community_id = ? WHERE doc_id = ? AND domain = ?",
+                [(cid, doc_id, domain) for doc_id, cid in doc_communities.items()],
+            )
+            self.conn.executemany(
+                "UPDATE clusters SET community_id = ? WHERE cluster_id = ? AND domain = ?",
+                [(comm_id, cl_id, domain) for cl_id, comm_id in cluster_communities.items()],
+            )
+
+    def summary_stats(self, domain: str = "arabic_premodern") -> dict[str, Any]:
+        doc_row = self.conn.execute(
+            """
+            SELECT
+                COUNT(*) AS n_docs,
+                COALESCE(SUM(token_count), 0) AS n_tokens,
+                COUNT(DISTINCT community_id) AS n_doc_communities
+            FROM documents WHERE domain = ?
+            """,
+            (domain,),
+        ).fetchone()
+        pass_row = self.conn.execute(
+            """
+            SELECT COUNT(*) AS n_passages
+            FROM passages p JOIN documents d ON d.doc_id = p.doc_id
+            WHERE d.domain = ?
+            """,
+            (domain,),
+        ).fetchone()
+        cl_row = self.conn.execute(
+            """
+            SELECT
+                COUNT(*) AS n_clusters,
+                COALESCE(SUM(CASE WHEN near_known_flag = 0 THEN 1 ELSE 0 END), 0) AS n_clean_clusters,
+                COALESCE(SUM(CASE WHEN attestation_kind = 'independent' AND near_known_flag = 0 THEN 1 ELSE 0 END), 0) AS n_independent_clean,
+                COALESCE(SUM(CASE WHEN attestation_kind = 'verbatim_reuse' THEN 1 ELSE 0 END), 0) AS n_verbatim_reuse,
+                COUNT(DISTINCT CASE WHEN near_known_flag = 0 THEN community_id END) AS n_guild_communities
+            FROM clusters
+            WHERE domain = ?
+            """,
+            (domain,),
+        ).fetchone()
+        occ_row = self.conn.execute(
+            """
+            SELECT COUNT(*) AS n_occs
+            FROM occurrences o JOIN clusters c ON c.cluster_id = o.cluster_id
+            WHERE c.domain = ?
+            """,
+            (domain,),
+        ).fetchone()
+        de_row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM doc_edges WHERE domain = ?", (domain,)
+        ).fetchone()
+        ce_row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM cluster_edges WHERE domain = ?", (domain,)
+        ).fetchone()
+        dos_row = self.conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM dossiers d JOIN clusters c ON c.cluster_id = d.cluster_id
+            WHERE c.domain = ?
+            """,
+            (domain,),
+        ).fetchone()
+        return {
+            "documents": int(doc_row["n_docs"]),
+            "tokens": int(doc_row["n_tokens"]),
+            "passages": int(pass_row["n_passages"]),
+            "clusters_total": int(cl_row["n_clusters"]),
+            "clusters_clean": int(cl_row["n_clean_clusters"]),
+            "clusters_independent_clean": int(cl_row["n_independent_clean"]),
+            "clusters_verbatim_reuse": int(cl_row["n_verbatim_reuse"]),
+            "occurrences": int(occ_row["n_occs"]),
+            "doc_edges": int(de_row["n"]),
+            "doc_communities": int(doc_row["n_doc_communities"]),
+            "guild_edges": int(ce_row["n"]),
+            "guild_communities": int(cl_row["n_guild_communities"]),
+            "dossiers": int(dos_row["n"]),
+        }
+
+    def upsert_dossier(self, dossier: dict[str, Any]) -> None:
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO dossiers (
+                    cluster_id, model_used, english_gloss, transliteration, category,
+                    summary, etymology_and_variants, confidence, is_mystery,
+                    passage_translations_json, raw_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(cluster_id) DO UPDATE SET
+                    model_used = excluded.model_used,
+                    english_gloss = excluded.english_gloss,
+                    transliteration = excluded.transliteration,
+                    category = excluded.category,
+                    summary = excluded.summary,
+                    etymology_and_variants = excluded.etymology_and_variants,
+                    confidence = excluded.confidence,
+                    is_mystery = excluded.is_mystery,
+                    passage_translations_json = excluded.passage_translations_json,
+                    raw_json = excluded.raw_json,
+                    created_at = datetime('now')
+                """,
+                (
+                    int(dossier["cluster_id"]),
+                    str(dossier.get("model_used", "")),
+                    str(dossier.get("english_gloss", "")),
+                    str(dossier.get("transliteration", "")),
+                    str(dossier.get("category", "other")),
+                    str(dossier.get("summary", "")),
+                    str(dossier.get("etymology_and_variants", "")),
+                    str(dossier.get("confidence", "medium")),
+                    1 if dossier.get("is_mystery") else 0,
+                    json.dumps(dossier.get("passage_translations", []), ensure_ascii=False),
+                    json.dumps(dossier.get("raw_json", {}), ensure_ascii=False),
+                ),
+            )
+
+    def update_cluster_semantics(
+        self,
+        cluster_id: int,
+        semantic_min_sim: float,
+        semantic_mean_sim: float,
+        homograph_flag: bool,
+    ) -> None:
+        with self.conn:
+            cur = self.conn.execute(
+                """
+                UPDATE dossiers
+                SET semantic_min_sim = ?, semantic_mean_sim = ?, homograph_flag = ?
+                WHERE cluster_id = ?
+                """,
+                (semantic_min_sim, semantic_mean_sim, 1 if homograph_flag else 0, cluster_id),
+            )
+            if cur.rowcount == 0:
+                self.conn.execute(
+                    """
+                    INSERT INTO dossiers (
+                        cluster_id, model_used, semantic_min_sim, semantic_mean_sim, homograph_flag
+                    ) VALUES (?, 'embeddings-only', ?, ?, ?)
+                    """,
+                    (cluster_id, semantic_min_sim, semantic_mean_sim, 1 if homograph_flag else 0),
+                )
+
+    def get_dossier(self, cluster_id: int) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT * FROM dossiers WHERE cluster_id = ?", (cluster_id,)
+        ).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["is_mystery"] = bool(d.get("is_mystery"))
+        d["homograph_flag"] = bool(d.get("homograph_flag"))
+        d["passage_translations"] = json.loads(d.pop("passage_translations_json", "[]"))
+        d["raw_json"] = json.loads(d.get("raw_json", "{}"))
+        return d
+
+    def _romanize_for_domain(self, domain: str, text: str) -> str:
+        if domain == "arabic_premodern":
+            return romanize_arabic(text)
+        if domain == "greek_ancient":
+            return romanize_greek(text)
+        return text
+
+    def top_clusters(
+        self,
+        domain: str = "arabic_premodern",
+        limit: int = 50,
+        exclude_near_known: bool = True,
+        attestation_kind: str | None = None,
+        min_variants: int = 1,
+        min_docs: int | None = None,
+        max_docs: int | None = None,
+        search: str | None = None,
+        category: str | None = None,
+        mysteries_only: bool = False,
+        homographs_only: bool = False,
+        analyzed_only: bool = False,
+        source_type: str | None = None,
+        dict_status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        where = ["c.domain = ?"]
+        params: list[Any] = [domain]
+        if exclude_near_known:
+            where.append("c.near_known_flag = 0")
+        if attestation_kind:
+            where.append("c.attestation_kind = ?")
+            params.append(attestation_kind)
+        if min_docs is not None:
+            where.append("c.doc_count >= ?")
+            params.append(min_docs)
+        if max_docs is not None:
+            where.append("c.doc_count <= ?")
+            params.append(max_docs)
+        if category:
+            where.append("d.category = ?")
+            params.append(category)
+        if mysteries_only:
+            where.append("d.is_mystery = 1")
+        if homographs_only:
+            where.append("d.homograph_flag = 1")
+        if analyzed_only:
+            where.append("d.english_gloss IS NOT NULL AND d.english_gloss != ''")
+        if dict_status:
+            if dict_status == "not_in_dicts":
+                where.append("c.dict_status IN ('unattested', 'unrecorded_variant')")
+            else:
+                where.append("c.dict_status = ?")
+                params.append(dict_status)
+        if source_type:
+            where.append(
+                "EXISTS (SELECT 1 FROM occurrences o2 JOIN documents doc2 ON doc2.doc_id = o2.doc_id "
+                "WHERE o2.cluster_id = c.cluster_id AND doc2.source_type = ?)"
+            )
+            params.append(source_type)
+        if search:
+            where.append(
+                "(c.canonical_form LIKE ? OR c.variant_key LIKE ? OR c.variant_forms_json LIKE ? "
+                "OR COALESCE(d.english_gloss, '') LIKE ? OR COALESCE(d.transliteration, '') LIKE ? "
+                "OR COALESCE(c.dict_meta_json, '') LIKE ?)"
+            )
+            like = f"%{search}%"
+            params.extend([like, like, like, like, like, like])
+
+        order_by = (
+            "c.total_occurrences DESC, c.doc_count DESC"
+            if max_docs is not None
+            else "c.doc_count DESC, c.total_occurrences DESC"
+        )
+        sql = f"""
+            SELECT
+                c.*,
+                d.model_used,
+                d.english_gloss,
+                d.transliteration,
+                d.category,
+                d.confidence,
+                d.is_mystery,
+                d.homograph_flag,
+                d.human_verified,
+                d.curator_note
+            FROM clusters c
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE {' AND '.join(where)}
+            ORDER BY {order_by}
+            LIMIT ?
+        """
+        params.append(limit * 4 if min_variants > 1 else limit)
+        rows = self.conn.execute(sql, params).fetchall()
+        results: list[dict[str, Any]] = []
+        for r in rows:
+            variants = json.loads(r["variant_forms_json"])
+            if len(variants) < min_variants:
+                continue
+            item = dict(r)
+            item["variant_forms"] = variants
+            item["dict_meta"] = json.loads(item.get("dict_meta_json") or "{}")
+            item["romanized"] = item.get("transliteration") or self._romanize_for_domain(
+                domain, item["canonical_form"]
+            )
+            results.append(item)
+            if len(results) >= limit:
+                break
+        return results
+
+    def cluster_detail(self, cluster_id: int) -> dict[str, Any] | None:
+        row = self.conn.execute("SELECT * FROM clusters WHERE cluster_id = ?", (cluster_id,)).fetchone()
+        if not row:
+            return None
+        item = dict(row)
+        domain = item["domain"]
+        item["variant_forms"] = json.loads(item["variant_forms_json"])
+        item["dict_meta"] = json.loads(item.get("dict_meta_json") or "{}")
+        item["variant_forms_romanized"] = {
+            k: self._romanize_for_domain(domain, k) for k in item["variant_forms"]
+        }
+        dossier = self.get_dossier(cluster_id)
+        item["dossier"] = dossier
+        item["romanized"] = (
+            (dossier.get("transliteration") if dossier else "")
+            or self._romanize_for_domain(domain, item["canonical_form"])
+        )
+
+        # Per-document summary for timeline / regional spread
+        doc_rows = self.conn.execute(
+            """
+            SELECT
+                d.doc_id, d.title, d.author, d.date_ah, d.region, d.community_id,
+                COUNT(*) AS stored_occs
+            FROM occurrences o
+            JOIN documents d ON d.doc_id = o.doc_id
+            WHERE o.cluster_id = ?
+            GROUP BY d.doc_id
+            ORDER BY d.date_ah ASC NULLS LAST, d.doc_id
+            """,
+            (cluster_id,),
+        ).fetchall()
+        item["documents"] = [dict(r) for r in doc_rows]
+
+        # Sample occurrences across docs + attach cached English translations & cross-links
+        trans_map = {}
+        if dossier:
+            for pt in dossier.get("passage_translations", []):
+                if isinstance(pt, dict) and "occ_id" in pt:
+                    trans_map[int(pt["occ_id"])] = str(pt.get("english", ""))
+        occs = self.cluster_samples(cluster_id, per_doc=3, max_docs=30)
+        passage_ids = sorted({int(o["passage_id"]) for o in occs if o.get("passage_id")})
+        crosslink_terms, by_passage = self.get_passage_crosslinks(
+            passage_ids=passage_ids,
+            domain=domain,
+            exclude_cluster_id=cluster_id,
+        )
+        # Also include analyzed dossiers in this domain so cross-links work across translations
+        analyzed_terms = self.get_analyzed_tooltip_terms(domain=domain, exclude_cluster_id=cluster_id)
+        for tid, tmeta in analyzed_terms.items():
+            crosslink_terms.setdefault(tid, tmeta)
+
+        flags_map = self.get_ocr_flags_map(domain=domain)
+        item["cluster_flag"] = flags_map.get(("cluster", item["variant_key"]))
+
+        for o in occs:
+            en_trans = trans_map.get(int(o["occ_id"]), "")
+            o["english_translation"] = en_trans
+            p_entries = by_passage.get(int(o["passage_id"]), [])
+
+            # Automatic broken-OCR detection + persistent user flag
+            visible_full = f"{o['context_before']} {o['surface_form']} {o['context_after']}"
+            q = score_ocr_noise(visible_full, domain=domain)
+            pkey = f"{o['doc_id']}:{o.get('seq_idx', o['passage_id'])}"
+            o["passage_key"] = pkey
+            o["ocr_suspect"] = q["is_suspect"]
+            o["ocr_noise_score"] = q["noise_score"]
+            o["ocr_reasons"] = q["reasons"]
+            o["user_flag"] = flags_map.get(("passage", pkey))
+
+            # Arabic surface links present in the visible snippet
+            visible_ar = f"{o['context_before']} {o['context_after']}"
+            ar_links: list[dict[str, Any]] = []
+            seen_ar: set[tuple[str, int]] = set()
+            for ent in p_entries:
+                surf = ent["surface_form"]
+                cid_other = int(ent["cluster_id"])
+                if surf and surf in visible_ar and (surf, cid_other) not in seen_ar:
+                    seen_ar.add((surf, cid_other))
+                    ar_links.append({"surface_form": surf, "cluster_id": cid_other})
+            o["arabic_links"] = ar_links
+
+            # English translation cross-links (passage co-occurring clusters first, then analyzed glossary)
+            if en_trans:
+                p_cids = {int(ent["cluster_id"]) for ent in p_entries}
+                cand_list = [crosslink_terms[c] for c in p_cids if c in crosslink_terms]
+                cand_list += [
+                    t for tid, t in analyzed_terms.items() if tid not in p_cids
+                ]
+                o["english_links"] = find_english_crosslinks(
+                    en_trans, cand_list, exclude_cluster_id=cluster_id
+                )
+            else:
+                o["english_links"] = []
+
+        item["occurrences"] = occs
+        item["crosslink_terms"] = {str(k): v for k, v in crosslink_terms.items()}
+
+        # Co-occurring guild neighbors (with romanization + cached English gloss & summary for tooltips)
+        neighbor_rows = self.conn.execute(
+            """
+            SELECT
+                CASE WHEN ce.src_cluster_id = ? THEN ce.dst_cluster_id ELSE ce.src_cluster_id END AS neighbor_id,
+                c.canonical_form, c.variant_key, c.doc_count, c.total_occurrences, c.community_id, c.attestation_kind,
+                d.english_gloss, d.transliteration, d.category, d.summary, d.is_mystery,
+                ce.weight, ce.co_passage_count, ce.co_doc_count
+            FROM cluster_edges ce
+            JOIN clusters c
+              ON c.cluster_id = CASE WHEN ce.src_cluster_id = ? THEN ce.dst_cluster_id ELSE ce.src_cluster_id END
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE ce.src_cluster_id = ? OR ce.dst_cluster_id = ?
+            ORDER BY ce.weight DESC
+            LIMIT 15
+            """,
+            (cluster_id, cluster_id, cluster_id, cluster_id),
+        ).fetchall()
+        neighbors = []
+        for r in neighbor_rows:
+            nd = dict(r)
+            nd["romanized"] = nd.get("transliteration") or self._romanize_for_domain(
+                domain, nd["canonical_form"]
+            )
+            neighbors.append(nd)
+            item["crosslink_terms"][str(nd["neighbor_id"])] = {
+                "cluster_id": int(nd["neighbor_id"]),
+                "canonical_form": nd["canonical_form"],
+                "romanized": nd["romanized"],
+                "variant_key": nd["variant_key"],
+                "doc_count": int(nd["doc_count"]),
+                "total_occurrences": int(nd["total_occurrences"]),
+                "attestation_kind": nd["attestation_kind"],
+                "english_gloss": nd.get("english_gloss") or "",
+                "transliteration": nd.get("transliteration") or "",
+                "category": nd.get("category") or "",
+                "summary": nd.get("summary") or "",
+                "is_mystery": bool(nd.get("is_mystery")),
+            }
+        item["guild_neighbors"] = neighbors
+        return item
+
+    def get_analyzed_tooltip_terms(
+        self, domain: str, exclude_cluster_id: int | None = None, limit: int = 400
+    ) -> dict[int, dict[str, Any]]:
+        """Return tooltip metadata for all analyzed clusters in a domain."""
+        rows = self.conn.execute(
+            """
+            SELECT
+                c.cluster_id, c.canonical_form, c.variant_key, c.doc_count, c.total_occurrences,
+                c.attestation_kind, d.english_gloss, d.transliteration, d.category, d.summary, d.is_mystery
+            FROM dossiers d
+            JOIN clusters c ON c.cluster_id = d.cluster_id
+            WHERE c.domain = ? AND c.near_known_flag = 0
+              AND d.english_gloss IS NOT NULL AND d.english_gloss != ''
+            LIMIT ?
+            """,
+            (domain, limit),
+        ).fetchall()
+        out: dict[int, dict[str, Any]] = {}
+        for r in rows:
+            cid = int(r["cluster_id"])
+            if exclude_cluster_id is not None and cid == exclude_cluster_id:
+                continue
+            rom = r["transliteration"] or self._romanize_for_domain(domain, r["canonical_form"])
+            out[cid] = {
+                "cluster_id": cid,
+                "canonical_form": r["canonical_form"],
+                "romanized": rom,
+                "variant_key": r["variant_key"],
+                "doc_count": int(r["doc_count"]),
+                "total_occurrences": int(r["total_occurrences"]),
+                "attestation_kind": r["attestation_kind"],
+                "english_gloss": r["english_gloss"] or "",
+                "transliteration": r["transliteration"] or "",
+                "category": r["category"] or "",
+                "summary": r["summary"] or "",
+                "is_mystery": bool(r["is_mystery"]),
+            }
+        return out
+
+    def get_passage_crosslinks(
+        self,
+        passage_ids: list[int],
+        domain: str,
+        exclude_cluster_id: int | None = None,
+    ) -> tuple[dict[int, dict[str, Any]], dict[int, list[dict[str, Any]]]]:
+        """Find all other clean rare clusters co-occurring in the given passages + their tooltip metadata."""
+        if not passage_ids:
+            return {}, {}
+        placeholders = ",".join("?" for _ in passage_ids)
+        rows = self.conn.execute(
+            f"""
+            SELECT DISTINCT
+                o.passage_id, o.cluster_id, o.surface_form,
+                c.canonical_form, c.variant_key, c.doc_count, c.total_occurrences, c.attestation_kind,
+                d.english_gloss, d.transliteration, d.category, d.summary, d.is_mystery
+            FROM occurrences o
+            JOIN clusters c ON c.cluster_id = o.cluster_id
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE o.passage_id IN ({placeholders})
+              AND c.domain = ?
+              AND c.near_known_flag = 0
+            """,
+            [*passage_ids, domain],
+        ).fetchall()
+
+        terms: dict[int, dict[str, Any]] = {}
+        by_passage: dict[int, list[dict[str, Any]]] = {}
+        for r in rows:
+            cid = int(r["cluster_id"])
+            if exclude_cluster_id is not None and cid == exclude_cluster_id:
+                continue
+            pid = int(r["passage_id"])
+            if cid not in terms:
+                rom = r["transliteration"] or self._romanize_for_domain(domain, r["canonical_form"])
+                terms[cid] = {
+                    "cluster_id": cid,
+                    "canonical_form": r["canonical_form"],
+                    "romanized": rom,
+                    "variant_key": r["variant_key"],
+                    "doc_count": int(r["doc_count"]),
+                    "total_occurrences": int(r["total_occurrences"]),
+                    "attestation_kind": r["attestation_kind"],
+                    "english_gloss": r["english_gloss"] or "",
+                    "transliteration": r["transliteration"] or "",
+                    "category": r["category"] or "",
+                    "summary": r["summary"] or "",
+                    "is_mystery": bool(r["is_mystery"]),
+                }
+            by_passage.setdefault(pid, []).append(
+                {"cluster_id": cid, "surface_form": r["surface_form"]}
+            )
+        return terms, by_passage
+
+    def resolve_english_crosslinks_for_passage(
+        self,
+        english_text: str,
+        domain: str = "arabic_premodern",
+        passage_id: int | None = None,
+        exclude_cluster_id: int | None = None,
+    ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """Resolve clickable cross-links & tooltip metadata for any newly translated English snippet."""
+        terms: dict[int, dict[str, Any]] = {}
+        if passage_id is not None:
+            p_terms, _ = self.get_passage_crosslinks(
+                [passage_id], domain=domain, exclude_cluster_id=exclude_cluster_id
+            )
+            terms.update(p_terms)
+        analyzed = self.get_analyzed_tooltip_terms(domain=domain, exclude_cluster_id=exclude_cluster_id)
+        for tid, tmeta in analyzed.items():
+            terms.setdefault(tid, tmeta)
+        # Also include top widespread rare terms so common drugs (ghariqun, irsa, frasiyon) link even without passage_id
+        if passage_id is None:
+            for c in self.top_clusters(domain=domain, limit=250, exclude_near_known=True):
+                cid = int(c["cluster_id"])
+                if exclude_cluster_id is not None and cid == exclude_cluster_id:
+                    continue
+                terms.setdefault(
+                    cid,
+                    {
+                        "cluster_id": cid,
+                        "canonical_form": c["canonical_form"],
+                        "romanized": c["romanized"],
+                        "variant_key": c["variant_key"],
+                        "doc_count": int(c["doc_count"]),
+                        "total_occurrences": int(c["total_occurrences"]),
+                        "attestation_kind": c["attestation_kind"],
+                        "english_gloss": c.get("english_gloss") or "",
+                        "transliteration": c.get("transliteration") or "",
+                        "category": c.get("category") or "",
+                        "summary": "",
+                        "is_mystery": bool(c.get("is_mystery")),
+                    },
+                )
+
+        candidates = prepare_crosslink_candidates(list(terms.values()))
+        links = find_english_crosslinks(english_text, candidates, exclude_cluster_id=exclude_cluster_id)
+        used_terms = {str(lk["cluster_id"]): terms[lk["cluster_id"]] for lk in links if lk["cluster_id"] in terms}
+        return links, used_terms
+
+    def cluster_samples(self, cluster_id: int, per_doc: int = 1, max_docs: int = 6) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT
+                o.occ_id, o.doc_id, o.passage_id, o.surface_form, o.normalized_form,
+                o.context_before, o.context_after, o.bbox_json,
+                d.title, d.author, d.date_ah, d.region, d.genre,
+                p.seq_idx, p.heading, p.page_ref
+            FROM occurrences o
+            JOIN documents d ON d.doc_id = o.doc_id
+            JOIN passages p ON p.passage_id = o.passage_id
+            WHERE o.cluster_id = ?
+            ORDER BY d.date_ah ASC NULLS LAST, o.doc_id, o.occ_id
+            """,
+            (cluster_id,),
+        ).fetchall()
+        seen_docs: dict[str, int] = {}
+        samples: list[dict[str, Any]] = []
+        for r in rows:
+            did = r["doc_id"]
+            if seen_docs.get(did, 0) >= per_doc:
+                continue
+            if did not in seen_docs and len(seen_docs) >= max_docs:
+                continue
+            seen_docs[did] = seen_docs.get(did, 0) + 1
+            samples.append(dict(r))
+        return samples
+
+    def shared_text_pairs(self, domain: str = "arabic_premodern", limit: int = 25) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT
+                src_doc_id AS doc_a,
+                dst_doc_id AS doc_b,
+                shared_cluster_count AS shared_clusters,
+                ROUND(weight, 2) AS weighted_score,
+                edge_type,
+                top_terms_json
+            FROM doc_edges
+            WHERE domain = ?
+            ORDER BY weight DESC, shared_cluster_count DESC
+            LIMIT ?
+            """,
+            (domain, limit),
+        ).fetchall()
+        if rows:
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["top_terms"] = json.loads(d.pop("top_terms_json", "[]"))
+                out.append(d)
+            return out
+        # Fallback if network hasn't been materialized yet
+        fallback = self.conn.execute(
+            """
+            WITH doc_clusters AS (
+                SELECT DISTINCT o.doc_id, o.cluster_id, c.idf_score
+                FROM occurrences o
+                JOIN clusters c ON c.cluster_id = o.cluster_id
+                WHERE c.domain = ? AND c.near_known_flag = 0
+            )
+            SELECT
+                a.doc_id AS doc_a,
+                b.doc_id AS doc_b,
+                COUNT(*) AS shared_clusters,
+                ROUND(SUM(a.idf_score), 2) AS weighted_score
+            FROM doc_clusters a
+            JOIN doc_clusters b ON a.cluster_id = b.cluster_id AND a.doc_id < b.doc_id
+            GROUP BY a.doc_id, b.doc_id
+            ORDER BY weighted_score DESC, shared_clusters DESC
+            LIMIT ?
+            """,
+            (domain, limit),
+        ).fetchall()
+        return [dict(r) for r in fallback]
+
+    def get_text_network(
+        self,
+        domain: str = "arabic_premodern",
+        min_shared: int = 2,
+        mode: str = "raw",
+        top_k: int = 3,
+        min_containment: float = 0.25,
+        source_types: list[str] | None = None,
+        genizah_bridges_only: bool = False,
+        hide_isolated: bool = False,
+    ) -> dict[str, Any]:
+        all_nodes = [
+            dict(r)
+            for r in self.conn.execute(
+                """
+                SELECT doc_id, uri, title, author, date_ah, region, source_type, token_count, community_id
+                FROM documents
+                WHERE domain = ?
+                ORDER BY date_ah ASC NULLS LAST, doc_id
+                """,
+                (domain,),
+            ).fetchall()
+        ]
+        # Clean rare-cluster count per document (for length-normalized containment %)
+        doc_cluster_counts: dict[str, int] = {
+            r["doc_id"]: int(r["n"])
+            for r in self.conn.execute(
+                """
+                SELECT o.doc_id, COUNT(DISTINCT o.cluster_id) AS n
+                FROM occurrences o
+                JOIN clusters c ON c.cluster_id = o.cluster_id
+                WHERE c.domain = ? AND c.near_known_flag = 0
+                GROUP BY o.doc_id
+                """,
+                (domain,),
+            ).fetchall()
+        }
+
+        allowed_sources = {s.strip() for s in source_types if s.strip()} if source_types else None
+        if allowed_sources is not None:
+            candidate_nodes = [n for n in all_nodes if (n.get("source_type") or "openiti") in allowed_sources]
+        else:
+            candidate_nodes = list(all_nodes)
+
+        node_by_id = {n["doc_id"]: n for n in candidate_nodes}
+        for n in candidate_nodes:
+            n["clean_cluster_count"] = doc_cluster_counts.get(n["doc_id"], 0)
+
+        # Fetch stored edges above base min_shared floor
+        base_min = max(1, min_shared) if mode == "raw" else max(1, min(min_shared, 2))
+        raw_edges: list[dict[str, Any]] = []
+        stored_deg: dict[str, int] = {}
+        for r in self.conn.execute(
+            """
+            SELECT src_doc_id, dst_doc_id, weight, shared_cluster_count,
+                   independent_shared, reuse_shared, edge_type, top_terms_json
+            FROM doc_edges
+            WHERE domain = ? AND shared_cluster_count >= ?
+            ORDER BY weight DESC
+            """,
+            (domain, base_min),
+        ).fetchall():
+            u, v = r["src_doc_id"], r["dst_doc_id"]
+            if u not in node_by_id or v not in node_by_id:
+                continue
+            stored_deg[u] = stored_deg.get(u, 0) + 1
+            stored_deg[v] = stored_deg.get(v, 0) + 1
+            ca = max(1, doc_cluster_counts.get(u, 0))
+            cb = max(1, doc_cluster_counts.get(v, 0))
+            containment = round(min(1.0, int(r["shared_cluster_count"]) / min(ca, cb)), 3)
+            item = dict(r)
+            item["top_terms"] = json.loads(item.pop("top_terms_json", "[]"))
+            item["containment"] = containment
+            raw_edges.append(item)
+
+        # Optional: when viewing Cairo Genizah alongside books, focus Genizah on cross-dataset bridges
+        non_genizah_present = any((n.get("source_type") or "openiti") != "genizah_pgp" for n in candidate_nodes)
+        if genizah_bridges_only and non_genizah_present:
+            bridging_genizah: set[str] = set()
+            for e in raw_edges:
+                su = node_by_id[e["src_doc_id"]].get("source_type") or "openiti"
+                sv = node_by_id[e["dst_doc_id"]].get("source_type") or "openiti"
+                if su == "genizah_pgp" and sv != "genizah_pgp":
+                    bridging_genizah.add(e["src_doc_id"])
+                elif sv == "genizah_pgp" and su != "genizah_pgp":
+                    bridging_genizah.add(e["dst_doc_id"])
+            raw_edges = [
+                e
+                for e in raw_edges
+                if not (
+                    (node_by_id[e["src_doc_id"]].get("source_type") == "genizah_pgp" and e["src_doc_id"] not in bridging_genizah)
+                    or (node_by_id[e["dst_doc_id"]].get("source_type") == "genizah_pgp" and e["dst_doc_id"] not in bridging_genizah)
+                    or (
+                        node_by_id[e["src_doc_id"]].get("source_type") == "genizah_pgp"
+                        and node_by_id[e["dst_doc_id"]].get("source_type") == "genizah_pgp"
+                    )
+                )
+            ]
+
+        # Apply edge-filtering mode
+        if mode == "top_k":
+            k = max(1, int(top_k))
+            by_node: dict[str, list[dict[str, Any]]] = {}
+            for e in raw_edges:
+                by_node.setdefault(e["src_doc_id"], []).append(e)
+                by_node.setdefault(e["dst_doc_id"], []).append(e)
+            kept_pairs: set[tuple[str, str]] = set()
+            for did, elist in by_node.items():
+                # Rank by IDF weight, breaking ties by containment so short texts keep best links
+                elist.sort(key=lambda x: (-float(x["weight"]), -float(x["containment"])))
+                for e in elist[:k]:
+                    kept_pairs.add((e["src_doc_id"], e["dst_doc_id"]))
+            edges = [e for e in raw_edges if (e["src_doc_id"], e["dst_doc_id"]) in kept_pairs]
+        elif mode == "containment":
+            thresh = max(0.01, min(1.0, float(min_containment)))
+            edges = [e for e in raw_edges if float(e["containment"]) >= thresh]
+        else:
+            edges = [e for e in raw_edges if int(e["shared_cluster_count"]) >= min_shared]
+
+        connected_ids: set[str] = set()
+        for e in edges:
+            connected_ids.add(e["src_doc_id"])
+            connected_ids.add(e["dst_doc_id"])
+
+        isolated_nodes: list[dict[str, Any]] = []
+        visible_nodes: list[dict[str, Any]] = []
+        for n in candidate_nodes:
+            did = n["doc_id"]
+            if did in connected_ids:
+                visible_nodes.append(n)
+            else:
+                reason = "below_threshold"
+                if n["clean_cluster_count"] == 0:
+                    reason = "no_rare_clusters"
+                elif stored_deg.get(did, 0) == 0:
+                    reason = "no_shared_pairs"
+                elif genizah_bridges_only and (n.get("source_type") == "genizah_pgp"):
+                    reason = "genizah_only_no_book_bridge"
+                isolated_nodes.append(
+                    {
+                        "doc_id": did,
+                        "title": n.get("title") or did,
+                        "date_ah": n.get("date_ah"),
+                        "region": n.get("region") or "",
+                        "source_type": n.get("source_type") or "openiti",
+                        "token_count": int(n.get("token_count") or 0),
+                        "clean_cluster_count": n["clean_cluster_count"],
+                        "stored_edges": stored_deg.get(did, 0),
+                        "reason": reason,
+                    }
+                )
+                if not hide_isolated:
+                    visible_nodes.append(n)
+
+        isolated_nodes.sort(key=lambda x: (-x["stored_edges"], -x["clean_cluster_count"], -x["token_count"]))
+        return {
+            "nodes": visible_nodes,
+            "edges": edges,
+            "isolated_nodes": isolated_nodes,
+            "stats": {
+                "total_candidate_docs": len(candidate_nodes),
+                "visible_nodes": len(visible_nodes),
+                "connected_nodes": len(connected_ids),
+                "hidden_isolated": len(isolated_nodes) if hide_isolated else 0,
+                "isolated_total": len(isolated_nodes),
+                "visible_edges": len(edges),
+                "mode": mode,
+            },
+        }
+
+    def get_guild_network(
+        self,
+        domain: str = "arabic_premodern",
+        limit_nodes: int = 90,
+        min_docs: int = 2,
+        max_docs: int | None = None,
+        min_co_docs: int = 2,
+    ) -> dict[str, Any]:
+        clusters = self.top_clusters(
+            domain=domain,
+            limit=limit_nodes,
+            exclude_near_known=True,
+            min_docs=min_docs,
+            max_docs=max_docs,
+        )
+        cids = [c["cluster_id"] for c in clusters]
+        if not cids:
+            return {"nodes": [], "edges": []}
+        placeholders = ",".join("?" for _ in cids)
+        edges = [
+            dict(r)
+            for r in self.conn.execute(
+                f"""
+                SELECT src_cluster_id, dst_cluster_id, weight, co_passage_count, co_doc_count
+                FROM cluster_edges
+                WHERE domain = ?
+                  AND co_doc_count >= ?
+                  AND src_cluster_id IN ({placeholders})
+                  AND dst_cluster_id IN ({placeholders})
+                ORDER BY weight DESC
+                LIMIT 350
+                """,
+                [domain, min_co_docs, *cids, *cids],
+            ).fetchall()
+        ]
+        return {"nodes": clusters, "edges": edges}
+
+    def list_loaded_domains(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT domain, COUNT(*) AS documents, COALESCE(SUM(token_count), 0) AS tokens
+            FROM documents
+            GROUP BY domain
+            ORDER BY domain
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_occurrence_bbox(self, occ_id: int) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT bbox_json FROM occurrences WHERE occ_id = ?", (occ_id,)
+        ).fetchone()
+        if not row or not row["bbox_json"]:
+            return None
+        return json.loads(row["bbox_json"])
+
+    def search_passages(
+        self, query: str, domain: str = "arabic_premodern", limit: int = 25
+    ) -> list[dict[str, Any]]:
+        cleaned = query.strip().replace('"', "")
+        if not cleaned:
+            return []
+        rows = self.conn.execute(
+            """
+            SELECT
+                p.passage_id, p.doc_id, p.heading, p.page_ref,
+                snippet(passages_fts, 0, '<mark>', '</mark>', '…', 24) AS snippet,
+                d.title, d.author, d.date_ah, d.region
+            FROM passages_fts
+            JOIN passages p ON p.passage_id = passages_fts.rowid
+            JOIN documents d ON d.doc_id = p.doc_id
+            WHERE passages_fts MATCH ? AND d.domain = ?
+            LIMIT ?
+            """,
+            (f'"{cleaned}"', domain, limit),
+        ).fetchall()
+        return [dict(r) for r in rows]
