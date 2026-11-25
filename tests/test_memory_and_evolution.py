@@ -678,19 +678,19 @@ def test_master_catalog_and_author_citation_network(tmp_path: Path) -> None:
     store.upsert_document(
         DocumentRecord("0313IbnZakariyyaRazi.HawiFiTibb", "u1", "al-Hawi", "al-Razi", 313, "Iraq", "medicine", "arabic_premodern", "openiti", 200),
         [
-            PassageRecord(0, "p1", "1", "قال جالينوس في الأدوية المفردة وذكر ديسقوريدوس هذا النبات"),
-            PassageRecord(1, "p2", "2", "وقال أبقراط في الفصول إن هذا نافع"),
+            PassageRecord(seq_idx=0, heading="p1", page_ref="1", raw_text="قال جالينوس في الأدوية المفردة وذكر ديسقوريدوس هذا النبات"),
+            PassageRecord(seq_idx=1, heading="p2", page_ref="2", raw_text="وقال أبقراط في الفصول إن هذا نافع"),
         ],
     )
     store.upsert_document(
         DocumentRecord("0646IbnBaytarAndalusi.JamicLiMufradat", "u2", "al-Jami", "Ibn al-Baytar", 646, "Andalus", "medicine", "arabic_premodern", "openiti", 180),
         [
-            PassageRecord(0, "p1", "1", "ذكر الرازي في الحاوي عن جالينوس وديسقوريدوس"),
+            PassageRecord(seq_idx=0, heading="p1", page_ref="1", raw_text="ذكر الرازي في الحاوي عن جالينوس وديسقوريدوس"),
         ],
     )
     store.upsert_document(
         DocumentRecord("0454IbnBadisSanhaji.CumdatKuttab", "u3", "Umdat al-Kuttab", "Ibn Badis", 454, "Maghrib", "crafts", "arabic_premodern", "openiti", 90),
-        [PassageRecord(0, "p1", "1", "صفة مداد جيد بالزاج والعفص")],
+        [PassageRecord(seq_idx=0, heading="p1", page_ref="1", raw_text="صفة مداد جيد بالزاج والعفص")],
     )
 
     # Master catalog filtering & sorting
