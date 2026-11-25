@@ -458,3 +458,130 @@
     overflow: hidden;
   }
   #folioModal img { max-width: 90vw; max-height: 78vh; object-fit: contain; display: block; background: #000; }
+
+  /* Research Memory Timeline, Digest, Daily 5, Evolution Diff & Pinned Tray */
+  .digest-banner {
+    background: linear-gradient(135deg, #162235, #1b1b2f);
+    border: 1px solid #388bfd55;
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.8rem;
+  }
+  .daily-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.55rem;
+    margin-bottom: 1rem;
+  }
+  .daily-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.55rem 0.65rem;
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  .daily-card:hover { transform: translateY(-2px); border-color: var(--accent); background: #192233; }
+  .subtab-bar {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.8rem;
+  }
+  .subtab {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.3rem 0.7rem;
+    border-radius: 7px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .subtab:hover { color: #fff; border-color: var(--accent); }
+  .subtab.active { background: #1f6feb2e; color: #fff; border-color: var(--accent); }
+  .count-pill {
+    background: #2b3850;
+    color: #fff;
+    border-radius: 99px;
+    padding: 0.04rem 0.38rem;
+    font-size: 0.68rem;
+    margin-left: 0.2rem;
+  }
+  .active-pill { background: #1f6feb44 !important; border-color: var(--accent) !important; color: #fff !important; }
+  .evo-diff-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+    margin-top: 0.35rem;
+  }
+  .evo-col {
+    border-radius: 7px;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+  }
+  .evo-old { background: #26161b; border-color: #f8514944; }
+  .evo-new { background: #12241c; border-color: #3fb95055; }
+  .note-box {
+    background: #141c2b;
+    border: 1px solid #2b3850;
+    border-radius: 8px;
+    padding: 0.45rem 0.6rem;
+    margin-bottom: 0.65rem;
+  }
+  .note-box textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: #e6edf3;
+    font-family: inherit;
+    font-size: 0.8rem;
+    resize: vertical;
+    min-height: 44px;
+    outline: none;
+  }
+  .stale-banner {
+    background: #2e1d0b;
+    border: 1px solid #f0883e88;
+    border-radius: 8px;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.65rem;
+    font-size: 0.78rem;
+    color: #ffd099;
+  }
+  #pinnedTray {
+    position: fixed;
+    bottom: 0.65rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 150;
+    display: none;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    max-width: 92vw;
+    background: #0d1522ee;
+    border: 1px solid #388bfd88;
+    border-radius: 99px;
+    padding: 0.32rem 0.75rem;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+  }
+  .pin-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: #1a263b;
+    border: 1px solid #388bfd55;
+    border-radius: 99px;
+    padding: 0.14rem 0.5rem;
+    font-size: 0.74rem;
+    color: #fff;
+    cursor: pointer;
+  }
+  .pin-chip:hover { border-color: var(--accent); background: #23334f; }
+  .pin-x { color: var(--muted); font-weight: 700; margin-left: 0.15rem; }
+  .pin-x:hover { color: #ff7b72; }

@@ -54,6 +54,8 @@ function updateFilterBadge() {
   const mo = document.getElementById("mysteriesOnly").checked;
   const ho = document.getElementById("homographsOnly").checked;
   const ao = document.getElementById("analyzedOnly").checked;
+  const hs = document.getElementById("hideSeen") && document.getElementById("hideSeen").checked;
+  const so = document.getElementById("staleOnly") && document.getElementById("staleOnly").checked;
   if (dr !== "2-999") parts.push(`${dr}d`);
   if (Number(mv) > 1) parts.push(`≥${mv}v`);
   if (kf) parts.push(kf);
@@ -63,6 +65,8 @@ function updateFilterBadge() {
   if (mo) parts.push("mysteries");
   if (ho) parts.push("homographs");
   if (ao) parts.push("translated");
+  if (hs) parts.push("unseen");
+  if (so) parts.push("stale");
   const badge = document.getElementById("activeFilterBadge");
   const resetBtn = document.getElementById("resetFiltersBtn");
   if (badge) badge.textContent = parts.length ? `(${parts.slice(0, 3).join(" · ")}${parts.length > 3 ? "…" : ""})` : "";
@@ -80,6 +84,8 @@ function resetSidebarFilters() {
   document.getElementById("mysteriesOnly").checked = false;
   document.getElementById("homographsOnly").checked = false;
   document.getElementById("analyzedOnly").checked = false;
+  if (document.getElementById("hideSeen")) document.getElementById("hideSeen").checked = false;
+  if (document.getElementById("staleOnly")) document.getElementById("staleOnly").checked = false;
   updateFilterBadge();
 }
 
@@ -164,8 +170,9 @@ document.getElementById("relayoutBtn").addEventListener("click", () => {
   if (currentView === "texts") renderTextNetwork();
   else if (currentView === "guilds") renderGuildNetwork();
 });
-["docRange", "minVariants", "kindFilter", "categoryFilter", "datasetFilter", "dictFilter", "mysteriesOnly", "homographsOnly", "analyzedOnly"].forEach(id => {
-  document.getElementById(id).addEventListener("change", () => {
+["docRange", "minVariants", "kindFilter", "categoryFilter", "datasetFilter", "dictFilter", "mysteriesOnly", "homographsOnly", "analyzedOnly", "hideSeen", "staleOnly"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("change", () => {
     updateFilterBadge();
     loadClusters();
     if (currentView === "guilds") renderGuildNetwork();
@@ -185,9 +192,11 @@ document.getElementById("domainSelect").addEventListener("change", (e) => {
   if (currentView === "texts") renderTextNetwork();
   else if (currentView === "guilds") renderGuildNetwork();
   else if (currentView === "search") renderSearchView();
+  else if (currentView === "timeline") renderTimelineView();
 });
 
 loadDomains().then(async () => {
+  if (typeof renderPinnedTray === "function") renderPinnedTray();
   const saved = readSavedState();
   const sel = document.getElementById("domainSelect");
   if (saved.domain && Array.from(sel.options).some(o => o.value === saved.domain)) {

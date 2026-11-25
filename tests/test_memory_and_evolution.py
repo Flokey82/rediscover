@@ -1,0 +1,256 @@
+"""Tests for Research Memory Timeline, Evidence-Aware Staleness, Meaningful Evolution Gate & Workbench."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from rediscover.core.evolution import evaluate_dossier_evolution
+from rediscover.core.llm.dossier import analyze_cluster
+from rediscover.core.memory import (
+    build_daily_five,
+    compare_two_clusters,
+    compute_batch_staleness,
+    compute_cluster_staleness,
+    compute_session_digest,
+    render_markdown_card,
+)
+from rediscover.core.models import ClusterRecord, DocumentRecord, OccurrenceRecord, PassageRecord
+from rediscover.core.store import RediscoverStore
+
+
+def _seed_store(db_path: Path) -> tuple[RediscoverStore, int, int]:
+    store = RediscoverStore(db_path)
+    p1 = store.upsert_document(
+        DocumentRecord(
+            doc_id="0313Razi.Hawi",
+            uri="0313Razi.Hawi",
+            title="Kitab al-Hawi",
+            author="al-Razi",
+            date_ah=313,
+            region="Iraq",
+            genre="medicine",
+            domain="arabic_premodern",
+            source_type="openiti",
+            token_count=100,
+        ),
+        [PassageRecord(seq_idx=0, heading="p1", page_ref="1", raw_text="ويؤخذ أفسنتين مع شونيز في شراب")],
+    )
+    p2 = store.upsert_document(
+        DocumentRecord(
+            doc_id="PGP_1001",
+            uri="PGP_1001",
+            title="Genizah Prescription",
+            author="Cairo Druggist",
+            date_ah=480,
+            region="Egypt",
+            genre="prescription",
+            domain="arabic_premodern",
+            source_type="genizah_pgp",
+            token_count=40,
+        ),
+        [PassageRecord(seq_idx=0, heading="p1", page_ref="1", raw_text="وصفة فيها أفسنتين و شونيز")],
+    )
+    pmap = {("0313Razi.Hawi", 0): p1[0], ("PGP_1001", 0): p2[0]}
+    store.insert_clusters_and_occurrences(
+        [
+            ClusterRecord(
+                domain="arabic_premodern",
+                variant_key="افسنتين",
+                canonical_form="أفسنتين",
+                variant_forms={"أفسنتين": 2},
+                doc_count=2,
+                total_occurrences=2,
+                idf_score=2.5,
+                attestation_kind="independent",
+            ),
+            ClusterRecord(
+                domain="arabic_premodern",
+                variant_key="شونيز",
+                canonical_form="شونيز",
+                variant_forms={"شونيز": 2},
+                doc_count=2,
+                total_occurrences=2,
+                idf_score=2.4,
+                attestation_kind="independent",
+            ),
+        ],
+        {
+            "افسنتين": [
+                OccurrenceRecord("0313Razi.Hawi", 0, "أفسنتين", "افسنتين", "افسنتين", 6, 13, "ويؤخذ", "مع شونيز"),
+                OccurrenceRecord("PGP_1001", 0, "أفسنتين", "افسنتين", "افسنتين", 10, 17, "وصفة فيها", "و شونيز"),
+            ],
+            "شونيز": [
+                OccurrenceRecord("0313Razi.Hawi", 0, "شونيز", "شونيز", "شونيز", 17, 22, "أفسنتين مع", "في شراب"),
+                OccurrenceRecord("PGP_1001", 0, "شونيز", "شونيز", "شونيز", 20, 25, "أفسنتين و", ""),
+            ],
+        },
+        pmap,
+    )
+    c1 = int(store.conn.execute("SELECT cluster_id FROM clusters WHERE variant_key='افسنتين'").fetchone()[0])
+    c2 = int(store.conn.execute("SELECT cluster_id FROM clusters WHERE variant_key='شونيز'").fetchone()[0])
+    return store, c1, c2
+
+
+class _MockRouter:
+    def __init__(self, responses: list[dict[str, Any]]) -> None:
+        self.responses = list(responses)
+
+    def chat_json(self, **kwargs: Any) -> tuple[dict[str, Any], str]:
+        return self.responses.pop(0), "mock-lemonade-27b"
+
+
+def test_evolution_gate_discards_rephrasing_and_keeps_factual_shifts() -> None:
+    old = {
+        "english_gloss": "Wormwood bitter herb",
+        "category": "plant",
+        "is_mystery": False,
+        "confidence": "high",
+        "summary": "A bitter aromatic wormwood herb used for stomach ailments and fevers.",
+        "etymology_and_variants": "From Greek apsinthion.",
+    }
+    rephrased = {
+        "english_gloss": "Bitter wormwood herb",
+        "category": "plant",
+        "is_mystery": False,
+        "confidence": "high",
+        "summary": "A bitter aromatic wormwood herb used in remedies for stomach ailments and fevers.",
+        "etymology_and_variants": "Derived from Greek apsinthion.",
+    }
+    ev_same = evaluate_dossier_evolution(old, rephrased, router=None, use_llm=False)
+    assert ev_same["substantive_change"] is False
+    assert ev_same["change_kind"] == "rephrasing_only"
+
+    nuance = {
+        "english_gloss": "Wormwood (Artemisia absinthium)",
+        "category": "plant",
+        "is_mystery": False,
+        "confidence": "high",
+        "summary": "A bitter aromatic herb identified as Artemisia absinthium, attested via Syriac mediation for stomach fevers.",
+        "etymology_and_variants": "Borrowed from Greek apsinthion through Syriac afsantin.",
+    }
+    ev_nuance = evaluate_dossier_evolution(old, nuance, router=None, use_llm=False)
+    assert ev_nuance["substantive_change"] is True
+    assert ev_nuance["change_kind"] in {"nuance_added", "major_shift"}
+
+    mystery_old = {
+        "english_gloss": "Unidentified dark resin",
+        "category": "other",
+        "is_mystery": True,
+        "confidence": "low",
+        "summary": "Unknown substance mentioned in recipes.",
+        "etymology_and_variants": "Unclear origin.",
+    }
+    ev_shift = evaluate_dossier_evolution(mystery_old, nuance, router=None, use_llm=False)
+    assert ev_shift["substantive_change"] is True
+    assert ev_shift["change_kind"] == "major_shift"
+
+
+def test_analyze_reanalyze_evolution_staleness_and_vault_survival(tmp_path: Path) -> None:
+    db_path = tmp_path / "rediscover.db"
+    store, c1, c2 = _seed_store(db_path)
+
+    mock = _MockRouter(
+        [
+            # 1st analysis: initial mystery guess
+            {
+                "english_gloss": "Unidentified bitter herb",
+                "transliteration": "afsantin",
+                "category": "plant",
+                "summary": "A bitter herb used in compound drinks.",
+                "etymology_and_variants": "Origin uncertain.",
+                "confidence": "low",
+                "is_mystery": True,
+                "passage_translations": [],
+            },
+            # 2nd analysis: mere stylistic rephrasing -> should NOT archive old!
+            {
+                "english_gloss": "Bitter unidentified herb",
+                "transliteration": "afsantin",
+                "category": "plant",
+                "summary": "A bitter herb used in compound drinks and potions.",
+                "etymology_and_variants": "Origin remains uncertain.",
+                "confidence": "low",
+                "is_mystery": True,
+                "passage_translations": [],
+            },
+            # 3rd analysis (after new explicit synonym arrives): resolved! -> SHOULD archive v1!
+            {
+                "english_gloss": "Wormwood (Artemisia absinthium)",
+                "transliteration": "Afsantīn",
+                "category": "plant",
+                "summary": "Medicinal wormwood Artemisia absinthium, transmitted from Greek via Syriac into Arabic pharmacology.",
+                "etymology_and_variants": "From Greek apsinthion via Syriac.",
+                "confidence": "high",
+                "is_mystery": False,
+                "passage_translations": [],
+            },
+        ]
+    )
+
+    # 1. Initial analysis
+    r1 = analyze_cluster(store, mock, c1, judge_evolution=False)
+    assert r1["evolution"]["change_kind"] == "initial"
+    assert len(store.list_dossier_revisions(domain="arabic_premodern", variant_key="افسنتين")) == 0
+    # Immediately after analysis, cluster is NOT stale
+    st0 = compute_cluster_staleness(store, c1)
+    assert st0["is_stale"] is False
+
+    # 2. Re-analyze with mere rephrasing -> old phrasing discarded!
+    r2 = analyze_cluster(store, mock, c1, judge_evolution=False)
+    assert r2["evolution"]["substantive_change"] is False
+    assert r2["evolution"]["archived_old"] is False
+    assert len(store.list_dossier_revisions(domain="arabic_premodern", variant_key="افسنتين")) == 0
+
+    # 3. Add a new explicit multilingual synonym -> cluster becomes STALE!
+    with store.conn:
+        store.conn.execute(
+            "INSERT INTO explicit_synonyms (domain, cluster_id, anchor_form, language, foreign_form, doc_id, context) "
+            "VALUES ('arabic_premodern', ?, 'أفسنتين', 'Greek', 'ἀψίνθιον', '0313Razi.Hawi', 'ويسمى باليونانية أفسنتين')",
+            (c1,),
+        )
+    st1 = compute_cluster_staleness(store, c1)
+    assert st1["is_stale"] is True
+    assert any("explicit synonym" in r for r in st1["reasons"])
+    batch_st = compute_batch_staleness(store, domain="arabic_premodern")
+    assert batch_st["stale_count"] == 1
+
+    # 4. Re-analyze with new evidence -> factual evolution -> old version preserved!
+    r3 = analyze_cluster(store, mock, c1, judge_evolution=False)
+    assert r3["evolution"]["substantive_change"] is True
+    assert r3["evolution"]["archived_old"] is True
+    revs = store.list_dossier_revisions(domain="arabic_premodern", variant_key="افسنتين")
+    assert len(revs) == 1
+    assert revs[0]["version_num"] == 1
+    assert revs[0]["is_mystery"] is True
+    assert "Unidentified" in revs[0]["english_gloss"] or "unidentified" in revs[0]["english_gloss"].lower()
+
+    # 5. Save personal note, log view, check workbench helpers (Daily 5, Compare, Digest, Markdown)
+    store.save_cluster_note("arabic_premodern", "افسنتين", "Check Dioscorides III.23 parallel", "أفسنتين", "Afsantīn")
+    store.log_activity("arabic_premodern", "شونيز", "viewed", "شونيز", "Shūnīz")
+    assert len(store.list_activity(domain="arabic_premodern")) >= 3
+
+    cmp_res = compare_two_clusters(store, c1, c2)
+    assert cmp_res["shared_doc_count"] == 2
+    d5 = build_daily_five(store, domain="arabic_premodern")
+    assert len(d5) >= 1
+    dig = compute_session_digest(store)
+    assert dig["is_first_visit"] is True
+    store.save_session_snapshot(dig["current"])
+    dig2 = compute_session_digest(store)
+    assert dig2["is_first_visit"] is False
+    md = render_markdown_card(store, c1)
+    assert "Artemisia absinthium" in md
+    assert "Dioscorides III.23" in md
+    assert "Interpretation Evolution" in md
+
+    # 6. Nuclear test: DELETE rediscover.db completely and rebuild -> notes, revisions, activity & dossier survive!
+    store.close()
+    db_path.unlink()
+    store2, c1_new, _ = _seed_store(db_path)
+    store2.restore_curation()
+    assert store2.get_cluster_note("arabic_premodern", "افسنتين")["note"] == "Check Dioscorides III.23 parallel"
+    assert len(store2.list_dossier_revisions(domain="arabic_premodern", variant_key="افسنتين")) == 1
+    assert len(store2.list_activity(domain="arabic_premodern")) >= 3
+    assert store2.get_dossier(c1_new)["english_gloss"] == "Wormwood (Artemisia absinthium)"
+    store2.close()

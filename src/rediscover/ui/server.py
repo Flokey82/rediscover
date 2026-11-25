@@ -20,6 +20,14 @@ from rediscover.core.cross_lingual import (
 from rediscover.core.synonyms import explicit_synonym_summary, list_explicit_synonyms
 from rediscover.core.witnesses import compare_witnesses
 from rediscover.core.xling_eval import evaluate_cross_lingual, write_eval_report
+from rediscover.core.memory import (
+    build_daily_five,
+    compare_two_clusters,
+    compute_batch_staleness,
+    compute_cluster_staleness,
+    compute_session_digest,
+    render_markdown_card,
+)
 from rediscover.core.exporter import export_fair_release
 from rediscover.core.jobs import JobManager
 from rediscover.core.llm.client import DEFAULT_LEMONADE_URL, LLMRouter
@@ -131,6 +139,19 @@ class RecipeCardRequest(BaseModel):
     passage_id: int | None = None
 
 
+class NoteRequest(BaseModel):
+    note: str = ""
+
+
+class ActivityEventRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    variant_key: str
+    event_type: str = "viewed"
+    canonical_form: str = ""
+    romanized: str = ""
+    detail: str = ""
+
+
 def create_app(
     db_path: Path | str = Path("data/rediscover.db"),
     domain: str = "arabic_premodern",
@@ -187,6 +208,34 @@ def create_app(
         finally:
             s_local.close()
         return {"analyzed": done, "summary": f"Analyzed {done} clusters on Lemonade"}
+
+    def _job_reanalyze_stale(payload: dict[str, Any], report) -> dict[str, Any]:
+        dom = payload.get("domain") or None
+        limit = int(payload.get("limit", 5))
+        model = payload.get("model") or None
+        s_local = RediscoverStore(db_p)
+        try:
+            stale = compute_batch_staleness(s_local, domain=dom, limit=limit)
+            targets = stale.get("items") or []
+            evolved = 0
+            unchanged = 0
+            for idx, item in enumerate(targets, 1):
+                cid = int(item["cluster_id"])
+                report((idx - 1) / max(1, len(targets)), f"[{idx}/{len(targets)}] Re-analyzing {item['romanized']} ({', '.join(item['reasons'][:2])})...")
+                res = analyze_cluster(store=s_local, router=router, cluster_id=cid, model=model, include_embeddings=False, judge_evolution=True)
+                ev = res.get("evolution") or {}
+                if ev.get("archived_old"):
+                    evolved += 1
+                else:
+                    unchanged += 1
+        finally:
+            s_local.close()
+        return {
+            "reanalyzed": len(targets),
+            "evolved": evolved,
+            "rephrasing_discarded": unchanged,
+            "summary": f"Re-analyzed {len(targets)} stale dossiers: {evolved} evolved (old kept), {unchanged} unchanged phrasing (old discarded)",
+        }
 
     def _job_fetch_iiif(payload: dict[str, Any], report) -> dict[str, Any]:
         url = str(payload.get("manifest_url") or "").strip()
@@ -293,6 +342,7 @@ def create_app(
         handlers={
             "dict_sync": _job_dict_sync,
             "analyze_batch": _job_analyze_batch,
+            "reanalyze_stale": _job_reanalyze_stale,
             "fetch_iiif": _job_fetch_iiif,
             "ocr_kraken": _job_ocr_kraken,
             "research_plan": _job_research_plan,
@@ -407,10 +457,19 @@ def create_app(
         analyzed_only: bool = Query(False),
         source_type: str | None = Query(None),
         dict_status: str | None = Query(None),
+        hide_seen: bool = Query(False),
+        stale_only: bool = Query(False),
     ) -> list[dict[str, Any]]:
-        return store.top_clusters(
+        stale_map: dict[int, dict[str, Any]] = {}
+        try:
+            st = compute_batch_staleness(store, domain=active_domain, limit=500)
+            for it in st.get("items") or []:
+                stale_map[int(it["cluster_id"])] = it
+        except Exception:
+            pass
+        rows = store.top_clusters(
             domain=active_domain,
-            limit=limit,
+            limit=limit if not stale_only else min(500, max(limit * 4, 250)),
             exclude_near_known=exclude_near_known,
             attestation_kind=attestation_kind or None,
             min_variants=min_variants,
@@ -420,16 +479,25 @@ def create_app(
             category=category or None,
             mysteries_only=mysteries_only,
             homographs_only=homographs_only,
-            analyzed_only=analyzed_only,
+            analyzed_only=analyzed_only or stale_only,
             source_type=source_type or None,
             dict_status=dict_status or None,
+            hide_seen=hide_seen,
         )
+        out = []
+        for r in rows:
+            s_info = stale_map.get(int(r["cluster_id"]))
+            r["is_stale"] = bool(s_info)
+            r["stale_reasons"] = s_info["reasons"] if s_info else []
+            if stale_only and not s_info:
+                continue
+            out.append(r)
+            if len(out) >= limit:
+                break
+        return out
 
-    @app.get("/api/clusters/{cluster_id}")
-    def api_cluster_detail(cluster_id: int) -> dict[str, Any]:
-        detail = store.cluster_detail(cluster_id)
-        if not detail:
-            raise HTTPException(status_code=404, detail="Cluster not found")
+    def _enrich_cluster_detail(detail: dict[str, Any]) -> dict[str, Any]:
+        cid = int(detail["cluster_id"])
         if detail.get("domain") == "arabic_premodern":
             forms = [detail["canonical_form"]] + list((detail.get("variant_forms") or {}).keys())[:4]
             detail["syriac_cognates"] = syriac_index.lookup_arabic_cognates(forms, max_results=6)
@@ -440,10 +508,22 @@ def create_app(
             detail["syriac_cognates"] = []
             detail["classical_etymons"] = []
         try:
-            detail["explicit_synonyms"] = list_explicit_synonyms(store, cluster_id=cluster_id, limit=20)
+            detail["explicit_synonyms"] = list_explicit_synonyms(store, cluster_id=cid, limit=20)
         except Exception:
             detail["explicit_synonyms"] = []
+        note_row = store.get_cluster_note(detail["domain"], detail["variant_key"])
+        detail["user_note"] = note_row["note"] if note_row else ""
+        detail["user_note_updated_at"] = note_row["updated_at"] if note_row else ""
+        detail["revisions"] = store.list_dossier_revisions(domain=detail["domain"], variant_key=detail["variant_key"], limit=20)
+        detail["staleness"] = compute_cluster_staleness(store, cid)
         return detail
+
+    @app.get("/api/clusters/{cluster_id}")
+    def api_cluster_detail(cluster_id: int) -> dict[str, Any]:
+        detail = store.cluster_detail(cluster_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="Cluster not found")
+        return _enrich_cluster_detail(detail)
 
     @app.get("/api/clusters/{cluster_id}/witnesses")
     def api_cluster_witnesses(
@@ -717,7 +797,7 @@ def create_app(
     @app.post("/api/clusters/{cluster_id}/analyze")
     def api_analyze_cluster(cluster_id: int, req: AnalyzeRequest) -> dict[str, Any]:
         try:
-            analyze_cluster(
+            res = analyze_cluster(
                 store=store,
                 router=router,
                 cluster_id=cluster_id,
@@ -725,15 +805,103 @@ def create_app(
                 provider=req.provider,
                 role="dossier",
                 include_embeddings=req.include_embeddings,
+                judge_evolution=True,
             )
             detail = store.cluster_detail(cluster_id)
             if not detail:
                 raise HTTPException(status_code=404, detail="Cluster not found")
-            return detail
+            enriched = _enrich_cluster_detail(detail)
+            enriched["last_evolution"] = res.get("evolution")
+            return enriched
         except HTTPException:
             raise
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"LLM analysis failed: {exc}")
+
+    # ------------------------------------------------- research memory, timeline & workbench
+    @app.get("/api/activity")
+    def api_activity(
+        active_domain: str | None = Query(None, alias="domain"),
+        event_type: str | None = Query(None),
+        limit: int = Query(120, ge=1, le=400),
+    ) -> dict[str, Any]:
+        items = store.list_activity(domain=active_domain or None, event_type=event_type or None, limit=limit)
+        return {"count": len(items), "items": items}
+
+    @app.post("/api/activity/event")
+    def api_log_activity(req: ActivityEventRequest) -> dict[str, Any]:
+        dedupe = 10 if req.event_type == "viewed" else 2
+        store.log_activity(
+            domain=req.domain,
+            variant_key=req.variant_key,
+            event_type=req.event_type,
+            canonical_form=req.canonical_form,
+            romanized=req.romanized,
+            detail=req.detail,
+            dedupe_minutes=dedupe,
+        )
+        return {"ok": True}
+
+    @app.get("/api/staleness")
+    def api_staleness(
+        active_domain: str | None = Query(None, alias="domain"),
+        limit: int = Query(100, ge=1, le=400),
+    ) -> dict[str, Any]:
+        return compute_batch_staleness(store, domain=active_domain or None, limit=limit)
+
+    @app.get("/api/revisions")
+    def api_revisions(
+        active_domain: str | None = Query(None, alias="domain"),
+        variant_key: str | None = Query(None),
+        limit: int = Query(60, ge=1, le=200),
+    ) -> dict[str, Any]:
+        items = store.list_dossier_revisions(domain=active_domain or None, variant_key=variant_key or None, limit=limit)
+        return {"count": len(items), "items": items}
+
+    @app.post("/api/clusters/{cluster_id}/note")
+    def api_save_note(cluster_id: int, req: NoteRequest) -> dict[str, Any]:
+        row = store.conn.execute(
+            "SELECT domain, variant_key, canonical_form FROM clusters WHERE cluster_id = ?", (cluster_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Cluster not found")
+        rom = store._romanize_for_domain(row["domain"], row["canonical_form"])
+        return store.save_cluster_note(
+            domain=row["domain"],
+            variant_key=row["variant_key"],
+            note=req.note,
+            canonical_form=row["canonical_form"],
+            romanized=rom,
+        )
+
+    @app.get("/api/digest")
+    def api_digest() -> dict[str, Any]:
+        return compute_session_digest(store)
+
+    @app.post("/api/digest/ack")
+    def api_digest_ack() -> dict[str, Any]:
+        dig = compute_session_digest(store)
+        store.save_session_snapshot(dig["current"])
+        return {"ok": True, "saved": dig["current"]}
+
+    @app.get("/api/daily-five")
+    def api_daily_five(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        return {"domain": active_domain, "cards": build_daily_five(store, domain=active_domain)}
+
+    @app.get("/api/compare-clusters")
+    def api_compare_clusters(a: int = Query(...), b: int = Query(...)) -> dict[str, Any]:
+        try:
+            return compare_two_clusters(store, a, b)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/clusters/{cluster_id}/markdown")
+    def api_cluster_markdown(cluster_id: int) -> dict[str, Any]:
+        try:
+            md = render_markdown_card(store, cluster_id)
+            return {"cluster_id": cluster_id, "markdown": md}
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
 
     @app.post("/api/translate")
     def api_translate(req: TranslateRequest) -> dict[str, Any]:

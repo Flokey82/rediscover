@@ -20,6 +20,7 @@
     <button class="tab" data-view="triage">Rapid Triage</button>
     <button class="tab" data-view="audit">OCR Audit</button>
     <button class="tab" data-view="mission">Mission Control</button>
+    <button class="tab" data-view="timeline">🧠 Timeline</button>
     <button class="tab" data-view="search">Search</button>
   </div>
   <div class="model-bar">
@@ -110,6 +111,12 @@
           <label style="display:flex;align-items:center;gap:0.35rem;cursor:pointer">
             <input type="checkbox" id="analyzedOnly" style="width:auto" /> Translated only
           </label>
+          <label style="display:flex;align-items:center;gap:0.35rem;cursor:pointer" title="Hide clusters you have already viewed or worked on">
+            <input type="checkbox" id="hideSeen" style="width:auto" /> Hide seen
+          </label>
+          <label style="display:flex;align-items:center;gap:0.35rem;cursor:pointer;grid-column:span 2" title="Show analyzed dossiers with new manuscripts, synonyms, or bridges">
+            <input type="checkbox" id="staleOnly" style="width:auto" /> ↻ Stale / new evidence only
+          </label>
         </div>
       </div>
     </div>
@@ -167,6 +174,7 @@
   </div>
 </div>
 
+<div id="pinnedTray"></div>
 <script src="/static/js/core.js"></script>
 <script src="/static/js/sidebar.js"></script>
 <script src="/static/js/drawer.js"></script>
@@ -174,6 +182,7 @@
 <script src="/static/js/views_maps.js"></script>
 <script src="/static/js/views_mission.js"></script>
 <script src="/static/js/views_crosscultural.js"></script>
+<script src="/static/js/views_memory.js"></script>
 <script src="/static/js/views_search.js"></script>
 <script src="/static/js/main.js"></script>
 </body>

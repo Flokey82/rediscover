@@ -132,6 +132,17 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
             f"  Text: {o['context_before']} 【{o['surface_form']}】 {o['context_after']}"
         )
 
+    explicit_syns = detail.get("explicit_synonyms") or []
+    syn_block = ""
+    if explicit_syns:
+        syn_lines = [
+            f"- Called in {s['language']}: {s['foreign_form']}"
+            + (f" ({s['foreign_romanized']})" if s.get("foreign_romanized") and s["foreign_romanized"] != s["foreign_form"] else "")
+            + f" [{s['doc_id']}]"
+            for s in explicit_syns[:8]
+        ]
+        syn_block = "\nExplicit multilingual synonyms stated in primary manuscripts:\n" + "\n".join(syn_lines) + "\n"
+
     return (
         f"Domain: {dom} ({p['language_label']})\n"
         f"Canonical form: {detail['canonical_form']} (approx romanization: {detail.get('romanized', '')})\n"
@@ -140,7 +151,8 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 4) -> str:
         f"Attested in {detail['doc_count']} manuscripts ({detail['total_occurrences']} total occurrences, "
         f"attestation_kind={detail['attestation_kind']})\n"
         f"Manuscript timeline: {docs_summary}\n"
-        f"Co-occurring ingredient guild neighbors: {guild or 'none'}\n\n"
+        f"Co-occurring ingredient guild neighbors: {guild or 'none'}\n"
+        f"{syn_block}\n"
         f"Attested passages to read and translate into English:\n"
         + "\n".join(passages_block)
     )
@@ -203,13 +215,30 @@ def analyze_cluster(
     provider: str = "lemonade",
     role: str = "dossier",
     include_embeddings: bool = False,
+    judge_evolution: bool = True,
 ) -> dict[str, Any]:
-    """Generate and cache a grounded English Philological Dossier + passage translations."""
+    """Generate and cache a grounded English Philological Dossier + passage translations.
+
+    If a previous dossier already exists, compares OLD vs NEW via `evaluate_dossier_evolution`:
+    archives the previous interpretation into `dossier_revisions` ONLY when facts or nuance
+    meaningfully evolved (discarding mere stylistic rephrasings).
+    """
+    from rediscover.core.evolution import evaluate_dossier_evolution
+    from rediscover.core.memory import compute_cluster_evidence
+    from rediscover.core.synonyms import list_explicit_synonyms
+
     detail = store.cluster_detail(cluster_id)
     if not detail:
         raise ValueError(f"Cluster {cluster_id} not found")
 
+    old_dossier = store.get_dossier(cluster_id)
     dom = detail.get("domain") or "arabic_premodern"
+    try:
+        detail["explicit_synonyms"] = list_explicit_synonyms(store, cluster_id=cluster_id, limit=10)
+    except Exception:
+        detail["explicit_synonyms"] = []
+
+    evidence_snapshot = compute_cluster_evidence(store, cluster_id)
     user_prompt = build_dossier_prompt(detail)
     parsed, model_used = router.chat_json(
         system_prompt=get_dossier_system_prompt(dom),
@@ -231,8 +260,49 @@ def analyze_cluster(
         "is_mystery": bool(parsed.get("is_mystery", False)),
         "passage_translations": parsed.get("passage_translations") or [],
         "raw_json": parsed,
+        "evidence_snapshot": evidence_snapshot,
     }
+
+    evolution: dict[str, Any] = {
+        "substantive_change": False,
+        "change_kind": "initial",
+        "change_summary": "Initial interpretation created.",
+        "archived_old": False,
+    }
+    is_reanalysis = bool(old_dossier and (old_dossier.get("english_gloss") or old_dossier.get("summary")))
+    if is_reanalysis:
+        ev = evaluate_dossier_evolution(
+            old_dossier=old_dossier,
+            new_dossier=dossier_record,
+            router=router if judge_evolution else None,
+            model=model,
+            use_llm=judge_evolution,
+        )
+        evolution = {**ev, "archived_old": False}
+        if ev.get("substantive_change"):
+            store.archive_dossier_revision(
+                domain=dom,
+                variant_key=detail["variant_key"],
+                old_dossier=old_dossier,
+                change_kind=ev.get("change_kind", "nuance_added"),
+                change_summary=ev.get("change_summary", ""),
+            )
+            evolution["archived_old"] = True
+
     store.upsert_dossier(dossier_record)
+    store.log_activity(
+        domain=dom,
+        variant_key=detail["variant_key"],
+        event_type="reanalyzed" if is_reanalysis else "analyzed",
+        canonical_form=detail["canonical_form"],
+        romanized=dossier_record["transliteration"] or detail.get("romanized", ""),
+        detail=(
+            f"{dossier_record['english_gloss']} · {evolution['change_summary']}"
+            if is_reanalysis
+            else f"{dossier_record['english_gloss']} ({dossier_record['category']})"
+        ),
+        dedupe_minutes=0,
+    )
 
     if include_embeddings:
         try:
@@ -247,7 +317,9 @@ def analyze_cluster(
         except Exception:
             pass
 
-    return store.get_dossier(cluster_id) or dossier_record
+    res = store.get_dossier(cluster_id) or dossier_record
+    res["evolution"] = evolution
+    return res
 
 
 def analyze_clusters_batch(

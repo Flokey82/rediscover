@@ -1353,3 +1353,60 @@ def nightly_cmd(
             txt += f"\n---\n\n{header}\n\n> Appended automatically by `rediscover nightly`. AI dossiers are hypotheses until human-verified.\n"
         roadmap.write_text(txt + entry, encoding="utf-8")
     console.print("[bold green]Nightly run complete.[/bold green]\n" + "\n".join(log))
+
+
+@app.command("stale")
+def stale_cmd(
+    domain: Optional[str] = typer.Option(None, help="Filter by domain (or omit for all domains)"),
+    limit: int = typer.Option(20, help="Max stale dossiers to display or re-analyze"),
+    reanalyze: bool = typer.Option(False, help="Re-analyze stale dossiers on Lemonade (preserving old versions only on factual/nuance evolution)"),
+    model: Optional[str] = typer.Option(None, help="Optional Lemonade model ID"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """List analyzed dossiers whose corpus/synonym/bridge evidence grew, optionally re-analyzing them."""
+    from rediscover.core.memory import compute_batch_staleness
+
+    store = RediscoverStore(db_path)
+    try:
+        rep = compute_batch_staleness(store, domain=domain, limit=limit)
+        items = rep.get("items") or []
+        console.print(
+            f"[bold]Evidence Staleness Audit:[/bold] [yellow]{rep['stale_count']}[/yellow] / {rep['total_dossiers']} dossiers have new evidence."
+        )
+        tbl = Table(show_header=True, header_style="bold cyan")
+        tbl.add_column("ID", justify="right")
+        tbl.add_column("Domain")
+        tbl.add_column("Term")
+        tbl.add_column("Current Gloss")
+        tbl.add_column("New Evidence")
+        for it in items:
+            tbl.add_row(
+                str(it["cluster_id"]),
+                it["domain"],
+                it["romanized"],
+                (it["english_gloss"] or "")[:36],
+                "; ".join(it["reasons"][:3]),
+            )
+        console.print(tbl)
+        if reanalyze and items:
+            router = LLMRouter()
+            evolved = 0
+            discarded = 0
+            for it in items:
+                res = analyze_cluster(
+                    store=store,
+                    router=router,
+                    cluster_id=int(it["cluster_id"]),
+                    model=model,
+                    judge_evolution=True,
+                )
+                ev = res.get("evolution") or {}
+                if ev.get("archived_old"):
+                    evolved += 1
+                    console.print(f"  [green]EVOLVED[/green] {it['romanized']}: {ev.get('change_summary')}")
+                else:
+                    discarded += 1
+                    console.print(f"  [dim]UNCHANGED[/dim] {it['romanized']}: rephrasing discarded, snapshot updated")
+            console.print(f"[bold green]Done:[/bold green] {evolved} evolved (old kept), {discarded} mere rephrasings discarded.")
+    finally:
+        store.close()

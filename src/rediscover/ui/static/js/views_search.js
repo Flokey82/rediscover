@@ -130,6 +130,10 @@ function switchView(view) {
     renderMissionControl();
     return;
   }
+  if (view === "timeline") {
+    renderTimelineView();
+    return;
+  }
   if (view === "search") {
     renderSearchView();
     return;

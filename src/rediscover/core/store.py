@@ -199,7 +199,17 @@ class RediscoverStore:
             main_dossiers = int(self.conn.execute("SELECT COUNT(*) FROM dossiers").fetchone()[0])
             main_cols = int(self.conn.execute("SELECT COUNT(*) FROM collections").fetchone()[0])
             main_tri = int(self.conn.execute("SELECT COUNT(*) FROM triage_reviews").fetchone()[0])
-            if main_dossiers < vstats["dossiers"] or main_cols < vstats["collections"] or main_tri < vstats["triage_reviews"]:
+            main_notes = int(self.conn.execute("SELECT COUNT(*) FROM cluster_notes").fetchone()[0])
+            main_revs = int(self.conn.execute("SELECT COUNT(*) FROM dossier_revisions").fetchone()[0])
+            main_act = int(self.conn.execute("SELECT COUNT(*) FROM activity_log").fetchone()[0])
+            if (
+                main_dossiers < vstats.get("dossiers", 0)
+                or main_cols < vstats.get("collections", 0)
+                or main_tri < vstats.get("triage_reviews", 0)
+                or main_notes < vstats.get("cluster_notes", 0)
+                or main_revs < vstats.get("dossier_revisions", 0)
+                or main_act < vstats.get("activity_log", 0)
+            ):
                 self.vault.restore_into_store(self.conn)
         except sqlite3.Error:
             pass
@@ -232,6 +242,8 @@ class RediscoverStore:
             ("clusters", "dict_meta_json TEXT NOT NULL DEFAULT '{}'"),
             ("dossiers", "human_verified INTEGER NOT NULL DEFAULT 0"),
             ("dossiers", "curator_note TEXT NOT NULL DEFAULT ''"),
+            ("dossiers", "evidence_json TEXT NOT NULL DEFAULT '{}'"),
+            ("dossiers", "updated_at TEXT NOT NULL DEFAULT ''"),
         ):
             cols = {
                 r["name"]
@@ -280,6 +292,69 @@ class RediscoverStore:
             )
             self.conn.execute("CREATE INDEX IF NOT EXISTS idx_syn_cluster ON explicit_synonyms(cluster_id)")
             self.conn.execute("CREATE INDEX IF NOT EXISTS idx_syn_domain ON explicit_synonyms(domain, language)")
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS activity_log (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    domain TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    canonical_form TEXT NOT NULL DEFAULT '',
+                    romanized TEXT NOT NULL DEFAULT '',
+                    event_type TEXT NOT NULL,
+                    detail TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_act_created ON activity_log(created_at DESC)")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_act_key ON activity_log(domain, variant_key, event_type)")
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS cluster_notes (
+                    domain TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    canonical_form TEXT NOT NULL DEFAULT '',
+                    romanized TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY (domain, variant_key)
+                )
+                """
+            )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS dossier_revisions (
+                    rev_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    domain TEXT NOT NULL,
+                    variant_key TEXT NOT NULL,
+                    version_num INTEGER NOT NULL,
+                    model_used TEXT NOT NULL DEFAULT '',
+                    english_gloss TEXT NOT NULL DEFAULT '',
+                    transliteration TEXT NOT NULL DEFAULT '',
+                    category TEXT NOT NULL DEFAULT 'other',
+                    summary TEXT NOT NULL DEFAULT '',
+                    etymology_and_variants TEXT NOT NULL DEFAULT '',
+                    confidence TEXT NOT NULL DEFAULT 'medium',
+                    is_mystery INTEGER NOT NULL DEFAULT 0,
+                    evidence_json TEXT NOT NULL DEFAULT '{}',
+                    change_kind TEXT NOT NULL DEFAULT 'nuance_added',
+                    change_summary TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT '',
+                    archived_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    UNIQUE(domain, variant_key, version_num)
+                )
+                """
+            )
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_rev_key ON dossier_revisions(domain, variant_key, version_num DESC)")
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS session_snapshots (
+                    snapshot_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    payload_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
 
     # ------------------------------------------------------------- computed cache
     def cluster_signature(self) -> str:
@@ -445,6 +520,19 @@ class RediscoverStore:
                     ),
                 )
         self._after_curation_write()
+        crow = self.conn.execute(
+            "SELECT domain, variant_key, canonical_form FROM clusters WHERE cluster_id = ?", (cluster_id,)
+        ).fetchone()
+        if crow:
+            self.log_activity(
+                domain=crow["domain"],
+                variant_key=crow["variant_key"],
+                event_type="verified",
+                canonical_form=crow["canonical_form"],
+                romanized=self._romanize_for_domain(crow["domain"], crow["canonical_form"]),
+                detail=f"{english_gloss.strip()} ({category or (existing.get('category') if existing else 'other')})",
+                dedupe_minutes=0,
+            )
         return self.get_dossier(cluster_id) or {}
 
     def add_bookmark(
@@ -469,6 +557,15 @@ class RediscoverStore:
                 (domain, cname, variant_key, canonical_form, romanized, note.strip()),
             )
         self._after_curation_write()
+        self.log_activity(
+            domain=domain,
+            variant_key=variant_key,
+            event_type="bookmarked",
+            canonical_form=canonical_form,
+            romanized=romanized,
+            detail=f"Collection: {cname}" + (f" · {note.strip()}" if note.strip() else ""),
+            dedupe_minutes=0,
+        )
         return {"domain": domain, "collection_name": cname, "variant_key": variant_key}
 
     def remove_bookmark(self, domain: str, collection_name: str, variant_key: str) -> bool:
@@ -522,7 +619,264 @@ class RediscoverStore:
                 (domain, variant_key, canonical_form, romanized, verdict, note.strip()),
             )
         self._after_curation_write()
+        self.log_activity(
+            domain=domain,
+            variant_key=variant_key,
+            event_type="triaged",
+            canonical_form=canonical_form,
+            romanized=romanized,
+            detail=f"Verdict: {verdict}" + (f" · {note.strip()}" if note.strip() else ""),
+            dedupe_minutes=0,
+        )
         return self.get_triage_metrics(domain=domain)
+
+    # ------------------------------------------------- research memory, notes & evolution
+    def log_activity(
+        self,
+        domain: str,
+        variant_key: str,
+        event_type: str,
+        canonical_form: str = "",
+        romanized: str = "",
+        detail: str = "",
+        dedupe_minutes: int = 10,
+    ) -> None:
+        """Record a timestamped research action (debounced for repeated 'viewed' clicks)."""
+        with self.conn:
+            if dedupe_minutes > 0:
+                recent = self.conn.execute(
+                    """
+                    SELECT event_id FROM activity_log
+                    WHERE domain = ? AND variant_key = ? AND event_type = ?
+                      AND created_at >= datetime('now', ?)
+                    ORDER BY event_id DESC LIMIT 1
+                    """,
+                    (domain, variant_key, event_type, f"-{int(dedupe_minutes)} minutes"),
+                ).fetchone()
+                if recent:
+                    self.conn.execute(
+                        "UPDATE activity_log SET created_at = datetime('now'), detail = CASE WHEN ? != '' THEN ? ELSE detail END WHERE event_id = ?",
+                        (detail, detail, int(recent["event_id"])),
+                    )
+                    self._after_curation_write()
+                    return
+            self.conn.execute(
+                """
+                INSERT INTO activity_log (domain, variant_key, canonical_form, romanized, event_type, detail, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                """,
+                (domain, variant_key, canonical_form, romanized, event_type, detail[:400]),
+            )
+        self._after_curation_write()
+
+    def list_activity(
+        self,
+        domain: str | None = None,
+        event_type: str | None = None,
+        limit: int = 120,
+    ) -> list[dict[str, Any]]:
+        where = ["1=1"]
+        params: list[Any] = []
+        if domain:
+            where.append("a.domain = ?")
+            params.append(domain)
+        if event_type:
+            where.append("a.event_type = ?")
+            params.append(event_type)
+        params.append(limit)
+        rows = self.conn.execute(
+            f"""
+            SELECT a.event_id, a.domain, a.variant_key, a.canonical_form, a.romanized,
+                   a.event_type, a.detail, a.created_at,
+                   c.cluster_id, c.doc_count, c.dict_status,
+                   d.english_gloss, d.human_verified
+            FROM activity_log a
+            LEFT JOIN clusters c ON c.domain = a.domain AND c.variant_key = a.variant_key
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE {' AND '.join(where)}
+            ORDER BY a.created_at DESC, a.event_id DESC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["human_verified"] = bool(item.get("human_verified"))
+            out.append(item)
+        return out
+
+    def get_seen_map(self, domain: str) -> dict[str, str]:
+        """Return {variant_key: last_activity_timestamp} for all inspected/worked clusters in a domain."""
+        rows = self.conn.execute(
+            """
+            SELECT variant_key, MAX(created_at) AS last_at
+            FROM activity_log
+            WHERE domain = ?
+            GROUP BY variant_key
+            """,
+            (domain,),
+        ).fetchall()
+        return {str(r["variant_key"]): str(r["last_at"]) for r in rows}
+
+    def save_cluster_note(
+        self,
+        domain: str,
+        variant_key: str,
+        note: str,
+        canonical_form: str = "",
+        romanized: str = "",
+    ) -> dict[str, Any]:
+        cleaned = note.strip()
+        with self.conn:
+            if not cleaned:
+                self.conn.execute(
+                    "DELETE FROM cluster_notes WHERE domain = ? AND variant_key = ?",
+                    (domain, variant_key),
+                )
+            else:
+                self.conn.execute(
+                    """
+                    INSERT INTO cluster_notes (domain, variant_key, canonical_form, romanized, note, updated_at)
+                    VALUES (?, ?, ?, ?, ?, datetime('now'))
+                    ON CONFLICT(domain, variant_key) DO UPDATE SET
+                        canonical_form = CASE WHEN excluded.canonical_form != '' THEN excluded.canonical_form ELSE cluster_notes.canonical_form END,
+                        romanized = CASE WHEN excluded.romanized != '' THEN excluded.romanized ELSE cluster_notes.romanized END,
+                        note = excluded.note,
+                        updated_at = datetime('now')
+                    """,
+                    (domain, variant_key, canonical_form, romanized, cleaned),
+                )
+        self._after_curation_write()
+        if cleaned:
+            self.log_activity(
+                domain=domain,
+                variant_key=variant_key,
+                event_type="note_saved",
+                canonical_form=canonical_form,
+                romanized=romanized,
+                detail=cleaned[:140],
+                dedupe_minutes=5,
+            )
+        return self.get_cluster_note(domain, variant_key) or {
+            "domain": domain, "variant_key": variant_key, "note": "", "updated_at": ""
+        }
+
+    def get_cluster_note(self, domain: str, variant_key: str) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT * FROM cluster_notes WHERE domain = ? AND variant_key = ?",
+            (domain, variant_key),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def archive_dossier_revision(
+        self,
+        domain: str,
+        variant_key: str,
+        old_dossier: dict[str, Any],
+        change_kind: str = "nuance_added",
+        change_summary: str = "",
+    ) -> int:
+        """Archive a previous dossier interpretation (called ONLY on substantive evolution)."""
+        row = self.conn.execute(
+            "SELECT COALESCE(MAX(version_num), 0) AS mx FROM dossier_revisions WHERE domain = ? AND variant_key = ?",
+            (domain, variant_key),
+        ).fetchone()
+        next_ver = int(row["mx"]) + 1 if row else 1
+        ev_str = old_dossier.get("evidence_json")
+        if not isinstance(ev_str, str):
+            ev_str = json.dumps(old_dossier.get("evidence_snapshot") or {}, ensure_ascii=False)
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO dossier_revisions (
+                    domain, variant_key, version_num, model_used, english_gloss,
+                    transliteration, category, summary, etymology_and_variants,
+                    confidence, is_mystery, evidence_json, change_kind, change_summary,
+                    created_at, archived_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                """,
+                (
+                    domain,
+                    variant_key,
+                    next_ver,
+                    str(old_dossier.get("model_used") or ""),
+                    str(old_dossier.get("english_gloss") or ""),
+                    str(old_dossier.get("transliteration") or ""),
+                    str(old_dossier.get("category") or "other"),
+                    str(old_dossier.get("summary") or ""),
+                    str(old_dossier.get("etymology_and_variants") or ""),
+                    str(old_dossier.get("confidence") or "medium"),
+                    1 if old_dossier.get("is_mystery") else 0,
+                    ev_str,
+                    str(change_kind or "nuance_added"),
+                    str(change_summary or ""),
+                    str(old_dossier.get("updated_at") or old_dossier.get("created_at") or ""),
+                ),
+            )
+        self._after_curation_write()
+        return next_ver
+
+    def list_dossier_revisions(
+        self,
+        domain: str | None = None,
+        variant_key: str | None = None,
+        limit: int = 60,
+    ) -> list[dict[str, Any]]:
+        where = ["1=1"]
+        params: list[Any] = []
+        if domain:
+            where.append("r.domain = ?")
+            params.append(domain)
+        if variant_key:
+            where.append("r.variant_key = ?")
+            params.append(variant_key)
+        params.append(limit)
+        rows = self.conn.execute(
+            f"""
+            SELECT r.*, c.cluster_id, c.canonical_form,
+                   d.english_gloss AS current_gloss, d.category AS current_category,
+                   d.summary AS current_summary, d.updated_at AS current_updated_at
+            FROM dossier_revisions r
+            LEFT JOIN clusters c ON c.domain = r.domain AND c.variant_key = r.variant_key
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE {' AND '.join(where)}
+            ORDER BY r.archived_at DESC, r.version_num DESC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["is_mystery"] = bool(item.get("is_mystery"))
+            try:
+                item["evidence_snapshot"] = json.loads(item.get("evidence_json") or "{}")
+            except Exception:
+                item["evidence_snapshot"] = {}
+            out.append(item)
+        return out
+
+    def get_last_session_snapshot(self) -> dict[str, Any] | None:
+        row = self.conn.execute(
+            "SELECT snapshot_id, payload_json, created_at FROM session_snapshots ORDER BY snapshot_id DESC LIMIT 1"
+        ).fetchone()
+        if not row:
+            return None
+        try:
+            payload = json.loads(row["payload_json"])
+        except Exception:
+            payload = {}
+        return {"snapshot_id": int(row["snapshot_id"]), "payload": payload, "created_at": str(row["created_at"])}
+
+    def save_session_snapshot(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.conn:
+            cur = self.conn.execute(
+                "INSERT INTO session_snapshots (payload_json, created_at) VALUES (?, datetime('now'))",
+                (json.dumps(payload, ensure_ascii=False),),
+            )
+            sid = int(cur.lastrowid)
+        return {"snapshot_id": sid, "payload": payload}
 
     def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
         rows = self.conn.execute(
@@ -945,14 +1299,17 @@ class RediscoverStore:
         }
 
     def upsert_dossier(self, dossier: dict[str, Any]) -> None:
+        ev_raw = dossier.get("evidence_json")
+        if not isinstance(ev_raw, str):
+            ev_raw = json.dumps(dossier.get("evidence_snapshot") or {}, ensure_ascii=False)
         with self.conn:
             self.conn.execute(
                 """
                 INSERT INTO dossiers (
                     cluster_id, model_used, english_gloss, transliteration, category,
                     summary, etymology_and_variants, confidence, is_mystery,
-                    passage_translations_json, raw_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                    passage_translations_json, raw_json, evidence_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
                 ON CONFLICT(cluster_id) DO UPDATE SET
                     model_used = excluded.model_used,
                     english_gloss = excluded.english_gloss,
@@ -964,7 +1321,8 @@ class RediscoverStore:
                     is_mystery = excluded.is_mystery,
                     passage_translations_json = excluded.passage_translations_json,
                     raw_json = excluded.raw_json,
-                    created_at = datetime('now')
+                    evidence_json = excluded.evidence_json,
+                    updated_at = datetime('now')
                 """,
                 (
                     int(dossier["cluster_id"]),
@@ -978,6 +1336,7 @@ class RediscoverStore:
                     1 if dossier.get("is_mystery") else 0,
                     json.dumps(dossier.get("passage_translations", []), ensure_ascii=False),
                     json.dumps(dossier.get("raw_json", {}), ensure_ascii=False),
+                    ev_raw,
                 ),
             )
         self._after_curation_write()
@@ -1019,6 +1378,10 @@ class RediscoverStore:
         d["homograph_flag"] = bool(d.get("homograph_flag"))
         d["passage_translations"] = json.loads(d.pop("passage_translations_json", "[]"))
         d["raw_json"] = json.loads(d.get("raw_json", "{}"))
+        try:
+            d["evidence_snapshot"] = json.loads(d.get("evidence_json") or "{}")
+        except Exception:
+            d["evidence_snapshot"] = {}
         return d
 
     def _romanize_for_domain(self, domain: str, text: str) -> str:
@@ -1044,6 +1407,7 @@ class RediscoverStore:
         analyzed_only: bool = False,
         source_type: str | None = None,
         dict_status: str | None = None,
+        hide_seen: bool = False,
     ) -> list[dict[str, Any]]:
         where = ["c.domain = ?"]
         params: list[Any] = [domain]
@@ -1079,14 +1443,18 @@ class RediscoverStore:
                 "WHERE o2.cluster_id = c.cluster_id AND doc2.source_type = ?)"
             )
             params.append(source_type)
+        if hide_seen:
+            where.append(
+                "NOT EXISTS (SELECT 1 FROM activity_log al WHERE al.domain = c.domain AND al.variant_key = c.variant_key)"
+            )
         if search:
             where.append(
                 "(c.canonical_form LIKE ? OR c.variant_key LIKE ? OR c.variant_forms_json LIKE ? "
                 "OR COALESCE(d.english_gloss, '') LIKE ? OR COALESCE(d.transliteration, '') LIKE ? "
-                "OR COALESCE(c.dict_meta_json, '') LIKE ?)"
+                "OR COALESCE(c.dict_meta_json, '') LIKE ? OR COALESCE(cn.note, '') LIKE ?)"
             )
             like = f"%{search}%"
-            params.extend([like, like, like, like, like, like])
+            params.extend([like, like, like, like, like, like, like])
 
         order_by = (
             "c.total_occurrences DESC, c.doc_count DESC"
@@ -1104,15 +1472,20 @@ class RediscoverStore:
                 d.is_mystery,
                 d.homograph_flag,
                 d.human_verified,
-                d.curator_note
+                d.curator_note,
+                d.created_at AS dossier_created_at,
+                d.updated_at AS dossier_updated_at,
+                cn.note AS user_note
             FROM clusters c
             LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            LEFT JOIN cluster_notes cn ON cn.domain = c.domain AND cn.variant_key = c.variant_key
             WHERE {' AND '.join(where)}
             ORDER BY {order_by}
             LIMIT ?
         """
         params.append(limit * 4 if min_variants > 1 else limit)
         rows = self.conn.execute(sql, params).fetchall()
+        seen_map = self.get_seen_map(domain)
         results: list[dict[str, Any]] = []
         for r in rows:
             variants = json.loads(r["variant_forms_json"])
@@ -1121,6 +1494,7 @@ class RediscoverStore:
             item = dict(r)
             item["variant_forms"] = variants
             item["dict_meta"] = json.loads(item.get("dict_meta_json") or "{}")
+            item["last_seen_at"] = seen_map.get(str(item["variant_key"]), "")
             item["romanized"] = item.get("transliteration") or self._romanize_for_domain(
                 domain, item["canonical_form"]
             )

@@ -44,6 +44,45 @@ function renderClusterDetail(d) {
   });
 
   const dos = d.dossier;
+  const revs = d.revisions || [];
+  const stale = d.staleness || {};
+  const lastEvo = d.last_evolution || null;
+
+  const evolutionToastHtml = lastEvo && lastEvo.change_kind && lastEvo.change_kind !== "initial" ? (
+    lastEvo.archived_old
+      ? `<div style="background:#1c1630;border:1px solid #bc8cff88;border-radius:8px;padding:0.5rem 0.65rem;margin-bottom:0.6rem;font-size:0.78rem;color:#e0c8ff">
+           <b>🧬 Interpretation Evolved (previous version preserved):</b> ${escapeHtml(lastEvo.change_summary || "")}
+         </div>`
+      : `<div style="background:#12241c;border:1px solid #3fb95055;border-radius:8px;padding:0.45rem 0.65rem;margin-bottom:0.6rem;font-size:0.77rem;color:#9be9a8">
+           <b>✓ Evidence Snapshot Updated:</b> ${escapeHtml(lastEvo.change_summary || "Core interpretation unchanged — stylistic rephrasing discarded.")}
+         </div>`
+  ) : "";
+
+  const staleBannerHtml = stale.is_stale && (stale.reasons || []).length ? `
+    <div class="stale-banner">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap">
+        <span><b>↻ New Evidence Available:</b> ${escapeHtml(stale.reasons.join(" · "))}</span>
+        <button class="btn primary" id="reanalyzeStaleInlineBtn" style="padding:0.15rem 0.5rem;font-size:0.71rem">↻ Re-analyze</button>
+      </div>
+    </div>` : "";
+
+  const revHistoryHtml = revs.length ? `
+    <details style="margin-top:0.5rem;border-top:1px solid var(--border);padding-top:0.4rem">
+      <summary style="cursor:pointer;font-size:0.75rem;color:#d2a8ff;font-weight:600">🧬 Interpretation Evolution History (${revs.length} previous version${revs.length > 1 ? "s" : ""})</summary>
+      <div style="display:flex;flex-direction:column;gap:0.35rem;margin-top:0.4rem">
+        ${revs.map(r => `
+          <div style="background:#171326;border:1px solid #bc8cff44;border-radius:6px;padding:0.45rem 0.55rem;font-size:0.75rem">
+            <div style="display:flex;justify-content:space-between;gap:0.4rem">
+              <b style="color:#ffb4a2">v${r.version_num}: ${escapeHtml(r.english_gloss)}</b>
+              <span style="color:var(--muted);font-size:0.69rem">${escapeHtml(r.created_at || "")}</span>
+            </div>
+            <div style="color:#ffd866;font-size:0.72rem;margin:0.15rem 0">Why evolved: ${escapeHtml(r.change_summary)}</div>
+            <div style="color:#c9d6e8">${escapeHtml(r.summary)}</div>
+          </div>
+        `).join("")}
+      </div>
+    </details>` : "";
+
   const dossierHtml = dos && dos.english_gloss ? `
     <div class="dossier-box" style="${dos.human_verified ? "border-color:#3fb950" : ""}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem">
@@ -59,7 +98,11 @@ function renderClusterDetail(d) {
       <div class="dossier-summary">${escapeHtml(dos.summary)}</div>
       <div class="dossier-etym"><b>Etymology &amp; Variants:</b> ${escapeHtml(dos.etymology_and_variants)}</div>
       ${dos.curator_note ? `<div style="font-size:0.78rem;color:#7ee787;margin-top:0.35rem"><b>Curator Note:</b> ${escapeHtml(dos.curator_note)}</div>` : ""}
-      <div style="font-size:0.7rem;color:var(--muted);margin-top:0.4rem">Model: ${escapeHtml(dos.model_used)}</div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:0.4rem">
+        Model: ${escapeHtml(dos.model_used)}
+        ${dos.updated_at || dos.created_at ? ` · Analyzed ${escapeHtml(formatRelativeTime(dos.updated_at || dos.created_at))} (${escapeHtml(dos.updated_at || dos.created_at)})` : ""}
+      </div>
+      ${revHistoryHtml}
     </div>
   ` : "";
 
@@ -168,15 +211,27 @@ function renderClusterDetail(d) {
     }
     return `<div style="background:#12241c;border:1px solid #3fb95044;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.65rem;font-size:0.75rem;color:#9be9a8">Attested in official dictionaries (${escapeHtml((dm.in_dictionaries || []).join(", "))})${wg}</div>`;
   })();
+  const pinnedNow = typeof isClusterPinned === "function" && isClusterPinned(d.cluster_id);
   document.getElementById("drawerBody").innerHTML = `
+    ${evolutionToastHtml}
+    ${staleBannerHtml}
     ${dictBanner ? `<div style="display:flex;align-items:flex-start;gap:0.3rem">${prov("dictionary")}<div style="flex:1">${dictBanner}</div></div>` : ""}
     ${dossierHtml ? `<div>${prov(dos && dos.human_verified ? "human" : "ai")}</div>${dossierHtml}` : ""}
+    <div class="note-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.2rem">
+        <span style="font-size:0.71rem;font-weight:700;color:#ffd866">📝 My Research Note <span style="color:var(--muted);font-weight:400">(auto-saves to Curation Vault &amp; searchable)</span></span>
+        <span id="noteSaveStatus" style="font-size:0.69rem;color:var(--muted)">${d.user_note_updated_at ? "Saved " + escapeHtml(formatRelativeTime(d.user_note_updated_at)) : ""}</span>
+      </div>
+      <textarea id="clusterNoteInput" placeholder="Jot down a hunch, cross-reference, or reminder for future-you...">${escapeHtml(d.user_note || "")}</textarea>
+    </div>
     <div class="meta-line" style="margin-top:0;align-items:center">
       <span><b>${d.doc_count}</b> manuscripts</span>
       <span><b>${d.total_occurrences}</b> total hits</span>
       <span>IDF <b>${d.idf_score}</b></span>
       <span class="badge ${d.attestation_kind}">${d.attestation_kind}</span>
       <button class="btn" id="verifyGlossBtn" style="margin-left:auto;padding:0.12rem 0.5rem;font-size:0.7rem;border-color:#3fb95088;color:#7ee787">✓ Verify / Edit</button>
+      <button class="btn" id="pinClusterBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem;${pinnedNow ? "border-color:#58a6ff;color:#79c0ff" : ""}" title="Pin to bottom Workbench Tray for side-by-side comparison">${pinnedNow ? "📌 Pinned" : "📌 Pin"}</button>
+      <button class="btn" id="copyMdBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem" title="Copy citation-ready Markdown / Obsidian research card">📋 Copy MD</button>
       <button class="btn" id="bookmarkClusterBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">⭐ Bookmark</button>
       <button class="btn" id="flagClusterBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem;${clFlagged ? "border-color:#f85149;color:#ff8b85" : ""}">${clFlagged ? "🚩 Flagged OCR" : "🚩 OCR Noise"}</button>
     </div>
@@ -232,10 +287,78 @@ function renderClusterDetail(d) {
     ${occHtml}
   `;
 
+  // Auto-saving personal scratchpad note
+  let noteTimer = null;
+  const noteEl = document.getElementById("clusterNoteInput");
+  const noteStat = document.getElementById("noteSaveStatus");
+  if (noteEl) {
+    noteEl.addEventListener("input", () => {
+      if (noteStat) noteStat.textContent = "Saving...";
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(async () => {
+        try {
+          await fetchJSON(`/api/clusters/${d.cluster_id}/note`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ note: noteEl.value }),
+          });
+          if (noteStat) noteStat.textContent = "Saved ✓";
+        } catch {
+          if (noteStat) noteStat.textContent = "Save failed";
+        }
+      }, 550);
+    });
+  }
+
+  const reStaleBtn = document.getElementById("reanalyzeStaleInlineBtn");
+  if (reStaleBtn) {
+    reStaleBtn.addEventListener("click", () => {
+      const ab = document.getElementById("analyzeBtn");
+      if (ab) ab.click();
+    });
+  }
+
+  const pinBtn = document.getElementById("pinClusterBtn");
+  if (pinBtn && typeof togglePinCluster === "function") {
+    pinBtn.addEventListener("click", () => {
+      const nowPinned = togglePinCluster({
+        cluster_id: d.cluster_id,
+        domain: d.domain || activeDomain,
+        romanized: d.romanized,
+        canonical_form: d.canonical_form,
+        english_gloss: (d.dossier && d.dossier.english_gloss) || "",
+      });
+      pinBtn.textContent = nowPinned ? "📌 Pinned" : "📌 Pin";
+      pinBtn.style.borderColor = nowPinned ? "#58a6ff" : "";
+      pinBtn.style.color = nowPinned ? "#79c0ff" : "";
+    });
+  }
+
+  const copyMdBtn = document.getElementById("copyMdBtn");
+  if (copyMdBtn) {
+    copyMdBtn.addEventListener("click", async () => {
+      copyMdBtn.textContent = "...";
+      try {
+        const res = await fetchJSON(`/api/clusters/${d.cluster_id}/markdown`);
+        await navigator.clipboard.writeText(res.markdown || "");
+        copyMdBtn.textContent = "📋 Copied ✓";
+        setTimeout(() => { copyMdBtn.textContent = "📋 Copy MD"; }, 1800);
+      } catch (err) {
+        copyMdBtn.textContent = "📋 Copy MD";
+        alert("Could not copy Markdown: " + err.message);
+      }
+    });
+  }
+
   document.getElementById("loadWitnessBtn").addEventListener("click", async () => {
     const slot = document.getElementById("witnessSlot");
     slot.innerHTML = `<span style="color:var(--muted)">Aligning witnesses...</span>`;
     try {
+      fetch("/api/activity/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain: d.domain || activeDomain, variant_key: d.variant_key, event_type: "witnesses_compared", canonical_form: d.canonical_form, romanized: d.romanized }),
+      }).catch(() => {});
       const w = await fetchJSON(`/api/clusters/${d.cluster_id}/witnesses?max_witnesses=5`);
       if (!w.witnesses || w.witnesses.length < 2) {
         slot.innerHTML = `<span style="color:var(--muted)">Need at least 2 manuscripts to compare.</span>`;
@@ -611,6 +734,18 @@ async function selectCluster(cid, pushTrail = true) {
     el.classList.toggle("selected", Number(el.dataset.cid) === cid);
   });
   const d = await fetchJSON(`/api/clusters/${cid}`);
+  fetch("/api/activity/event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      domain: d.domain || activeDomain,
+      variant_key: d.variant_key,
+      event_type: "viewed",
+      canonical_form: d.canonical_form,
+      romanized: d.romanized,
+      detail: (d.dossier && d.dossier.english_gloss) || "",
+    }),
+  }).catch(() => {});
   const label = (d.dossier && d.dossier.transliteration) || d.romanized || d.canonical_form;
   if (pushTrail) {
     if (!navTrail.length || navTrail[navTrail.length - 1].cluster_id !== cid) {

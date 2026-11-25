@@ -21,6 +21,8 @@ async function loadClusters() {
   if (document.getElementById("mysteriesOnly").checked) params.set("mysteries_only", "true");
   if (document.getElementById("homographsOnly").checked) params.set("homographs_only", "true");
   if (document.getElementById("analyzedOnly").checked) params.set("analyzed_only", "true");
+  if (document.getElementById("hideSeen") && document.getElementById("hideSeen").checked) params.set("hide_seen", "true");
+  if (document.getElementById("staleOnly") && document.getElementById("staleOnly").checked) params.set("stale_only", "true");
   if (q) params.set("q", q);
 
   const items = await fetchJSON(`/api/clusters?${params}`);
@@ -52,6 +54,9 @@ async function loadClusters() {
         <span>${c.total_occurrences} occs</span>
         <span>${Object.keys(c.variant_forms).length} vars</span>
         ${dictBadgeHtml(c.dict_status)}
+        ${c.is_stale ? `<span class="badge mystery" style="background:#3e2408;color:#ffa657" title="${escapeHtml((c.stale_reasons || []).join(' · '))}">↻ new evidence</span>` : ""}
+        ${c.user_note ? `<span class="badge independent" style="background:#3a3008;color:#ffd866" title="${escapeHtml(c.user_note)}">📝</span>` : ""}
+        ${c.last_seen_at ? `<span style="color:var(--muted);font-size:0.68rem" title="Last inspected ${escapeHtml(formatRelativeTime(c.last_seen_at))}">👁 ${escapeHtml(formatRelativeTime(c.last_seen_at))}</span>` : ""}
         ${c.category ? `<span class="badge category">${escapeHtml(c.category)}</span>` : ""}
         ${c.is_mystery ? `<span class="badge mystery">mystery</span>` : ""}
         <span class="badge ${c.attestation_kind}">${c.attestation_kind}</span>

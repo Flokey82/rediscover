@@ -61,19 +61,70 @@ CREATE TABLE IF NOT EXISTS ocr_flags (
     created_at TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (domain, target_type, target_key)
 );
+CREATE TABLE IF NOT EXISTS cluster_notes (
+    domain TEXT NOT NULL,
+    variant_key TEXT NOT NULL,
+    canonical_form TEXT NOT NULL DEFAULT '',
+    romanized TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (domain, variant_key)
+);
+CREATE TABLE IF NOT EXISTS dossier_revisions (
+    domain TEXT NOT NULL,
+    variant_key TEXT NOT NULL,
+    version_num INTEGER NOT NULL,
+    model_used TEXT NOT NULL DEFAULT '',
+    english_gloss TEXT NOT NULL DEFAULT '',
+    transliteration TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'other',
+    summary TEXT NOT NULL DEFAULT '',
+    etymology_and_variants TEXT NOT NULL DEFAULT '',
+    confidence TEXT NOT NULL DEFAULT 'medium',
+    is_mystery INTEGER NOT NULL DEFAULT 0,
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    change_kind TEXT NOT NULL DEFAULT 'nuance_added',
+    change_summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    archived_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (domain, variant_key, version_num)
+);
+CREATE TABLE IF NOT EXISTS activity_log (
+    domain TEXT NOT NULL,
+    variant_key TEXT NOT NULL,
+    canonical_form TEXT NOT NULL DEFAULT '',
+    romanized TEXT NOT NULL DEFAULT '',
+    event_type TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (domain, variant_key, event_type, created_at)
+);
 """
 
 DOSSIER_FIELDS = (
     "model_used", "english_gloss", "transliteration", "category", "summary",
     "etymology_and_variants", "confidence", "is_mystery", "semantic_min_sim",
     "semantic_mean_sim", "homograph_flag", "passage_translations_json", "raw_json",
-    "created_at", "human_verified", "curator_note",
+    "created_at", "human_verified", "curator_note", "evidence_json", "updated_at",
 )
 
 SIMPLE_TABLES: dict[str, tuple[str, ...]] = {
     "collections": ("domain", "collection_name", "variant_key", "canonical_form", "romanized", "note", "created_at"),
     "triage_reviews": ("domain", "variant_key", "canonical_form", "romanized", "verdict", "note", "created_at"),
     "ocr_flags": ("domain", "target_type", "target_key", "status", "note", "snippet", "created_at"),
+    "cluster_notes": ("domain", "variant_key", "canonical_form", "romanized", "note", "updated_at"),
+}
+
+APPEND_TABLES: dict[str, tuple[str, ...]] = {
+    "dossier_revisions": (
+        "domain", "variant_key", "version_num", "model_used", "english_gloss",
+        "transliteration", "category", "summary", "etymology_and_variants",
+        "confidence", "is_mystery", "evidence_json", "change_kind", "change_summary",
+        "created_at", "archived_at",
+    ),
+    "activity_log": (
+        "domain", "variant_key", "canonical_form", "romanized", "event_type", "detail", "created_at",
+    ),
 }
 
 
@@ -133,13 +184,26 @@ class CurationVault:
                     [tuple(r[c] for c in cols) for r in srows],
                 )
                 counts[table] = len(srows)
+            for table, cols in APPEND_TABLES.items():
+                try:
+                    arows = store_conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
+                except sqlite3.Error:
+                    arows = []
+                self.conn.executemany(
+                    f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                    [tuple(r[c] for c in cols) for r in arows],
+                )
+                counts[table] = int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
         if write_json:
             self.write_json_export()
         return counts
 
     def restore_into_store(self, store_conn: sqlite3.Connection) -> dict[str, int]:
         """Re-attach vault curation to current cluster IDs (insert-missing; never overwrites newer rows)."""
-        restored = {"dossiers": 0, "collections": 0, "triage_reviews": 0, "ocr_flags": 0, "orphaned_dossiers": 0}
+        restored = {
+            "dossiers": 0, "collections": 0, "triage_reviews": 0, "ocr_flags": 0,
+            "cluster_notes": 0, "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
+        }
         key_to_cid: dict[tuple[str, str], int] = {
             (r[0], r[1]): int(r[2])
             for r in store_conn.execute("SELECT domain, variant_key, cluster_id FROM clusters").fetchall()
@@ -168,18 +232,36 @@ class CurationVault:
                         tuple(vr[c] for c in cols),
                     )
                     restored[table] += max(0, cur.rowcount)
+            for table, cols in APPEND_TABLES.items():
+                vrows = self.conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
+                for vr in vrows:
+                    if table == "activity_log":
+                        exists = store_conn.execute(
+                            "SELECT 1 FROM activity_log WHERE domain=? AND variant_key=? AND event_type=? AND created_at=? LIMIT 1",
+                            (vr["domain"], vr["variant_key"], vr["event_type"], vr["created_at"]),
+                        ).fetchone()
+                        if exists:
+                            continue
+                    cur = store_conn.execute(
+                        f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                        tuple(vr[c] for c in cols),
+                    )
+                    restored[table] += max(0, cur.rowcount)
         return restored
 
     # ------------------------------------------------------------------ JSON
     def write_json_export(self) -> Path:
-        data: dict[str, Any] = {"exported_at": _now(), "format": "rediscover-curation-v1"}
+        data: dict[str, Any] = {"exported_at": _now(), "format": "rediscover-curation-v2"}
         data["dossiers"] = [
             {"domain": r["domain"], "variant_key": r["variant_key"], "canonical_form": r["canonical_form"],
              "human_verified": bool(r["human_verified"]), **json.loads(r["payload_json"])}
             for r in self.conn.execute("SELECT * FROM dossiers ORDER BY domain, variant_key").fetchall()
         ]
         for table, cols in SIMPLE_TABLES.items():
-            data[table] = [dict(r) for r in self.conn.execute(f"SELECT {', '.join(cols)} FROM {table} ORDER BY 1, 2, 3").fetchall()]
+            data[table] = [dict(r) for r in self.conn.execute(f"SELECT {', '.join(cols)} FROM {table} ORDER BY 1, 2").fetchall()]
+        for table, cols in APPEND_TABLES.items():
+            limit_sql = " ORDER BY created_at DESC LIMIT 1000" if table == "activity_log" else " ORDER BY domain, variant_key, version_num"
+            data[table] = [dict(r) for r in self.conn.execute(f"SELECT {', '.join(cols)} FROM {table}{limit_sql}").fetchall()]
         self.export_path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         return self.export_path
 
@@ -204,12 +286,19 @@ class CurationVault:
                     [tuple(r.get(c, "") for c in cols) for r in rows],
                 )
                 counts[table] = len(rows)
+            for table, cols in APPEND_TABLES.items():
+                rows = data.get(table, [])
+                self.conn.executemany(
+                    f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                    [tuple(r.get(c, 0 if c in {"version_num", "is_mystery"} else "") for c in cols) for r in rows],
+                )
+                counts[table] = len(rows)
         return counts
 
     def stats(self) -> dict[str, int]:
         out = {"dossiers": int(self.conn.execute("SELECT COUNT(*) FROM dossiers").fetchone()[0])}
         out["human_verified"] = int(self.conn.execute("SELECT COUNT(*) FROM dossiers WHERE human_verified = 1").fetchone()[0])
-        for table in SIMPLE_TABLES:
+        for table in (*SIMPLE_TABLES, *APPEND_TABLES):
             out[table] = int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
         return out
 
@@ -221,7 +310,7 @@ def _default_for(field: str) -> Any:
         return None
     if field == "passage_translations_json":
         return "[]"
-    if field == "raw_json":
+    if field in {"raw_json", "evidence_json"}:
         return "{}"
     if field == "confidence":
         return "medium"
