@@ -387,8 +387,18 @@ def create_app(
                 for entry in json.loads(mpath.read_text(encoding="utf-8")):
                     if "filename" in entry:
                         meta_map[entry["filename"]] = entry
-            vocab_path = data_root / "vocabs" / "general_arabic_layer0.json"
-            ref_vocab, hf_vocab = load_reference_vocab([vocab_path], high_freq_min_docs=4) if (dom == "arabic_premodern" and vocab_path.exists()) else (set(), set())
+            vocab_files = {
+                "arabic_premodern": data_root / "vocabs" / "arabic_layer0_general.json",
+                "greek_ancient": data_root / "vocabs" / "greek_layer0_general.json",
+                "latin_medieval": data_root / "vocabs" / "layer0_latin_general.json",
+            }
+            vocab_path = vocab_files.get(dom)
+            if vocab_path is not None:
+                if not vocab_path.exists():
+                    raise FileNotFoundError(f"Layer-0 reference vocab missing: {vocab_path} (refusing to ingest without reference vocab)")
+                ref_vocab, hf_vocab = load_reference_vocab([vocab_path], high_freq_min_docs=4 if dom == "arabic_premodern" else 2)
+            else:
+                ref_vocab, hf_vocab = (set(), set())
             pack = get_domain_pack(dom, min_rasm_len=4)
             s_local = RediscoverStore(db_p)
             try:
