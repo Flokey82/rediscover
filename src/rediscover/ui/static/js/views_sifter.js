@@ -328,6 +328,13 @@ async function runSifterAiTag() {
     if (kSel && sifterItems[sifterIdx]) {
       kSel.value = inferSifterKrakenPreset(sifterItems[sifterIdx], res);
     }
+    const swHtml = (res.sample_words || []).map(w => {
+      if (typeof w === "string") return `<span class="chip">${escapeHtml(w)}</span>`;
+      const orig = w.text ? `<b class="ar" style="font-size:0.9rem;color:#fff">${escapeHtml(w.text)}</b>` : "";
+      const tr = w.transliteration ? `<span style="color:var(--muted)">(${escapeHtml(w.transliteration)})</span>` : "";
+      const eng = w.translation ? `<span style="color:#7ee787">→ ${escapeHtml(w.translation)}</span>` : "";
+      return `<span class="chip" style="gap:0.25rem">${orig} ${tr} ${eng}</span>`;
+    }).join("");
     slot.innerHTML = `
       <div style="background:#171c2b;border:1px solid #bc8cff66;border-radius:7px;padding:0.5rem 0.65rem;font-size:0.76rem">
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;margin-bottom:0.25rem">
@@ -338,8 +345,9 @@ async function runSifterAiTag() {
           ${res.contains_medical_or_botanical ? `<span class="badge independent" style="background:#153621;color:#7ee787">🧪 Medical/Botanical</span>` : ""}
         </div>
         <div style="color:#d0dcef;line-height:1.45">${escapeHtml(res.summary)}</div>
-        ${(res.sample_words || []).length ? `<div style="font-size:0.72rem;color:#ffd866;margin-top:0.25rem"><b>Legible cues:</b> ${res.sample_words.map(escapeHtml).join(" · ")}</div>` : ""}
-        <div style="font-size:0.68rem;color:var(--muted);margin-top:0.2rem">Model: ${escapeHtml(res.model_used)}</div>
+        ${swHtml ? `<div style="margin-top:0.35rem"><div style="font-size:0.7rem;color:#ffd866;font-weight:700;margin-bottom:0.2rem">Legible cues &amp; translations:</div><div class="chips">${swHtml}</div></div>` : ""}
+        ${res.partial_translation ? `<div style="margin-top:0.35rem;padding:0.35rem 0.5rem;background:#0e1726;border-left:2px solid #3fb950;border-radius:4px;color:#d6f5dc;line-height:1.45"><b style="color:#7ee787;font-size:0.71rem">🇬🇧 Partial Translation:</b> ${escapeHtml(res.partial_translation)}</div>` : ""}
+        <div style="font-size:0.68rem;color:var(--muted);margin-top:0.25rem">Model: ${escapeHtml(res.model_used)}</div>
       </div>
     `;
   } catch (err) {

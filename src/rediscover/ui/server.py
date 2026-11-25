@@ -1450,12 +1450,13 @@ def create_app(
                 language_hint=req.language_hint or "premodern Arabic or Judaeo-Arabic manuscript",
             )
             return {
-                "model_used": page.engine.replace("lemonade:", "") or chosen,
+                "model_used": page.model_used or chosen,
                 "confidence": page.confidence,
                 "damaged": page.damaged_flag,
                 "damage_notes": page.damage_notes,
                 "lines": [ln.text for ln in page.lines],
                 "full_text": page.text,
+                "translation": page.translation,
             }
         except HTTPException:
             raise

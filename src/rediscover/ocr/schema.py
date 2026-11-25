@@ -38,6 +38,7 @@ class OcrPage:
     escalated_to_gemini: bool = False
     needs_gemini_escalation: bool = False
     damage_notes: str = ""
+    translation: str = ""
     lines: list[OcrLine] = field(default_factory=list)
 
 

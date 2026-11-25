@@ -224,7 +224,8 @@ def get_sifter_deck(
 
 VISION_CLASSIFY_PROMPT = """You are a paleographer and manuscript archivist quickly triaging an UNTRANSCRIBED historical manuscript scan.
 Examine the image carefully (layout, script, headings, tables/columns, diagrams, ink condition) and classify what it appears to be.
-Never fabricate text you cannot see — be honest if it is too torn, faded, or blurry.
+Attempt to read any clearly or partially legible words/phrases in their original script AND translate every recognized word/phrase into English when possible.
+Never fabricate whole sentences if unreadable — be honest about damage while still reporting and translating any characters/words you CAN make out.
 
 Return ONLY a valid JSON object:
 {
@@ -233,7 +234,10 @@ Return ONLY a valid JSON object:
   "legibility": "high | medium | low",
   "contains_medical_or_botanical": true or false,
   "summary": "1-2 concise sentences describing what you visually see (layout, columns, rubrics, any legible drug/remedy cues, condition).",
-  "sample_words": ["up to 5 legible words or phrases if readable, else empty list"]
+  "sample_words": [
+    {"text": "original script word/phrase", "transliteration": "Latin transliteration", "translation": "English translation or '?' if uncertain"}
+  ],
+  "partial_translation": "Best-effort English translation of any legible lines/phrases visible on the fragment (empty string if truly unreadable)."
 }"""
 
 
@@ -277,7 +281,7 @@ def classify_scan_with_vision(
             },
         ],
         "temperature": 0.1,
-        "max_tokens": 500,
+        "max_tokens": 900,
         "stream": True,
         "chat_template_kwargs": {"enable_thinking": False},
     }
@@ -309,6 +313,17 @@ def classify_scan_with_vision(
 
     raw_text = "".join(parts).strip()
     parsed = extract_json_object(raw_text)
+    raw_sw = parsed.get("sample_words") if isinstance(parsed.get("sample_words"), list) else []
+    norm_sw: list[dict[str, str]] = []
+    for item in raw_sw[:8]:
+        if isinstance(item, dict):
+            txt = str(item.get("text") or item.get("word") or item.get("original") or "").strip()
+            tr = str(item.get("transliteration") or "").strip()
+            eng = str(item.get("translation") or item.get("english") or item.get("gloss") or "").strip()
+            if txt or eng:
+                norm_sw.append({"text": txt, "transliteration": tr, "translation": eng})
+        elif str(item).strip():
+            norm_sw.append({"text": str(item).strip(), "transliteration": "", "translation": ""})
     return {
         "model_used": chosen,
         "category": str(parsed.get("category") or "non_medical").strip(),
@@ -316,5 +331,6 @@ def classify_scan_with_vision(
         "legibility": str(parsed.get("legibility") or "medium").strip().lower(),
         "contains_medical_or_botanical": bool(parsed.get("contains_medical_or_botanical", False)),
         "summary": str(parsed.get("summary") or "").strip(),
-        "sample_words": parsed.get("sample_words") if isinstance(parsed.get("sample_words"), list) else [],
+        "sample_words": norm_sw,
+        "partial_translation": str(parsed.get("partial_translation") or "").strip(),
     }

@@ -14,21 +14,23 @@ from rediscover.ocr.schema import OcrLine, OcrPage, OcrWord
 DIPLOMATIC_OCR_SYSTEM_PROMPT = """You are a paleographic diplomatic transcriber of historical manuscripts and early printed books.
 
 CRITICAL RULES (to preserve rare, foreign, and unknown technical terms):
-1. Transcribe the visible letter shapes LITERALLY as written on the page.
-2. NEVER silently autocorrect, modernize, or guess unfamiliar drug names, plant names, dialect words, or archaic spellings into common words.
+1. Transcribe EVERY visible letter shape in its original script (Arabic, Hebrew/Judaeo-Arabic, Greek, Latin, Syriac) line by line from top to bottom.
+2. NEVER silently autocorrect or modernize unfamiliar drug names, plant names, dialect words, or archaic spellings into common words.
 3. Preserve unusual spellings and dot placements faithfully.
-4. Mark genuinely illegible, torn, water-damaged, or ink-faded words/glyphs with `[?]`.
+4. Use `[?]` ONLY for physical holes, torn-away parchment, or completely destroyed ink — NEVER replace entire readable or partially readable cursive lines with `[?]`. Give your best-effort diplomatic reading of faded or cursive letters!
 5. Estimate overall page legibility honestly from 0.0 (completely unreadable) to 1.0 (crisp, clean text).
+6. Also provide a brief best-effort English translation of whatever words or phrases you were able to read.
 
 Return ONLY a valid JSON object:
 {
-  "confidence": 0.85,
+  "confidence": 0.65,
   "damaged": false,
   "damage_notes": "brief note on stains, bleed-through, faded ink, or 'none'",
   "lines": [
-    "line 1 literal transcription",
-    "line 2 literal transcription"
-  ]
+    "line 1 literal transcription in original script",
+    "line 2 literal transcription in original script"
+  ],
+  "english_translation": "Best-effort English translation of the legible text (or empty string if nothing could be read)."
 }"""
 
 
@@ -110,6 +112,7 @@ def transcribe_page_lemonade(
     conf = float(parsed.get("confidence", 0.75))
     damaged = bool(parsed.get("damaged", False))
     notes = str(parsed.get("damage_notes", ""))
+    translation = str(parsed.get("english_translation") or parsed.get("translation") or "").strip()
 
     full_text = "\n".join(raw_lines)
     return OcrPage(
@@ -121,6 +124,7 @@ def transcribe_page_lemonade(
         confidence=max(0.0, min(1.0, conf)),
         damaged_flag=damaged,
         damage_notes=notes,
+        translation=translation,
         lines=[OcrLine(text=ln, confidence=conf) for ln in raw_lines],
     )
 

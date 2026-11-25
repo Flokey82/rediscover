@@ -61,7 +61,8 @@ document.getElementById("folioVisionBtn").addEventListener("click", async () => 
         ${res.damage_notes && res.damage_notes !== "none" ? `<div style="margin-top:0.15rem">Notes: ${escapeHtml(res.damage_notes)}</div>` : ""}
       </div>
       <div class="${isRtl ? "ar" : ""}" style="font-size:${isRtl ? "1.05rem" : "0.84rem"};line-height:1.75;color:#fff;white-space:pre-wrap;background:#0d131d;padding:0.6rem;border-radius:6px;border:1px solid var(--border)">${escapeHtml(res.full_text || "(no text returned)")}</div>
-      <div style="font-size:0.69rem;color:var(--muted);margin-top:0.4rem">⚠ Experimental VLM hypothesis — verify against the scan on the left (VLMs can hallucinate fluent words on cursive script).</div>
+      ${res.translation ? `<div style="margin-top:0.45rem;padding:0.5rem 0.65rem;background:#0e1726;border:1px solid #3fb95055;border-radius:6px;font-size:0.79rem;line-height:1.5;color:#d6f5dc;white-space:pre-wrap"><div style="font-size:0.7rem;font-weight:700;color:#7ee787;margin-bottom:0.2rem">🇬🇧 Best-Effort Translation</div>${escapeHtml(res.translation)}</div>` : ""}
+      <div style="font-size:0.69rem;color:var(--muted);margin-top:0.4rem">⚠ Experimental VLM hypothesis — verify against the scan on the left (VLMs can hallucinate or over-use [?] on medieval cursive; try <b>⚡ Kraken OCR + Translate</b> for dedicated HTR).</div>
     `;
     const cp = document.getElementById("copyVisionOcrBtn");
     if (cp) cp.addEventListener("click", async () => {
