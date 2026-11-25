@@ -616,3 +616,52 @@
     border-radius: 4px;
     cursor: pointer;
   }
+
+  /* Rendered Markdown Lab Reports */
+  .md-body {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    font-size: 0.82rem;
+    line-height: 1.58;
+    color: var(--text);
+  }
+  .md-body h1 { font-size: 1.12rem; color: #fff; margin: 0 0 0.5rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border); }
+  .md-body h2 { font-size: 0.96rem; color: var(--accent); margin: 1rem 0 0.4rem; padding-bottom: 0.2rem; border-bottom: 1px solid #26314588; }
+  .md-body h3 { font-size: 0.88rem; color: #ffd866; margin: 0.85rem 0 0.3rem; }
+  .md-body h4 { font-size: 0.82rem; color: #d2a8ff; margin: 0.65rem 0 0.25rem; }
+  .md-body p { margin: 0.35rem 0; }
+  .md-body ul, .md-body ol { margin: 0.35rem 0 0.55rem 1.25rem; padding: 0; }
+  .md-body li { margin: 0.18rem 0; }
+  .md-body blockquote {
+    margin: 0.45rem 0;
+    padding: 0.35rem 0.7rem;
+    border-left: 3px solid var(--accent);
+    background: #131c2b;
+    color: #c9d6e8;
+    border-radius: 0 6px 6px 0;
+  }
+  .md-body code {
+    background: #0d131d;
+    border: 1px solid #263145;
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.76rem;
+    color: #79c0ff;
+  }
+  .md-body pre {
+    background: #0d131d;
+    border: 1px solid #263145;
+    padding: 0.65rem;
+    border-radius: 6px;
+    overflow-x: auto;
+  }
+  .md-body pre code { border: none; padding: 0; background: transparent; }
+  .md-body hr { border: none; border-top: 1px solid var(--border); margin: 0.8rem 0; }
+  .md-body table { width: 100%; border-collapse: collapse; margin: 0.55rem 0; font-size: 0.76rem; }
+  .md-body th, .md-body td { border: 1px solid var(--border); padding: 0.32rem 0.5rem; text-align: left; }
+  .md-body th { background: #141d2c; color: #fff; font-weight: 600; }
+  .md-body a { color: var(--accent); text-decoration: none; }
+  .md-body a:hover { text-decoration: underline; }

@@ -149,6 +149,105 @@ function formatBold(s) {
   return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>");
 }
 
+function renderMarkdown(md) {
+  if (!md) return "";
+  const fmtInline = (txt) => {
+    let s = escapeHtml(txt);
+    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    return s;
+  };
+
+  const lines = String(md).replace(/\r\n/g, "\n").split("\n");
+  let out = [];
+  let inCode = false;
+  let codeBuf = [];
+  let inUl = false;
+  let inOl = false;
+  let tableBuf = [];
+
+  const closeLists = () => {
+    if (inUl) { out.push("</ul>"); inUl = false; }
+    if (inOl) { out.push("</ol>"); inOl = false; }
+  };
+  const flushTable = () => {
+    if (!tableBuf.length) return;
+    const parseRow = (l) => l.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+    const header = parseRow(tableBuf[0]);
+    const bodyRows = tableBuf.slice(2).map(parseRow);
+    out.push(
+      `<table><thead><tr>${header.map(c => `<th>${fmtInline(c)}</th>`).join("")}</tr></thead>` +
+      `<tbody>${bodyRows.map(r => `<tr>${r.map(c => `<td>${fmtInline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+    );
+    tableBuf = [];
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith("```")) {
+      flushTable();
+      closeLists();
+      if (!inCode) {
+        inCode = true;
+        codeBuf = [];
+      } else {
+        out.push(`<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`);
+        inCode = false;
+      }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+
+    // Markdown table detection
+    if (line.trim().startsWith("|") && line.trim().endsWith("|")) {
+      closeLists();
+      tableBuf.push(line.trim());
+      continue;
+    } else if (tableBuf.length) {
+      flushTable();
+    }
+
+    const t = line.trim();
+    if (!t) { closeLists(); continue; }
+    if (/^---+$/.test(t) || /^\*\*\*+$/.test(t)) { closeLists(); out.push("<hr />"); continue; }
+
+    const hm = t.match(/^(#{1,4})\s+(.+)$/);
+    if (hm) {
+      closeLists();
+      const lvl = hm[1].length;
+      out.push(`<h${lvl}>${fmtInline(hm[2])}</h${lvl}>`);
+      continue;
+    }
+    if (t.startsWith("> ")) {
+      closeLists();
+      out.push(`<blockquote>${fmtInline(t.slice(2))}</blockquote>`);
+      continue;
+    }
+    const ulm = t.match(/^[-*]\s+(.+)$/);
+    if (ulm) {
+      if (inOl) { out.push("</ol>"); inOl = false; }
+      if (!inUl) { out.push("<ul>"); inUl = true; }
+      out.push(`<li>${fmtInline(ulm[1])}</li>`);
+      continue;
+    }
+    const olm = t.match(/^\d+\.\s+(.+)$/);
+    if (olm) {
+      if (inUl) { out.push("</ul>"); inUl = false; }
+      if (!inOl) { out.push("<ol>"); inOl = true; }
+      out.push(`<li>${fmtInline(olm[1])}</li>`);
+      continue;
+    }
+    closeLists();
+    out.push(`<p>${fmtInline(t)}</p>`);
+  }
+  flushTable();
+  closeLists();
+  if (inCode) out.push(`<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`);
+  return `<div class="md-body">${out.join("\n")}</div>`;
+}
+
 async function loadModels() {
   const sel = document.getElementById("modelSelect");
   try {

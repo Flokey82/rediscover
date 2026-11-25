@@ -584,11 +584,48 @@ async function refreshMissionSecondary() {
     repEl.querySelectorAll("[data-open-report]").forEach(el => {
       el.addEventListener("click", async () => {
         const rep = await fetchJSON(`/api/research/reports/${encodeURIComponent(el.dataset.openReport)}`);
-        document.getElementById("drawerHeader").innerHTML = `Lab Report · ${escapeHtml(rep.plan_id)}`;
-        document.getElementById("drawerBody").innerHTML = `
-          <div style="font-size:0.76rem;color:var(--muted);margin-bottom:0.6rem">Saved at: <code>${escapeHtml(rep.markdown_path || "")}</code></div>
-          <pre style="white-space:pre-wrap;font-family:Inter,Segoe UI,sans-serif;font-size:0.8rem;line-height:1.5;color:var(--text);background:var(--panel-alt);padding:0.8rem;border-radius:8px;border:1px solid var(--border)">${escapeHtml(rep.markdown || "")}</pre>
+        const mdText = rep.markdown || "";
+        const findingChips = (rep.findings || []).filter(f => f.cluster_id).map(f =>
+          `<span class="chip clickable" data-rep-cid="${f.cluster_id}" style="font-size:0.73rem">${escapeHtml(f.romanized || f.canonical_form || ("#" + f.cluster_id))}</span>`
+        ).join("");
+        document.getElementById("drawerHeader").innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap">
+            <span>Lab Report · ${escapeHtml(rep.plan_id)}</span>
+            <div style="display:flex;gap:0.35rem">
+              <button class="btn" id="toggleRepRawBtn" style="padding:0.15rem 0.5rem;font-size:0.71rem">Raw MD</button>
+              <button class="btn" id="copyRepMdBtn" style="padding:0.15rem 0.5rem;font-size:0.71rem">📋 Copy MD</button>
+            </div>
+          </div>`;
+        const drawerBody = document.getElementById("drawerBody");
+        drawerBody.innerHTML = `
+          <div style="font-size:0.74rem;color:var(--muted);margin-bottom:0.5rem">Saved at: <code>${escapeHtml(rep.markdown_path || "")}</code></div>
+          ${findingChips ? `<div style="margin-bottom:0.65rem"><div style="font-size:0.71rem;color:var(--muted);margin-bottom:0.25rem">Jump to investigated clusters:</div><div class="chips">${findingChips}</div></div>` : ""}
+          <div id="repRenderedSlot">${renderMarkdown(mdText)}</div>
+          <pre id="repRawSlot" style="display:none;white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:0.76rem;line-height:1.5;color:var(--text);background:var(--panel-alt);padding:0.8rem;border-radius:8px;border:1px solid var(--border)">${escapeHtml(mdText)}</pre>
         `;
+        drawerBody.querySelectorAll("[data-rep-cid]").forEach(c => {
+          c.addEventListener("click", () => selectCluster(Number(c.dataset.repCid)));
+        });
+        let showingRaw = false;
+        const togBtn = document.getElementById("toggleRepRawBtn");
+        if (togBtn) {
+          togBtn.addEventListener("click", () => {
+            showingRaw = !showingRaw;
+            document.getElementById("repRenderedSlot").style.display = showingRaw ? "none" : "block";
+            document.getElementById("repRawSlot").style.display = showingRaw ? "block" : "none";
+            togBtn.textContent = showingRaw ? "Rendered" : "Raw MD";
+          });
+        }
+        const cpBtn = document.getElementById("copyRepMdBtn");
+        if (cpBtn) {
+          cpBtn.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(mdText);
+              cpBtn.textContent = "📋 Copied ✓";
+              setTimeout(() => { cpBtn.textContent = "📋 Copy MD"; }, 1600);
+            } catch {}
+          });
+        }
       });
     });
   }
