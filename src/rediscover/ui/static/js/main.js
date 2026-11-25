@@ -258,6 +258,14 @@ document.getElementById("relayoutBtn").addEventListener("click", () => {
   if (currentView === "texts") renderTextNetwork();
   else if (currentView === "guilds") renderGuildNetwork();
 });
+const springCb = document.getElementById("springPhysicsCb");
+if (springCb) {
+  springCb.addEventListener("change", () => {
+    if (!springCb.checked) stopSpringSimulation();
+    if (currentView === "texts") renderTextNetwork();
+    else if (currentView === "guilds") renderGuildNetwork();
+  });
+}
 ["docRange", "minVariants", "kindFilter", "categoryFilter", "datasetFilter", "dictFilter", "mysteriesOnly", "homographsOnly", "analyzedOnly", "hideSeen", "staleOnly"].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener("change", () => {

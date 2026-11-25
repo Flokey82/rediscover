@@ -1,6 +1,184 @@
+let springRafId = null;
+let springState = null;
+
+function stopSpringSimulation() {
+  if (springRafId !== null) {
+    cancelAnimationFrame(springRafId);
+    springRafId = null;
+  }
+  springState = null;
+}
+
+function startSpringSimulation(isGuild, initialKick = 1.0) {
+  stopSpringSimulation();
+  if (!cy) return;
+  const cb = document.getElementById("springPhysicsCb");
+  if (cb && !cb.checked) return;
+
+  const nodes = cy.nodes().toArray();
+  if (nodes.length < 2) return;
+  const edges = cy.edges().toArray();
+  const idxById = new Map();
+  const pos = nodes.map((n, i) => {
+    idxById.set(n.id(), i);
+    const p = n.position();
+    // Spread out slightly if nodes start stacked at (0,0)
+    const jitter = (Math.abs(p.x) < 1 && Math.abs(p.y) < 1) ? 240 : 4;
+    return {
+      x: p.x + (Math.random() - 0.5) * jitter,
+      y: p.y + (Math.random() - 0.5) * jitter,
+      vx: 0,
+      vy: 0,
+      r: Number(n.data("size") || 24) * 0.5,
+      deg: n.degree(),
+    };
+  });
+  const edgePairs = edges
+    .map(e => {
+      const a = idxById.get(e.source().id());
+      const b = idxById.get(e.target().id());
+      return (a != null && b != null && a !== b) ? { a, b, w: Math.max(0.5, Number(e.data("weight") || 1)) } : null;
+    })
+    .filter(Boolean);
+
+  const repulsion = isGuild ? 14500 : 18500;
+  const minDist = isGuild ? 120 : 140; // generous label-clearance halo so text doesn't pile up
+  const idealLen = isGuild ? 155 : 195;
+  const springK = isGuild ? 0.022 : 0.016;
+  const gravity = isGuild ? 0.014 : 0.010;
+  const damping = 0.80;
+
+  springState = {
+    nodes,
+    pos,
+    edgePairs,
+    energy: initialKick,
+    dragIdx: -1,
+    ticks: 0,
+    fittedOnce: false,
+  };
+
+  cy.on("grab", "node", (evt) => {
+    if (!springState) return;
+    springState.dragIdx = idxById.get(evt.target.id());
+    springState.energy = Math.max(springState.energy, 0.85);
+    if (springRafId === null) springRafId = requestAnimationFrame(step);
+  });
+  cy.on("drag", "node", (evt) => {
+    if (!springState) return;
+    const di = idxById.get(evt.target.id());
+    if (di != null) {
+      const p = evt.target.position();
+      springState.pos[di].x = p.x;
+      springState.pos[di].y = p.y;
+      springState.pos[di].vx = 0;
+      springState.pos[di].vy = 0;
+      springState.energy = Math.max(springState.energy, 0.75);
+      if (springRafId === null) springRafId = requestAnimationFrame(step);
+    }
+  });
+  cy.on("free", "node", () => {
+    if (!springState) return;
+    springState.dragIdx = -1;
+    springState.energy = Math.max(springState.energy, 0.65);
+    if (springRafId === null) springRafId = requestAnimationFrame(step);
+  });
+
+  function step() {
+    if (!springState || !cy) { springRafId = null; return; }
+    const st = springState;
+    const P = st.pos;
+    const N = P.length;
+
+    // 1. Pairwise repulsion + strong anti-overlap collision push
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        let dx = P[j].x - P[i].x;
+        let dy = P[j].y - P[i].y;
+        let dist2 = dx * dx + dy * dy;
+        if (dist2 < 1) {
+          dx = (Math.random() - 0.5) * 4;
+          dy = (Math.random() - 0.5) * 4;
+          dist2 = dx * dx + dy * dy;
+        }
+        const dist = Math.sqrt(dist2);
+        const nx = dx / dist;
+        const ny = dy / dist;
+        let f = repulsion / dist2;
+        const targetGap = minDist + (P[i].r + P[j].r) * 0.65;
+        if (dist < targetGap) {
+          f += (targetGap - dist) * 0.28;
+        }
+        const fx = nx * f;
+        const fy = ny * f;
+        P[i].vx -= fx; P[i].vy -= fy;
+        P[j].vx += fx; P[j].vy += fy;
+      }
+    }
+
+    // 2. Hooke's law edge springs
+    for (const ep of st.edgePairs) {
+      const a = P[ep.a];
+      const b = P[ep.b];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const diff = dist - idealLen;
+      const f = diff * springK;
+      const fx = (dx / dist) * f;
+      const fy = (dy / dist) * f;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+
+    // 3. Gentle centering gravity + damped integration
+    let totalMove = 0;
+    cy.batch(() => {
+      for (let i = 0; i < N; i++) {
+        if (i === st.dragIdx) continue;
+        // Connected nodes pull slightly tighter to center; isolates float gently in outer ring
+        const g = P[i].deg > 0 ? gravity : gravity * 0.55;
+        P[i].vx = (P[i].vx - P[i].x * g) * damping;
+        P[i].vy = (P[i].vy - P[i].y * g) * damping;
+        const speed = Math.sqrt(P[i].vx * P[i].vx + P[i].vy * P[i].vy);
+        if (speed > 26) {
+          P[i].vx = (P[i].vx / speed) * 26;
+          P[i].vy = (P[i].vy / speed) * 26;
+        }
+        P[i].x += P[i].vx;
+        P[i].y += P[i].vy;
+        totalMove += Math.abs(P[i].vx) + Math.abs(P[i].vy);
+        st.nodes[i].position({ x: P[i].x, y: P[i].y });
+      }
+    });
+
+    st.ticks++;
+    if (!st.fittedOnce && (st.ticks === 28 || st.ticks === 70)) {
+      cy.fit(undefined, 38);
+      if (st.ticks === 70) st.fittedOnce = true;
+    }
+
+    const avgMove = totalMove / Math.max(1, N);
+    if (st.dragIdx >= 0 || (avgMove > 0.22 && st.ticks < 320)) {
+      springRafId = requestAnimationFrame(step);
+    } else {
+      springRafId = null;
+      if (!st.fittedOnce) {
+        cy.fit(undefined, 38);
+        st.fittedOnce = true;
+      }
+    }
+  }
+
+  springRafId = requestAnimationFrame(step);
+}
+
 function initCytoscape(elements, isGuild) {
+  stopSpringSimulation();
   if (cy) cy.destroy();
   document.getElementById("edgeCallout").style.display = "none";
+
+  const useSprings = Boolean(document.getElementById("springPhysicsCb") && document.getElementById("springPhysicsCb").checked);
 
   cy = cytoscape({
     container: document.getElementById("cy"),
@@ -11,7 +189,7 @@ function initCytoscape(elements, isGuild) {
         style: {
           "label": "data(label)",
           "color": "#e6edf5",
-          "font-size": isGuild ? 12 : 11,
+          "font-size": isGuild ? 11.5 : 11,
           "font-family": "Inter, Segoe UI, sans-serif",
           "text-valign": "bottom",
           "text-margin-y": 5,
@@ -39,13 +217,29 @@ function initCytoscape(elements, isGuild) {
         style: { "opacity": 0.95, "line-color": "#f0883e" }
       }
     ],
-    layout: {
-      name: "cose",
-      animate: false,
-      nodeRepulsion: isGuild ? 9500 : 12000,
-      idealEdgeLength: isGuild ? 100 : 130
-    }
+    layout: useSprings
+      ? {
+          name: "circle",
+          animate: false,
+          radius: Math.max(180, elements.length * 4),
+          avoidOverlap: true,
+        }
+      : {
+          name: "cose",
+          animate: false,
+          nodeRepulsion: isGuild ? 550000 : 450000,
+          nodeOverlap: 36,
+          componentSpacing: 120,
+          idealEdgeLength: isGuild ? 140 : 165,
+          gravity: 0.18,
+          numIter: 1000,
+          padding: 40,
+        }
   });
+
+  if (useSprings) {
+    startSpringSimulation(isGuild, 1.0);
+  }
 
   cy.on("tap", "node", (evt) => {
     const data = evt.target.data();
