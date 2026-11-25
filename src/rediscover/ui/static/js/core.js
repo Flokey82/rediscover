@@ -337,34 +337,50 @@ function formatDomainYear(y, dom = activeDomain) {
   return `${n} CE`;
 }
 
+const DISCIPLINE_META = {
+  medicine: { label: "Medicine & Pharmacology", short: "Medicine", icon: "🧪", color: "#58a6ff" },
+  cooking: { label: "Cooking & Dietetics", short: "Cooking", icon: "🍲", color: "#f0883e" },
+  alchemy_chemistry: { label: "Alchemy & Chemistry", short: "Alchemy/Chem", icon: "⚗️", color: "#bc8cff" },
+  crafts_manufacturing: { label: "Crafts, Metals, Pigments & Textiles", short: "Crafts/Metals", icon: "🎨", color: "#39c5cf" },
+  agronomy_botany: { label: "Agronomy, Botany & Perfumery", short: "Agronomy", icon: "🌾", color: "#3fb950" },
+  engineering: { label: "Engineering & Architecture", short: "Engineering", icon: "⚙️", color: "#ff7b72" },
+  trade_guilds: { label: "Trade, Guilds & Hisba", short: "Trade/Guilds", icon: "⚖️", color: "#e3b341" },
+};
+
+function renderDisciplineBadge(discId, compact = false) {
+  const m = DISCIPLINE_META[discId] || { short: discId || "General", label: discId || "General", icon: "•", color: "#8b949e" };
+  return `<span class="badge independent" style="background:${m.color}22;color:${m.color};border:1px solid ${m.color}55" title="${escapeHtml(m.label)}">${m.icon} ${escapeHtml(compact ? m.short : m.label)}</span>`;
+}
+
 const DOMAIN_UI_CONFIG = {
   arabic_premodern: {
     datasets: [
       ["", "All datasets (OpenITI + Genizah + Cookbooks + OCR)"],
-      ["openiti", "OpenITI Medicine & Botany"],
+      ["openiti", "OpenITI Technical, Medical & Craft Corpus"],
       ["cookbook_dietetics", "Cookbooks & Dietetics"],
       ["genizah_pgp", "Cairo Genizah (PGP)"],
       ["ocr", "OCR Manuscript Scans"],
     ],
     presets: [
       ["unattested", "★ Not in Dicts", "Absent from al-ʿAyn, Dozy & Arabic Wiktionary"],
+      ["cross_disc", "✦ Cross-Category", "Terms bridging 2+ sub-categories (e.g. Alchemy ↔ Medicine ↔ Crafts)"],
       ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
-      ["cookbooks", "🍲 Cookbooks", "Cookbooks & Dietetics crossover terms"],
-      ["genizah", "📜 Genizah", "Cairo Genizah prescriptions & trade letters"],
-      ["ocr", "🖼️ OCR Crops", "Handwritten Wellcome MS Arabic 9 OCR crops"],
+      ["cookbooks", "🍲 Cooking", "Cookbooks & Dietetics terms"],
+      ["crafts", "🎨 Crafts/Chem", "Alchemy, metallurgy, inks, pigments & gems"],
+      ["genizah", "📜 Genizah", "Cairo Genizah fragments & trade letters"],
       ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
     ],
   },
   greek_ancient: {
     datasets: [
       ["", "All Greek datasets (First1KGreek + Dietetics + Papyrus)"],
-      ["first1kgreek", "First1KGreek Medicine & Botany"],
-      ["cookbook_dietetics", "Greek Dietetics (Galen / Hippocrates)"],
+      ["first1kgreek", "First1KGreek Science, Medicine & Crafts"],
+      ["cookbook_dietetics", "Greek Dietetics & Gastronomy"],
       ["greek_papyrus", "Greco-Egyptian Medical Papyrus"],
     ],
     presets: [
       ["unattested", "★ Not in LSJ/Wikt", "Absent from Perseus LSJ & Ancient Greek Wiktionary"],
-      ["unrecorded_variant", "★ Iotacism Vars", "Unrecorded Byzantine/papyrus spelling variants"],
+      ["cross_disc", "✦ Cross-Category", "Terms bridging 2+ sub-categories"],
       ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
       ["cookbooks", "🍲 Dietetics", "Greek food & regimen treatises"],
       ["papyrus", "📜 Papyrus", "Greco-Egyptian medical papyrus witnesses"],
@@ -373,17 +389,17 @@ const DOMAIN_UI_CONFIG = {
   },
   latin_medieval: {
     datasets: [
-      ["", "All Latin datasets (Roman + Medieval Herbals + Cookery)"],
-      ["latin_classical", "Classical Roman Medicine & Botany (Cato/Celsus/Pliny)"],
+      ["", "All Latin datasets (Roman + Medieval Crafts/Herbals + Cookery)"],
+      ["latin_classical", "Classical Roman Science, Crafts & Medicine"],
       ["medieval_herbal", "Medieval Monastic Herbals (Strabo / Macer Floridus)"],
       ["medieval_latin", "Early Medieval Latin (Isidore of Seville)"],
       ["cookbook_dietetics", "Roman & Frankish Cookery (Apicius / Anthimus)"],
     ],
     presets: [
       ["unattested", "★ Not in L&S/Wikt", "Absent from Lewis & Short & Latin Wiktionary"],
-      ["unrecorded_variant", "★ Med. Spelling", "Unrecorded medieval orthographic variants"],
-      ["herbal", "🌿 Med. Herbals", "Walafrid Strabo & Macer Floridus herbals"],
-      ["cookbooks", "🍲 Cookbooks", "Apicius & Anthimus culinary/dietetic recipes"],
+      ["cross_disc", "✦ Cross-Category", "Terms bridging 2+ sub-categories (e.g. Engineering ↔ Crafts ↔ Medicine)"],
+      ["herbal", "🌿 Agronomy/Herbals", "Agronomy & monastic herbals"],
+      ["cookbooks", "🍲 Cooking", "Apicius & Anthimus culinary/dietetic recipes"],
       ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
       ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
     ],
@@ -421,6 +437,7 @@ function applyDiscoveryPreset(p) {
   document.getElementById("minVariants").value = "1";
   document.getElementById("kindFilter").value = "";
   document.getElementById("categoryFilter").value = "";
+  if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "";
   document.getElementById("datasetFilter").value = "";
   document.getElementById("dictFilter").value = "";
   document.getElementById("mysteriesOnly").checked = false;
@@ -432,12 +449,16 @@ function applyDiscoveryPreset(p) {
       document.getElementById("datasetFilter").value = "openiti";
       document.getElementById("minVariants").value = "2";
     }
+  } else if (p === "cross_disc") {
+    if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "cross_discipline";
+  } else if (p === "crafts") {
+    if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "crafts_manufacturing";
   } else if (p === "unrecorded_variant") {
     document.getElementById("dictFilter").value = "unrecorded_variant";
   } else if (p === "mysteries") {
     document.getElementById("mysteriesOnly").checked = true;
   } else if (p === "cookbooks") {
-    document.getElementById("datasetFilter").value = "cookbook_dietetics";
+    if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "cooking";
   } else if (p === "genizah") {
     document.getElementById("datasetFilter").value = "genizah_pgp";
   } else if (p === "ocr") {
@@ -445,7 +466,7 @@ function applyDiscoveryPreset(p) {
   } else if (p === "papyrus") {
     document.getElementById("datasetFilter").value = "greek_papyrus";
   } else if (p === "herbal") {
-    document.getElementById("datasetFilter").value = "medieval_herbal";
+    if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "agronomy_botany";
   }
   updateFilterBadge();
   loadClusters();

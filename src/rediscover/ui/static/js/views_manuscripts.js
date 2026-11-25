@@ -2,6 +2,7 @@
 
 let msScope = "not_in_dicts";
 let msSort = "closest";
+let msDiscipline = "";
 let msSearch = "";
 let activeManuscriptId = null;
 let msDetailTab = "open";
@@ -70,6 +71,7 @@ async function renderManuscriptsView() {
       limit: "90",
     });
     if (msSearch.trim()) params.set("q", msSearch.trim());
+    if (msDiscipline) params.set("discipline", msDiscipline);
     const data = await fetchJSON(`/api/manuscripts?${params}`);
     const items = data.items || [];
 
@@ -94,6 +96,10 @@ async function renderManuscriptsView() {
             <option value="not_in_dicts" ${msScope === "not_in_dicts" ? "selected" : ""}>★ Missing from Official Dicts</option>
             <option value="all_rare" ${msScope === "all_rare" ? "selected" : ""}>All Clean Rare Terms</option>
           </select>
+          <select id="msDiscSel" style="width:auto">
+            <option value="" ${!msDiscipline ? "selected" : ""}>All Sub-Categories</option>
+            ${Object.entries(DISCIPLINE_META).map(([k, m]) => `<option value="${k}" ${msDiscipline === k ? "selected" : ""}>${m.icon} ${escapeHtml(m.short)}</option>`).join("")}
+          </select>
           <select id="msSortSel" style="width:auto">
             <option value="closest" ${msSort === "closest" ? "selected" : ""}>Closest to 100% Complete</option>
             <option value="most_open" ${msSort === "most_open" ? "selected" : ""}>Most Unsolved Words</option>
@@ -112,7 +118,9 @@ async function renderManuscriptsView() {
                   <div style="font-weight:700;color:#fff;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(m.title)}">${escapeHtml(m.title)}</div>
                   <div style="font-size:0.72rem;color:var(--muted)">${escapeHtml(m.doc_id)} · ${formatDomainYear(m.date_ah, activeDomain)}${m.region ? " · " + escapeHtml(m.region) : ""}</div>
                 </div>
-                <span class="badge independent" style="flex-shrink:0">${escapeHtml(m.source_type)}</span>
+                <div style="display:flex;gap:0.25rem;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+                  ${renderDisciplineBadge(m.discipline, true)}
+                </div>
               </div>
               <div style="margin:0.45rem 0 0.25rem">${renderProgressBar(m)}</div>
               <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.73rem;gap:0.35rem;flex-wrap:wrap">
@@ -129,6 +137,7 @@ async function renderManuscriptsView() {
     `;
 
     document.getElementById("msScopeSel").addEventListener("change", (e) => { msScope = e.target.value; renderManuscriptsView(); });
+    document.getElementById("msDiscSel").addEventListener("change", (e) => { msDiscipline = e.target.value; renderManuscriptsView(); });
     document.getElementById("msSortSel").addEventListener("change", (e) => { msSort = e.target.value; renderManuscriptsView(); });
     let tmr = null;
     document.getElementById("msSearchIn").addEventListener("input", (e) => {

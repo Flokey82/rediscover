@@ -14,9 +14,12 @@ let sifterClassFilter = "";
 
 const SIFTER_VERDICT_LABELS = {
   medical_recipe: ["🧪 Medical / Recipe", "#3fb950"],
-  drug_list: ["📜 Drug / Spice List", "#58a6ff"],
+  cooking_food: ["🍲 Cooking / Food", "#f0883e"],
+  alchemy_chemistry: ["⚗️ Alchemy / Chem", "#bc8cff"],
+  craft_dye_metal: ["🎨 Craft / Dye / Metal", "#39c5cf"],
+  drug_list: ["📜 Drug / Trade List", "#58a6ff"],
   interesting_mystery: ["⭐ Interesting Mystery", "#ffd866"],
-  non_medical: ["⏭ Non-Medical", "#8b949e"],
+  non_medical: ["⏭ Non-Technical", "#8b949e"],
   damaged_unreadable: ["💔 Too Damaged", "#f85149"],
 };
 
@@ -64,10 +67,12 @@ async function renderSifterView() {
             </div>
           </div>
           <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
-            <span class="chip" style="border-color:#3fb95066">🧪 Medical: <b>${cs.medical_recipe || 0}</b></span>
-            <span class="chip" style="border-color:#58a6ff66">📜 Lists: <b>${cs.drug_list || 0}</b></span>
-            <span class="chip" style="border-color:#ffd86666">⭐ Mysteries: <b>${cs.interesting_mystery || 0}</b></span>
-            <span class="chip">Total classified: <b>${cs.total || 0}</b></span>
+            <span class="chip" style="border-color:#3fb95066">🧪 Med: <b>${cs.medical_recipe || 0}</b></span>
+            <span class="chip" style="border-color:#f0883e66">🍲 Cook: <b>${cs.cooking_food || 0}</b></span>
+            <span class="chip" style="border-color:#bc8cff66">⚗️ Chem: <b>${cs.alchemy_chemistry || 0}</b></span>
+            <span class="chip" style="border-color:#39c5cf66">🎨 Craft: <b>${cs.craft_dye_metal || 0}</b></span>
+            <span class="chip" style="border-color:#ffd86666">⭐ Myst: <b>${cs.interesting_mystery || 0}</b></span>
+            <span class="chip">Total: <b>${cs.total || 0}</b></span>
           </div>
         </div>
 
@@ -106,7 +111,11 @@ async function renderSifterQueue(deckData) {
       <select id="sifterDeckSel" style="width:auto">
         <option value="unclassified" ${sifterDeck === "unclassified" ? "selected" : ""}>🔍 Unclassified / Blank Catalog (${Number(pc.unclassified || 0).toLocaleString()})</option>
         <option value="arabic_script" ${sifterDeck === "arabic_script" ? "selected" : ""}>✒️ Untranscribed Arabic-Script (${Number(pc.arabic_script || 0).toLocaleString()})</option>
-        <option value="medical_untrans" ${sifterDeck === "medical_untrans" ? "selected" : ""}>🧪 Untranscribed Medical &amp; Recipes (${Number(pc.medical_untrans || 0).toLocaleString()})</option>
+        <option value="medical_untrans" ${sifterDeck === "medical_untrans" ? "selected" : ""}>🧪 Medicine &amp; Remedies (${Number(pc.medical_untrans || 0).toLocaleString()})</option>
+        <option value="alchemy_chemistry" ${sifterDeck === "alchemy_chemistry" ? "selected" : ""}>⚗️ Alchemy, Pigments, Vitriol &amp; Glass (${Number(pc.alchemy_chemistry || 0).toLocaleString()})</option>
+        <option value="cooking_food" ${sifterDeck === "cooking_food" ? "selected" : ""}>🍲 Cooking, Sugar, Wine &amp; Spices (${Number(pc.cooking_food || 0).toLocaleString()})</option>
+        <option value="textiles_dyes" ${sifterDeck === "textiles_dyes" ? "selected" : ""}>🧵 Textiles, Silk, Flax &amp; Dyes (${Number(pc.textiles_dyes || 0).toLocaleString()})</option>
+        <option value="metals_crafts" ${sifterDeck === "metals_crafts" ? "selected" : ""}>🔨 Metals, Paper, Perfume &amp; Crafts (${Number(pc.metals_crafts || 0).toLocaleString()})</option>
         <option value="paraliterary_lists" ${sifterDeck === "paraliterary_lists" ? "selected" : ""}>📜 Paraliterary &amp; Drug/Trade Lists (${Number(pc.paraliterary_lists || 0).toLocaleString()})</option>
         <option value="wellcome_miscellany" ${sifterDeck === "wellcome_miscellany" ? "selected" : ""}>🏛️ Wellcome Medical Miscellanies (Live IIIF)</option>
       </select>
@@ -209,15 +218,18 @@ async function drawActiveSifterCard() {
 
         <input id="sfNoteIn" placeholder="Optional note (e.g. '2-column drug list, clear Naskh, mentions camphor')..." style="margin-bottom:0.6rem;font-size:0.78rem" />
 
-        <div style="font-size:0.71rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:0.35rem">Classify &amp; Advance (Hotkeys 1–5, S to Skip)</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.38rem">
+        <div style="font-size:0.71rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:0.35rem">Classify &amp; Advance (Hotkeys 1–8, S to Skip)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem">
           <button class="btn" data-sf-verdict="medical_recipe" style="border-color:#3fb95088;color:#7ee787;text-align:left"><b>1</b> · 🧪 Medical / Recipe</button>
-          <button class="btn" data-sf-verdict="drug_list" style="border-color:#58a6ff88;color:#79c0ff;text-align:left"><b>2</b> · 📜 Drug / Spice List</button>
-          <button class="btn" data-sf-verdict="interesting_mystery" style="border-color:#d2992288;color:#ffd866;text-align:left"><b>3</b> · ⭐ Interesting Mystery</button>
-          <button class="btn" data-sf-verdict="non_medical" style="text-align:left"><b>4</b> · ⏭ Non-Medical</button>
-          <button class="btn" data-sf-verdict="damaged_unreadable" style="border-color:#f8514988;color:#ff8b85;text-align:left"><b>5</b> · 💔 Too Damaged</button>
-          <button class="btn" id="sfSkipBtn" style="text-align:left;color:var(--muted)"><b>S</b> · Skip for Now →</button>
+          <button class="btn" data-sf-verdict="cooking_food" style="border-color:#f0883e88;color:#ffa657;text-align:left"><b>2</b> · 🍲 Cooking / Food</button>
+          <button class="btn" data-sf-verdict="alchemy_chemistry" style="border-color:#bc8cff88;color:#e0c8ff;text-align:left"><b>3</b> · ⚗️ Alchemy / Chem</button>
+          <button class="btn" data-sf-verdict="craft_dye_metal" style="border-color:#39c5cf88;color:#76e4f7;text-align:left"><b>4</b> · 🎨 Craft / Dye / Metal</button>
+          <button class="btn" data-sf-verdict="drug_list" style="border-color:#58a6ff88;color:#79c0ff;text-align:left"><b>5</b> · 📜 Drug / Trade List</button>
+          <button class="btn" data-sf-verdict="interesting_mystery" style="border-color:#d2992288;color:#ffd866;text-align:left"><b>6</b> · ⭐ Mystery Lead</button>
+          <button class="btn" data-sf-verdict="non_medical" style="text-align:left"><b>7</b> · ⏭ Non-Technical</button>
+          <button class="btn" data-sf-verdict="damaged_unreadable" style="border-color:#f8514988;color:#ff8b85;text-align:left"><b>8</b> · 💔 Too Damaged</button>
         </div>
+        <button class="btn" id="sfSkipBtn" style="width:100%;margin-top:0.35rem;color:var(--muted);font-size:0.74rem"><b>S</b> · Skip for Now →</button>
       </div>
     </div>
   `;

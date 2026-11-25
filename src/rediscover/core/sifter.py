@@ -23,8 +23,24 @@ _PGP_CACHE: dict[str, Any] | None = None
 
 _MED_KEYWORDS = (
     "medic", "prescrip", "pharmac", "herb", "drug", "materia", "recipe",
-    "alchem", "physician", "remedy", "tibb", "potion", "illness", "doctor",
-    "eye", "salve", "spice", "botan", "disease",
+    "physician", "remedy", "tibb", "potion", "illness", "doctor",
+    "eye", "salve", "botan", "disease",
+)
+_CHEM_KEYWORDS = (
+    "alchem", "elixir", "mercury", "sulfur", "sulphur", "vitriol", "alum",
+    "alkali", "distill", "glass", "pigment", "ink", "cinnabar", "borax", "ammoniac",
+)
+_COOK_KEYWORDS = (
+    "cook", "bread", "wine", "cheese", "sugar", "honey", "spices", "spice",
+    "food", "kitchen", "diet", "sweet", "oil", "vinegar", "confection",
+)
+_TEXTILE_DYE_KEYWORDS = (
+    "silk", "linen", "flax", "indigo", "purple", "dye", "dyer", "cloth",
+    "wool", "weaver", "garment", "crimson", "kermes", "lac", "madder",
+)
+_CRAFT_METAL_KEYWORDS = (
+    "gold", "silver", "copper", "iron", "tin", "lead", "smith", "jewel",
+    "paper", "parchment", "leather", "perfume", "soap", "wax", "brass", "steel", "workshop",
 )
 
 
@@ -69,6 +85,10 @@ def _load_pgp_untranscribed_pool(data_root: Path) -> dict[str, Any]:
         "unclassified": 0,
         "arabic_script": 0,
         "medical_untrans": 0,
+        "alchemy_chemistry": 0,
+        "cooking_food": 0,
+        "textiles_dyes": 0,
+        "metals_crafts": 0,
         "paraliterary_lists": 0,
     }
     with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
@@ -96,6 +116,10 @@ def _load_pgp_untranscribed_pool(data_root: Path) -> dict[str, Any]:
             )
             is_arabic = "arabic" in langs.lower() and "judaeo-arabic" not in langs.lower()
             is_medical = any(k in blob for k in _MED_KEYWORDS)
+            is_chem = any(k in blob for k in _CHEM_KEYWORDS)
+            is_cook = any(k in blob for k in _COOK_KEYWORDS)
+            is_textile = any(k in blob for k in _TEXTILE_DYE_KEYWORDS)
+            is_craft = any(k in blob for k in _CRAFT_METAL_KEYWORDS)
             is_paraliterary = doc_type in {"Paraliterary text", "List or table"}
 
             counts["total_untranscribed_iiif"] += 1
@@ -105,6 +129,14 @@ def _load_pgp_untranscribed_pool(data_root: Path) -> dict[str, Any]:
                 counts["arabic_script"] += 1
             if is_medical:
                 counts["medical_untrans"] += 1
+            if is_chem:
+                counts["alchemy_chemistry"] += 1
+            if is_cook:
+                counts["cooking_food"] += 1
+            if is_textile:
+                counts["textiles_dyes"] += 1
+            if is_craft:
+                counts["metals_crafts"] += 1
             if is_paraliterary:
                 counts["paraliterary_lists"] += 1
 
@@ -125,6 +157,10 @@ def _load_pgp_untranscribed_pool(data_root: Path) -> dict[str, Any]:
                     "is_unclassified": is_unclassified,
                     "is_arabic": is_arabic,
                     "is_medical": is_medical,
+                    "is_chem": is_chem,
+                    "is_cook": is_cook,
+                    "is_textile": is_textile,
+                    "is_craft": is_craft,
                     "is_paraliterary": is_paraliterary,
                 }
             )
@@ -195,6 +231,14 @@ def get_sifter_deck(
             continue
         elif deck == "medical_untrans" and not r["is_medical"]:
             continue
+        elif deck == "alchemy_chemistry" and not r["is_chem"]:
+            continue
+        elif deck == "cooking_food" and not r["is_cook"]:
+            continue
+        elif deck == "textiles_dyes" and not r["is_textile"]:
+            continue
+        elif deck == "metals_crafts" and not r["is_craft"]:
+            continue
         elif deck == "paraliterary_lists" and not r["is_paraliterary"]:
             continue
 
@@ -222,18 +266,19 @@ def get_sifter_deck(
     }
 
 
-VISION_CLASSIFY_PROMPT = """You are a paleographer and manuscript archivist quickly triaging an UNTRANSCRIBED historical manuscript scan.
+VISION_CLASSIFY_PROMPT = """You are a paleographer and manuscript archivist quickly triaging an UNTRANSCRIBED historical manuscript scan across medicine, cooking, alchemy/chemistry, crafts/pigments/dyes/metals, trade inventories, and general literature.
 Examine the image carefully (layout, script, headings, tables/columns, diagrams, ink condition) and classify what it appears to be.
 Attempt to read any clearly or partially legible words/phrases in their original script AND translate every recognized word/phrase into English when possible.
 Never fabricate whole sentences if unreadable — be honest about damage while still reporting and translating any characters/words you CAN make out.
 
 Return ONLY a valid JSON object:
 {
-  "category": "one of: medical_recipe, drug_list, treatise, letter, legal, literary, non_medical, damaged_unreadable",
+  "category": "one of: medical_recipe, cooking_food, alchemy_chemistry, craft_dye_metal, drug_list, treatise, letter, legal, literary, non_medical, damaged_unreadable",
   "script": "e.g. Arabic (Naskh), Arabic (Maghrebi), Hebrew / Judaeo-Arabic, Latin, Greek, Syriac, Mixed, or Unclear",
   "legibility": "high | medium | low",
   "contains_medical_or_botanical": true or false,
-  "summary": "1-2 concise sentences describing what you visually see (layout, columns, rubrics, any legible drug/remedy cues, condition).",
+  "contains_technical_recipe": true or false,
+  "summary": "1-2 concise sentences describing what you visually see (layout, columns, rubrics, any legible recipe/ingredient/craft/chemical/trade cues, condition).",
   "sample_words": [
     {"text": "original script word/phrase", "transliteration": "Latin transliteration", "translation": "English translation or '?' if uncertain"}
   ],
@@ -331,6 +376,7 @@ def classify_scan_with_vision(
         "script": str(parsed.get("script") or "Unclear").strip(),
         "legibility": str(parsed.get("legibility") or "medium").strip().lower(),
         "contains_medical_or_botanical": bool(parsed.get("contains_medical_or_botanical", False)),
+        "contains_technical_recipe": bool(parsed.get("contains_technical_recipe", parsed.get("contains_medical_or_botanical", False))),
         "summary": str(parsed.get("summary") or "").strip(),
         "sample_words": norm_sw,
         "partial_translation": str(parsed.get("partial_translation") or "").strip(),

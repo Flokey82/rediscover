@@ -373,6 +373,8 @@ async function renderTextNetwork() {
       params.set("source_types", "__none__");
     }
   }
+  const graphDisc = (document.getElementById("graphDisciplineSel") && document.getElementById("graphDisciplineSel").value) || "";
+  if (graphDisc) params.set("disciplines", graphDisc);
 
   const g = await fetchJSON(`/api/graph/texts?${params}`);
   lastIsolatedNodes = g.isolated_nodes || [];
@@ -426,6 +428,8 @@ async function renderGuildNetwork() {
     min_co_docs: String(minCo),
   });
   if (Number(maxD) < 900) params.set("max_docs", maxD);
+  const discFilter = document.getElementById("disciplineFilter") && document.getElementById("disciplineFilter").value;
+  if (discFilter) params.set("discipline", discFilter);
 
   const g = await fetchJSON(`/api/graph/guilds?${params}`);
   const labelOf = (n) => n.english_gloss ? `${n.english_gloss}` : `${n.romanized} (${n.canonical_form})`;
@@ -524,36 +528,222 @@ async function runFullTextSearch(q) {
   });
 }
 
-async function loadDatasetBridges() {
-  const data = await fetchJSON(`/api/bridges?domain=${encodeURIComponent(activeDomain)}&limit=80`);
-  document.getElementById("drawerHeader").innerHTML = `Cross-Dataset Bridges (${data.bridge_count} shared terms)`;
-  const dsCards = (data.datasets || []).map(ds =>
-    `<div class="tl-row"><span><b>${escapeHtml(ds.source_type)}</b></span><span>${ds.documents} docs · ${Number(ds.tokens).toLocaleString()} tokens</span></div>`
-  ).join("");
-  const brCards = (data.bridges || []).map(b => {
-    termTooltipRegistry[String(b.cluster_id)] = b;
-    return `
-      <div class="cluster-item" data-xlink="${b.cluster_id}">
-        <div class="cluster-row">
-          <span class="roman-title">${escapeHtml(b.romanized)}</span>
-          <span class="ar ar-sub">${escapeHtml(b.canonical_form)}</span>
+let catBridgeSubTab = "categories"; // categories | datasets
+let catBridgeDiscA = "";
+let catBridgeDiscB = "";
+
+async function renderCategoryBridgesView() {
+  document.getElementById("cy").style.display = "none";
+  document.getElementById("graphToolbar").style.display = "none";
+  document.getElementById("edgeCallout").style.display = "none";
+  const pane = document.getElementById("mapPane");
+  pane.style.display = "block";
+  pane.innerHTML = `<div class="empty-state">Computing Cross-Category &amp; Cross-Dataset bridges for ${escapeHtml(activeDomain)}...</div>`;
+
+  try {
+    const qp = new URLSearchParams({ domain: activeDomain, limit: "90" });
+    if (catBridgeDiscA) qp.set("discipline_a", catBridgeDiscA);
+    if (catBridgeDiscB) qp.set("discipline_b", catBridgeDiscB);
+
+    const [discData, dsData] = await Promise.all([
+      fetchJSON(`/api/disciplines/bridges?${qp}`),
+      fetchJSON(`/api/bridges?domain=${encodeURIComponent(activeDomain)}&limit=80`),
+    ]);
+
+    const activeDiscs = (discData.disciplines || []).filter(d => d.documents > 0);
+    const pairMap = {};
+    let maxPair = 1;
+    (discData.pair_matrix || []).forEach(c => {
+      pairMap[`${c.a}__${c.b}`] = c.shared_clusters;
+      pairMap[`${c.b}__${c.a}`] = c.shared_clusters;
+      if (c.shared_clusters > maxPair) maxPair = c.shared_clusters;
+    });
+
+    const summaryCards = activeDiscs.map(d => {
+      const sel = (catBridgeDiscA === d.id && !catBridgeDiscB);
+      return `
+        <div class="occ-card" data-cb-single="${escapeHtml(d.id)}" style="margin:0;cursor:pointer;border-left:3px solid ${d.color};${sel ? `border-color:${d.color};background:#152033` : ""}">
+          <div style="font-weight:700;color:${d.color};font-size:0.84rem">${d.icon} ${escapeHtml(d.short)}</div>
+          <div style="font-size:0.74rem;color:#fff;margin-top:0.15rem"><b>${d.documents}</b> docs · <b>${d.clusters.toLocaleString()}</b> rare terms</div>
+          <div style="font-size:0.68rem;color:var(--muted)">${Number(d.tokens || 0).toLocaleString()} tokens</div>
         </div>
-        ${b.english_gloss ? `<div class="gloss-line">${escapeHtml(b.english_gloss)}</div>` : ""}
-        <div class="meta-line">
-          <span><b>${b.doc_count}</b> docs</span>
-          <span>${b.source_types.map(s => `<span class="badge independent">${escapeHtml(s)}</span>`).join(" ")}</span>
-          ${b.category ? `<span class="badge category">${escapeHtml(b.category)}</span>` : ""}
+      `;
+    }).join("");
+
+    const matrixHtml = activeDiscs.length >= 2 ? `
+      <div class="section-title" style="margin-top:0.9rem">Sub-Category × Sub-Category Shared-Term Matrix <span style="font-weight:400;color:var(--muted)">(Click any cell to filter bridge terms between those two fields!)</span></div>
+      <table class="hm-table" style="margin-bottom:0.85rem">
+        <thead>
+          <tr><th class="cent-col">Sub-Category</th>${activeDiscs.map(d => `<th style="color:${d.color}">${d.icon} ${escapeHtml(d.short)}</th>`).join("")}</tr>
+        </thead>
+        <tbody>
+          ${activeDiscs.map(da => `
+            <tr>
+              <th class="cent-col" style="color:${da.color}">${da.icon} ${escapeHtml(da.short)}</th>
+              ${activeDiscs.map(db => {
+                if (da.id === db.id) return `<td class="hm-cell" style="background:#0d131d;color:#3b4963">—</td>`;
+                const v = pairMap[`${da.id}__${db.id}`] || 0;
+                const alpha = v ? (0.14 + 0.72 * Math.sqrt(v / maxPair)).toFixed(2) : "0.02";
+                const isActive = (catBridgeDiscA === da.id && catBridgeDiscB === db.id) || (catBridgeDiscA === db.id && catBridgeDiscB === da.id);
+                return `<td class="hm-cell" data-cb-pair-a="${escapeHtml(da.id)}" data-cb-pair-b="${escapeHtml(db.id)}" style="cursor:${v ? "pointer" : "default"};background:rgba(188,140,255,${alpha});${isActive ? "outline:2px solid #ffd866" : ""}" title="${v} rare terms bridging ${da.label} ↔ ${db.label}"><div class="cnt" style="font-size:0.84rem">${v || "·"}</div></td>`;
+              }).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    ` : "";
+
+    const activeFilterPill = (catBridgeDiscA || catBridgeDiscB)
+      ? `<div style="display:flex;align-items:center;gap:0.45rem;margin-bottom:0.65rem;flex-wrap:wrap">
+           <span style="font-size:0.78rem;color:var(--muted)">Active bridge filter:</span>
+           ${catBridgeDiscA ? renderDisciplineBadge(catBridgeDiscA, false) : ""}
+           ${catBridgeDiscB ? `<span style="color:var(--muted)">↔</span> ${renderDisciplineBadge(catBridgeDiscB, false)}` : ""}
+           <button class="btn" id="clearCatBridgeFilter" style="padding:0.12rem 0.45rem;font-size:0.7rem">Clear Filter</button>
+         </div>`
+      : "";
+
+    const catCards = (discData.bridges || []).map(b => {
+      termTooltipRegistry[String(b.cluster_id)] = b;
+      return `
+        <div class="occ-card" style="margin:0 0 0.45rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+              <b style="color:#fff;font-size:0.94rem;cursor:pointer" data-xlink="${b.cluster_id}">${escapeHtml(b.romanized)}</b>
+              <span class="ar" style="font-size:1rem;color:var(--orange)">${escapeHtml(b.canonical_form)}</span>
+              ${b.english_gloss ? `<span style="color:#7ee787;font-size:0.82rem">— ${escapeHtml(b.english_gloss)}</span>` : ""}
+              ${b.category ? `<span class="badge category">${escapeHtml(b.category)}</span>` : ""}
+            </div>
+            <div style="display:flex;gap:0.35rem;align-items:center;flex-wrap:wrap">
+              <span style="font-size:0.73rem;color:var(--muted)"><b>${b.doc_count}</b> docs · ${b.total_occurrences}×</span>
+              <button class="btn" data-cb-analyze="${b.cluster_id}" style="padding:0.14rem 0.5rem;font-size:0.71rem;border-color:#bc8cff88;color:#e0c8ff">🧠 Analyze Transfer</button>
+              <button class="btn primary" data-xlink="${b.cluster_id}" style="padding:0.14rem 0.5rem;font-size:0.71rem">Inspect →</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-top:0.3rem">
+            ${(b.disciplines || []).map(did => renderDisciplineBadge(did, true)).join("")}
+          </div>
+          <div id="cbTransferSlot_${b.cluster_id}"></div>
         </div>
+      `;
+    }).join("");
+
+    const dsCards = (dsData.datasets || []).map(ds =>
+      `<div class="tl-row"><span><b>${escapeHtml(ds.source_type)}</b></span><span>${ds.documents} docs · ${Number(ds.tokens).toLocaleString()} tokens</span></div>`
+    ).join("");
+    const dsBridgesHtml = (dsData.bridges || []).map(b => {
+      termTooltipRegistry[String(b.cluster_id)] = b;
+      return `
+        <div class="occ-card" data-xlink="${b.cluster_id}" style="margin:0 0 0.4rem;cursor:pointer">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap">
+            <div><b style="color:#fff">${escapeHtml(b.romanized)}</b> <span class="ar" style="color:var(--orange)">${escapeHtml(b.canonical_form)}</span> ${b.english_gloss ? `<span style="color:#7ee787">— ${escapeHtml(b.english_gloss)}</span>` : ""}</div>
+            <div>${(b.source_types || []).map(s => `<span class="badge independent">${escapeHtml(s)}</span>`).join(" ")}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    pane.innerHTML = `
+      <div style="max-width:1100px;margin:0 auto">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.7rem">
+          <div>
+            <b style="font-size:1.06rem;color:#fff">✦ Cross-Category &amp; Cross-Dataset Bridges (${escapeHtml(activeDomain)})</b>
+            <div style="font-size:0.78rem;color:var(--muted);margin-top:0.15rem">
+              Discover rare materials, reagents, plants, and techniques moving between <b>Medicine</b>, <b>Cooking</b>, <b>Alchemy/Chemistry</b>, <b>Crafts/Metals/Inks</b>, <b>Agronomy</b>, <b>Engineering</b> &amp; <b>Trade Guilds</b>.
+            </div>
+          </div>
+          <span class="chip" style="border-color:#bc8cff66"><b>${(discData.total_multi_discipline_clusters || 0).toLocaleString()}</b> cross-category terms</span>
+        </div>
+
+        <div class="subtab-bar">
+          <button class="subtab ${catBridgeSubTab === "categories" ? "active" : ""}" data-cb-tab="categories">✦ Cross-Category Bridges <span class="count-pill">${discData.filtered_count || 0}</span></button>
+          <button class="subtab ${catBridgeSubTab === "datasets" ? "active" : ""}" data-cb-tab="datasets">📦 Cross-Dataset Bridges <span class="count-pill">${dsData.bridge_count || 0}</span></button>
+        </div>
+
+        ${catBridgeSubTab === "categories" ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));gap:0.5rem;margin-bottom:0.65rem">${summaryCards}</div>
+          ${matrixHtml}
+          ${activeFilterPill}
+          <div class="section-title">Rare Materials &amp; Terms Bridging Multiple Sub-Categories (${discData.filtered_count || 0} matching)</div>
+          ${catCards || `<div class="empty-state">No multi-category bridge terms match this pair yet.</div>`}
+        ` : `
+          <div class="section-title">Loaded Datasets in ${escapeHtml(activeDomain)}</div>
+          <div class="timeline" style="margin-bottom:0.85rem">${dsCards}</div>
+          <div class="section-title">Terms Bridging Multiple Datasets (${dsData.bridge_count || 0})</div>
+          ${dsBridgesHtml || `<div class="empty-state">No multi-dataset bridges yet.</div>`}
+        `}
       </div>
     `;
-  }).join("");
 
-  const body = document.getElementById("drawerBody");
-  body.innerHTML = `
-    <div class="section-title">Loaded Datasets in ${escapeHtml(activeDomain)} (Circles = OpenITI, Diamonds = Cairo Genizah, Triangles = OCR)</div>
-    <div class="timeline">${dsCards}</div>
-    <div class="section-title">Rare Substances Bridging Multiple Datasets (${data.bridge_count})</div>
-    ${brCards || `<div class="empty-state">No multi-dataset bridges yet — ingest PGP Genizah or OCR scans to see cross-dataset connections!</div>`}
-  `;
-  bindCrosslinks(body);
+    bindCrosslinks(pane);
+    pane.querySelectorAll("[data-cb-tab]").forEach(btn => {
+      btn.addEventListener("click", () => { catBridgeSubTab = btn.dataset.cbTab; renderCategoryBridgesView(); });
+    });
+    pane.querySelectorAll("[data-cb-single]").forEach(card => {
+      card.addEventListener("click", () => {
+        const id = card.dataset.cbSingle;
+        if (catBridgeDiscA === id && !catBridgeDiscB) { catBridgeDiscA = ""; }
+        else { catBridgeDiscA = id; catBridgeDiscB = ""; }
+        renderCategoryBridgesView();
+      });
+    });
+    pane.querySelectorAll("[data-cb-pair-a]").forEach(cell => {
+      cell.addEventListener("click", () => {
+        const a = cell.dataset.cbPairA, b = cell.dataset.cbPairB;
+        if (!pairMap[`${a}__${b}`]) return;
+        catBridgeDiscA = a; catBridgeDiscB = b;
+        renderCategoryBridgesView();
+      });
+    });
+    const clr = document.getElementById("clearCatBridgeFilter");
+    if (clr) clr.addEventListener("click", () => { catBridgeDiscA = ""; catBridgeDiscB = ""; renderCategoryBridgesView(); });
+
+    pane.querySelectorAll("[data-cb-analyze]").forEach(btn => {
+      btn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const cid = Number(btn.dataset.cbAnalyze);
+        await runCrossDisciplineAnalysis(cid, document.getElementById(`cbTransferSlot_${cid}`), btn);
+      });
+    });
+  } catch (err) {
+    pane.innerHTML = `<div class="empty-state" style="color:var(--red)">Failed to load Category Bridges: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function runCrossDisciplineAnalysis(clusterId, targetEl, btnEl) {
+  if (!targetEl) return;
+  const origTxt = btnEl ? btnEl.textContent : "";
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "🧠 Analyzing..."; }
+  targetEl.innerHTML = `<div style="font-size:0.75rem;color:var(--muted);margin-top:0.4rem">Asking Lemonade how this substance/technique moves across sub-categories...</div>`;
+  try {
+    const model = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || null;
+    const res = await fetchJSON(`/api/clusters/${clusterId}/cross-discipline-analysis`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model }),
+    });
+    const a = res.analysis || {};
+    const rolesHtml = (a.role_by_discipline || []).map(r =>
+      `<div style="font-size:0.75rem;margin-top:0.2rem"><b style="color:#a5d6ff">${escapeHtml(r.discipline)}:</b> ${escapeHtml(r.role)}</div>`
+    ).join("");
+    targetEl.innerHTML = `
+      <div style="margin-top:0.45rem;padding:0.55rem 0.7rem;background:#161428;border:1px solid #bc8cff66;border-radius:7px;font-size:0.78rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem">
+          <b style="color:#e0c8ff">✦ ${escapeHtml(a.material_or_concept || res.romanized)}</b>
+          <span class="badge independent" style="background:#bc8cff22;color:#e0c8ff">${escapeHtml(a.bridge_type || "cross_discipline")}</span>
+        </div>
+        <div style="color:#e6edf5;line-height:1.45">${escapeHtml(a.cross_discipline_summary || "")}</div>
+        ${rolesHtml}
+        ${a.semantic_shift_notes ? `<div style="font-size:0.73rem;color:#ffd866;margin-top:0.3rem"><b>Shift across fields:</b> ${escapeHtml(a.semantic_shift_notes)}</div>` : ""}
+        <div style="font-size:0.68rem;color:var(--muted);margin-top:0.25rem">Model: ${escapeHtml(res.model_used || "")}</div>
+      </div>
+    `;
+  } catch (err) {
+    targetEl.innerHTML = `<div style="color:var(--red);font-size:0.75rem;margin-top:0.35rem">${escapeHtml(err.message)}</div>`;
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = origTxt || "🧠 Re-Analyze Transfer"; }
+  }
+}
+
+async function loadDatasetBridges() {
+  return renderCategoryBridgesView();
 }

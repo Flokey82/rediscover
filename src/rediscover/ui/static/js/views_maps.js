@@ -168,16 +168,17 @@ async function renderTradeRouteMap(clusterId = null) {
   if (clr) clr.addEventListener("click", () => renderTradeRouteMap(null));
 }
 
-async function renderPharmacologyMatrix(sourceType = "") {
+async function renderPharmacologyMatrix(sourceType = "", discipline = "") {
   document.getElementById("cy").style.display = "none";
   document.getElementById("graphToolbar").style.display = "none";
   document.getElementById("edgeCallout").style.display = "none";
   const pane = document.getElementById("mapPane");
   pane.style.display = "block";
-  pane.innerHTML = `<div class="empty-state">Extracting Dosage Forms × Organ/Ailment Systems matrix...</div>`;
+  pane.innerHTML = `<div class="empty-state">Extracting Recipes, Processes &amp; Applications matrix...</div>`;
 
   const qs = new URLSearchParams({ domain: activeDomain });
   if (sourceType) qs.set("source_type", sourceType);
+  if (discipline) qs.set("discipline", discipline);
   const data = await fetchJSON(`/api/pharmacology/matrix?${qs}`);
 
   const cellMap = {};
@@ -205,22 +206,29 @@ async function renderPharmacologyMatrix(sourceType = "") {
   pane.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;flex-wrap:wrap;gap:0.5rem">
       <div>
-        <b style="font-size:1.05rem;color:#fff">Structured Pharmacology &amp; Dietetics Matrix</b>
-        <div style="color:var(--muted);font-size:0.8rem">Dosage forms × target organs/ailments across ${data.passages_analyzed.toLocaleString()} passages</div>
+        <b style="font-size:1.05rem;color:#fff">Structured Recipe, Process &amp; Application Matrix</b>
+        <div style="color:var(--muted);font-size:0.8rem">Preparation &amp; craft techniques × medical, culinary, chemical &amp; material targets across ${data.passages_analyzed.toLocaleString()} passages</div>
       </div>
-      <select id="pharmaSourceSel" style="width:220px">
-        <option value="" ${!sourceType ? "selected" : ""}>All Datasets</option>
-        <option value="openiti" ${sourceType === "openiti" ? "selected" : ""}>OpenITI Medicine &amp; Botany</option>
-        <option value="cookbook_dietetics" ${sourceType === "cookbook_dietetics" ? "selected" : ""}>Cookbooks &amp; Dietetics</option>
-        <option value="genizah_pgp" ${sourceType === "genizah_pgp" ? "selected" : ""}>Cairo Genizah (PGP)</option>
-      </select>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <select id="pharmaDiscSel" style="width:auto">
+          <option value="" ${!discipline ? "selected" : ""}>All Sub-Categories</option>
+          ${Object.entries(DISCIPLINE_META).map(([k, m]) => `<option value="${k}" ${discipline === k ? "selected" : ""}>${m.icon} ${escapeHtml(m.short)}</option>`).join("")}
+        </select>
+        <select id="pharmaSourceSel" style="width:200px">
+          <option value="" ${!sourceType ? "selected" : ""}>All Datasets</option>
+          <option value="openiti" ${sourceType === "openiti" ? "selected" : ""}>OpenITI Technical &amp; Medical</option>
+          <option value="cookbook_dietetics" ${sourceType === "cookbook_dietetics" ? "selected" : ""}>Cookbooks &amp; Dietetics</option>
+          <option value="genizah_pgp" ${sourceType === "genizah_pgp" ? "selected" : ""}>Cairo Genizah (PGP)</option>
+        </select>
+      </div>
     </div>
     <table class="hm-table"><thead>${head}</thead><tbody>${rows}</tbody></table>
-    <div class="section-title" style="margin-top:1.1rem">Top Rare Substances Associated With Each Organ / Ailment System</div>
+    <div class="section-title" style="margin-top:1.1rem">Top Rare Substances Associated With Each Target Domain / Application</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">${topByAilHtml}</div>
   `;
   bindCrosslinks(pane);
-  document.getElementById("pharmaSourceSel").addEventListener("change", (e) => renderPharmacologyMatrix(e.target.value));
+  document.getElementById("pharmaSourceSel").addEventListener("change", (e) => renderPharmacologyMatrix(e.target.value, document.getElementById("pharmaDiscSel").value));
+  document.getElementById("pharmaDiscSel").addEventListener("change", (e) => renderPharmacologyMatrix(document.getElementById("pharmaSourceSel").value, e.target.value));
 }
 
 let triageState = { queue: [], idx: 0, metrics: {} };

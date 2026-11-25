@@ -13,11 +13,11 @@
   <div class="tabs">
     <button class="tab active" data-view="texts">Manuscript Network</button>
     <button class="tab" data-view="manuscripts">📜 Manuscripts</button>
-    <button class="tab" data-view="guilds">Ingredient Guilds</button>
+    <button class="tab" data-view="guilds">Material Guilds</button>
     <button class="tab" data-view="map">Trade Routes</button>
     <button class="tab" data-view="xcult">Cross-Cultural</button>
-    <button class="tab" data-view="pharma">Pharmacology</button>
-    <button class="tab" data-view="bridges">Dataset Bridges</button>
+    <button class="tab" data-view="pharma">Processes &amp; Uses</button>
+    <button class="tab" data-view="bridges">Category Bridges</button>
     <button class="tab" data-view="triage">Rapid Triage</button>
     <button class="tab" data-view="audit">OCR Audit</button>
     <button class="tab" data-view="sifter">🧭 Scan Sifter</button>
@@ -77,11 +77,16 @@
             <option value="mixed">Mixed</option>
           </select>
           <select id="categoryFilter">
-            <option value="">All categories</option>
+            <option value="">All term types</option>
             <option value="plant">Plant / Herb</option>
             <option value="compound_drug">Compound Drug</option>
             <option value="mineral">Mineral</option>
+            <option value="chemical_reagent">Chemical / Reagent</option>
+            <option value="pigment_dye">Pigment / Ink / Dye</option>
+            <option value="metal_alloy">Metal / Alloy</option>
             <option value="food_dish">Food / Dish</option>
+            <option value="tool_apparatus">Tool / Apparatus</option>
+            <option value="craft_process">Craft / Process</option>
             <option value="animal_product">Animal Product</option>
             <option value="disease_symptom">Disease / Symptom</option>
             <option value="person_source">Person / Source</option>
@@ -89,6 +94,17 @@
           </select>
         </div>
         <div class="controls" style="font-size:0.74rem;color:var(--muted)">
+          <select id="disciplineFilter" style="grid-column:span 2">
+            <option value="">All Sub-Categories (Medicine, Cooking, Alchemy, Crafts...)</option>
+            <option value="cross_discipline">✦ Cross-Category Bridges (2+ Sub-Categories)</option>
+            <option value="medicine">🧪 Medicine &amp; Pharmacology</option>
+            <option value="cooking">🍲 Cooking &amp; Dietetics</option>
+            <option value="alchemy_chemistry">⚗️ Alchemy &amp; Chemistry</option>
+            <option value="crafts_manufacturing">🎨 Crafts, Metals, Pigments &amp; Textiles</option>
+            <option value="agronomy_botany">🌾 Agronomy, Botany &amp; Perfumery</option>
+            <option value="engineering">⚙️ Engineering &amp; Architecture</option>
+            <option value="trade_guilds">⚖️ Trade, Guilds &amp; Hisba</option>
+          </select>
           <select id="datasetFilter" style="grid-column:span 2">
             <option value="">All datasets in active domain</option>
             <option value="openiti">OpenITI Medicine &amp; Botany</option>
@@ -132,6 +148,16 @@
           <option value="top_k" selected>Top-K Backbone (length-fair)</option>
           <option value="containment">Containment % (overlap)</option>
           <option value="raw">Raw shared clusters</option>
+        </select>
+        <select id="graphDisciplineSel" style="width:auto;padding:0.2rem 0.45rem;font-size:0.75rem" title="Filter network by sub-category">
+          <option value="">All Sub-Categories</option>
+          <option value="medicine">🧪 Medicine</option>
+          <option value="cooking">🍲 Cooking</option>
+          <option value="alchemy_chemistry">⚗️ Alchemy/Chem</option>
+          <option value="crafts_manufacturing">🎨 Crafts/Metals</option>
+          <option value="agronomy_botany">🌾 Agronomy</option>
+          <option value="engineering">⚙️ Engineering</option>
+          <option value="trade_guilds">⚖️ Trade/Guilds</option>
         </select>
         <label class="tb-check" title="OpenITI Medicine &amp; Botany (circles)"><input type="checkbox" class="graph-ds" value="openiti" checked /> ● OpenITI</label>
         <label class="tb-check" title="Cookbooks &amp; Dietetics (rounded boxes)"><input type="checkbox" class="graph-ds" value="cookbook_dietetics" checked /> ■ Cookbooks</label>

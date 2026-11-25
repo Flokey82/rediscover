@@ -18,6 +18,8 @@ DOSAGE_FORMS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("Powder / Snuff (Safūf / Saʿūṭ)", "سفوف", re.compile(r"(?:سفوف|سفوفات|سعوط|عطوس|عطوسات|نشوق|سنون)")),
     ("Medicated Oil (Duhn)", "دهن", re.compile(r"(?:دهن|ادهان|ادهن|زيت)")),
     ("Culinary Dish / Broth (Ṭabīkh / Maraq)", "طبيخ", re.compile(r"(?:طبيخ|مرق|مرقة|شواء|حساء|ثريد|سكباج|زيرباج|هريسة|فالوذج|خبيص)")),
+    ("Distillation / Calcination (Taqṭīr / Taklīs)", "تقطير", re.compile(r"(?:تقطير|يقطر|انبيق|قرعة|تكليس|يكلس|تصعيد|يصعد|تشميع|حل|عقد|اكسير)")),
+    ("Ink, Dye, Pigment & Alloy (Ṣibāgh / Midād / Sabk)", "صباغ", re.compile(r"(?:مداد|حبر|صباغ|يصبغ|ليقة|سبك|يسبك|فولاذ|زجاج|مينا|طلاء الذهب|تذهيب|ورق|كاغد)")),
 )
 
 AILMENT_SYSTEMS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -31,6 +33,8 @@ AILMENT_SYSTEMS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Fevers & Infections", re.compile(r"(?:الحمى|الحميات|الغب|الربع|الوباء|الطاعون|العفونة)")),
     ("Poisons & Bites", re.compile(r"(?:السموم|السم|الافاعي|العقرب|نهش|لسع|الكلب الكلب|ترياق)")),
     ("Joints & Gout", re.compile(r"(?:المفاصل|النقرس|عرق النسا|الظهر|الركبة|الفخذ)")),
+    ("Alchemy, Metals & Stones", re.compile(r"(?:الذهب|الفضة|النحاس|الحديد|الرصاص|الزئبق|الكبريت|الزاج|النوشادر|البورق|الفولاذ|الاحجار|الجواهر)")),
+    ("Inks, Dyes, Textiles & Crafts", re.compile(r"(?:المداد|الحبر|الصباغ|النيلي|الارجوان|الزنجفر|اللازورد|الزنجار|العفص|القرطاس|الورق|الصابون|الجلد|الدباغة)")),
 )
 
 
@@ -38,32 +42,30 @@ def compute_pharmacology_matrix(
     store: RediscoverStore,
     domain: str = "arabic_premodern",
     source_type: str | None = None,
+    discipline: str | None = None,
     max_passages: int = 12_000,
 ) -> dict[str, Any]:
-    """Compute Dosage Form x Organ/Ailment co-occurrence matrix + top rare clusters per ailment."""
+    """Compute Procedural Form x Target Purpose/Material co-occurrence matrix + top rare clusters."""
     conn = store.conn
+    wh = ["d.domain = ?"]
+    prms: list[Any] = [domain]
     if source_type:
-        rows = conn.execute(
-            """
-            SELECT p.passage_id, p.doc_id, p.raw_text
-            FROM passages p
-            JOIN documents d ON d.doc_id = p.doc_id
-            WHERE d.domain = ? AND d.source_type = ?
-            LIMIT ?
-            """,
-            (domain, source_type, max_passages),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            """
-            SELECT p.passage_id, p.doc_id, p.raw_text
-            FROM passages p
-            JOIN documents d ON d.doc_id = p.doc_id
-            WHERE d.domain = ?
-            LIMIT ?
-            """,
-            (domain, max_passages),
-        ).fetchall()
+        wh.append("d.source_type = ?")
+        prms.append(source_type)
+    if discipline:
+        wh.append("d.discipline = ?")
+        prms.append(discipline)
+    prms.append(max_passages)
+    rows = conn.execute(
+        f"""
+        SELECT p.passage_id, p.doc_id, p.raw_text
+        FROM passages p
+        JOIN documents d ON d.doc_id = p.doc_id
+        WHERE {' AND '.join(wh)}
+        LIMIT ?
+        """,
+        prms,
+    ).fetchall()
 
     form_names = [f[0] for f in DOSAGE_FORMS]
     ailment_names = [a[0] for a in AILMENT_SYSTEMS]

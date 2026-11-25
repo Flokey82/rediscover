@@ -146,6 +146,10 @@ function switchView(view) {
     renderSearchView();
     return;
   }
+  if (view === "bridges") {
+    renderCategoryBridgesView();
+    return;
+  }
   document.getElementById("mapPane").style.display = "none";
   document.getElementById("cy").style.display = "block";
   document.getElementById("graphToolbar").style.display = "flex";
@@ -162,7 +166,5 @@ function switchView(view) {
     slider.min = 2; slider.max = 12; slider.value = 2;
     document.getElementById("thresholdVal").textContent = "2";
     renderGuildNetwork();
-  } else if (view === "bridges") {
-    loadDatasetBridges();
   }
 }

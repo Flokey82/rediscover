@@ -17,6 +17,12 @@ from rediscover.core.cross_lingual import (
     find_cross_lingual_for_cluster,
     get_cross_lingual_bridges_cached,
 )
+from rediscover.core.disciplines import (
+    analyze_cross_discipline_transfer,
+    get_cross_discipline_bridges,
+    get_discipline_summary,
+    list_disciplines,
+)
 from rediscover.core.synonyms import explicit_synonym_summary, list_explicit_synonyms
 from rediscover.core.witnesses import compare_witnesses
 from rediscover.core.xling_eval import evaluate_cross_lingual, write_eval_report
@@ -777,10 +783,12 @@ def create_app(
         min_containment: float = Query(0.25, ge=0.05, le=1.0),
         min_shared: int = Query(5, ge=1),
         source_types: str | None = Query(None),
+        disciplines: str | None = Query(None),
         genizah_bridges_only: bool = Query(False),
         hide_isolated: bool = Query(True),
     ) -> dict[str, Any]:
         sources = [s.strip() for s in source_types.split(",") if s.strip()] if source_types else None
+        disc_list = [d.strip() for d in disciplines.split(",") if d.strip()] if disciplines else None
         data = store.get_text_network(
             domain=active_domain,
             min_shared=min_shared,
@@ -788,6 +796,7 @@ def create_app(
             top_k=top_k,
             min_containment=min_containment,
             source_types=sources,
+            disciplines=disc_list,
             genizah_bridges_only=genizah_bridges_only,
             hide_isolated=hide_isolated,
         )
@@ -804,6 +813,7 @@ def create_app(
         min_docs: int = Query(2, ge=2),
         max_docs: int | None = Query(None, ge=2),
         min_co_docs: int = Query(2, ge=2),
+        discipline: str | None = Query(None),
     ) -> dict[str, Any]:
         return store.get_guild_network(
             domain=active_domain,
@@ -811,6 +821,7 @@ def create_app(
             min_docs=min_docs,
             max_docs=max_docs,
             min_co_docs=min_co_docs,
+            discipline=discipline or None,
         )
 
     @app.get("/api/clusters")
@@ -828,6 +839,7 @@ def create_app(
         homographs_only: bool = Query(False),
         analyzed_only: bool = Query(False),
         source_type: str | None = Query(None),
+        discipline: str | None = Query(None),
         dict_status: str | None = Query(None),
         hide_seen: bool = Query(False),
         stale_only: bool = Query(False),
@@ -853,6 +865,7 @@ def create_app(
             homographs_only=homographs_only,
             analyzed_only=analyzed_only or stale_only,
             source_type=source_type or None,
+            discipline=discipline or None,
             dict_status=dict_status or None,
             hide_seen=hide_seen,
         )
@@ -974,6 +987,43 @@ def create_app(
         limit: int = Query(60, ge=5, le=200),
     ) -> dict[str, Any]:
         return get_cross_dataset_bridges(store, domain=active_domain, limit=limit)
+
+    @app.get("/api/disciplines")
+    def api_disciplines(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        return {
+            "domain": active_domain,
+            "taxonomy": list_disciplines(),
+            "disciplines": get_discipline_summary(store, domain=active_domain),
+        }
+
+    @app.get("/api/disciplines/bridges")
+    def api_discipline_bridges(
+        active_domain: str = Query(domain, alias="domain"),
+        discipline_a: str | None = Query(None),
+        discipline_b: str | None = Query(None),
+        limit: int = Query(80, ge=5, le=250),
+    ) -> dict[str, Any]:
+        return get_cross_discipline_bridges(
+            store,
+            domain=active_domain,
+            discipline_a=discipline_a or None,
+            discipline_b=discipline_b or None,
+            limit=limit,
+        )
+
+    @app.post("/api/clusters/{cluster_id}/cross-discipline-analysis")
+    def api_cross_discipline_analysis(cluster_id: int, req: AnalyzeRequest) -> dict[str, Any]:
+        try:
+            return analyze_cross_discipline_transfer(
+                store=store,
+                router=router,
+                cluster_id=cluster_id,
+                model=req.model or None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Cross-discipline analysis failed: {exc}")
 
     @app.get("/api/cross-lingual/bridges")
     def api_cross_lingual_bridges(
@@ -1138,8 +1188,14 @@ def create_app(
     def api_pharmacology_matrix(
         active_domain: str = Query(domain, alias="domain"),
         source_type: str | None = Query(None),
+        discipline: str | None = Query(None),
     ) -> dict[str, Any]:
-        return compute_pharmacology_matrix(store, domain=active_domain, source_type=source_type or None)
+        return compute_pharmacology_matrix(
+            store,
+            domain=active_domain,
+            source_type=source_type or None,
+            discipline=discipline or None,
+        )
 
     @app.get("/api/search/semantic")
     def api_semantic_search(
@@ -1580,6 +1636,7 @@ def create_app(
         scope: str = Query("not_in_dicts"),
         sort: str = Query("closest"),
         source_type: str | None = Query(None),
+        discipline: str | None = Query(None),
         q: str | None = Query(None),
         limit: int = Query(80, ge=1, le=300),
     ) -> dict[str, Any]:
@@ -1589,6 +1646,7 @@ def create_app(
             scope=scope,
             sort=sort,
             source_type=source_type or None,
+            discipline=discipline or None,
             search=q or None,
             limit=limit,
         )
@@ -1712,7 +1770,16 @@ def create_app(
 
     @app.post("/api/sifter/classify")
     def api_sifter_classify(req: ScanClassifyRequest) -> dict[str, Any]:
-        allowed = {"medical_recipe", "drug_list", "interesting_mystery", "non_medical", "damaged_unreadable"}
+        allowed = {
+            "medical_recipe",
+            "cooking_food",
+            "alchemy_chemistry",
+            "craft_dye_metal",
+            "drug_list",
+            "interesting_mystery",
+            "non_medical",
+            "damaged_unreadable",
+        }
         if req.verdict not in allowed:
             raise HTTPException(status_code=400, detail=f"Invalid verdict; expected one of {sorted(allowed)}")
         saved = store.save_scan_classification(

@@ -213,9 +213,22 @@ function renderClusterDetail(d) {
     return `<div style="background:#12241c;border:1px solid #3fb95044;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.65rem;font-size:0.75rem;color:#9be9a8">Attested in official dictionaries (${escapeHtml((dm.in_dictionaries || []).join(", "))})${wg}</div>`;
   })();
   const pinnedNow = typeof isClusterPinned === "function" && isClusterPinned(d.cluster_id);
+  const discList = d.disciplines || [];
+  const crossDiscHtml = discList.length >= 2 ? `
+    <div style="background:#14182a;border:1px solid #bc8cff55;border-radius:8px;padding:0.45rem 0.65rem;margin-bottom:0.65rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:0.3rem;flex-wrap:wrap">
+          <span style="font-size:0.72rem;font-weight:700;color:#e0c8ff">✦ Cross-Category Bridge:</span>
+          ${discList.map(did => renderDisciplineBadge(did, true)).join("")}
+        </div>
+        <button class="btn" id="drawerCrossDiscBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem;border-color:#bc8cff88;color:#e0c8ff">🧠 Analyze Transfer</button>
+      </div>
+      <div id="drawerCrossDiscSlot"></div>
+    </div>` : (discList.length === 1 ? `<div style="margin-bottom:0.45rem">${renderDisciplineBadge(discList[0], false)}</div>` : "");
   document.getElementById("drawerBody").innerHTML = `
     ${evolutionToastHtml}
     ${staleBannerHtml}
+    ${crossDiscHtml}
     ${dictBanner ? `<div style="display:flex;align-items:flex-start;gap:0.3rem">${prov("dictionary")}<div style="flex:1">${dictBanner}</div></div>` : ""}
     ${dossierHtml ? `<div>${prov(dos && dos.human_verified ? "human" : "ai")}</div>${dossierHtml}` : ""}
     <div class="note-box">
@@ -241,7 +254,7 @@ function renderClusterDetail(d) {
       <input id="verGlossIn" placeholder="Verified English gloss..." value="${escapeHtml((dos && dos.english_gloss) || "")}" style="margin-bottom:0.35rem" />
       <div style="display:grid;grid-template-columns:1fr auto;gap:0.35rem;margin-bottom:0.35rem">
         <select id="verCatIn">
-          ${["plant","compound_drug","mineral","food_dish","animal_product","anatomy","disease_symptom","measurement","person_source","place","other","linguistic_or_ocr_noise"].map(ct => `<option value="${ct}" ${(dos && dos.category === ct) ? "selected" : ""}>${ct}</option>`).join("")}
+          ${["plant","compound_drug","mineral","chemical_reagent","pigment_dye","metal_alloy","food_dish","tool_apparatus","craft_process","animal_product","anatomy","disease_symptom","measurement","person_source","place","other","linguistic_or_ocr_noise"].map(ct => `<option value="${ct}" ${(dos && dos.category === ct) ? "selected" : ""}>${ct}</option>`).join("")}
         </select>
         <label style="display:flex;align-items:center;gap:0.3rem;font-size:0.76rem"><input type="checkbox" id="verMysIn" style="width:auto" ${(dos && dos.is_mystery) ? "checked" : ""} /> Mystery</label>
       </div>
@@ -262,7 +275,7 @@ function renderClusterDetail(d) {
       <button class="btn" id="loadXcultBtn" style="padding:0.12rem 0.5rem;font-size:0.7rem">Trace First Mention</button>
     </div>
     <div id="xcultSlot" style="font-size:0.78rem;color:var(--muted)">Click "Trace First Mention" to match this term against live ingested Greek, Arabic &amp; Latin corpora and compute its BCE→CE propagation chain.</div>
-    <div class="section-title">${prov("algorithm")}Co-Occurring Ingredient Guild Neighbors</div>
+    <div class="section-title">${prov("algorithm")}Co-Occurring Material / Term Guild Neighbors</div>
     <div class="chips">${guildHtml}</div>
     <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
       <span>${prov("algorithm")}Possible Synonyms &amp; Substitutes (2nd-Order / Badal)</span>
@@ -290,6 +303,13 @@ function renderClusterDetail(d) {
     </div>
     ${occHtml}
   `;
+
+  const cdBtn = document.getElementById("drawerCrossDiscBtn");
+  if (cdBtn) {
+    cdBtn.addEventListener("click", () => {
+      runCrossDisciplineAnalysis(d.cluster_id, document.getElementById("drawerCrossDiscSlot"), cdBtn);
+    });
+  }
 
   // Auto-saving personal scratchpad note
   let noteTimer = null;

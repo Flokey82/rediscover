@@ -11,44 +11,44 @@ from rediscover.core.store import RediscoverStore
 
 DOMAIN_PROFILES: dict[str, dict[str, str]] = {
     "arabic_premodern": {
-        "role_desc": "premodern Islamicate medicine, pharmacology (materia medica), botany, alchemy, and culinary traditions",
+        "role_desc": "premodern Islamicate science, technology, and procedural knowledge (medicine, pharmacology, cookery, alchemy/chemistry, metallurgy, inks/pigments/dyes, agronomy, perfumery, engineering, and craft guilds)",
         "language_label": "premodern Classical Arabic / Judaeo-Arabic",
         "key_label": "Dotless rasm key",
         "variant_note": "dot-shift (tashif) / orthographic variants",
         "date_unit": "AH",
-        "example_gloss": "Shajrina — Syriac compound electuary",
-        "example_translit": "Shajrīnā",
-        "example_terms": "*ghārīqūn*, *īrsā*, *farāsiyūn*",
+        "example_gloss": "Nūshādir — sal ammoniac (alchemical/craft/medical salt)",
+        "example_translit": "Nūshādir",
+        "example_terms": "*ghārīqūn*, *nūshādir*, *būraq*, *zāj*",
     },
     "greek_ancient": {
-        "role_desc": "Ancient and Late Antique Greek medicine, pharmacology (Dioscorides, Galen, Hippocrates), botany (Theophrastus), toxicology, and Greco-Egyptian medical papyri",
+        "role_desc": "Ancient and Late Antique Greek science, technology, and craft traditions (medicine, pharmacology, botany, mineralogy/stones, perfumery, cookery, alchemy, mechanics/pneumatics, and Greco-Egyptian papyri)",
         "language_label": "Ancient / Koine Greek",
         "key_label": "Byzantine/papyrological iotacism key",
         "variant_note": "iotacism / papyrological spelling variants",
         "date_unit": "CE",
         "example_gloss": "Agarikon — medicinal larch fungus",
         "example_translit": "agarikon",
-        "example_terms": "*apsinthion*, *skammonia*, *melanthion*",
+        "example_terms": "*apsinthion*, *kinnabari*, *chalkanthos*, *melanthion*",
     },
     "latin_medieval": {
-        "role_desc": "Classical Roman, Late Antique, and Medieval Latin medicine, herbals (Celsus, Pliny, Isidore, Walafrid Strabo, Macer Floridus), and cookery (Apicius, Anthimus)",
+        "role_desc": "Classical Roman, Late Antique, and Medieval Latin technical, craft, and natural-knowledge traditions (medicine, herbals, cookery, pigments/dyes, metallurgy/minerals, architecture/hydraulics, and agronomy)",
         "language_label": "Classical / Late Antique / Medieval Latin",
         "key_label": "Medieval Latin phonetic key",
         "variant_note": "medieval Latin orthographic variants (ae/e, ph/f, h-drop)",
         "date_unit": "CE",
-        "example_gloss": "Absinthium — wormwood herbal bitter",
-        "example_translit": "absinthium",
-        "example_terms": "*cadmia*, *agaricum*, *foeniculum*",
+        "example_gloss": "Cadmia — zinc oxide / brass-smelting mineral",
+        "example_translit": "cadmia",
+        "example_terms": "*cadmia*, *minium*, *agaricum*, *garum*",
     },
     "historical_technical": {
-        "role_desc": "early modern European metallurgy, assaying, chemistry, and technical patent literature",
+        "role_desc": "early modern European metallurgy, assaying, chemistry, pigments, glassmaking, manufacturing, and technical recipe literature",
         "language_label": "Early Modern technical English/Latin",
         "key_label": "Orthographic variant key",
         "variant_note": "early modern spelling variants",
         "date_unit": "CE",
         "example_gloss": "Cupellation — silver/gold refining assay",
         "example_translit": "cupellation",
-        "example_terms": "*litharge*, *calamine*, *vitriol*",
+        "example_terms": "*litharge*, *calamine*, *vitriol*, *aqua fortis*",
     },
 }
 
@@ -79,8 +79,8 @@ Given a rare or unknown {p['language_label']} word cluster (unified by its {p['k
 {{
   "english_gloss": "Concise 2-6 word English label (e.g., '{p['example_gloss']}')",
   "transliteration": "Clean scholarly Latin transliteration or lemma (e.g., '{p['example_translit']}')",
-  "category": "one of: plant, mineral, animal_product, compound_drug, food_dish, disease_symptom, anatomy, person_source, place, measurement, linguistic_or_ocr_noise, other",
-  "summary": "2-4 sentence plain-English explanation of what it is, its medical/culinary properties or role, and why its cross-manuscript appearance is notable.",
+  "category": "one of: plant, mineral, chemical_reagent, pigment_dye, metal_alloy, animal_product, compound_drug, food_dish, tool_apparatus, craft_process, disease_symptom, anatomy, person_source, place, measurement, linguistic_or_ocr_noise, other",
+  "summary": "2-4 sentence plain-English explanation of what it is, its medical, culinary, chemical, craft, or technical role, and why its cross-manuscript or cross-discipline appearance is notable.",
   "etymology_and_variants": "Likely origin language (Greek, Latin, Syriac, Arabic, Persian, Sanskrit, Berber, Romance, etc.) and brief note on the observed spelling variants.",
   "confidence": "high | medium | low",
   "is_mystery": false,
@@ -451,7 +451,7 @@ def translate_passage(
         sys_prompt = (
             f"You are an expert philological translator of {p['role_desc']}.\n"
             f"Translate the provided {p['language_label']} passage into clear, faithful English, keeping rare "
-            "drug/plant/mineral names transliterated in parentheses alongside their English equivalent when known.\n\n"
+            "substance, ingredient, mineral, dye, chemical, plant, tool, or technical names transliterated in parentheses alongside their English equivalent when known.\n\n"
             "You are given corpus glossary hints (human-verified or AI-inferred) for rare words in this passage.\n"
             "IMPORTANT:\n"
             "1. Use a hint when it fits the passage context so translations stay consistent.\n"
@@ -523,7 +523,7 @@ def translate_passage(
     sys_prompt = (
         f"You are an expert translator of {p['role_desc']}. "
         f"Translate the provided {p['language_label']} snippet into clear, faithful English. "
-        "Keep rare drug/plant/mineral names transliterated in parentheses alongside their English equivalent when known. "
+        "Keep rare substance, ingredient, mineral, dye, chemical, plant, or tool names transliterated in parentheses alongside their English equivalent when known. "
         "Output ONLY the English translation, with no preamble."
     )
     text, model_used = router.chat_text(
@@ -543,18 +543,18 @@ def translate_passage(
 def get_recipe_card_system_prompt(domain: str = "arabic_premodern") -> str:
     p = _domain_profile(domain)
     return f"""You are a historian of {p['role_desc']}.
-Extract a clean, readable structured English Recipe / Preparation Card from the provided {p['language_label']} passage.
-Keep rare/technical drug, plant, or spice names transliterated alongside their English meaning.
+Extract a clean, readable structured English Recipe, Formula, or Technical Process Card from the provided {p['language_label']} passage (whether medical, culinary, alchemical, pigment/ink/dye, metallurgical, perfume, or craft).
+Keep rare/technical substance, reagent, mineral, plant, spice, or apparatus names transliterated alongside their English meaning.
 Return ONLY valid JSON:
 {{
-  "title": "Short descriptive English title for this remedy or dish",
-  "preparation_type": "electuary | syrup | ointment | eye_salve | pill | powder | compress | dish | beverage | other",
+  "title": "Short descriptive English title for this remedy, dish, formula, or craft process",
+  "preparation_type": "electuary | syrup | ointment | eye_salve | pill | powder | dish | beverage | alchemical_process | dye_pigment | ink_paper | metallurgy_alloy | perfume_distillate | craft_material | other",
   "ingredients": [
-    {{"name": "Ingredient name (with transliteration if rare)", "dosage": "e.g., 3 drachms / 1 part / unspecified", "notes": "brief role or qualifier"}}
+    {{"name": "Ingredient / material / reagent name (with transliteration if rare)", "dosage": "e.g., 3 drachms / 1 part / unspecified", "notes": "brief role, grade, or qualifier"}}
   ],
   "method_steps": ["Step 1...", "Step 2..."],
-  "ailments_treated": ["ailment or dietary benefit 1", "..."],
-  "warnings_or_notes": "Any humoral cautions, timing, or 'none'"
+  "ailments_treated": ["target ailment, culinary role, or technical/craft purpose 1", "..."],
+  "warnings_or_notes": "Any cautions, heat/timing/adulteration tests, or 'none'"
 }}"""
 
 

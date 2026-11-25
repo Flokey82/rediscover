@@ -32,6 +32,7 @@ def list_manuscript_progress(
     scope: str = "not_in_dicts",
     sort: str = "closest",
     source_type: str | None = None,
+    discipline: str | None = None,
     search: str | None = None,
     limit: int = 80,
 ) -> dict[str, Any]:
@@ -44,6 +45,9 @@ def list_manuscript_progress(
     if source_type:
         doc_where.append("doc.source_type = ?")
         params.append(source_type)
+    if discipline:
+        doc_where.append("doc.discipline = ?")
+        params.append(discipline)
     if search:
         doc_where.append("(doc.doc_id LIKE ? OR doc.title LIKE ? OR doc.author LIKE ? OR doc.region LIKE ?)")
         like = f"%{search.strip()}%"
@@ -90,7 +94,7 @@ def list_manuscript_progress(
         )
         SELECT
             doc.doc_id, doc.title, doc.author, doc.date_ah, doc.date_ce,
-            doc.region, doc.source_type, doc.token_count,
+            doc.region, doc.source_type, doc.discipline, doc.token_count,
             COALESCE(da.total_terms, 0) AS total_terms,
             COALESCE(da.verified_terms, 0) AS verified_terms,
             COALESCE(da.analyzed_terms, 0) AS analyzed_terms,
@@ -124,6 +128,7 @@ def list_manuscript_progress(
                 "date_ce": r["date_ce"],
                 "region": r["region"] or "",
                 "source_type": r["source_type"] or "openiti",
+                "discipline": r["discipline"] or "medicine",
                 "token_count": int(r["token_count"] or 0),
                 "total_terms": total,
                 "verified_terms": verified,

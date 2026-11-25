@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from rediscover.core.crosslinks import find_english_crosslinks, prepare_crosslink_candidates
+from rediscover.core.disciplines import infer_document_discipline
 from rediscover.core.models import ClusterRecord, DocumentRecord, OccurrenceRecord, PassageRecord
 from rediscover.core.quality import score_ocr_noise
 from rediscover.domains.arabic_premodern.rasm import romanize_arabic
@@ -27,6 +28,7 @@ CREATE TABLE IF NOT EXISTS documents (
     genre TEXT NOT NULL DEFAULT '',
     domain TEXT NOT NULL,
     source_type TEXT NOT NULL DEFAULT 'openiti',
+    discipline TEXT NOT NULL DEFAULT '',
     token_count INTEGER NOT NULL DEFAULT 0,
     community_id INTEGER,
     metadata_json TEXT NOT NULL DEFAULT '{}'
@@ -248,6 +250,7 @@ class RediscoverStore:
             ("dossiers", "curator_note TEXT NOT NULL DEFAULT ''"),
             ("dossiers", "evidence_json TEXT NOT NULL DEFAULT '{}'"),
             ("dossiers", "updated_at TEXT NOT NULL DEFAULT ''"),
+            ("documents", "discipline TEXT NOT NULL DEFAULT ''"),
         ):
             cols = {
                 r["name"]
@@ -258,6 +261,28 @@ class RediscoverStore:
                 with self.conn:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_def}")
         with self.conn:
+            # Backfill missing document disciplines deterministically
+            empty_disc = self.conn.execute(
+                "SELECT doc_id, title, author, genre, source_type, domain FROM documents WHERE discipline = '' OR discipline IS NULL"
+            ).fetchall()
+            if empty_disc:
+                self.conn.executemany(
+                    "UPDATE documents SET discipline = ? WHERE doc_id = ?",
+                    [
+                        (
+                            infer_document_discipline(
+                                doc_id=str(r["doc_id"]),
+                                title=str(r["title"] or ""),
+                                author=str(r["author"] or ""),
+                                genre=str(r["genre"] or ""),
+                                source_type=str(r["source_type"] or ""),
+                                domain=str(r["domain"] or ""),
+                            ),
+                            r["doc_id"],
+                        )
+                        for r in empty_disc
+                    ],
+                )
             # Unified Common-Era chronology: Arabic rows store Hijri years in date_ah; all others store CE/BCE.
             self.conn.execute(
                 """
@@ -1316,14 +1341,22 @@ class RediscoverStore:
             date_ce = int(round(622 + doc.date_ah * 0.9702)) if doc.date_ah > 0 else None
         else:
             date_ce = doc.date_ah
+        disc = str((doc.metadata or {}).get("discipline") or "").strip() or infer_document_discipline(
+            doc_id=doc.doc_id,
+            title=doc.title,
+            author=doc.author,
+            genre=doc.genre,
+            source_type=doc.source_type,
+            domain=doc.domain,
+        )
         with self.conn:
             self.conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc.doc_id,))
             self.conn.execute(
                 """
                 INSERT INTO documents (
                     doc_id, uri, title, author, date_ah, region, genre,
-                    domain, source_type, token_count, metadata_json, date_ce
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    domain, source_type, discipline, token_count, metadata_json, date_ce
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     doc.doc_id,
@@ -1335,6 +1368,7 @@ class RediscoverStore:
                     doc.genre,
                     doc.domain,
                     doc.source_type,
+                    disc,
                     doc.token_count,
                     json.dumps(doc.metadata, ensure_ascii=False),
                     date_ce,
@@ -1693,6 +1727,7 @@ class RediscoverStore:
         homographs_only: bool = False,
         analyzed_only: bool = False,
         source_type: str | None = None,
+        discipline: str | None = None,
         dict_status: str | None = None,
         hide_seen: bool = False,
     ) -> list[dict[str, Any]]:
@@ -1730,6 +1765,18 @@ class RediscoverStore:
                 "WHERE o2.cluster_id = c.cluster_id AND doc2.source_type = ?)"
             )
             params.append(source_type)
+        if discipline:
+            if discipline == "cross_discipline":
+                where.append(
+                    "(SELECT COUNT(DISTINCT doc3.discipline) FROM occurrences o3 JOIN documents doc3 ON doc3.doc_id = o3.doc_id "
+                    "WHERE o3.cluster_id = c.cluster_id AND doc3.discipline != '') >= 2"
+                )
+            else:
+                where.append(
+                    "EXISTS (SELECT 1 FROM occurrences o3 JOIN documents doc3 ON doc3.doc_id = o3.doc_id "
+                    "WHERE o3.cluster_id = c.cluster_id AND doc3.discipline = ?)"
+                )
+                params.append(discipline)
         if hide_seen:
             where.append(
                 "NOT EXISTS (SELECT 1 FROM activity_log al WHERE al.domain = c.domain AND al.variant_key = c.variant_key)"
@@ -1813,7 +1860,7 @@ class RediscoverStore:
             """
             SELECT
                 d.doc_id, d.title, d.author, d.date_ah, d.region, d.community_id,
-                d.source_type, d.metadata_json,
+                d.source_type, d.discipline, d.metadata_json,
                 COUNT(*) AS stored_occs
             FROM occurrences o
             JOIN documents d ON d.doc_id = o.doc_id
@@ -1834,6 +1881,7 @@ class RediscoverStore:
                 iiif_by_doc[dd["doc_id"]] = iurl
             docs_out.append(dd)
         item["documents"] = docs_out
+        item["disciplines"] = sorted({str(dd.get("discipline") or "") for dd in docs_out if dd.get("discipline")})
 
         # Sample occurrences across docs + attach cached English translations & cross-links
         trans_map = {}
@@ -2165,6 +2213,7 @@ class RediscoverStore:
         top_k: int = 3,
         min_containment: float = 0.25,
         source_types: list[str] | None = None,
+        disciplines: list[str] | None = None,
         genizah_bridges_only: bool = False,
         hide_isolated: bool = False,
     ) -> dict[str, Any]:
@@ -2172,7 +2221,7 @@ class RediscoverStore:
             dict(r)
             for r in self.conn.execute(
                 """
-                SELECT doc_id, uri, title, author, date_ah, region, source_type, token_count, community_id
+                SELECT doc_id, uri, title, author, date_ah, region, source_type, discipline, token_count, community_id
                 FROM documents
                 WHERE domain = ?
                 ORDER BY date_ah ASC NULLS LAST, doc_id
@@ -2196,10 +2245,12 @@ class RediscoverStore:
         }
 
         allowed_sources = {s.strip() for s in source_types if s.strip()} if source_types else None
+        allowed_discs = {d.strip() for d in disciplines if d.strip()} if disciplines else None
+        candidate_nodes = list(all_nodes)
         if allowed_sources is not None:
-            candidate_nodes = [n for n in all_nodes if (n.get("source_type") or "openiti") in allowed_sources]
-        else:
-            candidate_nodes = list(all_nodes)
+            candidate_nodes = [n for n in candidate_nodes if (n.get("source_type") or "openiti") in allowed_sources]
+        if allowed_discs is not None:
+            candidate_nodes = [n for n in candidate_nodes if (n.get("discipline") or "medicine") in allowed_discs]
 
         node_by_id = {n["doc_id"]: n for n in candidate_nodes}
         for n in candidate_nodes:
@@ -2334,6 +2385,7 @@ class RediscoverStore:
         min_docs: int = 2,
         max_docs: int | None = None,
         min_co_docs: int = 2,
+        discipline: str | None = None,
     ) -> dict[str, Any]:
         clusters = self.top_clusters(
             domain=domain,
@@ -2341,6 +2393,7 @@ class RediscoverStore:
             exclude_near_known=True,
             min_docs=min_docs,
             max_docs=max_docs,
+            discipline=discipline or None,
         )
         cids = [c["cluster_id"] for c in clusters]
         if not cids:

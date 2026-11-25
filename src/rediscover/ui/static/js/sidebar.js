@@ -16,6 +16,8 @@ async function loadClusters() {
   if (cat) params.set("category", cat);
   const dsFilter = document.getElementById("datasetFilter").value;
   if (dsFilter) params.set("source_type", dsFilter);
+  const discFilter = document.getElementById("disciplineFilter") && document.getElementById("disciplineFilter").value;
+  if (discFilter) params.set("discipline", discFilter);
   const dictFilter = document.getElementById("dictFilter").value;
   if (dictFilter) params.set("dict_status", dictFilter);
   if (document.getElementById("mysteriesOnly").checked) params.set("mysteries_only", "true");

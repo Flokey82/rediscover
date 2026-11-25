@@ -17,18 +17,18 @@ SYNONYM_CUE_RE = re.compile(
     r"بدله|بدلها|عوضا\s+من|عوضا\s+عن|يقوم\s+مقامه|يقوم\s+مقامها|مرادفا)"
 )
 
-RECIPE_DIFF_SYSTEM_PROMPT = """You are a historian of premodern pharmacology, medicine, and culinary traditions assisting a researcher who does not read Arabic.
+RECIPE_DIFF_SYSTEM_PROMPT = """You are a historian of premodern science, pharmacology, cookery, alchemy, and craft technology assisting a researcher.
 
-You are given multiple passages from different historical manuscripts that all mention the same compound remedy, tincture, electuary, or ingredient.
-Compare how the recipe, preparation, or usage differs across manuscripts and return ONLY a valid JSON object:
+You are given multiple passages from different historical manuscripts (potentially spanning medicine, cooking, alchemy, pigments/dyes, metallurgy, or trade manuals) that all mention the same substance, formula, dish, or technique.
+Compare how the recipe, preparation, or technical usage differs across manuscripts and disciplines, and return ONLY a valid JSON object:
 {
-  "preparation_summary": "1-2 sentence plain-English overview of what this preparation/remedy is and what it treats.",
-  "core_shared_ingredients": ["list of English ingredient names shared across multiple versions"],
+  "preparation_summary": "1-2 sentence plain-English overview of what this substance, formula, or process is and what it achieves.",
+  "core_shared_ingredients": ["list of English ingredient/material names shared across multiple versions"],
   "key_differences": [
-    {"manuscript": "doc_id (date)", "distinctive_elements": "What ingredients, proportions, or preparation steps are unique or modified in this version"}
+    {"manuscript": "doc_id (date)", "distinctive_elements": "What materials, proportions, apparatus, or steps are unique or modified in this version"}
   ],
   "substitutions_and_synonyms": [
-    "Any observed ingredient substitutions, regional names, or multilingual synonyms (e.g., Persian/Greek/Andalusi/Genizah terms)"
+    "Any observed material substitutions, regional names, cross-discipline uses, or multilingual synonyms"
   ]
 }"""
 

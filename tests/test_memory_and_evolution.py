@@ -585,3 +585,85 @@ def test_vlm_repetition_loop_and_truncated_json_salvage() -> None:
     assert len(salvaged["lines"]) == 1
     assert "…" in salvaged["lines"][0]
     assert "truncated" in salvaged["damage_notes"].lower()
+
+
+def test_discipline_taxonomy_filtering_and_cross_category_bridges(tmp_path: Path) -> None:
+    from rediscover.core.disciplines import (
+        analyze_cross_discipline_transfer,
+        get_cross_discipline_bridges,
+        infer_document_discipline,
+    )
+
+    assert infer_document_discipline("0440AbuRayhanBiruni.Jamahir") == "crafts_manufacturing"
+    assert infer_document_discipline("0454IbnBadisSanhaji.CumdatKuttab") == "crafts_manufacturing"
+    assert infer_document_discipline("0753CizzDinJaldaki.DurratGhawwas") == "alchemy_chemistry"
+    assert infer_document_discipline("0590IbnNasrJalalDinShayzari.NihayatRutba") == "trade_guilds"
+    assert infer_document_discipline("0025BCEVitruvius.DeArchitectura10_Machines") == "engineering"
+    assert infer_document_discipline("0400Apicius.DeReCoquinaria", source_type="cookbook_dietetics") == "cooking"
+    assert infer_document_discipline("0313IbnZakariyyaRazi.HawiFiTibb") == "medicine"
+
+    db_path = tmp_path / "disc.db"
+    store = RediscoverStore(db_path)
+    p1 = store.upsert_document(
+        DocumentRecord("0313Razi.Hawi", "0313Razi.Hawi", "Hawi", "Razi", 313, "Iraq", "medicine", "arabic_premodern", "openiti", 50),
+        [PassageRecord(0, "p1", "1", "ويؤخذ نوشادر في كحل للعين")],
+    )
+    p2 = store.upsert_document(
+        DocumentRecord("0454IbnBadisSanhaji.CumdatKuttab", "0454IbnBadisSanhaji.CumdatKuttab", "Umdat al-Kuttab", "Ibn Badis", 454, "Maghrib", "crafts", "arabic_premodern", "openiti", 50),
+        [PassageRecord(0, "p1", "1", "ويذاب نوشادر مع زاج لعمل المداد")],
+    )
+    p3 = store.upsert_document(
+        DocumentRecord("0753CizzDinJaldaki.DurratGhawwas", "0753CizzDinJaldaki.DurratGhawwas", "Durrat al-Ghawwas", "Jaldaki", 753, "Egypt", "alchemy", "arabic_premodern", "openiti", 50),
+        [PassageRecord(0, "p1", "1", "وتصعيد نوشادر في القرعة والأنبيق")],
+    )
+    pmap = {
+        ("0313Razi.Hawi", 0): p1[0],
+        ("0454IbnBadisSanhaji.CumdatKuttab", 0): p2[0],
+        ("0753CizzDinJaldaki.DurratGhawwas", 0): p3[0],
+    }
+    store.insert_clusters_and_occurrences(
+        [
+            ClusterRecord("arabic_premodern", "نوشادر", "نوشادر", {"نوشادر": 3}, 3, 3, 2.5, False, "", 0.2, 0.2, "independent"),
+        ],
+        {
+            "نوشادر": [
+                OccurrenceRecord("0313Razi.Hawi", 0, "نوشادر", "نوشادر", "نوشادر", 6, 12, "ويؤخذ", "في كحل"),
+                OccurrenceRecord("0454IbnBadisSanhaji.CumdatKuttab", 0, "نوشادر", "نوشادر", "نوشادر", 6, 12, "ويذاب", "مع زاج"),
+                OccurrenceRecord("0753CizzDinJaldaki.DurratGhawwas", 0, "نوشادر", "نوشادر", "نوشادر", 6, 12, "وتصعيد", "في القرعة"),
+            ]
+        },
+        pmap,
+    )
+    # Filter by specific discipline AND cross_discipline
+    assert len(store.top_clusters("arabic_premodern", discipline="alchemy_chemistry")) == 1
+    assert len(store.top_clusters("arabic_premodern", discipline="engineering")) == 0
+    assert len(store.top_clusters("arabic_premodern", discipline="cross_discipline")) == 1
+
+    # Cross-discipline bridges & pair matrix
+    cb = get_cross_discipline_bridges(store, domain="arabic_premodern", discipline_a="alchemy_chemistry", discipline_b="crafts_manufacturing")
+    assert cb["filtered_count"] == 1
+    assert set(cb["bridges"][0]["disciplines"]) == {"alchemy_chemistry", "crafts_manufacturing", "medicine"}
+    assert len(cb["pair_matrix"]) == 3
+
+    # Cross-discipline LLM transfer analysis
+    cid = cb["bridges"][0]["cluster_id"]
+    mock = _MockRouter(
+        [
+            {
+                "material_or_concept": "Sal ammoniac (ammonium chloride)",
+                "is_true_bridge": True,
+                "bridge_type": "alchemical_craft_transfer",
+                "cross_discipline_summary": "Used across eye salves, iron-gall inks, and alchemical sublimation.",
+                "role_by_discipline": [
+                    {"discipline": "Medicine", "role": "Ophthalmic caustic/cleanser in collyria"},
+                    {"discipline": "Crafts", "role": "Mordant/modifier in ink production"},
+                    {"discipline": "Alchemy", "role": "Volatile spirit sublimated in alembics"},
+                ],
+                "semantic_shift_notes": "Same chemical salt, differing in purity and calcination.",
+            }
+        ]
+    )
+    tr = analyze_cross_discipline_transfer(store, mock, cid)
+    assert tr["analysis"]["bridge_type"] == "alchemical_craft_transfer"
+    assert len(tr["disciplines"]) == 3
+    store.close()

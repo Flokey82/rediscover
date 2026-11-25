@@ -139,10 +139,13 @@ document.addEventListener("keydown", (e) => {
   }
   if (currentView === "sifter" && sifterSubTab === "queue" && !inInput) {
     if (e.key === "1") submitSifterVerdict("medical_recipe");
-    else if (e.key === "2") submitSifterVerdict("drug_list");
-    else if (e.key === "3") submitSifterVerdict("interesting_mystery");
-    else if (e.key === "4") submitSifterVerdict("non_medical");
-    else if (e.key === "5") submitSifterVerdict("damaged_unreadable");
+    else if (e.key === "2") submitSifterVerdict("cooking_food");
+    else if (e.key === "3") submitSifterVerdict("alchemy_chemistry");
+    else if (e.key === "4") submitSifterVerdict("craft_dye_metal");
+    else if (e.key === "5") submitSifterVerdict("drug_list");
+    else if (e.key === "6") submitSifterVerdict("interesting_mystery");
+    else if (e.key === "7") submitSifterVerdict("non_medical");
+    else if (e.key === "8") submitSifterVerdict("damaged_unreadable");
     else if (e.key.toLowerCase() === "s") { sifterIdx++; drawActiveSifterCard(); }
   }
 });
@@ -154,6 +157,7 @@ function updateFilterBadge() {
   const kf = document.getElementById("kindFilter").value;
   const cf = document.getElementById("categoryFilter").value;
   const ds = document.getElementById("datasetFilter").value;
+  const disc = (document.getElementById("disciplineFilter") && document.getElementById("disciplineFilter").value) || "";
   const df = document.getElementById("dictFilter").value;
   const mo = document.getElementById("mysteriesOnly").checked;
   const ho = document.getElementById("homographsOnly").checked;
@@ -164,6 +168,7 @@ function updateFilterBadge() {
   if (Number(mv) > 1) parts.push(`≥${mv}v`);
   if (kf) parts.push(kf);
   if (cf) parts.push(cf);
+  if (disc) parts.push(disc === "cross_discipline" ? "cross-cat" : ((DISCIPLINE_META[disc] && DISCIPLINE_META[disc].short) || disc));
   if (ds) parts.push(ds);
   if (df) parts.push(df);
   if (mo) parts.push("mysteries");
@@ -183,6 +188,7 @@ function resetSidebarFilters() {
   document.getElementById("minVariants").value = activeDomain === "arabic_premodern" ? "2" : "1";
   document.getElementById("kindFilter").value = "";
   document.getElementById("categoryFilter").value = "";
+  if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "";
   document.getElementById("datasetFilter").value = "";
   document.getElementById("dictFilter").value = "";
   document.getElementById("mysteriesOnly").checked = false;
@@ -248,6 +254,12 @@ document.getElementById("graphMode").addEventListener("change", () => {
   syncTextToolbarMode();
   if (currentView === "texts") renderTextNetwork();
 });
+const graphDiscEl = document.getElementById("graphDisciplineSel");
+if (graphDiscEl) {
+  graphDiscEl.addEventListener("change", () => {
+    if (currentView === "texts") renderTextNetwork();
+  });
+}
 document.getElementById("hideIsolated").addEventListener("change", () => {
   if (currentView === "texts") renderTextNetwork();
 });
@@ -282,7 +294,7 @@ if (springCb) {
     else if (currentView === "guilds") renderGuildNetwork();
   });
 }
-["docRange", "minVariants", "kindFilter", "categoryFilter", "datasetFilter", "dictFilter", "mysteriesOnly", "homographsOnly", "analyzedOnly", "hideSeen", "staleOnly"].forEach(id => {
+["docRange", "minVariants", "kindFilter", "categoryFilter", "disciplineFilter", "datasetFilter", "dictFilter", "mysteriesOnly", "homographsOnly", "analyzedOnly", "hideSeen", "staleOnly"].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener("change", () => {
     updateFilterBadge();
