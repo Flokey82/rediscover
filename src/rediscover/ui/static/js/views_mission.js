@@ -88,7 +88,7 @@ async function renderMissionControl() {
   `;
 
   ensureJobsStream();
-  const initialJobs = await fetchJSON("/api/jobs?limit=25");
+  const initialJobs = await fetchJSON("/api/jobs?limit=60");
   initialJobs.forEach(j => { liveJobsMap[j.job_id] = j; });
   updateLiveJobsPane();
   refreshMissionSecondary();

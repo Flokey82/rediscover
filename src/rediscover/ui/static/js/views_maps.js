@@ -707,32 +707,70 @@ async function renderOcrAudit() {
 let jobsEventSource = null;
 let liveJobsMap = {};
 let lastProposedPlan = null;
+let jobsPage = 1;
+const JOBS_PAGE_SIZE = 4;
+let jobsStatusFilter = "all"; // all | active | done | failed
 
 function renderJobsListHtml() {
-  const jobs = Object.values(liveJobsMap).sort((a, b) => b.job_id - a.job_id).slice(0, 15);
-  if (!jobs.length) {
+  const allJobs = Object.values(liveJobsMap).sort((a, b) => b.job_id - a.job_id);
+  if (!allJobs.length) {
     return `<div style="font-size:0.8rem;color:var(--muted);padding:0.5rem">Queue is idle. Launch a Research Plan, Dictionary Sync, IIIF/Kraken OCR job, or FAIR Export below to watch real-time progress here!</div>`;
   }
+  const activeCnt = allJobs.filter(j => j.status === "queued" || j.status === "running").length;
+  const doneCnt = allJobs.filter(j => j.status === "done").length;
+  const failCnt = allJobs.filter(j => j.status === "failed" || j.status === "cancelled").length;
+
+  const filtered = allJobs.filter(j => {
+    if (jobsStatusFilter === "active") return j.status === "queued" || j.status === "running";
+    if (jobsStatusFilter === "done") return j.status === "done";
+    if (jobsStatusFilter === "failed") return j.status === "failed" || j.status === "cancelled";
+    return true;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / JOBS_PAGE_SIZE));
+  if (jobsPage > totalPages) jobsPage = totalPages;
+  if (jobsPage < 1) jobsPage = 1;
+  const start = (jobsPage - 1) * JOBS_PAGE_SIZE;
+  const pageJobs = filtered.slice(start, start + JOBS_PAGE_SIZE);
+
+  const filterBar = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.45rem">
+      <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+        <button class="preset-pill ${jobsStatusFilter === "all" ? "active-pill" : ""}" data-job-filter="all">All (${allJobs.length})</button>
+        <button class="preset-pill ${jobsStatusFilter === "active" ? "active-pill" : ""}" data-job-filter="active">Active (${activeCnt})</button>
+        <button class="preset-pill ${jobsStatusFilter === "done" ? "active-pill" : ""}" data-job-filter="done">Done (${doneCnt})</button>
+        <button class="preset-pill ${jobsStatusFilter === "failed" ? "active-pill" : ""}" data-job-filter="failed">Failed (${failCnt})</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.35rem;font-size:0.73rem;color:var(--muted)">
+        <button class="btn" id="jobsPrevBtn" style="padding:0.12rem 0.45rem;font-size:0.71rem" ${jobsPage <= 1 ? "disabled" : ""}>← Prev</button>
+        <span>Page <b>${jobsPage}</b> / ${totalPages}</span>
+        <button class="btn" id="jobsNextBtn" style="padding:0.12rem 0.45rem;font-size:0.71rem" ${jobsPage >= totalPages ? "disabled" : ""}>Next →</button>
+      </div>
+    </div>
+  `;
+
   const statusColor = { queued: "#8b949e", running: "#58a6ff", done: "#3fb950", failed: "#f85149", cancelled: "#d29922" };
-  return jobs.map(j => {
+  const cardsHtml = pageJobs.length ? pageJobs.map(j => {
     const pct = Math.round((j.progress || 0) * 100);
     const col = statusColor[j.status] || "#8b949e";
-    const lastLogs = (j.logs || []).slice(-3).map(l => `<div style="font-family:monospace;font-size:0.7rem;color:var(--muted)">${escapeHtml(l)}</div>`).join("");
+    const lastLogs = (j.logs || []).slice(-2).map(l => `<div style="font-family:monospace;font-size:0.69rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(l)}">${escapeHtml(l)}</div>`).join("");
     return `
-      <div class="occ-card" style="border-color:${col}66">
-        <div class="occ-meta">
+      <div class="occ-card" style="border-color:${col}66;margin-bottom:0.4rem;padding:0.55rem 0.7rem">
+        <div class="occ-meta" style="margin-bottom:0.2rem">
           <span><b>#${j.job_id} ${escapeHtml(j.title)}</b> <span class="badge independent" style="background:${col}22;color:${col}">${escapeHtml(j.status)} (${pct}%)</span></span>
           ${(j.status === "queued" || j.status === "running") ? `<button class="btn" data-cancel-job="${j.job_id}" style="font-size:0.68rem;padding:0.1rem 0.45rem">Cancel</button>` : ""}
         </div>
-        <div style="height:5px;background:#1c2536;border-radius:4px;overflow:hidden;margin:0.3rem 0">
+        <div style="height:4px;background:#1c2536;border-radius:4px;overflow:hidden;margin:0.25rem 0">
           <div style="width:${pct}%;height:100%;background:${col};transition:width 0.25s"></div>
         </div>
-        <div style="font-size:0.77rem;color:var(--text);margin-bottom:0.2rem">${escapeHtml(j.message || "")}</div>
-        ${j.error ? `<div style="font-size:0.74rem;color:#ff8b85">${escapeHtml(j.error)}</div>` : ""}
+        <div style="font-size:0.75rem;color:var(--text);margin-bottom:0.15rem">${escapeHtml(j.message || "")}</div>
+        ${j.error ? `<div style="font-size:0.72rem;color:#ff8b85">${escapeHtml(j.error)}</div>` : ""}
         ${lastLogs}
       </div>
     `;
-  }).join("");
+  }).join("") : `<div style="font-size:0.78rem;color:var(--muted);padding:0.5rem">No jobs match this filter.</div>`;
+
+  return `${filterBar}<div style="min-height:110px;max-height:360px;overflow-y:auto;padding-right:0.2rem">${cardsHtml}</div>`;
 }
 
 function updateLiveJobsPane() {
@@ -744,6 +782,17 @@ function updateLiveJobsPane() {
       await fetchJSON(`/api/jobs/${btn.dataset.cancelJob}/cancel`, { method: "POST" });
     });
   });
+  slot.querySelectorAll("[data-job-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      jobsStatusFilter = btn.dataset.jobFilter;
+      jobsPage = 1;
+      updateLiveJobsPane();
+    });
+  });
+  const prev = document.getElementById("jobsPrevBtn");
+  const next = document.getElementById("jobsNextBtn");
+  if (prev) prev.addEventListener("click", () => { if (jobsPage > 1) { jobsPage--; updateLiveJobsPane(); } });
+  if (next) next.addEventListener("click", () => { jobsPage++; updateLiveJobsPane(); });
 }
 
 function ensureJobsStream() {
