@@ -335,4 +335,28 @@ Use this checklist whenever we ingest a new corpus, script, region, century, or 
 | **4. New language or allographic/transliterated corpus** *(e.g. Persian, Ottoman Turkish, Ladino, Garshuni, Aljamiado, Syriac, Dutch, Spanish)* | 1. Retrain **`text_sorter_v1.json`** (needs `≥ 25` clean lines per language so shared-vocab smoothing stays balanced)<br>2. Add diagnostic allography rules (like `_JA_STRONG_TOKENS`) if same-script allography<br>3. Update `lexicon.py` & CTC Beam LM for that language | Update `text_by_lang` + `lang_scripts` in `scripts/train_script_router.py` → `--train --eval` | Verify inline code-switching & transliteration probes pass in `tests/test_script_router.py` (`pytest tests/test_script_router.py`). |
 | **5. New specialist VLM or Kraken checkpoint beats an older winner in Arena** | Update `kraken_preset` / `vlm_rescue` mapping in `ROUTER_ROUTES` (`script_router.py`) and `EUROPEAN_STYLE_ROUTES` (`script_atlas.py`) — **no router retraining needed** unless adding a new route bucket! | Edit `ROUTER_ROUTES` dict + re-run `pytest tests/test_script_router.py` | Re-run Stage 3e Eval Matrix on the corresponding Gold-12/Gold-20 pack to confirm net `tri_f1` + GT-hit gain. |
 | **6. Scaling beyond ~15+ fine-grained script/author routes or pushing Top-1 to `~95%+`** | Upgrade `PaleographicRouterModel` Stage 1 from **171-D glyph-patch BoVW + 5-model MLP** → **lightweight pretrained CNN (`MobileNetV3-Small` / `ResNet18` ONNX CPU)** + optional **Top-2 Warm Kraken 2-Line Tie-Breaker** keeping the exact same `route_image()` & `sort_training_item()` API! | Keep `script_router.py` public contract unchanged; swap encoder backend + re-run `script_router_eval_v1.json` A/B comparison | Must beat v2 (`75.6%` Top-1 / `86.6%` Top-2 / `93.3%` script / `1.72 c.` MAE) on the exact same `119`-folio zero-leakage benchmark at `< 400 ms/page` CPU! |
+| **7. Any model promoted to production (`.mlmodel`, `.onnx`, or lexicons)** | **Publish latest weights + zero-leakage scorecard to Hugging Face Hub** & update `scripts/setup_reproduce.py`! | See **Section 9** below (`hf upload frohrweck/rediscover-models ...` or `frohrweck/rediscover-hebrew-genizah-nc`). | Never upload weights that regressed on held-out Gold-12/Gold-20; verify license bucket (commercial-safe vs. NC-SA) and update the HF Model Card scorecard table on every release. |
+
+---
+
+## 9. Publishing Promoted Models, Scorecards & Assets (Hugging Face + GitHub)
+
+Code lives on GitHub (**https://github.com/Flokey82/rediscover**, `Apache-2.0`), while trained weights and drop-in lexicon bundles live on Hugging Face under **`frohrweck`**:
+
+- **Commercial-compatible models, ONNX & lexicons (`Apache-2.0` / `CC-BY-4.0` / `CC-BY-SA-4.0`):**
+  `https://huggingface.co/frohrweck/rediscover-models`
+  - `onnx/` — `script_router_cnn_v1.onnx`, `text_sorter_v1.json`, `script_router_v1.{npz,json}`, `masked_glyph_cnn_v1.onnx`
+  - `lexicons/` — zero-leakage `_ocr_{lexicon,bigrams}_*.json`
+  - `bundles/rediscover-onnx-and-lexicons-v1.tar.gz` — single drop-in bundle fetched by `python scripts/setup_reproduce.py --download-assets`
+  - `kraken/` — `blla_archival_ft`, `arabic_documentary_ft`, `german_kanzlei_ft`, `german_kurrent_ft`, `greek_byz_ren_ft`, `greek_papyrus_ft`, `syriac_codex_ft`, and any future commercial-safe specialists (e.g., `western_early_modern_ft`)
+- **NonCommercial ShareAlike models (`CC-BY-NC-SA-4.0`):**
+  `https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc`
+  - `kraken/hebrew_genizah_ft.mlmodel` (kept separate from `rediscover-models` because base model BiblIA is `CC-BY-NC-SA-4.0`)
+
+### Standing Release Checklist (Whenever a New Model Wins Evaluation)
+1. **Check License Bucket:** Confirm the base checkpoint + training corpus licenses (Section 7.1). Commercial-safe (`Apache-2.0` / `CC-BY-4.0` / `CC-BY-SA-4.0`) goes to `frohrweck/rediscover-models`; any `NC` derivative goes to a dedicated `-nc` repo.
+2. **Upload Weights:** Push the promoted `.mlmodel` / `.onnx` file to Hugging Face via `hf upload`. If any ONNX model or lexicon changed, also rebuild and re-upload `bundles/rediscover-onnx-and-lexicons-v1.tar.gz`.
+3. **Update Model Card Scorecards:** Record the exact zero-leakage held-out pack name, baseline vs. fine-tuned metrics (`tri_f1`, Word Precision/Recall, CER/WER, or Router Top-1/Top-2), and training provenance in the Hugging Face repo `README.md`.
+4. **Keep Bootstrap Script in Sync:** Register any new filename in `KRAKEN_COMMERCIAL_SAFE_MODELS` (or `KRAKEN_NC_MODELS`) in `scripts/setup_reproduce.py`, verify `--download-assets` / `--download-kraken-models`, and push code/doc updates to GitHub.
+
 
