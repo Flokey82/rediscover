@@ -354,7 +354,7 @@ def main() -> None:
             loss_c = (huber_cent(c_pred.squeeze(1), batch["y_cent"]) * rm).sum() / rm_sum
             loss_con = _supcon_hand_loss(emb, batch["hand_idx"])
 
-            loss = 1.0 * loss_r + 1.3 * loss_s + 0.45 * loss_g + 0.30 * loss_c + 0.25 * loss_con
+            loss = 1.0 * loss_r + 1.8 * loss_s + 0.45 * loss_g + 0.30 * loss_c + 0.25 * loss_con
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 3.0)
             opt.step()
@@ -379,14 +379,15 @@ def main() -> None:
 
         v_acc = val_ok / max(1, val_tot)
         vs_acc = val_s_ok / max(1, val_tot)
-        comb = 0.65 * v_acc + 0.35 * vs_acc
+        comb = 0.60 * v_acc + 0.40 * vs_acc
         history.append({"epoch": ep, "loss": round(ep_loss / max(1, n_b), 4), "val_route_acc": round(v_acc, 4), "val_script_acc": round(vs_acc, 4)})
         print(
             f"  [Ep {ep:02d}/{args.epochs}] loss={ep_loss/max(1,n_b):.4f} | "
             f"val_route={v_acc*100:5.1f}% | val_script={vs_acc*100:5.1f}% | elapsed={time.perf_counter()-t_tr:.1f}s",
             flush=True,
         )
-        if ep >= args.warmup_epochs and comb >= best_score:
+        min_ckpt_ep = max(args.warmup_epochs + 2, int(args.epochs * 0.65))
+        if (ep >= min_ckpt_ep and comb >= best_score) or (best_state is None and ep >= args.warmup_epochs):
             best_score = comb
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 

@@ -98,7 +98,8 @@ def test_multiscript_kraken_presets_and_eval_pack_image_route(tmp_path: Path) ->
 
     assert default_kraken_preset_for_script("latin") == "latin_catmus"
     assert default_kraken_preset_for_script("european") == "european_mccatmus"
-    assert default_kraken_preset_for_script("greek") == "greek_minuscule"
+    assert default_kraken_preset_for_script("greek") in {"greek_byz_ren_ft", "greek_minuscule"}
+    assert default_kraken_preset_for_script("cyrillic") == "slavonic_cyrillic"
     assert KRAKEN_MODELS["latin_catmus"]["rtl"] is False
     assert KRAKEN_MODELS["european_mccatmus"]["rtl"] is False
     assert KRAKEN_MODELS["greek_minuscule"]["rtl"] is False

@@ -761,6 +761,30 @@ def evaluate_heldout(
                     }
                 )
 
+    # Strictly manuscript-disjoint held-out exotic & modern script folios (eval split only!)
+    exotic_mf = data_root / "corpora_htr" / "exotic_scripts_iiif" / "manifest.json"
+    if exotic_mf.exists():
+        ex_data = json.loads(exotic_mf.read_text(encoding="utf-8"))
+        for it in ex_data.get("items") or []:
+            if it.get("split") != "eval":
+                continue
+            route = str(it.get("route") or "")
+            ip = Path(str(it.get("image_path") or ""))
+            if route not in ROUTER_ROUTES or not ip.exists():
+                continue
+            rcfg = ROUTER_ROUTES[route]
+            eval_items.append(
+                {
+                    "id": f"exotic_eval:{it.get('ms_id')}_{ip.stem}",
+                    "path": str(ip),
+                    "true_route": route,
+                    "true_script": str(rcfg["script"]),
+                    "true_region": str(rcfg["region"]),
+                    "true_century": float(rcfg["default_century"]),
+                    "gt_text": "",
+                }
+            )
+
     per_route: dict[str, dict[str, int]] = defaultdict(lambda: {"n": 0, "route_ok": 0, "top2_ok": 0, "script_ok": 0, "region_ok": 0})
     confusion: dict[str, Counter[str]] = defaultdict(Counter)
     cent_errs: list[float] = []

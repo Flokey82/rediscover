@@ -50,6 +50,8 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("greek_byz_ren_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_byz_ren_ft.mlmodel"),
     ("greek_papyrus_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_ft.mlmodel"),
     ("syriac_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft.mlmodel"),
+    ("western_early_modern_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft.mlmodel"),
+    ("slavonic_cyrillic.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/slavonic_cyrillic.mlmodel"),
 )
 
 KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (

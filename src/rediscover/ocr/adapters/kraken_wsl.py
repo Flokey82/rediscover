@@ -150,6 +150,14 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "rtl": True,
         "description": "Beth Mardutho / Princeton 41-MS Syriac ATR model covering Serto, Estrangela & Eastern Syriac (Zenodo 17406773).",
     },
+    "slavonic_cyrillic": {
+        "id": "slavonic_cyrillic",
+        "label": "Old Church Slavonic / Historic Cyrillic (11th-16th c., CC-BY-2.0)",
+        "path": _mpath("slavonic_cyrillic.mlmodel"),
+        "script": "cyrillic",
+        "rtl": False,
+        "description": "Generic Old Cyrillic uncial & semi-uncial HTR model (Cyr02full_best, Zenodo 7755483, CC-BY-2.0).",
+    },
 }
 
 
@@ -212,6 +220,8 @@ def default_kraken_preset_for_script(script: str, distro: str | None = None) -> 
         return "greek_minuscule"
     if sc == "syriac":
         return "syriac_codex_ft"
+    if sc in {"cyrillic", "slavonic"}:
+        return "slavonic_cyrillic"
     return default_hebrew_kraken_preset(distro=distro)
 
 

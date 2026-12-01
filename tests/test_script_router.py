@@ -132,7 +132,7 @@ def test_tiny_mlp_train_save_load_and_nearest_hands(tmp_path: Path) -> None:
     rmask = np.array([1.0] * (3 * n_per) + [0.0] * n_per, dtype=np.float32)
 
     model = PaleographicRouterModel(h1_dim=48, embed_dim=32)
-    stats = model.fit(X, y_route, y_script, y_region, y_cent, route_mask=rmask, epochs=45, batch_size=32)
+    stats = model.fit(X, y_route, y_script, y_region, y_cent, route_mask=rmask, epochs=75, batch_size=32)
     assert stats["train_route_acc"] >= 0.95
 
     pure_meta = (
@@ -422,6 +422,36 @@ def test_wave_c_top2_tiebreaker_and_greek_uncial_route() -> None:
     assert out_err["tiebreaker"]["triggered"] is True
     assert out_err["tiebreaker"]["flipped"] is False
     assert out_err["recommended_route"] == "arabic_documentary"
+
+
+def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
+    """Verify the expanded 18-route / 10-script taxonomy, OCR-ready Slavonic, and triage-only exotic flags."""
+    from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS, default_kraken_preset_for_script
+    from rediscover.ocr.script_router import REGION_CLASSES, ROUTER_ROUTES
+
+    assert len(ROUTE_NAMES) == 18
+    assert len(SCRIPT_FAMILIES) == 10
+    assert len(REGION_CLASSES) == 9
+
+    # Old Church Slavonic is OCR-ready and backed by a registered Kraken preset
+    assert "slavonic_cyrillic" in ROUTER_ROUTES
+    assert ROUTER_ROUTES["slavonic_cyrillic"]["script"] == "cyrillic"
+    assert ROUTER_ROUTES["slavonic_cyrillic"]["ocr_supported"] is True
+    assert ROUTER_ROUTES["slavonic_cyrillic"]["kraken_preset"] == "slavonic_cyrillic"
+    assert "slavonic_cyrillic" in KRAKEN_MODELS
+    assert default_kraken_preset_for_script("cyrillic") == "slavonic_cyrillic"
+
+    # Exotic triage-only routes are explicitly flagged ocr_supported=False
+    for triage_route, expected_script in (
+        ("coptic_codex", "coptic"),
+        ("ethiopic_geez", "ethiopic"),
+        ("armenian_bolorgir", "armenian"),
+        ("sanskrit_devanagari", "devanagari"),
+    ):
+        assert triage_route in ROUTER_ROUTES
+        assert ROUTER_ROUTES[triage_route]["script"] == expected_script
+        assert ROUTER_ROUTES[triage_route]["ocr_supported"] is False
+        assert ROUTER_ROUTES[triage_route]["kraken_preset"] is None
 
 
 

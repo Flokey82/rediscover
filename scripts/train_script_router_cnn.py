@@ -214,6 +214,23 @@ def prepare_cnn_dataset(
             for p in c_imgs:
                 _add(p, route, f"{cid}_{p.stem[:18]}", f"{cid} {p.stem[:20]}", region=reg, century=cent, max_strips=7)
 
+    # 12. Exotic & modern IIIF scripts (train split ONLY — eval split strictly held out by manuscript!)
+    exotic_mf = data_root / "corpora_htr" / "exotic_scripts_iiif" / "manifest.json"
+    if exotic_mf.exists():
+        ex_data = json.loads(exotic_mf.read_text(encoding="utf-8"))
+        for it in ex_data.get("items") or []:
+            if it.get("split") != "train":
+                continue
+            route = str(it.get("route") or "")
+            if route not in ROUTER_ROUTES:
+                continue
+            ip = Path(str(it.get("image_path") or ""))
+            if not ip.exists():
+                continue
+            rcfg = ROUTER_ROUTES[route]
+            ms_id = str(it.get("ms_id") or ip.stem[:18])
+            _add(ip, route, f"ex_{ms_id}", f"{route} {ms_id}", region=str(rcfg["region"]), century=float(rcfg["default_century"]), max_strips=8)
+
     print(f"[CNN-Prep] Extracting 64xW soft-ink line strips from {len(tasks)} zero-leakage sources ({workers} threads)...", flush=True)
     t0 = time.perf_counter()
     records: list[dict[str, Any]] = []

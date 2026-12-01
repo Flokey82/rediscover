@@ -47,7 +47,18 @@ from rediscover.ocr.script_atlas import clean_polygon_black_mask
 # 1. Canonical Route, Script, and Region Taxonomies
 # ---------------------------------------------------------------------------
 
-SCRIPT_FAMILIES: tuple[str, ...] = ("hebrew", "arabic", "greek", "latin", "syriac")
+SCRIPT_FAMILIES: tuple[str, ...] = (
+    "hebrew",
+    "arabic",
+    "greek",
+    "latin",
+    "syriac",
+    "coptic",
+    "ethiopic",
+    "armenian",
+    "cyrillic",
+    "devanagari",
+)
 
 REGION_CLASSES: tuple[str, ...] = (
     "egypt_levant",
@@ -55,6 +66,10 @@ REGION_CLASSES: tuple[str, ...] = (
     "western_europe",
     "german_swiss",
     "eastern_med_byz",
+    "horn_of_africa",
+    "caucasus",
+    "slavic_balkans",
+    "south_asia_iran",
 )
 
 ROUTER_ROUTES: dict[str, dict[str, Any]] = {
@@ -185,9 +200,65 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "region": "egypt_levant",
         "default_century": 15.0,
         "kraken_preset": "syriac_codex_ft",
-        "kraken_fallback": None,
+        "kraken_fallback": "syriac_sophro_mhiro",
         "vlm_rescue": None,
         "rtl": True,
+        "ocr_supported": True,
+    },
+    "slavonic_cyrillic": {
+        "label": "Old Church Slavonic / Historic Cyrillic Uncial & Semi-Uncial (11th-16th c.)",
+        "script": "cyrillic",
+        "region": "slavic_balkans",
+        "default_century": 14.0,
+        "kraken_preset": "slavonic_cyrillic",
+        "kraken_fallback": "slavonic_cyrillic",
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": True,
+    },
+    "coptic_codex": {
+        "label": "Coptic Manuscripts (Sahidic & Bohairic Uncial Codices)",
+        "script": "coptic",
+        "region": "egypt_levant",
+        "default_century": 11.0,
+        "kraken_preset": None,
+        "kraken_fallback": None,
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": False,
+    },
+    "ethiopic_geez": {
+        "label": "Ethiopic / Ge'ez Manuscripts (Fidel Bookhand)",
+        "script": "ethiopic",
+        "region": "horn_of_africa",
+        "default_century": 16.5,
+        "kraken_preset": None,
+        "kraken_fallback": None,
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": False,
+    },
+    "armenian_bolorgir": {
+        "label": "Classical Armenian Manuscripts (Bolorgir / Erkatagir)",
+        "script": "armenian",
+        "region": "caucasus",
+        "default_century": 15.0,
+        "kraken_preset": None,
+        "kraken_fallback": None,
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": False,
+    },
+    "sanskrit_devanagari": {
+        "label": "Sanskrit / Indic Palm-Leaf & Devanagari Manuscripts",
+        "script": "devanagari",
+        "region": "south_asia_iran",
+        "default_century": 14.5,
+        "kraken_preset": None,
+        "kraken_fallback": None,
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": False,
     },
 }
 
@@ -1544,6 +1615,7 @@ class PaleographicRouterModel:
             "kraken_ensemble": route_cfg.get("kraken_ensemble"),
             "vlm_rescue": route_cfg.get("vlm_rescue"),
             "rtl": bool(route_cfg.get("rtl", False)),
+            "ocr_supported": bool(route_cfg.get("ocr_supported", True)),
             "confidence": round(best_conf, 4),
             "top_routes": top_routes,
             "scripts_detected": detected_scripts,
@@ -1995,6 +2067,7 @@ class PaleographicCnnRouter:
             "kraken_ensemble": route_cfg.get("kraken_ensemble"),
             "vlm_rescue": route_cfg.get("vlm_rescue"),
             "rtl": bool(route_cfg.get("rtl", False)),
+            "ocr_supported": bool(route_cfg.get("ocr_supported", True)),
             "confidence": round(best_conf, 4),
             "top_routes": top_routes,
             "scripts_detected": detected_scripts,
@@ -2026,10 +2099,12 @@ def _route_to_lexicon_script(route_name: str) -> str:
     """Map a fine-grained router route to its calibrated `lex3` dictionary key."""
     if route_name in {"german_kanzlei", "german_kurrent"}:
         return "german"
-    if route_name == "european_early_modern":
+    if route_name in {"european_early_modern", "modern_cursive_19_20c"}:
         return "european"
     if route_name in {"latin_medieval", "western_humanist_16c"}:
         return "latin"
+    if route_name == "persian_nastaliq":
+        return "arabic"
     return str(ROUTER_ROUTES.get(route_name, {}).get("script") or "latin")
 
 

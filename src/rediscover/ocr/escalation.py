@@ -391,10 +391,12 @@ def auto_route_manuscript_image(
     # `european` for early-modern non-German, `latin` for 16th-c. Humanist Latin, else canonical script)
     if route_id in {"german_kanzlei", "german_kurrent"}:
         esc_script = "german"
-    elif route_id == "european_early_modern":
+    elif route_id in {"european_early_modern", "modern_cursive_19_20c"}:
         esc_script = "european"
     elif route_id == "western_humanist_16c":
         esc_script = "latin"
+    elif route_id == "persian_nastaliq":
+        esc_script = "arabic"
     else:
         esc_script = str(rcfg.get("script") or (res.get("scripts_detected") or ["hebrew"])[0])
 
@@ -410,7 +412,8 @@ def auto_route_manuscript_image(
         "predicted_region": str(res.get("predicted_region") or ""),
         "predicted_century": res.get("predicted_century"),
         "rtl": bool(rcfg.get("rtl", res.get("rtl", False))),
-        "kraken_preset": chosen_preset or default_kraken_preset_for_script(esc_script),
+        "ocr_supported": bool(rcfg.get("ocr_supported", res.get("ocr_supported", True))),
+        "kraken_preset": chosen_preset or (default_kraken_preset_for_script(esc_script) if rcfg.get("ocr_supported", True) else ""),
         "preferred_preset": cand_preset,
         "stage3e_model": str(rcfg.get("vlm_rescue") or "none"),
         "tiebreaker": res.get("tiebreaker"),
@@ -691,12 +694,61 @@ def escalate_ocr_page(
                     "route": auto_route_info.get("route"),
                     "script": primary_script,
                     "preset": req_preset,
+                    "ocr_supported": auto_route_info.get("ocr_supported", True),
                     "confidence": auto_route_info.get("confidence"),
                     "backend": auto_route_info.get("backend"),
                     "is_mixed_script": auto_route_info.get("is_mixed_script"),
                     "tiebreaker": auto_route_info.get("tiebreaker"),
                 }
             )
+            if auto_route_info.get("ocr_supported") is False and not (kraken_preset and kraken_preset.strip().lower() != "auto"):
+                route_id = str(auto_route_info.get("route") or primary_script)
+                route_conf = round(float(auto_route_info.get("confidence") or 0.0), 4)
+                reason = f"unsupported_ocr_script({primary_script}:{route_id},conf={route_conf:.2f})"
+                yelp_msg = (
+                    f"TRIAGE ONLY: detected '{primary_script}' ({route_id}, conf={route_conf:.2f}) — "
+                    "no HTR model is installed for this script yet."
+                )
+                if investigation_log_path is not None:
+                    _append_investigation_record(
+                        investigation_log_path,
+                        {
+                            "logged_at": datetime.now(timezone.utc).isoformat(),
+                            "image_path": str(img_path),
+                            "requested_script": primary_script,
+                            "detected_script": primary_script,
+                            "preset": "",
+                            "ocr_supported": False,
+                            "route": route_id,
+                            "confidence": route_conf,
+                            "reasons": [reason],
+                        },
+                    )
+                return {
+                    "mode": "triage_only_unsupported_script",
+                    "engine": "onnx_script_router:triage_only",
+                    "model_used": "ONNX Script Router (triage-only)",
+                    "requested_script": primary_script,
+                    "detected_script": primary_script,
+                    "ocr_supported": False,
+                    "auto_route": auto_route_info,
+                    "highest_stage": "stage0a_triage_only_unsupported_script",
+                    "contrast_probe": {},
+                    "multi_directional": False,
+                    "block_count": 0,
+                    "blocks": [],
+                    "degraded_rescues": [],
+                    "edge_rescues": [],
+                    "total_words": 0,
+                    "total_lex3": 0,
+                    "mean_confidence": route_conf,
+                    "needs_investigation": True,
+                    "investigation_reasons": [reason],
+                    "yelp": yelp_msg,
+                    "combined_text": "",
+                    "trace": trace,
+                    "escalation_trace": trace,
+                }
         except Exception as exc:
             trace.append({"stage": "stage0a_onnx_visual_router", "error": str(exc)})
             if primary_script == "auto":
@@ -1237,6 +1289,56 @@ def escalate_ocr_page(
                     highest_stage = "stage1b_top2_route_fallback"
                     if r_cur >= 0.35 and uniq_cur >= 15:
                         break
+
+        # Stage 1c: Semitic Arabic <-> Hebrew low-confidence safety net!
+        # Macro-zoomed thick-pen Genizah scraps (e.g. T-S 8J25.10, T-S Ar.30.34) can occasionally fool
+        # the visual router at high confidence into Arabic while producing low OCR confidence (< 0.56).
+        # Probe the sibling Semitic script once on the clean parchment and flip if it wins decisively!
+        if (
+            idx == 1
+            and fam == "h"
+            and parent_auto_routed
+            and primary_script in {"arabic", "hebrew"}
+            and float(best_page.confidence or 0.0) < 0.56
+        ):
+            sib_script = "hebrew" if primary_script == "arabic" else "arabic"
+            sib_preset = default_kraken_preset_for_script(sib_script)
+            p_sib = run_ocr(oriented_img, sib_preset, True)
+            sc_sib, lex_sib = _score_page(p_sib, sib_script)
+            lh_sib = lexicon_hits(p_sib.text, sib_script)
+            uniq_sib = int(lh_sib.get("unique_lex3", lex_sib))
+            sib_conf = float(p_sib.confidence or 0.0)
+            cur_conf = float(best_page.confidence or 0.0)
+            switched_sib = bool(
+                (sc_sib > best_sc * 1.15 + 0.8 and uniq_sib >= max(2, uniq_cur))
+                or (sib_conf >= cur_conf + 0.12 and uniq_sib >= max(3, uniq_cur))
+                or (uniq_sib >= uniq_cur + 4 and sib_conf >= cur_conf - 0.03)
+            )
+            trace.append(
+                {
+                    "stage": "stage1c_semitic_lowconf_crosscheck",
+                    "orig_script": primary_script,
+                    "sib_script": sib_script,
+                    "sib_preset": sib_preset,
+                    "orig_conf": round(cur_conf, 4),
+                    "sib_conf": round(sib_conf, 4),
+                    "orig_score": best_sc,
+                    "sib_score": sc_sib,
+                    "orig_uniq_lex3": uniq_cur,
+                    "sib_uniq_lex3": uniq_sib,
+                    "switched": switched_sib,
+                }
+            )
+            if switched_sib:
+                primary_script = sib_script
+                primary_preset = sib_preset
+                rtl = True
+                best_page, best_sc, best_lex = p_sib, sc_sib, lex_sib
+                lh_cur = lh_sib
+                r_cur = float(lh_sib.get("lex3_ratio", 0.0))
+                uniq_cur = uniq_sib
+                stage_used = "stage1c_semitic_crosscheck"
+                highest_stage = "stage1c_semitic_crosscheck"
 
         # Stage 2: Targeted contrast rescue ONLY when Stage 0 detected patchy/faint/reddish ink OR this layer scored weakly
         best_win_img = oriented_img
@@ -1800,18 +1902,27 @@ def escalate_ocr_page(
             )
             if p_bm is not None and p_bm.text.strip():
                 sc_bm, lex_bm = _score_page(p_bm, detected_script)
+                lh_bm = lexicon_hits(p_bm.text, detected_script) if detected_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": lex_bm}
+                lh_gr = lexicon_hits(r["text"], detected_script) if detected_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": int(r["lex3"])}
+                uniq_bm = int(lh_bm.get("unique_lex3", lex_bm))
+                uniq_gr = int(lh_gr.get("unique_lex3", int(r["lex3"])))
                 trace.append(
                     {
                         "stage": "stage3d_ctc_beam_fusion",
                         "block_id": r["block_id"],
                         "greedy_lex3": r["lex3"],
                         "beam_lex3": lex_bm,
+                        "greedy_uniq_lex3": uniq_gr,
+                        "beam_uniq_lex3": uniq_bm,
                         "greedy_score": r["score"],
                         "beam_score": sc_bm,
                         "changed_lines": p_bm.metadata.get("changed_lines", 0),
                     }
                 )
-                if lex_bm >= int(r["lex3"]) or sc_bm >= float(r["score"]) - 0.15:
+                # Anti-hallucination gate on low-conf greedy blocks (<0.45): only accept beam if it
+                # genuinely increases *unique* attested vocabulary (prevents repetitive filler loops!).
+                low_conf_ok = (r_conf >= 0.45) or (uniq_bm > uniq_gr and sc_bm > float(r["score"]))
+                if low_conf_ok and (lex_bm >= int(r["lex3"]) or sc_bm >= float(r["score"]) - 0.15):
                     r["greedy_text"] = r["text"]
                     r["text"] = p_bm.text
                     r["lex3"] = lex_bm
