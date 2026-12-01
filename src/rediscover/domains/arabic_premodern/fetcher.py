@@ -91,7 +91,69 @@ PRIORITY_BOOK_URIS: tuple[str, ...] = (
     "0953IbnTulun.TibbNabawi",                      # Syria: Late Mamluk/Ottoman medicine
     "0974IbnHajarHaytami.Inafa",                    # Feasting & hospitality
     "1008DawudAntaki.TadhkiratUliAlbab",            # Syria/Egypt: Antaki's Tadhkira
+    # --- Curated Material Culture, Trade, Geography, Crafts & Medical Translation Pack ---
+    "0200YahyaIbnBitriq.FusulAbuqrat",              # Early Abbasid translation of Hippocrates' Aphorisms
+    "0255Jahiz.TabsiraBiTijara",                    # Trade goods, gems, perfumes, textiles, drugs
+    "0259HunaynIbnIshaq.FusulAbuqrat",              # Hunayn's translation of Hippocrates' Aphorisms
+    "0259HunaynIbnIshaq.RisalaFiMaTurjima",         # Hunayn's catalog of Greek -> Syriac -> Arabic Galen translations!
+    "0259HunaynIbnIshaq.TafsirJalinusLiFusulAbuqrat",  # Galen's Commentary on Hippocrates' Aphorisms (115k tok)
+    "0289YahyaBinCumarAndalusi.AhkamSuq",           # 9th c. Andalusi/Maghribi market-inspector (hisba) manual
+    "0300IbnKhurdadhbih.MasalikWaMamalik",          # Abbasid trade routes, spices, ports & commodities
+    "0338AbuJacfarNahhas.CumdatKuttab",             # Scribal crafts: inks, dyes, pigments & paper (65k tok)
+    "0346Istakhri.MasalikWaMamalik",                # Regional commodities, mines, drugs & trade hubs
+    "0367IbnHawqal.SuratArd",                       # Mediterranean & Silk Road trade geography (107k tok)
+    "0390Muqaddasi.AhsanTaqasim",                   # Detailed regional products, spices, crafts & weights (89k tok)
+    "0400AbuQasimZahrawi.Tasrif",                   # Andalus: al-Zahrawi's Kitab al-Tasrif (surgery & compounding!)
+    "0400IbnHusaynBazyar.Bayzara",                  # Abbasid/Fatimid falconry medicine & remedies
+    "0430IbnHaytham.Manazir",                       # Book of Optics: glass, lenses, color & eye anatomy (136k tok)
+    "0487AbuCubaydBakri.MasalikWaMamalik",          # Andalus/North Africa/Sahara trade geography (166k tok)
+    "0560SharifIdrisi.NuzhatMushtaq",               # Sicily/Mediterranean world geography & commodities (173k tok)
+    "0741AbuBakrBaytar.KamilSinacatayn",            # Mamluk equine veterinary medicine & pharmacology (57k tok)
+    "1214IbnCuthmanGarsifi.RisalaFiHisba",          # Market-inspector (hisba) manual
 )
+
+# Standalone Material Culture, Trade Routes, Crafts & Translation-Movement OpenITI expansion pack
+MATERIAL_CULTURE_BOOK_URIS: tuple[str, ...] = (
+    "0200YahyaIbnBitriq.FusulAbuqrat",
+    "0255Jahiz.TabsiraBiTijara",
+    "0259HunaynIbnIshaq.FusulAbuqrat",
+    "0259HunaynIbnIshaq.RisalaFiMaTurjima",
+    "0259HunaynIbnIshaq.TafsirJalinusLiFusulAbuqrat",
+    "0289YahyaBinCumarAndalusi.AhkamSuq",
+    "0300IbnKhurdadhbih.MasalikWaMamalik",
+    "0338AbuJacfarNahhas.CumdatKuttab",
+    "0346Istakhri.MasalikWaMamalik",
+    "0367IbnHawqal.SuratArd",
+    "0390Muqaddasi.AhsanTaqasim",
+    "0400AbuQasimZahrawi.Tasrif",
+    "0400IbnHusaynBazyar.Bayzara",
+    "0430IbnHaytham.Manazir",
+    "0487AbuCubaydBakri.MasalikWaMamalik",
+    "0560SharifIdrisi.NuzhatMushtaq",
+    "0741AbuBakrBaytar.KamilSinacatayn",
+    "1214IbnCuthmanGarsifi.RisalaFiHisba",
+)
+
+MATERIAL_CULTURE_GENRE_HINTS: dict[str, str] = {
+    "0255Jahiz.TabsiraBiTijara": "hisba_trade_goods",
+    "0289YahyaBinCumarAndalusi.AhkamSuq": "hisba_trade_goods",
+    "1214IbnCuthmanGarsifi.RisalaFiHisba": "hisba_trade_goods",
+    "0300IbnKhurdadhbih.MasalikWaMamalik": "trade_geography",
+    "0346Istakhri.MasalikWaMamalik": "trade_geography",
+    "0367IbnHawqal.SuratArd": "trade_geography",
+    "0390Muqaddasi.AhsanTaqasim": "trade_geography",
+    "0487AbuCubaydBakri.MasalikWaMamalik": "trade_geography",
+    "0560SharifIdrisi.NuzhatMushtaq": "trade_geography",
+    "0338AbuJacfarNahhas.CumdatKuttab": "crafts_inks_dyes",
+    "0430IbnHaytham.Manazir": "optics_natural_science",
+    "0400IbnHusaynBazyar.Bayzara": "veterinary_falconry",
+    "0741AbuBakrBaytar.KamilSinacatayn": "veterinary_medicine",
+    "0400AbuQasimZahrawi.Tasrif": "medicine_surgery",
+    "0259HunaynIbnIshaq.RisalaFiMaTurjima": "translation_movement_medicine",
+    "0259HunaynIbnIshaq.TafsirJalinusLiFusulAbuqrat": "medicine",
+    "0259HunaynIbnIshaq.FusulAbuqrat": "medicine",
+    "0200YahyaIbnBitriq.FusulAbuqrat": "medicine",
+}
 
 STRICT_MEDICAL_BOOK_RE = re.compile(
     r"(?:FiTibb|TibbNabawi|TibbFuqara|TibbNabi|TibbAimma|TibbNujumi|Tabikh|Aqrabadhin|Adwiya|Aghdhiya|"
@@ -314,8 +376,106 @@ def download_corpus_batch(
                 rec["download_error"] = str(exc)
 
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    # Preserve non-OpenITI manifest entries (e.g. genizah_pgp, ocr) so batch downloads never clobber them
+    if manifest_path.exists():
+        try:
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+            seen_fnames = {m.get("filename") for m in manifest_entries}
+            for old in existing:
+                if old.get("source_type") not in {"openiti", "cookbook_dietetics"} and old.get("filename") not in seen_fnames:
+                    manifest_entries.append(old)
+                    seen_fnames.add(old.get("filename"))
+        except (ValueError, OSError):
+            pass
     manifest_path.write_text(
         json.dumps(manifest_entries, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     return downloaded
+
+
+def fetch_openiti_material_culture_pack(
+    meta_cache: Path,
+    target_dir: Path,
+    force_metadata: bool = False,
+) -> dict[str, Any]:
+    """Download the curated 18-book Arabic Material Culture, Trade, Crafts & Medical pack.
+
+    Merges cleanly into `target_dir/manifest.json` without touching existing OpenITI,
+    Cairo Genizah, or OCR entries.
+    """
+    rows = fetch_openiti_metadata(meta_cache, force=force_metadata)
+    wanted = set(MATERIAL_CULTURE_BOOK_URIS)
+    selected: list[dict[str, Any]] = []
+    seen_books: set[str] = set()
+
+    for row in rows:
+        status = (row.get("status") or "").strip().lower()
+        if status and status != "pri":
+            continue
+        version_uri = (row.get("versionUri") or row.get("version_uri") or row.get("id") or "").strip()
+        book_uri = (row.get("book") or version_uri.rsplit(".", 1)[0]).strip()
+        if book_uri not in wanted or book_uri in seen_books:
+            continue
+        if ".Per" in version_uri or ".Urd" in version_uri:
+            continue
+        raw_url = _row_text_url(row)
+        if not raw_url:
+            continue
+        tags = (row.get("tags") or "").strip()
+        hint = MATERIAL_CULTURE_GENRE_HINTS.get(book_uri, "")
+        genre_str = f"{hint} :: {tags}".strip(" :") if hint else tags
+        selected.append(
+            {
+                "doc_id": book_uri,
+                "uri": version_uri,
+                "book_uri": book_uri,
+                "title": (row.get("title_ar") or row.get("title_lat") or book_uri).strip(),
+                "title_lat": (row.get("title_lat") or "").strip(),
+                "author": (row.get("author_ar") or row.get("author_lat") or "").strip(),
+                "author_lat": (row.get("author_lat") or "").strip(),
+                "date_ah": _row_date_ah(row),
+                "genre": genre_str,
+                "region": extract_region(tags),
+                "source_type": "openiti",
+                "tok_length": _row_tok_len(row),
+                "url": raw_url,
+            }
+        )
+        seen_books.add(book_uri)
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    mf_path = target_dir / "manifest.json"
+    existing: list[dict[str, Any]] = json.loads(mf_path.read_text(encoding="utf-8")) if mf_path.exists() else []
+    by_doc = {m.get("doc_id"): idx for idx, m in enumerate(existing)}
+
+    added: list[str] = []
+    skipped: list[str] = []
+    with httpx.Client(timeout=60.0, follow_redirects=True) as client:
+        for rec in selected:
+            fname = f"{rec['doc_id']}__{rec['uri']}.mARkdown"
+            dest = target_dir / fname
+            if not dest.exists() or dest.stat().st_size < 500:
+                try:
+                    resp = client.get(rec["url"])
+                    resp.raise_for_status()
+                    dest.write_text(resp.text, encoding="utf-8")
+                except Exception:
+                    skipped.append(rec["doc_id"])
+                    continue
+            entry = {**rec, "filename": fname}
+            if rec["doc_id"] in by_doc:
+                existing[by_doc[rec["doc_id"]]] = entry
+            else:
+                by_doc[rec["doc_id"]] = len(existing)
+                existing.append(entry)
+                added.append(rec["doc_id"])
+
+    mf_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "matched_in_metadata": len(selected),
+        "added": len(added),
+        "skipped": skipped,
+        "manifest_total": len(existing),
+        "added_ids": added,
+    }

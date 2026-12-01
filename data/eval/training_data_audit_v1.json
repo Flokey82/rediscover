@@ -1,0 +1,3945 @@
+{
+  "total_scanned": 4850,
+  "elapsed_sec": 319.9,
+  "overall_buckets": {
+    "mixed_script": 1903,
+    "clean": 2772,
+    "quarantine_mismatch": 127,
+    "quarantine_blank": 15,
+    "substyle_drift": 1,
+    "error": 32
+  },
+  "per_dataset": {
+    "ft_arabic_doc_v4_pgp": {
+      "total": 368,
+      "buckets": {
+        "mixed_script": 162,
+        "clean": 176,
+        "quarantine_mismatch": 25,
+        "quarantine_blank": 5
+      },
+      "compiled_xml_flagged": 2
+    },
+    "ft_arabic_doc_v4_rasam": {
+      "total": 113,
+      "buckets": {
+        "clean": 110,
+        "mixed_script": 3
+      },
+      "compiled_xml_flagged": 0
+    },
+    "ft_arabic_muharaf": {
+      "total": 1216,
+      "buckets": {
+        "clean": 962,
+        "mixed_script": 239,
+        "quarantine_mismatch": 8,
+        "quarantine_blank": 7
+      },
+      "compiled_xml_flagged": 15
+    },
+    "ft_genizah_v3": {
+      "total": 860,
+      "buckets": {
+        "mixed_script": 601,
+        "clean": 209,
+        "quarantine_mismatch": 49,
+        "quarantine_blank": 1
+      },
+      "compiled_xml_flagged": 34
+    },
+    "ft_genizah_v4_new": {
+      "total": 978,
+      "buckets": {
+        "mixed_script": 661,
+        "clean": 276,
+        "quarantine_mismatch": 41
+      },
+      "compiled_xml_flagged": 14
+    },
+    "ft_german_kanzlei_v1": {
+      "total": 225,
+      "buckets": {
+        "clean": 214,
+        "mixed_script": 9,
+        "quarantine_blank": 2
+      },
+      "compiled_xml_flagged": 2
+    },
+    "ft_german_kurrent_v1": {
+      "total": 300,
+      "buckets": {
+        "clean": 263,
+        "mixed_script": 37
+      },
+      "compiled_xml_flagged": 0
+    },
+    "ft_greek_papyrus_v1": {
+      "total": 23,
+      "buckets": {
+        "clean": 23
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:em_bullinger_lat_deu_16c": {
+      "total": 61,
+      "buckets": {
+        "clean": 60,
+        "quarantine_mismatch": 1
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:em_gwalther_16c_humanist": {
+      "total": 142,
+      "buckets": {
+        "clean": 99,
+        "mixed_script": 42,
+        "substyle_drift": 1
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:greek_eparchos_16c": {
+      "total": 120,
+      "buckets": {
+        "clean": 120
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:greek_hpgtr_barocci": {
+      "total": 70,
+      "buckets": {
+        "clean": 21,
+        "mixed_script": 47,
+        "quarantine_mismatch": 2
+      },
+      "compiled_xml_flagged": 2
+    },
+    "htr:greek_stavronikita_14c": {
+      "total": 54,
+      "buckets": {
+        "mixed_script": 27,
+        "clean": 27
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:greek_stavronikita_15c": {
+      "total": 44,
+      "buckets": {
+        "clean": 18,
+        "mixed_script": 26
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:latin_onb_2160_9c_carol": {
+      "total": 35,
+      "buckets": {
+        "clean": 35
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:latin_onb_3891_13c": {
+      "total": 28,
+      "buckets": {
+        "error": 14,
+        "clean": 14
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:latin_paris_bible_gothic": {
+      "total": 19,
+      "buckets": {
+        "clean": 19
+      },
+      "compiled_xml_flagged": 0
+    },
+    "htr:latin_transcriboquest_2025": {
+      "total": 54,
+      "buckets": {
+        "error": 18,
+        "quarantine_mismatch": 1,
+        "clean": 33,
+        "mixed_script": 2
+      },
+      "compiled_xml_flagged": 1
+    },
+    "htr:syriac_onb_syr1": {
+      "total": 140,
+      "buckets": {
+        "clean": 93,
+        "mixed_script": 47
+      },
+      "compiled_xml_flagged": 0
+    }
+  },
+  "top_mismatches": [
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_16245.jpg",
+      "xml_path": "data\\ft_arabic_doc_v4\\merged_pgp_alto\\pgp_16245.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.07, pred=latin:1.00)"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.978,
+      "script_probs": {
+        "hebrew": 0.01,
+        "arabic": 0.07,
+        "greek": 0.01,
+        "latin": 0.997,
+        "syriac": 0.004
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 15.5,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "بسم الله الرحمن الرحيم الحمد لله وحده وكفى وسلام على عباده الذين اصطفی اقر بطرس بن جرجس النصراني الحامي وهو يومئذ رجل کھ"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_4328.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_4328.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.13, pred=arabic:0.87)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.9594,
+      "script_probs": {
+        "hebrew": 0.126,
+        "arabic": 0.871,
+        "greek": 0.003,
+        "latin": 0.049,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.6,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כרימה אלמאלופה מן פעלה אלגמיל מע כל מע בעלי תורה ומא כפא ענך חאלי וחאל עאילתי וכאצה מעי צבי צריר ואן דכלת אלי מצר סנה בע"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_3310.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_3310.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.02, pred=latin:0.98)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.944,
+      "script_probs": {
+        "hebrew": 0.02,
+        "arabic": 0.004,
+        "greek": 0.033,
+        "latin": 0.979,
+        "syriac": 0.004
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 13.7,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "ף בברכות תמוכות יכולת למלל לה ולמעלה נעלו עלילו מספר ויכוננו בי ן שעה והצלחת עונה ושני הכתבים אזכר אדוני וצווית לעשות גם"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_1433.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_1433.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.12, pred=arabic:0.91)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.9288,
+      "script_probs": {
+        "hebrew": 0.116,
+        "arabic": 0.913,
+        "greek": 0.003,
+        "latin": 0.008,
+        "syriac": 0.011
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.9,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ואדם עזה ונעמה ומן חסן תמן והם יסואו ארבעשרה עשרים סנה וכנת למא גירת אלי מניה גמר מן אלקדס טלבת וחכם וצדקה כאנו פי עו פת"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_19805.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_19805.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.23, pred=arabic:0.85)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8936,
+      "script_probs": {
+        "hebrew": 0.226,
+        "arabic": 0.85,
+        "greek": 0.008,
+        "latin": 0.015,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "קלבי מתל אבו אלפרג אבוך ענך ואמא גיר דא פאנך תשמע באלשיך צדקה ותקול לה אנת תעלם מא ביני ובינך מן אלמחבה ולולא אעלם מא אנ"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_5873.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_5873.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.20, pred=arabic:0.83)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8921,
+      "script_probs": {
+        "hebrew": 0.196,
+        "arabic": 0.833,
+        "greek": 0.017,
+        "latin": 0.005,
+        "syriac": 0.006
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.2,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "מן אלול כתמה אללה תעאלי עלינא ועלי ויערפה ברכה מא יליה ען סלאמה ונעמה בעדה וצול כתאבה וקפת מנה עלי סלאמתה כתאבה לסידי אל"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_26846.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_26846.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.20, pred=arabic:0.84)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8591,
+      "script_probs": {
+        "hebrew": 0.204,
+        "arabic": 0.842,
+        "greek": 0.01,
+        "latin": 0.02,
+        "syriac": 0.003
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.1,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ויבקי לנא חיאתה ויתבת קואעד מגדה ויכבד אעאדיה וחסדתה מא נערף אלא תפצלה ואנעאמה וביתה אלכרים אלדי מא אערף סואה"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_3201.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_3201.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.19, pred=arabic:0.73)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8396,
+      "script_probs": {
+        "hebrew": 0.189,
+        "arabic": 0.734,
+        "greek": 0.005,
+        "latin": 0.071,
+        "syriac": 0.06
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.9,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ורזק אולאד ומאת אכת יאשיה אלואחדה תזוגת בעם אבו יוסף בן זכרי דלך אמהם ובקית אכתהא אלאכרה מע אלבנתין והבו אלבנתין גמיע אל"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_2558.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_2558.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.14, pred=latin:0.85)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.8126,
+      "script_probs": {
+        "hebrew": 0.139,
+        "arabic": 0.007,
+        "greek": 0.091,
+        "latin": 0.846,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 13.1,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אברך אל אשר לו הגדולה ואודה לו בהלל גם בשירה אשר גבר ועולה וגדל ורב טובו ואשר אשר אן לו חקירה ורואה כל ולו נראה לכל חי ו"
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_39692.jpg",
+      "xml_path": "data\\ft_arabic_doc_v4\\merged_pgp_alto\\pgp_39692.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.11, pred=hebrew:0.83)"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8067,
+      "script_probs": {
+        "hebrew": 0.828,
+        "arabic": 0.113,
+        "greek": 0.066,
+        "latin": 0.238,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 11.5,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "من مرباط عن سلامة وشوق اليه شديد اسل الله قرب الاجتماع السار برحمته ان شا الله وقد كتبت لحضرته عدة كتب من نهروارة ومن ها"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_609.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_609.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.14, pred=arabic:0.91)"
+      ],
+      "pred_route": "arabic_naskh",
+      "pred_conf": 0.7953,
+      "script_probs": {
+        "hebrew": 0.144,
+        "arabic": 0.905,
+        "greek": 0.019,
+        "latin": 0.052,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 17.2,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "בן אלשיך אבו נצר אלחלבי נע לשהרין והמא אלול אתצב ותשרי אתצג אלמואפקה לרביע אלאכר וגמאדי אלאלול סנה סבע וסבעין וכמס מאיה "
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\TAttallah2020-107_resize.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\TAttallah2020-107_resize.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.09, pred=hebrew:0.82)"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.7771,
+      "script_probs": {
+        "hebrew": 0.822,
+        "arabic": 0.087,
+        "greek": 0.19,
+        "latin": 0.179,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "كنريا في ٢٠ اذار سنة ١٩٣٤ لولدكم كروجر عطالله سيدي الوالد الحنون حفظكم الله اقبل اياديكم الكريمة طالباً رضاكم الابدي على"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_17065.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_17065.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.15, pred=arabic:0.84)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7712,
+      "script_probs": {
+        "hebrew": 0.149,
+        "arabic": 0.842,
+        "greek": 0.004,
+        "latin": 0.076,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כתאבי לחצרת אלסת אלגלילה אלרשידה עמתי אטאל אללה בקאהא ואדאם עזהא ונעמהא ומן חסן אלתופיק לא אכלאהא וגמעני במנה ופצלה ואלק"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_5944.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_5944.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.21, pred=arabic:0.82)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7652,
+      "script_probs": {
+        "hebrew": 0.206,
+        "arabic": 0.817,
+        "greek": 0.001,
+        "latin": 0.02,
+        "syriac": 0.013
+      },
+      "scripts_detected": [
+        "arabic",
+        "latin"
+      ],
+      "predicted_century": 13.7,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "עלקת הדה אלרקעה יאמולאי אטאל אללה בקאך ואדאם נעמאיך מן אבו ציר סלך תשרי וקד תקדם כתאבי למולאי אעלמה באן אלצרתין קד וצלו "
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_28256.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_28256.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.07, pred=latin:0.94)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.7583,
+      "script_probs": {
+        "hebrew": 0.065,
+        "arabic": 0.06,
+        "greek": 0.043,
+        "latin": 0.937,
+        "syriac": 0.01
+      },
+      "scripts_detected": [
+        "latin",
+        "greek"
+      ],
+      "predicted_century": 14.1,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בהיות שהמנוח הר יצחק חנון נע בחיים חייתו ברח ניסן ש התקנא קבל מעות בתורת עיסקא מיד הח הש הרב הכולל כמהר שבתי סכנדרי היא "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_6477.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_6477.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.07, pred=arabic:0.81)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7544,
+      "script_probs": {
+        "hebrew": 0.066,
+        "arabic": 0.81,
+        "greek": 0.111,
+        "latin": 0.03,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.7,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "בשמ רחמ אלדי אעלם בה מולאי אלמלמד נט רח אלדי לך ללחבר פלמא וצלת אעלמני בדלך פאנפדת אלי חמוה אבו אלחסין פאחצרהם וקאל אריד"
+    },
+    {
+      "dataset": "htr:greek_hpgtr_barocci",
+      "image_path": "data\\corpora_htr\\greek_hpgtr_barocci\\extracted\\HPGTR-main\\0057_87 Bodleian-Library-MS-Barocci-132_00245_fol-116r.jpg",
+      "xml_path": "data\\corpora_htr\\greek_hpgtr_barocci\\extracted\\HPGTR-main\\_unpacked_alto\\0057_87 Bodleian-Library-MS-Barocci-132_00245_fol-116r.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "greek_byzantine",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=greek:0.14, pred=latin:0.88)"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.733,
+      "script_probs": {
+        "hebrew": 0.02,
+        "arabic": 0.093,
+        "greek": 0.137,
+        "latin": 0.879,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 14.5,
+      "text_dom_script": "greek",
+      "text_dom_lang": "greek",
+      "text_snippet": "καὶ ιουδαῖοι μὲν οἱ πάλαι υἱοὶ διὰ τὴν οἰκείαν πονηρίαν, τὴν τῶν κυνῶν ἔλαχον τάξιν• τὰ δὲ ἔθνη τα πάλαι κυσὶν ἐοικότα, "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_19339.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_19339.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.21, pred=arabic:0.79)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7193,
+      "script_probs": {
+        "hebrew": 0.212,
+        "arabic": 0.789,
+        "greek": 0.035,
+        "latin": 0.03,
+        "syriac": 0.003
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 14.3,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אלסחאכי ואלדראכי ואלאכטאר ואל קד עלמה אללה תעאלי ופתח אללה לי בראיק אלי אליום עשרה סנין מד אלדאר אלדי ואללה מא כאן פי סא"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_2492.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_2492.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.06, pred=arabic:0.72)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7145,
+      "script_probs": {
+        "hebrew": 0.064,
+        "arabic": 0.716,
+        "greek": 0.176,
+        "latin": 0.037,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.6,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "עצובת רוח שכולה וגלמודה לענייה תיראה כי לעפר ירדה יגילו בניה ויריעו בתודה בקיום נואם רני עקרה לא ילדה יחיד זקוף קרן אשר "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_19385.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_19385.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.18, pred=arabic:0.88)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.6654,
+      "script_probs": {
+        "hebrew": 0.184,
+        "arabic": 0.875,
+        "greek": 0.1,
+        "latin": 0.019,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אברהם בר שמריה וכל שום דאית לי צביתי ברעות נפשי כדלא אניסנא ושבקית ופטרית ותריכית יתיכי ליכי אנתי אסתר בת נמר וכל שום דא"
+    },
+    {
+      "dataset": "htr:latin_transcriboquest_2025",
+      "image_path": "data\\corpora_htr\\latin_transcriboquest_2025\\extracted\\TranscriboQuest2025_Medieval_Latin_Team\\TranscriboQuest2025_Medieval_Latin_Team\\Basel_UniversitatsBibliothek_AVIII3\\e-codices_ubb-A-VII-0003_0004r_max.jpg",
+      "xml_path": "data\\corpora_htr\\latin_transcriboquest_2025\\extracted\\TranscriboQuest2025_Medieval_Latin_Team\\TranscriboQuest2025_Medieval_Latin_Team\\Basel_UniversitatsBibliothek_AVIII3\\e-codices_ubb-A-VII-0003_0004r_max.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "latin_medieval",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "TEXT_SCRIPT_MISMATCH(declared=latin, text=greek)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "latin_medieval",
+      "pred_conf": 0.6525,
+      "script_probs": {
+        "hebrew": 0.179,
+        "arabic": 0.16,
+        "greek": 0.08,
+        "latin": 0.847,
+        "syriac": 0.017
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 13.3,
+      "text_dom_script": "greek",
+      "text_dom_lang": "latin",
+      "text_snippet": "Εν ονωματι κῡ ψαλτηριον beatus uir qui non abiit in consilio impioꝵ Μακαριος ανήρ ος ουκ επορευθη εν βουλη ασεβών et in"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_5654.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_5654.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.23, pred=arabic:0.90)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.6339,
+      "script_probs": {
+        "hebrew": 0.233,
+        "arabic": 0.9,
+        "greek": 0.001,
+        "latin": 0.023,
+        "syriac": 0.021
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 14.5,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כתאבי יאסידי ומולאי אטאל אללה בקאך ואדאם נעמאך ומן אל תופיק אלחסן לא אכלאך ראש חדש כסליו געלה אללה עליך ועלינא סלאמתך ות"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_30227.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_30227.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.02, pred=latin:0.90)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.6261,
+      "script_probs": {
+        "hebrew": 0.021,
+        "arabic": 0.22,
+        "greek": 0.026,
+        "latin": 0.899,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 15.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בסיימן טוב ובשעת ברכה והצלחה ששון ושמחה ותר הרוחה אד שדך להכלה הנז שרוט לפי כבודו והחופה יהיה בעה בנחמן הבעל והדירה יהיה"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_543.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_543.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.11, pred=arabic:0.72)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.6195,
+      "script_probs": {
+        "hebrew": 0.11,
+        "arabic": 0.722,
+        "greek": 0.187,
+        "latin": 0.014,
+        "syriac": 0.024
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.7,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כתאבי יאסדתי אטאל אללה בקאכום ואדאם עזכום ותאידכום אעלמכום אן קד כאן סבק כתאבי אלא סידי אבו אלפרג חיים איידוה אללה ערפתו"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_12398.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_12398.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.16, pred=arabic:0.83)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.6192,
+      "script_probs": {
+        "hebrew": 0.159,
+        "arabic": 0.833,
+        "greek": 0.051,
+        "latin": 0.004,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.5,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אלי קוץ אלי אבו אלמנצור אלמנצוק ו בן אלמשוריר ותקול לשיך אבו אלמערוף יכתב לנא עלא כל אשיאף אסמה וינפד לנא כחל נאשף להא ו"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_2500.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_2500.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.07, pred=arabic:0.83)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.6165,
+      "script_probs": {
+        "hebrew": 0.073,
+        "arabic": 0.83,
+        "greek": 0.016,
+        "latin": 0.027,
+        "syriac": 0.0
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 14.6,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ממן יעלם אן פיה תקיה אללה תעלי פלמא וקפנא עלי הדה אלוציה אלתי וצייה רב אלמאל נפסה בריני ישראל אעתמדנא עליהא וגעלנאהא מן "
+    },
+    {
+      "dataset": "htr:greek_hpgtr_barocci",
+      "image_path": "data\\corpora_htr\\greek_hpgtr_barocci\\extracted\\HPGTR-main\\0054_84 Bodleian-Library-MS-Barocci-132_00242_fol-114v.jpg",
+      "xml_path": "data\\corpora_htr\\greek_hpgtr_barocci\\extracted\\HPGTR-main\\_unpacked_alto\\0054_84 Bodleian-Library-MS-Barocci-132_00242_fol-114v.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "greek_byzantine",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=greek:0.22, pred=latin:0.79)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.5902,
+      "script_probs": {
+        "hebrew": 0.044,
+        "arabic": 0.059,
+        "greek": 0.222,
+        "latin": 0.791,
+        "syriac": 0.017
+      },
+      "scripts_detected": [
+        "latin",
+        "greek"
+      ],
+      "predicted_century": 13.5,
+      "text_dom_script": "greek",
+      "text_dom_lang": "greek",
+      "text_snippet": "κὴν φωνὴν μεταλαχεῖν ἀξιούμενοι. εἶτα σαφέστερον τῆς τιμω ρίας τὴν αἰτίαν διδάσκει Ἰδοὺ αὐτοὶ ἀποφθέγξονται ἐν τω στόματ"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_2525.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_2525.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.05, pred=arabic:0.90)"
+      ],
+      "pred_route": "arabic_naskh",
+      "pred_conf": 0.5717,
+      "script_probs": {
+        "hebrew": 0.048,
+        "arabic": 0.903,
+        "greek": 0.08,
+        "latin": 0.047,
+        "syriac": 0.0
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 16.0,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כתאבי אליך יא ולדי ואלעזיז עלי אטאל אללה בקאך ואדאם עזך ועאפייתך וסלאמתך ולו בדית אצף מא ענדי מן אלשוק אליכם ומא עלי קלב"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_2508.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_2508.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.03, pred=arabic:0.93)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.561,
+      "script_probs": {
+        "hebrew": 0.033,
+        "arabic": 0.931,
+        "greek": 0.051,
+        "latin": 0.076,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 15.3,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ייי בחכמה יסד ארץ כונן שמים בתבונה חנה מלאך ייי סביב ליריאיו ויחלצם אלממלוך יקבל אלארץ אמאם אלמגלס אלסאמי אלאגלי אלמולוי"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_6430.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_6430.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.05, pred=arabic:0.95)"
+      ],
+      "pred_route": "arabic_naskh",
+      "pred_conf": 0.5561,
+      "script_probs": {
+        "hebrew": 0.048,
+        "arabic": 0.947,
+        "greek": 0.034,
+        "latin": 0.039,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 15.9,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "באלנסכה פהו בינהם בחסב מא בינהם פי אלשרכה והו אן כל מא יופקה אללה תעאלי בינהם יכון למרב יפת בר אברהם נע ולשלמה בר אברהם "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_8897.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_8897.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.24, pred=arabic:0.96)"
+      ],
+      "pred_route": "arabic_naskh",
+      "pred_conf": 0.544,
+      "script_probs": {
+        "hebrew": 0.236,
+        "arabic": 0.963,
+        "greek": 0.002,
+        "latin": 0.027,
+        "syriac": 0.007
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 16.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אבו אלפרג אלדייין אטאל אללה בקאה ואדאם עזה וחפצה וגמע אלשמל בה עלי כיר ועאפיה ואנהי אלי אלמולא אנני מא גרא עליי תם ן קלי"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_5208.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_5208.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.05, pred=latin:0.88)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "latin_medieval",
+      "pred_conf": 0.5365,
+      "script_probs": {
+        "hebrew": 0.05,
+        "arabic": 0.012,
+        "greek": 0.078,
+        "latin": 0.884,
+        "syriac": 0.046
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 13.2,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "עדים בקנין שמ וכתבו וחתמו עליו בכל לשון של זכות ותנו לפבפ המ ממתא פלונית להיות בידו לזכות ולראיה מחמת שגמדל עמי חסד ועשה"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_608.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_608.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.06, pred=arabic:0.88)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.533,
+      "script_probs": {
+        "hebrew": 0.056,
+        "arabic": 0.881,
+        "greek": 0.02,
+        "latin": 0.028,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 15.2,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אלצעפא אלטאיפתין אלמדכורתין בנסבה מא תקדם דכרה במשארפה בית דין או מן ירתציה לדלך והו וקף מסתמר וחבס מובד עלי אלצעפי אלמד"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\KEllis2020-138b.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\KEllis2020-138b.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "TEXT_SCRIPT_MISMATCH(declared=arabic, text=latin)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "european_early_modern",
+      "pred_conf": 0.5129,
+      "script_probs": {
+        "hebrew": 0.004,
+        "arabic": 0.379,
+        "greek": 0.005,
+        "latin": 0.699,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "latin",
+        "arabic"
+      ],
+      "predicted_century": 18.8,
+      "text_dom_script": "latin",
+      "text_dom_lang": "english",
+      "text_snippet": "تموز ١٩٧٢ ١١ كيف حالك يا حبيبي انشالله تكون مبسوط انا مرسلة لك بنطلون انشالله يعجبك ودمت الى امك المشتاقة اليك Hi Hope y"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_1773.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_1773.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.18, pred=latin:0.72)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.512,
+      "script_probs": {
+        "hebrew": 0.183,
+        "arabic": 0.029,
+        "greek": 0.088,
+        "latin": 0.716,
+        "syriac": 0.024
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 11.5,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "אני שלה הששי בן נחום חרטתי שיטתויים הללו במשאת חן וחסד וברכה ותפארת וגדולה וחיים עד העולם למרינו ורבינו אפרים הוא גם הוא"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_6434.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_6434.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.21, pred=arabic:0.75)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.5111,
+      "script_probs": {
+        "hebrew": 0.209,
+        "arabic": 0.754,
+        "greek": 0.086,
+        "latin": 0.1,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "arabic",
+        "hebrew"
+      ],
+      "predicted_century": 14.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "בה שויתי ייי לנגדי תמ כי מי בל אמוט קד עלם אללה סבחאנה תע מא עלי קלבי מן אלשוק ואלוחשה ואלתאסף וכתרת אלתלחף אלי נטר מאלך"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_28146.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_28146.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.14, pred=latin:0.86)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.5101,
+      "script_probs": {
+        "hebrew": 0.138,
+        "arabic": 0.125,
+        "greek": 0.078,
+        "latin": 0.861,
+        "syriac": 0.007
+      },
+      "scripts_detected": [
+        "latin",
+        "hebrew"
+      ],
+      "predicted_century": 14.9,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "תם בת היקר נבון נשא ונע לשטו כהר אברהם דיין יצו שידוכין גמורים כדת משה וישראל ואלו הם התנאים שביניהם נתחייבה היקרה הנז ל"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_610.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_610.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.15, pred=arabic:0.92)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.504,
+      "script_probs": {
+        "hebrew": 0.153,
+        "arabic": 0.918,
+        "greek": 0.049,
+        "latin": 0.027,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 15.2,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "תצקיע אלרבע גבאיה אלשיך אבו אלביאן אלגאבי לשהר גמאדי אלאכר דאר אלזית יט דאר אלצבאג יז בן יונה ז דאר סת גזאל ז בן פינחס כ"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_30271.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_30271.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.17, pred=latin:0.89)"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.4876,
+      "script_probs": {
+        "hebrew": 0.174,
+        "arabic": 0.043,
+        "greek": 0.076,
+        "latin": 0.892,
+        "syriac": 0.004
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 14.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "זה אל אחי ידין היקר נבון וחכם כמהר משה ן נעים יצו כיר אחדשו בעד מזיד אל שוק אלא משאהדית נור וגהכום אל סעיד אלד'י נערפכם "
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\JoM_Kobayat_0324.JPG",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\JoM_Kobayat_0324.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.17, pred=latin:0.97)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.4675,
+      "script_probs": {
+        "hebrew": 0.016,
+        "arabic": 0.167,
+        "greek": 0.014,
+        "latin": 0.969,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 17.3,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "عدد ٤/ ٨١ مطرانية طرابلس المارونية المحكمة الروحية البدائية الموحدة غرفة طرابلس دعوى تبني نسرين سمير مخول جبور الحكم باس"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\JoM_Kobayat_0325.JPG",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\JoM_Kobayat_0325.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.14, pred=latin:0.90)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.4552,
+      "script_probs": {
+        "hebrew": 0.041,
+        "arabic": 0.144,
+        "greek": 0.019,
+        "latin": 0.898,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "latin",
+        "arabic"
+      ],
+      "predicted_century": 16.8,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "-٢- الحورى انطون نعمان رئيس الديوان مطرانية طرابلس المارونية المحكمة الروحية البدائية الموحدة غرفة طرابلس عدد الحقير انط"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\KEllis2020-137b.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\KEllis2020-137b.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "TEXT_SCRIPT_MISMATCH(declared=arabic, text=latin)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "latin_medieval",
+      "pred_conf": 0.3726,
+      "script_probs": {
+        "hebrew": 0.146,
+        "arabic": 0.247,
+        "greek": 0.32,
+        "latin": 0.618,
+        "syriac": 0.096
+      },
+      "scripts_detected": [
+        "latin",
+        "greek"
+      ],
+      "predicted_century": 12.9,
+      "text_dom_script": "latin",
+      "text_dom_lang": "english",
+      "text_snippet": "POST CARD ADDRESS Color Photo by NASA ENTRANCE TO VISITORS' INFORMATION CENTER KENNEDY SPACE CENTER, FLORIDA N.A.S.A. K "
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_28358.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_28358.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.24, pred=arabic:0.79)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "arabic_maghrebi",
+      "pred_conf": 0.3627,
+      "script_probs": {
+        "hebrew": 0.245,
+        "arabic": 0.787,
+        "greek": 0.185,
+        "latin": 0.012,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.9,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "שרירא וקיימת מעכשיו מדעתו ורצונו הטוב והגמו בלי זכר שום מין אונס כלל שקיבל מיתומי המ שלמה ן צהל נע סך מאה ושמנים מידיס כ"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_19754.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_19754.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.19, pred=arabic:0.86)",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "arabic_maghrebi",
+      "pred_conf": 0.3248,
+      "script_probs": {
+        "hebrew": 0.188,
+        "arabic": 0.865,
+        "greek": 0.155,
+        "latin": 0.054,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 15.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "לפנינו עדים חותמי מטה בא לפנינו היקר נשא ומאוד נעלה עכ מר לשטו כמהר נסים מוצירי יצו בכר הכהר חיים יצו ואמר לנו אתם הוו ע"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\ES1D_19_07.JPG",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\ES1D_19_07.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.01, pred=latin:0.75)"
+      ],
+      "pred_route": "german_kurrent",
+      "pred_conf": 0.3077,
+      "script_probs": {
+        "hebrew": 0.024,
+        "arabic": 0.009,
+        "greek": 0.153,
+        "latin": 0.746,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 15.3,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "7 احياناً حدود التجريح والتشكيك، فلقد تعرضت موسسات عديدة وعالية قبلكم ومعكم لمثل ذلك او اكثر، فلم يثنها ظلم او شدة بل تا"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\TB1A_25_01.JPG",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\TB1A_25_01.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.01, pred=latin:0.90)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kurrent",
+      "pred_conf": 0.289,
+      "script_probs": {
+        "hebrew": 0.028,
+        "arabic": 0.012,
+        "greek": 0.222,
+        "latin": 0.895,
+        "syriac": 0.0
+      },
+      "scripts_detected": [
+        "latin"
+      ],
+      "predicted_century": 16.1,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "TB1A-25\t\t\t1 تلفون ٣٠٣٣٤٤(٠١) - فاكس ٣١١٩٦٧(٠١) - صندوق البريد ٥٣١٢/١٤ - بيروت - لبنان .. / ..Tel. (01) 303344 - Fax (01)"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\TB1A_17.JPG",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\TB1A_17.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.01, pred=latin:0.71)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.287,
+      "script_probs": {
+        "hebrew": 0.048,
+        "arabic": 0.014,
+        "greek": 0.297,
+        "latin": 0.711,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "latin",
+        "greek"
+      ],
+      "predicted_century": 15.2,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "TB1A-17 توفيق الباشا بيروت في 2002/4/22 Toufic El Bacha توفيق الباشا عضو المجلس التنفيذي رئيس وفد لبنان تلفون ٣٠٣٣٤٤(٠١)"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11429.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11429.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.20, pred=latin:0.73)",
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "german_kanzlei",
+      "pred_conf": 0.2806,
+      "script_probs": {
+        "hebrew": 0.203,
+        "arabic": 0.211,
+        "greek": 0.08,
+        "latin": 0.729,
+        "syriac": 0.017
+      },
+      "scripts_detected": [
+        "latin",
+        "hebrew"
+      ],
+      "predicted_century": 14.1,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בהיות שהר יוסף קשטיל יצו נשוי עם אשתו המ ריקה תמ בכורה מכת בת המ אברהם הכהן ידיע טרייקלי נע עד עכשו והנה בעתה שעברו דברי"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_3103.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_3103.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.85,
+      "script_probs": {
+        "hebrew": 0.304,
+        "arabic": 0.845,
+        "greek": 0.002,
+        "latin": 0.006,
+        "syriac": 0.008
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אלחכם מע אלמטלוב קדאם אלחאכם פטלב מנה בעץ חק מוכלה פקאל אלגואב מחאכמתה וליס ללוכיל אלגואב ען מוכלה בל דעא דעאוי מוכלה יד"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1691.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_1691.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8354,
+      "script_probs": {
+        "hebrew": 0.269,
+        "arabic": 0.86,
+        "greek": 0.002,
+        "latin": 0.028,
+        "syriac": 0.008
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.1,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כתאבי אטאל אללה בקא מולאי ואדאם עזה ותאיידה וסעאדתה וסלאמתה ונעמתה וכבת עדווה מן אלאסכנדריה ען סלאמה ועאפיה ושוקי אליה ש"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_1252.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_1252.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8186,
+      "script_probs": {
+        "hebrew": 0.143,
+        "arabic": 0.677,
+        "greek": 0.053,
+        "latin": 0.183,
+        "syriac": 0.082
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 10.6,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בי רבנן עזר הנשיאות בית דין הגון נטרוהי משמיא בר כגק מר משמיה בר כגק מרור שמואל הצדיק זצל החבר החברוני זל"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1338.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_1338.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7944,
+      "script_probs": {
+        "hebrew": 0.243,
+        "arabic": 0.694,
+        "greek": 0.01,
+        "latin": 0.089,
+        "syriac": 0.013
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 10.6,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ענדה מן מסתהל רמצאן סנה סבע וענדה מן רמצאן סנת תמן אלאול סנה תסע אגרה ביתהא סדס דנא פי כל שהר ענדהא מן גמאדי אלאכיר סנה "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_19966.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_19966.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7902,
+      "script_probs": {
+        "hebrew": 0.287,
+        "arabic": 0.794,
+        "greek": 0.002,
+        "latin": 0.016,
+        "syriac": 0.031
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "כתאבי אטאל אללה בקאכם ואדאם עזכם אכלאכם וגעלכם אבדא פי עאפיה מן אלדראהם אלקדימה ואלגדידה מע תמן אלכרקה אדפעו מנהם לאבן נ"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_9102.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_9102.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.763,
+      "script_probs": {
+        "hebrew": 0.29,
+        "arabic": 0.798,
+        "greek": 0.014,
+        "latin": 0.038,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.7,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "אעלם מולאי אלאך געלת פדאה אלאחרף עלי עגלה מן אלרסול וצלת עלי גמלה אלסלאמה אלדי יכצה ומבלגה אתנא עשר ארבעין ודפעתהא לידי "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_3134.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_3134.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7539,
+      "script_probs": {
+        "hebrew": 0.283,
+        "arabic": 0.805,
+        "greek": 0.003,
+        "latin": 0.03,
+        "syriac": 0.012
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "בעד חמד אללה וכדמה אלואלד אלעזיז אבי אלעז אעזה אללה תע ינהי אלממלוך אן אלואלדה וצלת סאלמה הי ויוסף ואקאמהם פי אלבחר ד אי"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_615.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_615.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7516,
+      "script_probs": {
+        "hebrew": 0.179,
+        "arabic": 0.688,
+        "greek": 0.04,
+        "latin": 0.012,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.9,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "פבלג דלך בעד קצי דין ואפתכאך ן אתנין וסתין דינ' ונצף דינ' וסבחה ענבר מפצלה בתפאפיח דהב משבך ואסטה דהב משבך תקדיר סויתהא "
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_1911.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_1911.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7485,
+      "script_probs": {
+        "hebrew": 0.303,
+        "arabic": 0.739,
+        "greek": 0.006,
+        "latin": 0.08,
+        "syriac": 0.022
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "וכאן אלפכר שצ מענא למא רחנא אלי ר משה וקעד הו עלי באב אלדאר וגזנא אנא ולקאנא במלקא טיב גדא וקאל אטלע אגלס ר טוק ואומא אל"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_5279.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_5279.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7401,
+      "script_probs": {
+        "hebrew": 0.291,
+        "arabic": 0.866,
+        "greek": 0.029,
+        "latin": 0.024,
+        "syriac": 0.054
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "מא נפד אלקנין מנהא עליה ואנה אמצא דלך צחיחא ואנה מלך מעכשיו כל זכות לה פי הדה ות וגירהם מן אלזכיות כלהם למ יפת דנן סכן א"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_2511.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_2511.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7166,
+      "script_probs": {
+        "hebrew": 0.158,
+        "arabic": 0.507,
+        "greek": 0.163,
+        "latin": 0.028,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.1,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "מעשה זה שהיה לפנינו אנו העדים החתומים למטה כן הוה חצר אלינא מר כתיר בר אברהם נע ומעה כתאב סידנא שמואל הנגיד הגדול נגיד ע"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_3459.jpg",
+      "xml_path": "data\\ft_genizah_v3\\train_alto\\pgp_3459.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic', 'latin'])",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.7151,
+      "script_probs": {
+        "hebrew": 0.229,
+        "arabic": 0.661,
+        "greek": 0.083,
+        "latin": 0.187,
+        "syriac": 0.01
+      },
+      "scripts_detected": [
+        "arabic",
+        "latin"
+      ],
+      "predicted_century": 11.0,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "בן תאבת בו אלעלא בן אלטייב עמאר בן צוצילא מפצל בן הלל מפצל אלנקוש סעיד בן שמואל ובנה בן מחאסן אלסבאך בו נצר בן אלחוש מנצ"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_6499.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_6499.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "VISUAL_SCRIPT_MISMATCH(declared=hebrew, visual=['arabic'])"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.6673,
+      "script_probs": {
+        "hebrew": 0.198,
+        "arabic": 0.642,
+        "greek": 0.076,
+        "latin": 0.021,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.4,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "יהמה אנת מן מעוק הכדא ואנא פי כל וקת כלמא בקי טא ומן בעד רצמ רמצאן יתנפד פי סעה ואנפדת תקול לי כתאב באנך צאיע פאג ת קלוב"
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_35408.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.09, pred=hebrew:0.99)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.9891,
+      "script_probs": {
+        "hebrew": 0.988,
+        "arabic": 0.089,
+        "greek": 0.0,
+        "latin": 0.006,
+        "syriac": 0.003
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 11.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_35283.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.12, pred=hebrew:0.97)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.9876,
+      "script_probs": {
+        "hebrew": 0.974,
+        "arabic": 0.122,
+        "greek": 0.0,
+        "latin": 0.04,
+        "syriac": 0.003
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.0,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_32721.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.11, pred=hebrew:0.97)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.966,
+      "script_probs": {
+        "hebrew": 0.969,
+        "arabic": 0.114,
+        "greek": 0.001,
+        "latin": 0.033,
+        "syriac": 0.056
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 11.7,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_38904.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.16, pred=hebrew:0.95)"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.9484,
+      "script_probs": {
+        "hebrew": 0.955,
+        "arabic": 0.16,
+        "greek": 0.005,
+        "latin": 0.045,
+        "syriac": 0.009
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 11.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_30140.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.19, pred=hebrew:0.95)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.9483,
+      "script_probs": {
+        "hebrew": 0.948,
+        "arabic": 0.188,
+        "greek": 0.001,
+        "latin": 0.034,
+        "syriac": 0.09
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 12.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_8221.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.01, pred=greek:0.99)"
+      ],
+      "pred_route": "greek_papyrus",
+      "pred_conf": 0.9301,
+      "script_probs": {
+        "hebrew": 0.016,
+        "arabic": 0.014,
+        "greek": 0.993,
+        "latin": 0.107,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "greek"
+      ],
+      "predicted_century": 4.1,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_5850.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.21, pred=arabic:0.90)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8883,
+      "script_probs": {
+        "hebrew": 0.213,
+        "arabic": 0.902,
+        "greek": 0.005,
+        "latin": 0.009,
+        "syriac": 0.003
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.6,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_27056.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.22, pred=arabic:0.95)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8862,
+      "script_probs": {
+        "hebrew": 0.217,
+        "arabic": 0.949,
+        "greek": 0.002,
+        "latin": 0.012,
+        "syriac": 0.01
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.6,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_814.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.17, pred=hebrew:0.89)"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8821,
+      "script_probs": {
+        "hebrew": 0.885,
+        "arabic": 0.169,
+        "greek": 0.009,
+        "latin": 0.012,
+        "syriac": 0.147
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_39482.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.03, pred=hebrew:0.90)"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.87,
+      "script_probs": {
+        "hebrew": 0.896,
+        "arabic": 0.026,
+        "greek": 0.121,
+        "latin": 0.212,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_1810.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.01, pred=greek:0.98)"
+      ],
+      "pred_route": "greek_papyrus",
+      "pred_conf": 0.8682,
+      "script_probs": {
+        "hebrew": 0.006,
+        "arabic": 0.015,
+        "greek": 0.981,
+        "latin": 0.314,
+        "syriac": 0.009
+      },
+      "scripts_detected": [
+        "greek"
+      ],
+      "predicted_century": 4.2,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_6074.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.18, pred=arabic:0.83)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8497,
+      "script_probs": {
+        "hebrew": 0.179,
+        "arabic": 0.826,
+        "greek": 0.0,
+        "latin": 0.052,
+        "syriac": 0.004
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_9544.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.18, pred=arabic:0.83)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8497,
+      "script_probs": {
+        "hebrew": 0.179,
+        "arabic": 0.826,
+        "greek": 0.0,
+        "latin": 0.052,
+        "syriac": 0.004
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 11.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_11235.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.17, pred=hebrew:0.89)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8487,
+      "script_probs": {
+        "hebrew": 0.889,
+        "arabic": 0.168,
+        "greek": 0.01,
+        "latin": 0.087,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 11.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_5938.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.10, pred=arabic:0.90)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8457,
+      "script_probs": {
+        "hebrew": 0.103,
+        "arabic": 0.903,
+        "greek": 0.002,
+        "latin": 0.017,
+        "syriac": 0.068
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 13.3,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_38516.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.18, pred=hebrew:0.90)"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.836,
+      "script_probs": {
+        "hebrew": 0.895,
+        "arabic": 0.179,
+        "greek": 0.018,
+        "latin": 0.03,
+        "syriac": 0.0
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 11.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_32134.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.19, pred=hebrew:0.83)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8261,
+      "script_probs": {
+        "hebrew": 0.829,
+        "arabic": 0.193,
+        "greek": 0.087,
+        "latin": 0.239,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.7,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_11882.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=arabic:0.15, pred=hebrew:0.80)",
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8252,
+      "script_probs": {
+        "hebrew": 0.804,
+        "arabic": 0.146,
+        "greek": 0.024,
+        "latin": 0.07,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 12.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_3995.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_mismatch",
+      "action": "QUARANTINE_REVIEW",
+      "warnings": [
+        "STRONG_VISUAL_SCRIPT_MISMATCH(declared=hebrew:0.23, pred=arabic:0.93)"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.8082,
+      "script_probs": {
+        "hebrew": 0.226,
+        "arabic": 0.925,
+        "greek": 0.006,
+        "latin": 0.008,
+        "syriac": 0.01
+      },
+      "scripts_detected": [
+        "arabic"
+      ],
+      "predicted_century": 12.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    }
+  ],
+  "top_blanks": [
+    {
+      "dataset": "ft_german_kanzlei_v1",
+      "image_path": "data\\ft_german_kanzlei_v1\\train_page\\u_17_0431_p01.jpg",
+      "xml_path": "data\\ft_german_kanzlei_v1\\train_page\\u_17_0431_p01.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "german_kanzlei",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "latin",
+      "text_dom_lang": "german_enhg",
+      "text_snippet": "431 431 Königsf. 431 Königsf. 431 Staatsarchiv AARGAU Staatsarchiv AARGAU K ✳ D ✳ 37 ✳ K ✳ D ✳ 37 ✳ umb den guldin geltz"
+    },
+    {
+      "dataset": "ft_german_kanzlei_v1",
+      "image_path": "data\\ft_german_kanzlei_v1\\train_page\\u_17_0473_p01.jpg",
+      "xml_path": "data\\ft_german_kanzlei_v1\\train_page\\u_17_0473_p01.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "german_kanzlei",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "latin",
+      "text_dom_lang": "german_enhg",
+      "text_snippet": "Königsf. 473 Königsf. 473 Staatsarchiv AARGAU Staatsarchiv AARGAU ✳ K ✳ ✳ M ✳ 17 ✳ ✳ K ✳ ✳ M ✳ 17 ✳"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034l.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034l.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "١١ شرانق؟... وكانت أذن غسان الساخرة في الحضور، وعبارته على طرف لسانه: عبثًا تاولين التخفّي في هذه الثياب المدنية العصرية"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034m.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034m.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "١٢ علامات ابداعِك: من أم سعد، الى أبو قيس وأم قيس، وسعيد. وسواهم من بسطاء أمتك، وقد باتوا خالدين في نصوصك. تطّلع لنا وجو"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034n.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034n.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "١٣ حضوره في الرواية العربية بخمس روايات وكتب عشرات المقالات في النقد الأدبي، الى جانب السياسة، ممّا ميّز ابداعه وشخصيته."
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034p.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034p.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "١٥ الزميل الى غسان، مع قصائد عرضها عليّ بفرح: محمود درويش. هذا شاعر فلسطيني مميّز. كانت الصورة شمسية، وكأنما أخذت دون ان"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034q.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Nasrallah-Al001-034q.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "ما سمّي ١٦ في أعقاب \"أيلول الأسود\" عام ١٩٧٠، زارنا المستشرق الهولندي يان بروضمن، والملقب بعميد المستشرقين، وطلب اليّ أن "
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Oussani2018-0283a.jpg",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\Oussani2018-0283a.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "غبتهو بيروت مطلع جناب الأخ الاجل الافخم الخواجا يوسف اوساني المحترم دام بقاوه"
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\ST1A_197_13.JPG",
+      "xml_path": "data\\ft_arabic_muharaf\\extracted\\muharaf\\ST1A_197_13.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "arabic_naskh",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": "arabic",
+      "text_dom_lang": "arabic",
+      "text_snippet": "13 - ١٣ - اسعد : (يهمس بأذنه) درباس : ما فهمت علي صوتك اسعد : (يشير الى سعديه بكلام غير مفهوم) درباس : اي قول هيك من الا"
+    },
+    {
+      "dataset": "ft_genizah_v3",
+      "image_path": "data\\ft_genizah_v3\\imgs\\pgp_2534.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_40989.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_40990.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_40999.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_41006.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_arabic_doc_v4_pgp",
+      "image_path": "data\\ft_arabic_doc_v4\\imgs\\pgp_41012.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "arabic_documentary",
+      "bucket": "quarantine_blank",
+      "action": "QUARANTINE",
+      "warnings": [
+        "BLANK_OR_LOW_INK"
+      ],
+      "pred_route": null,
+      "pred_conf": 0.0,
+      "script_probs": {},
+      "scripts_detected": [],
+      "predicted_century": null,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    }
+  ],
+  "sample_mixed_script": [
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1002.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.7492,
+      "script_probs": {
+        "hebrew": 0.723,
+        "arabic": 0.066,
+        "greek": 0.006,
+        "latin": 0.376,
+        "syriac": 0.163
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1018.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.706,
+      "script_probs": {
+        "hebrew": 0.751,
+        "arabic": 0.558,
+        "greek": 0.001,
+        "latin": 0.07,
+        "syriac": 0.02
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 13.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1024.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_1024.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.6979,
+      "script_probs": {
+        "hebrew": 0.739,
+        "arabic": 0.361,
+        "greek": 0.0,
+        "latin": 0.056,
+        "syriac": 0.071
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 12.5,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "שלום רב וישע יקרב ממזרח ומערב לאשתי הכשירה והצנועה והיום ידעתי במעשיך הטובים ואין פה לפרש ועם רובי שלומיך הנה לשלום מר ל"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1027.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.5563,
+      "script_probs": {
+        "hebrew": 0.698,
+        "arabic": 0.476,
+        "greek": 0.001,
+        "latin": 0.057,
+        "syriac": 0.106
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin",
+        "arabic"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1041.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.6106,
+      "script_probs": {
+        "hebrew": 0.571,
+        "arabic": 0.166,
+        "greek": 0.001,
+        "latin": 0.418,
+        "syriac": 0.033
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.9,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1043.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.3683,
+      "script_probs": {
+        "hebrew": 0.258,
+        "arabic": 0.313,
+        "greek": 0.0,
+        "latin": 0.263,
+        "syriac": 0.091
+      },
+      "scripts_detected": [
+        "latin",
+        "arabic"
+      ],
+      "predicted_century": 13.2,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1046.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_1046.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8963,
+      "script_probs": {
+        "hebrew": 0.791,
+        "arabic": 0.062,
+        "greek": 0.0,
+        "latin": 0.154,
+        "syriac": 0.081
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 13.0,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "עה וטובה נטועה והצלחה חסד ורחמים להצניעה לכביר אלרייס החבר המעולה אשר כל ותבונה מופלא אשר בכתב אופיר יו ויאריך ימיו ושנו"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1049.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_1049.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.7364,
+      "script_probs": {
+        "hebrew": 0.714,
+        "arabic": 0.167,
+        "greek": 0.008,
+        "latin": 0.109,
+        "syriac": 0.179
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.7,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "קד עלם אללה שדה שוקי אלי מולאי עזה ען חאל סלאמה ונעמה ושוק אליה שדיד אסל אללה קרב אלאגתמאע בה עלי אפצל אלמחאב במנה וגודה"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1058.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "greek_papyrus",
+      "pred_conf": 0.5548,
+      "script_probs": {
+        "hebrew": 0.3,
+        "arabic": 0.189,
+        "greek": 0.515,
+        "latin": 0.26,
+        "syriac": 0.021
+      },
+      "scripts_detected": [
+        "greek",
+        "latin"
+      ],
+      "predicted_century": 8.1,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1086.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.7116,
+      "script_probs": {
+        "hebrew": 0.754,
+        "arabic": 0.394,
+        "greek": 0.004,
+        "latin": 0.053,
+        "syriac": 0.092
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 13.1,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1098.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.3159,
+      "script_probs": {
+        "hebrew": 0.362,
+        "arabic": 0.537,
+        "greek": 0.316,
+        "latin": 0.118,
+        "syriac": 0.007
+      },
+      "scripts_detected": [
+        "arabic",
+        "hebrew"
+      ],
+      "predicted_century": 8.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1106.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8097,
+      "script_probs": {
+        "hebrew": 0.828,
+        "arabic": 0.411,
+        "greek": 0.003,
+        "latin": 0.014,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 13.3,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11073.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11073.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.8842,
+      "script_probs": {
+        "hebrew": 0.895,
+        "arabic": 0.103,
+        "greek": 0.046,
+        "latin": 0.033,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 12.0,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בהיות שכשנפטרו לבית עולמם חכמינו ודיינינו מורים דת ודין ומרביצים תורה בקהלנו אנחנו צעירי הצאן בני הקהל קדוש המסתערב יצו "
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11086.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "latin_medieval",
+      "pred_conf": 0.3117,
+      "script_probs": {
+        "hebrew": 0.328,
+        "arabic": 0.039,
+        "greek": 0.122,
+        "latin": 0.763,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "latin",
+        "hebrew"
+      ],
+      "predicted_century": 12.9,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11096.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11096.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.7382,
+      "script_probs": {
+        "hebrew": 0.721,
+        "arabic": 0.128,
+        "greek": 0.205,
+        "latin": 0.098,
+        "syriac": 0.008
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 12.2,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "ארבעה בשבא דהוא שבעת עסר בשבא דהוא עסרין ותשעה יומין לירח תשרי שנת תרין אלפין ועסרין שנין לשטרי במתא אלסעדייה דעל בירין "
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11098.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11098.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.3225,
+      "script_probs": {
+        "hebrew": 0.36,
+        "arabic": 0.115,
+        "greek": 0.356,
+        "latin": 0.407,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "latin",
+        "hebrew",
+        "greek"
+      ],
+      "predicted_century": 13.5,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "בשני בשבת בשלשה עשר ימים לירח סיון שנת חמשת אלפים וחמש מאות וחמש מאות ליצירה הכת בעיר אלקאהרה הסמוכה לפסטאט מצרים דעל נה"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11155.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.617,
+      "script_probs": {
+        "hebrew": 0.608,
+        "arabic": 0.105,
+        "greek": 0.067,
+        "latin": 0.359,
+        "syriac": 0.001
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11164.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.7313,
+      "script_probs": {
+        "hebrew": 0.786,
+        "arabic": 0.232,
+        "greek": 0.065,
+        "latin": 0.221,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11169.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.3646,
+      "script_probs": {
+        "hebrew": 0.434,
+        "arabic": 0.606,
+        "greek": 0.223,
+        "latin": 0.323,
+        "syriac": 0.035
+      },
+      "scripts_detected": [
+        "arabic",
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 11.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11234.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.4984,
+      "script_probs": {
+        "hebrew": 0.618,
+        "arabic": 0.291,
+        "greek": 0.024,
+        "latin": 0.308,
+        "syriac": 0.017
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 12.3,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11266.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.4765,
+      "script_probs": {
+        "hebrew": 0.616,
+        "arabic": 0.433,
+        "greek": 0.114,
+        "latin": 0.258,
+        "syriac": 0.003
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 13.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1128.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_1128.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.3844,
+      "script_probs": {
+        "hebrew": 0.453,
+        "arabic": 0.045,
+        "greek": 0.269,
+        "latin": 0.379,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin",
+        "greek"
+      ],
+      "predicted_century": 10.6,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "ולמי הקדמונים שמוך מנוח אלא לי ולדמותי דל בך יושע שנ אב אנכי לאביונים וג שלום רב ועצום והוד והדר וכבוד ת פז על ראשיהם כן"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11362.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.3615,
+      "script_probs": {
+        "hebrew": 0.461,
+        "arabic": 0.343,
+        "greek": 0.038,
+        "latin": 0.389,
+        "syriac": 0.034
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin",
+        "arabic"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11376.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.245,
+      "script_probs": {
+        "hebrew": 0.231,
+        "arabic": 0.212,
+        "greek": 0.253,
+        "latin": 0.214,
+        "syriac": 0.102
+      },
+      "scripts_detected": [
+        "hebrew",
+        "greek",
+        "arabic"
+      ],
+      "predicted_century": 10.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11379.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11379.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_maghrebi",
+      "pred_conf": 0.2561,
+      "script_probs": {
+        "hebrew": 0.354,
+        "arabic": 0.716,
+        "greek": 0.109,
+        "latin": 0.165,
+        "syriac": 0.027
+      },
+      "scripts_detected": [
+        "arabic",
+        "hebrew"
+      ],
+      "predicted_century": 14.8,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בפנינו עדים חותמי מטה הודו שלשת בני היצהר טובים לשמים ולבריות הגבאים המפוארים של הקדש ארגז המסתערב יצו הה החכם השלם והכו"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1140.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.5185,
+      "script_probs": {
+        "hebrew": 0.593,
+        "arabic": 0.328,
+        "greek": 0.032,
+        "latin": 0.151,
+        "syriac": 0.197
+      },
+      "scripts_detected": [
+        "hebrew",
+        "arabic"
+      ],
+      "predicted_century": 12.6,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11427.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.5047,
+      "script_probs": {
+        "hebrew": 0.507,
+        "arabic": 0.19,
+        "greek": 0.029,
+        "latin": 0.414,
+        "syriac": 0.006
+      },
+      "scripts_detected": [
+        "hebrew",
+        "syriac",
+        "latin"
+      ],
+      "predicted_century": 13.2,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11430.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.6184,
+      "script_probs": {
+        "hebrew": 0.695,
+        "arabic": 0.053,
+        "greek": 0.033,
+        "latin": 0.488,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 13.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11585.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.5568,
+      "script_probs": {
+        "hebrew": 0.59,
+        "arabic": 0.132,
+        "greek": 0.073,
+        "latin": 0.352,
+        "syriac": 0.01
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.8,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11587.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.5908,
+      "script_probs": {
+        "hebrew": 0.724,
+        "arabic": 0.157,
+        "greek": 0.04,
+        "latin": 0.454,
+        "syriac": 0.018
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 13.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11589.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11589.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "greek_byzantine",
+      "pred_conf": 0.315,
+      "script_probs": {
+        "hebrew": 0.166,
+        "arabic": 0.159,
+        "greek": 0.446,
+        "latin": 0.446,
+        "syriac": 0.009
+      },
+      "scripts_detected": [
+        "greek",
+        "latin"
+      ],
+      "predicted_century": 14.0,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "judaeo_arabic",
+      "text_snippet": "יטא ברת אברהם מאת בעלה יעקב מנחם בן יוסף דוד בגט בריתות כדמני והנה קודם כתיבת הגט שאלנו אה פיה על כתובתה ואמרה שכן נאבדה"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11665.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.4925,
+      "script_probs": {
+        "hebrew": 0.567,
+        "arabic": 0.651,
+        "greek": 0.029,
+        "latin": 0.046,
+        "syriac": 0.007
+      },
+      "scripts_detected": [
+        "arabic",
+        "hebrew"
+      ],
+      "predicted_century": 12.4,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1167.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.9199,
+      "script_probs": {
+        "hebrew": 0.94,
+        "arabic": 0.263,
+        "greek": 0.001,
+        "latin": 0.04,
+        "syriac": 0.018
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 12.3,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1173.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "greek_papyrus",
+      "pred_conf": 0.6748,
+      "script_probs": {
+        "hebrew": 0.426,
+        "arabic": 0.016,
+        "greek": 0.738,
+        "latin": 0.263,
+        "syriac": 0.006
+      },
+      "scripts_detected": [
+        "greek",
+        "latin",
+        "hebrew"
+      ],
+      "predicted_century": 3.3,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11735.jpg",
+      "xml_path": "data\\ft_genizah_v4_new\\train_alto\\pgp_11735.xml",
+      "in_compiled_train_xml": true,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT",
+        "MIXED_LANGUAGE"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.4778,
+      "script_probs": {
+        "hebrew": 0.52,
+        "arabic": 0.18,
+        "greek": 0.309,
+        "latin": 0.258,
+        "syriac": 0.002
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 14.3,
+      "text_dom_script": "hebrew",
+      "text_dom_lang": "hebrew",
+      "text_snippet": "בפעחמ באו היקר נשא ונע יאודה בונאן יצו והבחור ונחמד אברהם פוירטי יצו והודו שניהם הודאה גמו שרירא וקיימת מעכשו מדעתם ורצו"
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11739.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "arabic_documentary",
+      "pred_conf": 0.5122,
+      "script_probs": {
+        "hebrew": 0.361,
+        "arabic": 0.428,
+        "greek": 0.022,
+        "latin": 0.089,
+        "syriac": 0.027
+      },
+      "scripts_detected": [
+        "arabic",
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_1176.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.9923,
+      "script_probs": {
+        "hebrew": 0.982,
+        "arabic": 0.028,
+        "greek": 0.003,
+        "latin": 0.077,
+        "syriac": 0.012
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.5,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11766.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.4331,
+      "script_probs": {
+        "hebrew": 0.519,
+        "arabic": 0.04,
+        "greek": 0.258,
+        "latin": 0.513,
+        "syriac": 0.005
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 10.0,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11794.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.5333,
+      "script_probs": {
+        "hebrew": 0.606,
+        "arabic": 0.102,
+        "greek": 0.097,
+        "latin": 0.494,
+        "syriac": 0.008
+      },
+      "scripts_detected": [
+        "hebrew",
+        "latin"
+      ],
+      "predicted_century": 12.6,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    },
+    {
+      "dataset": "ft_genizah_v4_new",
+      "image_path": "data\\ft_genizah_v4_new\\imgs\\pgp_11852.jpg",
+      "xml_path": null,
+      "in_compiled_train_xml": false,
+      "declared_route": "hebrew_genizah",
+      "bucket": "mixed_script",
+      "action": "ROUTE_MULTILINGUAL",
+      "warnings": [
+        "MIXED_SCRIPT"
+      ],
+      "pred_route": "hebrew_genizah",
+      "pred_conf": 0.6698,
+      "script_probs": {
+        "hebrew": 0.7,
+        "arabic": 0.207,
+        "greek": 0.139,
+        "latin": 0.265,
+        "syriac": 0.006
+      },
+      "scripts_detected": [
+        "hebrew"
+      ],
+      "predicted_century": 12.9,
+      "text_dom_script": null,
+      "text_dom_lang": null,
+      "text_snippet": ""
+    }
+  ]
+}

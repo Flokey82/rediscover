@@ -17,8 +17,18 @@ ARABIC_WORD_RE = re.compile(
     r"[\u05d0-\u05ea][\u0591-\u05c7\u05d0-\u05ea\"']*)"
 )
 
-# Diacritics (harakat, shadda, sukun, dagger alif, Quranic annotation marks) + tatweel
-DIACRITICS_AND_TATWEEL_RE = re.compile(r"[\u0640\u064b-\u065f\u0670\u06d6-\u06ed]")
+# Precompile official PyArabic tashkeel/tatweel + Quranic annotation marks into ONE C-speed regex
+try:
+    import pyarabic.araby as _araby
+
+    _PYARABIC_MARKS = "".join(
+        ch for ch in (*_araby.TASHKEEL, _araby.TATWEEL, _araby.SMALL_ALEF) if ch
+    )
+    DIACRITICS_AND_TATWEEL_RE = re.compile(
+        "[" + re.escape(_PYARABIC_MARKS) + r"\u0640\u064b-\u065f\u0670\u06d6-\u06ed]+"
+    )
+except Exception:
+    DIACRITICS_AND_TATWEEL_RE = re.compile(r"[\u0640\u064b-\u065f\u0670\u06d6-\u06ed]+")
 
 # Standard orthographic normalization table (preserves dotted letter identity)
 ORTHO_NORM_TABLE = str.maketrans(
@@ -179,7 +189,8 @@ ENCLITICS: tuple[str, ...] = (
 
 
 def strip_diacritics(text: str) -> str:
-    return DIACRITICS_AND_TATWEEL_RE.sub("", text)
+    """Strip Arabic tashkeel/harakat and tatweel using precompiled PyArabic + Unicode regex."""
+    return DIACRITICS_AND_TATWEEL_RE.sub("", text) if text else ""
 
 
 ROMANIZE_MAP: dict[str, str] = {

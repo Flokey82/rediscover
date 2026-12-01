@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rediscover OCR &amp; Paleography Studio</title>
+  <style>
+    :root {
+      --bg: #0b1018; --panel: #111827; --card: #141d2e; --border: #243248;
+      --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --green: #3fb950;
+      --amber: #e3b341; --purple: #bc8cff; --red: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+      padding: 0.65rem 1.1rem; background: #0f1623; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+    }
+    .brand { font-weight: 800; font-size: 1rem; color: #fff; display: flex; align-items: center; gap: 0.45rem; }
+    .tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .tab, .btn {
+      background: #182336; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+      padding: 0.36rem 0.72rem; font-size: 0.79rem; cursor: pointer; text-decoration: none;
+    }
+    .tab.active { background: #1e3554; border-color: var(--accent); color: #fff; font-weight: 700; }
+    .btn.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 600; }
+    .btn.green { background: #1a472a; border-color: #3fb95088; color: #7ee787; font-weight: 600; }
+    .btn.purple { background: #2c1e4a; border-color: #bc8cff88; color: #e0c8ff; font-weight: 600; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    select, input, textarea {
+      background: #0d131d; color: #fff; border: 1px solid var(--border); border-radius: 6px;
+      padding: 0.35rem 0.55rem; font-size: 0.8rem;
+    }
+    main { max-width: 1460px; margin: 0 auto; padding: 0.9rem 1.1rem 2rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem; margin-bottom: 0.85rem; }
+    .grid2 { display: grid; grid-template-columns: 320px 1fr; gap: 0.9rem; align-items: start; }
+    @media (max-width: 960px) { .grid2 { grid-template-columns: 1fr; } }
+    .scan-list { max-height: 72vh; overflow: auto; display: flex; flex-direction: column; gap: 0.4rem; }
+    .scan-item {
+      display: flex; gap: 0.5rem; align-items: center; padding: 0.4rem; background: #0d131d;
+      border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+    }
+    .scan-item.active { border-color: var(--accent); background: #15253c; }
+    .scan-item img { width: 46px; height: 58px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+    .chip { display: inline-block; padding: 0.14rem 0.45rem; border-radius: 999px; font-size: 0.7rem; background: #182336; border: 1px solid var(--border); color: #c9d1d9; }
+    .badge-high { background: #103820; border: 1px solid #3fb95088; color: #7ee787; padding: 0.14rem 0.48rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+    .badge-med { background: #2d2208; border: 1px solid #e3b34188; color: #ffd866; padding: 0.14rem 0.48rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+    .rtl { direction: rtl; unicode-bidi: plaintext; font-family: "Segoe UI", "David", "Arial", serif; font-size: 1.02rem; line-height: 1.75; }
+    .blocks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0.65rem; }
+    .img-box { width: 100%; max-height: 360px; object-fit: contain; background: #090d14; border-radius: 6px; border: 1px solid var(--border); cursor: zoom-in; }
+    .zoomable { cursor: zoom-in; }
+    .lightbox-overlay {
+      position: fixed; inset: 0; z-index: 9999; background: rgba(4, 7, 12, 0.94);
+      display: none; flex-direction: column;
+    }
+    .lightbox-overlay.open { display: flex; }
+    .lightbox-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+      padding: 0.55rem 0.95rem; background: #0f1623; border-bottom: 1px solid var(--border);
+    }
+    .lightbox-stage {
+      flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      cursor: grab; user-select: none;
+    }
+    .lightbox-stage.dragging { cursor: grabbing; }
+    .lightbox-stage img {
+      max-width: 92vw; max-height: 84vh; object-fit: contain; transform-origin: center center;
+      will-change: transform, filter; pointer-events: none;
+    }
+    .muted { color: var(--muted); font-size: 0.77rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🔬 Rediscover OCR &amp; Paleography Studio</div>
+    <div class="tabs">
+      <button class="tab active" data-tab="ocr">🧭 Layout, Dewarp &amp; Rescue OCR</button>
+      <button class="tab" data-tab="joins">🧬 Fragment Joins &amp; Base-Text</button>
+      <button class="tab" data-tab="stylo">✍️ Strict Stylometry &amp; Events</button>
+      <button class="tab" data-tab="eval">📊 Eval Matrix &amp; Triage</button>
+      <button class="tab" data-tab="arena">🥊 Line-Crop Arena</button>
+      <button class="tab" data-tab="atlas">🗺️ Script Atlas</button>
+    </div>
+    <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+      <select id="ocrEngineSel" title="OCR Engine (Auto uses Kraken HTR for Genizah Hebrew &amp; Vision VLM for Arabic)" style="max-width:230px">
+        <option value="auto" selected>⚡ Auto (Kraken Heb / VLM Ar)</option>
+        <option value="kraken_hebrew_genizah_ft">⭐ Kraken HTR (Genizah Fine-Tuned)</option>
+        <option value="kraken_hebrew_biblia">📜 Kraken HTR (Hebrew BiblIA)</option>
+        <option value="kraken_hebrew_sephardi">📜 Kraken HTR (Sephardi Genizah)</option>
+        <option value="kraken_arabic_documentary_ft">⭐ Kraken HTR (Arabic Documentary FT)</option>
+        <option value="kraken_arabic_tarima">📜 Kraken HTR (Arabic TariMa)</option>
+        <option value="kraken_arabic_muharaf">📜 Kraken HTR (Arabic Muharaf)</option>
+        <option value="kraken_latin_catmus">🏛️ Kraken HTR (Medieval Latin CATMuS)</option>
+        <option value="kraken_european_mccatmus">✉️ Kraken HTR (16th-21st c. McCATMuS)</option>
+        <option value="kraken_western_early_modern_ft">⭐ Kraken HTR (Western Early Modern FT)</option>
+        <option value="kraken_german_kanzlei_ft">⭐ Kraken HTR (German Kanzleischrift 15th-17th c.)</option>
+        <option value="kraken_german_kurrent_ft">⭐ Kraken HTR (German Kurrent 18th-20th c.)</option>
+        <option value="kraken_greek_byz_ren_ft">⭐ Kraken HTR (Byzantine/Ren. Greek 14th-16th c.)</option>
+        <option value="kraken_greek_papyrus_ft">⭐ Kraken HTR (Greek Papyri FT)</option>
+        <option value="kraken_greek_minuscule">🏺 Kraken HTR (Greek Minuscule PTA)</option>
+        <option value="kraken_syriac_codex_ft">⭐ Kraken HTR (Syriac Codex FT)</option>
+        <option value="lemonade_vision">👁 Lemonade Vision VLM</option>
+      </select>
+      <select id="visionModelSel" title="Lemonade Vision Model" style="max-width:210px"></select>
+      <a class="btn" href="http://127.0.0.1:8088" target="_blank" title="Open Rediscover Explorer">📜 Explorer :8088</a>
+      <a class="btn" href="http://127.0.0.1:8089" target="_blank" title="Open Rediscover Social">🕸️ Social :8089</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: LAYOUT, ROTATION, WORD-STRAIGHTENING, CONTRAST LAB & RESCUE OCR -->
+    <section id="tab-ocr">
+      <div class="card" style="padding:0.65rem 0.85rem;border-color:#2d4a6e">
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+          <b style="color:#79c0ff;font-size:0.84rem">📥 Pull Fresh IIIF Scans:</b>
+          <select id="stBatchPreset">
+            <option value="medical_recipes">🧪 Genizah Medical &amp; Recipes</option>
+            <option value="known_joins">🧩 Known Multi-Fragment Joins</option>
+            <option value="same_box">📦 Same Archival Box</option>
+            <option value="unclassified">🔍 Unclassified Pool</option>
+          </select>
+          <input id="stBatchBox" value="T-S Ar.39" style="display:none;width:155px" placeholder="T-S Ar.39" />
+          <select id="stBatchCount">
+            <option value="8">8 new</option>
+            <option value="15" selected>15 new</option>
+            <option value="25">25 new</option>
+            <option value="40">40 new</option>
+          </select>
+          <button class="btn primary" id="stFetchBtn">📥 Fetch New Batch</button>
+          <span id="stFetchStatus" class="muted"></span>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;gap:0.4rem">
+            <b style="font-size:0.88rem">Local Scan Pool (<span id="scanCount">0</span>)</b>
+            <select id="scanPoolFilter" style="font-size:0.74rem">
+              <option value="all">All</option>
+              <option value="medical_recipes">🧪 Medical</option>
+              <option value="known_joins">🧩 Joins</option>
+              <option value="same_box">📦 Box</option>
+              <option value="unclassified">🔍 Unclass</option>
+            </select>
+          </div>
+          <input id="scanFilterInput" placeholder="Filter shelfmark / PGPID..." style="width:100%;margin-bottom:0.5rem" />
+          <div id="scanList" class="scan-list"></div>
+        </div>
+
+        <div>
+          <div class="card" id="activeScanHeader">
+            <div class="muted">Select a manuscript scan on the left to inspect its text-flow directions, straighten curved lines, sweep contrast on degraded patches, run multi-block Rescue OCR, and cross-import into Explorer or Social.</div>
+          </div>
+
+          <div id="layoutAnalysisCard" class="card" style="display:none"></div>
+          <div id="contrastLabCard" class="card" style="display:none"></div>
+
+          <div id="ocrOutputCard" class="card" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem">
+              <b style="color:#e0c8ff;font-size:0.92rem">📝 Diplomatic Transcription &amp; Cross-Import</b>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+                <button class="btn" id="stBoundaryRepairBtn" style="border-color:#3fb95088;color:#7ee787" title="Non-destructively repair broken/glued word spaces using human historical corpora (0 letters altered)">🔧 Repair Boundaries</button>
+                <button class="btn" id="stLacunaBtn" style="border-color:#58a6ff88;color:#79c0ff">🧩 Restore Torn Edges</button>
+                <button class="btn purple" id="stStyloFromOcrBtn">✍️ Check Same Author</button>
+                <button class="btn green" id="stImportExplorerBtn">➡️ Import to Explorer (:8088)</button>
+                <button class="btn green" id="stImportSocialBtn">➡️ Import to Social (:8089)</button>
+              </div>
+            </div>
+            <div id="stImportStatus" class="muted" style="margin-bottom:0.45rem"></div>
+            <div id="ocrBoundaryBox" style="display:none;margin-bottom:0.45rem;padding:0.45rem 0.6rem;background:#0d1c16;border:1px solid #3fb95066;border-radius:6px;font-size:0.76rem"></div>
+            <textarea id="ocrEditionText" rows="10" class="rtl" style="width:100%;padding:0.65rem"></textarea>
+            <div id="ocrBlocksBreakdown" style="margin-top:0.55rem"></div>
+            <div id="ocrLacunaBox" style="display:none;margin-top:0.6rem;padding:0.55rem;background:#0c1624;border:1px solid #58a6ff55;border-radius:6px"></div>
+
+            <!-- Phase 5.2: Physical-Width Hangman Gap & Lacuna Phrase Solver -->
+            <div id="ocrHangmanPanel" style="margin-top:0.65rem;padding:0.6rem 0.7rem;background:#0c1320;border:1px solid #30363d;border-radius:6px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.45rem">
+                <b style="color:#7ee787;font-size:0.84rem">🧩 Physical-Width Hangman Gap Solver</b>
+                <span class="muted">Use <code>_</code> for missing letters/spaces, <code>[אבג]</code> for partial-glyph candidates — searches strictly human-transcribed corpora.</span>
+              </div>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+                <input id="hmPattern" placeholder="e.g. יוכד _זן דרה_  or  in nom___ dom___" style="flex:1;min-width:220px" />
+                <select id="hmScript" style="width:120px">
+                  <option value="auto" selected>Auto Script</option>
+                  <option value="hebrew">Hebrew / JA</option>
+                  <option value="arabic">Arabic</option>
+                  <option value="latin">Latin</option>
+                  <option value="greek">Greek</option>
+                </select>
+                <input id="hmTargetPx" type="number" placeholder="Span px (opt)" title="Measured horizontal span width in pixels (optional)" style="width:110px" />
+                <input id="hmCharPx" type="number" placeholder="Char px (opt)" title="Scribe average character width in pixels (optional)" style="width:110px" />
+                <button class="btn primary" id="hmSolveBtn">🔎 Solve Gap</button>
+              </div>
+              <div id="hmOut" style="margin-top:0.45rem"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FRAGMENT JOINS & BASE-TEXT LINKER -->
+    <section id="tab-joins" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.55rem">
+          <div>
+            <b style="font-size:0.95rem">🧬 Visual, Codicological &amp; Torn-Edge Fragment Clustering</b>
+            <div class="muted">Groups fragments by scale-normalized scribal hand, CIE Lab parchment/ink chemistry, line pitch, and interlocking ragged edges.</div>
+          </div>
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+            <select id="jPoolSel">
+              <option value="all">All Local Scans</option>
+              <option value="known_joins">🧩 Known Joins (Blind Test)</option>
+              <option value="medical_recipes">🧪 Medical Only</option>
+              <option value="same_box">📦 Same Box Only</option>
+            </select>
+            <label class="muted">Thr: <b id="jThrVal">0.72</b> <input type="range" id="jThr" min="0.50" max="0.92" step="0.02" value="0.72" style="width:85px;vertical-align:middle" /></label>
+            <button class="btn primary" id="jRunBtn">🧬 Run Clustering &amp; Joins</button>
+          </div>
+        </div>
+        <div id="jOut" class="muted">Click <b>Run Clustering &amp; Joins</b> to fingerprint and cluster your local scan pool.</div>
+      </div>
+
+      <div class="card">
+        <b style="font-size:0.95rem">📚 Base-Text Attribution &amp; Disconnected-Corner Linker</b>
+        <div class="muted" style="margin:0.15rem 0 0.5rem">Paste partial/noisy OCR from one or two disconnected corners (zero shared physical edge) to attribute to primary treatises &amp; check same-page joins.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.5rem">
+          <textarea id="btA" rows="3" class="rtl" placeholder="Fragment A (e.g. top-right corner)..."></textarea>
+          <textarea id="btB" rows="3" class="rtl" placeholder="Optional Fragment B (e.g. bottom-left corner)..."></textarea>
+        </div>
+        <button class="btn" id="btRunBtn" style="border-color:#58a6ff88;color:#79c0ff">🔎 Match Base Text &amp; Check Join</button>
+        <div id="btOut" style="margin-top:0.55rem"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STRICT STYLOMETRY & EVENT / PEOPLE CLUSTERING -->
+    <section id="tab-stylo" style="display:none">
+      <div class="card">
+        <b style="font-size:0.95rem">✍️ Strict Forensic Authorship Matcher ("Likely Same Author")</b>
+        <div class="muted" style="margin:0.15rem 0 0.5rem">
+          Uses Burrows/Evert Cosine Delta across function words, char 3/4-grams, orthographic habits, rare shared phrases, and career-span bounds (±55y). Strictly abstains on short texts (&lt; 45 tokens) to prevent false positives.
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.45rem;align-items:center">
+          <input id="styloDocId" placeholder="Optional PGP doc_id (e.g. pgp:503 or pgp:1764)" style="width:270px" />
+          <label class="muted"><input type="checkbox" id="styloStrictOnly" /> STRICT_SAME_AUTHOR only</label>
+          <button class="btn purple" id="styloRunBtn">✍️ Find Likely Same Author</button>
+        </div>
+        <textarea id="styloText" rows="4" class="rtl" style="width:100%" placeholder="Or paste >= 45 tokens of Hebrew / Judaeo-Arabic / Arabic transcription text here..."></textarea>
+        <div id="styloOut" style="margin-top:0.6rem"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem">
+          <div>
+            <b style="font-size:0.95rem">🗓️ Strict Historical Events &amp; Named People-Circle Clusters</b>
+            <div class="muted">Requires full patronymic chains (rejects generic bare first names) and strict temporal windows (≤ 10y for crises/events, ≤ 35y for people circles).</div>
+          </div>
+          <div style="display:flex;gap:0.4rem">
+            <select id="evModeSel">
+              <option value="both">Events + People Circles</option>
+              <option value="events">Dated Historical Events Only</option>
+              <option value="people">Named People Circles Only</option>
+            </select>
+            <button class="btn primary" id="evLoadBtn">🗓️ Load Strict Clusters</button>
+          </div>
+        </div>
+        <div id="evOut" class="muted">Click <b>Load Strict Clusters</b> to browse strict historical event &amp; people clusters across 3,500 Genizah manuscripts.</div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STRATIFIED EVAL MATRIX & LOW-CERTAINTY TRIAGE -->
+    <section id="tab-eval" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem">
+          <div>
+            <b style="font-size:0.95rem">📊 Stratified OCR Eval Matrix (Language × Region × Century)</b>
+            <div class="muted">Evaluate stock vs. fine-tuned models on held-out transcribed Gold Packs and inspect data-driven fine-tuning verdicts (<code>PRODUCTION_READY</code> / <code>TUNE_PREPROCESS</code> / <code>NEEDS_FINETUNE</code>).</div>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+            <select id="evalPackSel"></select>
+            <select id="evalEngSel">
+              <option value="raw_kraken,escalation_kraken">Raw Kraken vs Stage 0→4 Escalation</option>
+              <option value="escalation_kraken">Stage 0→4 Escalation Only</option>
+              <option value="raw_kraken,escalation_kraken,lemonade_vision">Kraken + Escalation + Lemonade VLM</option>
+            </select>
+            <button class="btn primary" id="evalRunBtn">▶ Run Eval Pack</button>
+            <button class="btn" id="evalRefreshBtn">↻ Refresh</button>
+          </div>
+        </div>
+        <div id="evalRunStatus" class="muted" style="margin-bottom:0.5rem"></div>
+        <div id="evalRunsList" style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.65rem"></div>
+        <div id="evalDetailBox" class="muted">Select a completed eval run above or click <b>Run Eval Pack</b>.</div>
+      </div>
+
+      <div class="card">
+        <b style="font-size:0.95rem;color:#ffd866">⚠️ Low-Certainty Investigation Queue (Click any folio to open in Layout &amp; Contrast Lab)</b>
+        <div id="evalTriageBox" class="muted" style="margin-top:0.45rem">Loading low-certainty items...</div>
+      </div>
+    </section>
+
+    <!-- TAB 5: LOW-CONFIDENCE LINE-CROP QUEUE & SEQUENTIAL MULTI-MODEL ARENA -->
+    <section id="tab-arena" style="display:none">
+      <div class="card" style="border-color:#2d4a6e">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.55rem;margin-bottom:0.55rem">
+          <div>
+            <b style="font-size:0.98rem;color:#79c0ff">🥊 Low-Confidence Line-Crop Queue &amp; Sequential Multi-Model Arena</b>
+            <div class="muted">Harvest hard lines (low CTC confidence or ambiguous <code>[a/b]</code> glyphs) as padded PNG strips, then batch-process them sequentially across multiple models — loading one model at a time, running the whole queue, unloading cleanly, and comparing outputs side by side.</div>
+          </div>
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center">
+            <select id="arenaScriptFilter" title="Filter queued lines by script">
+              <option value="all">All Scripts</option>
+              <option value="hebrew">Hebrew / JA</option>
+              <option value="arabic">Arabic</option>
+              <option value="latin">Medieval Latin</option>
+              <option value="european">Early Modern European</option>
+              <option value="greek">Greek</option>
+            </select>
+            <button class="btn" id="arenaRefreshBtn">↻ Refresh</button>
+            <button class="btn" id="arenaClearBtn" style="border-color:#f8514977;color:#ff9492">🗑️ Clear Queue</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;padding-top:0.45rem;border-top:1px solid var(--border)">
+          <b style="font-size:0.82rem;color:#e0c8ff">📥 Harvest from Eval Pack (auto-aligns Human GT):</b>
+          <select id="arenaPackSel" style="min-width:210px"></select>
+          <label class="muted">Folios: <input id="arenaMaxFolios" type="number" value="5" min="1" max="20" style="width:54px" /></label>
+          <label class="muted">Lines/folio: <input id="arenaMaxLines" type="number" value="3" min="1" max="10" style="width:54px" /></label>
+          <label class="muted">Conf &lt; <input id="arenaMaxConf" type="number" value="0.72" min="0.1" max="0.99" step="0.05" style="width:62px" /></label>
+          <button class="btn primary" id="arenaHarvestPackBtn">📥 Harvest Low-Conf Lines</button>
+          <span id="arenaHarvestStatus" class="muted"></span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:0.85rem;margin-bottom:0.85rem">
+        <div class="card" style="margin-bottom:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem">
+            <b style="font-size:0.9rem;color:#7ee787">🤖 Sequential Batch Roster (1 Model Loaded at a Time)</b>
+            <div style="display:flex;gap:0.45rem;align-items:center">
+              <label class="muted"><input type="checkbox" id="arenaForceRerun" /> Force re-run</label>
+              <button class="btn green" id="arenaRunBatchBtn">🚀 Run Sequential Batch</button>
+            </div>
+          </div>
+          <div id="arenaJobBanner" style="display:none;padding:0.45rem 0.65rem;margin-bottom:0.5rem;border-radius:6px;background:#132338;border:1px solid #58a6ff77;font-size:0.78rem;color:#c9e6ff"></div>
+          <div id="arenaRosterBox" class="muted" style="max-height:260px;overflow:auto">Loading local Lemonade vision &amp; Kraken models...</div>
+        </div>
+
+        <div class="card" style="margin-bottom:0">
+          <b style="font-size:0.9rem;color:#ffd866">🤗 Purpose-Built Historical HTR Models on Hugging Face (GGUF + mmproj)</b>
+          <div class="muted" style="margin:0.15rem 0 0.45rem">1-click download into local Lemonade GPU (<code>/api/v1/pull</code>) to benchmark alongside Gemma-4, Qwen3.6, and Kraken!</div>
+          <div id="arenaHfCatalogBox" class="muted" style="max-height:245px;overflow:auto">Loading Hugging Face HTR catalog...</div>
+        </div>
+      </div>
+
+      <div class="card" id="arenaLeaderboardCard">
+        <b style="font-size:0.92rem;color:#e0c8ff">🏆 Model Comparison Leaderboard</b>
+        <div id="arenaLeaderboardBox" class="muted" style="margin-top:0.45rem">Harvest low-confidence lines and run a sequential batch to compare models.</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem">
+          <b style="font-size:0.92rem">🔬 Queued Line Crops &amp; Side-by-Side Model Outputs (<span id="arenaQueueCount">0</span>)</b>
+          <span class="muted">Click any line crop PNG to zoom in the Paleographic Lightbox.</span>
+        </div>
+        <div id="arenaLinesBox" class="muted">Queue is empty. Harvest lines from an Eval Pack above or click <b>🥊 Queue Hard Lines</b> on any folio in the OCR tab.</div>
+      </div>
+    </section>
+
+    <!-- TAB 6: MEDIEVAL & EARLY MODERN EUROPEAN SCRIPT TAXONOMY & CLUSTERING EXPLORER -->
+    <section id="tab-atlas" style="display:none">
+      <div class="card" style="border-color:#2d4a6e">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.55rem">
+          <div>
+            <b style="font-size:0.98rem;color:#79c0ff">🗺️ Medieval &amp; Early Modern European Script Taxonomy &amp; Clustering Explorer (9th–17th c.)</b>
+            <div class="muted">Isolates script styles (Uncialis, Carolingian, Praegothica, Gothic Charter, Textualis, Semihybrida, Hybrida, Cursiva, Humanistica, 17th-c. Secretary/Correspondence) via 14 quantitative paleographic &amp; graphematic descriptors to identify concrete HTR research tracks.</div>
+          </div>
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+            <label class="muted">Clusters K: <b id="atlasKVal">6</b> <input type="range" id="atlasKSlider" min="3" max="9" value="6" style="width:82px;vertical-align:middle" /></label>
+            <button class="btn primary" id="atlasReclusterBtn">🧬 Re-Cluster</button>
+            <button class="btn" id="atlasRefreshBtn">↻ Refresh</button>
+          </div>
+        </div>
+        <div id="atlasSummaryBar" class="muted" style="margin-top:0.45rem">Loading Script Atlas...</div>
+      </div>
+
+      <div id="atlasTracksBox" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0.75rem;margin-bottom:0.85rem"></div>
+
+      <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:0.85rem;margin-bottom:0.85rem">
+        <div class="card" style="margin-bottom:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;flex-wrap:wrap;gap:0.4rem">
+            <b style="font-size:0.9rem;color:#e0c8ff">📈 2D Paleographic Map (PCA of 14 Ductus + Abbreviation Features)</b>
+            <span id="atlasPcaBadge" class="chip"></span>
+          </div>
+          <div id="atlasSvgWrap" style="background:#070b12;border:1px solid var(--border);border-radius:8px;padding:0.4rem"></div>
+          <div id="atlasLoadingsBox" class="muted" style="margin-top:0.45rem;font-size:0.74rem"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:0">
+          <b style="font-size:0.9rem;color:#7ee787">🔍 Selected Manuscript Paleographic Dossier</b>
+          <div id="atlasDetailBox" class="muted" style="margin-top:0.45rem">Click any dot on the 2D Paleographic Map or any manuscript card below to inspect its line specimens, 14-D ductus profile, HTR score, and nearest visual neighbors.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <b style="font-size:0.92rem;color:#ffd866">🗂️ Discovered Script × Epoch Clusters &amp; Specimen Strips</b>
+        <div id="atlasClustersBox" class="muted" style="margin-top:0.5rem">Loading clusters...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- INTERACTIVE PALEOGRAPHIC LIGHTBOX (ZOOM / PAN / ROTATE / MIRROR / LIVE CONTRAST) -->
+  <div id="studioLightbox" class="lightbox-overlay" role="dialog" aria-modal="true">
+    <div class="lightbox-bar">
+      <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+        <button class="btn" id="lbPrevBtn" title="Previous manuscript (←)" style="display:none;padding:0.2rem 0.5rem">◀</button>
+        <span id="lbPosBadge" class="chip" style="display:none"></span>
+        <button class="btn" id="lbNextBtn" title="Next manuscript (→)" style="display:none;padding:0.2rem 0.5rem">▶</button>
+        <b id="lbTitle" style="color:#fff;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px">Manuscript Inspection</b>
+        <span id="lbZoomBadge" class="chip">100%</span>
+      </div>
+      <div style="display:flex;gap:0.35rem;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="lbZoomOut" title="Zoom out (-)">➖</button>
+        <button class="btn" id="lbZoomIn" title="Zoom in (+)">➕</button>
+        <button class="btn" id="lbRotLeft" title="Rotate 90° CCW">↺ 90°</button>
+        <button class="btn" id="lbRotRight" title="Rotate 90° CW">↻ 90°</button>
+        <button class="btn" id="lbMirror" title="Mirror horizontally (check ink offset!)">⇄ Mirror</button>
+        <button class="btn" id="lbInvert" title="Invert ink/parchment">🌗 Invert</button>
+        <label class="muted" style="display:flex;align-items:center;gap:0.25rem">Contrast <input type="range" id="lbContrast" min="60" max="260" value="100" style="width:76px;padding:0" /></label>
+        <label class="muted" style="display:flex;align-items:center;gap:0.25rem">Bright <input type="range" id="lbBright" min="60" max="180" value="100" style="width:66px;padding:0" /></label>
+        <button class="btn" id="lbReset">Reset</button>
+        <button class="btn" id="lbFlagTrickyBtn" title="Flag or unflag this manuscript in the Tricky Gauntlet pack (Hotkey: F)" style="border-color:#e3b34188;color:#ffd866">🚩 Flag Tricky (F)</button>
+        <button class="btn" id="lbClose" style="border-color:#f8514988;color:#ff9492">✕ Close (Esc)</button>
+      </div>
+    </div>
+    <div id="lbStage" class="lightbox-stage">
+      <img id="lbImg" src="" alt="Manuscript detail view" />
+    </div>
+  </div>
+
+  <script src="/static/studio.js"></script>
+</body>
+</html>

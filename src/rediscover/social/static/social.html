@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rediscover Social — Ancient Correspondence, Gossip &amp; Signed Social Graph</title>
+<script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<link rel="stylesheet" href="/social-static/social.css" />
+</head>
+<body>
+<header>
+  <div class="brand">Rediscover <span>// Social &amp; Letters</span></div>
+  <div class="tabs">
+    <button class="tab active" data-view="graph">🕸️ Signed Graph</button>
+    <button class="tab" data-view="opinions">🗣️ Gossip &amp; Opinions</button>
+    <button class="tab" data-view="letters">✉️ Letter Inbox</button>
+    <button class="tab" data-view="actors">👤 People &amp; Doppelgängers</button>
+    <button class="tab" data-view="queue">⚙️ Archives &amp; Queue <span id="queueTabBadge" class="badge" style="display:none;margin-left:0.2rem"></span></button>
+  </div>
+  <div class="controls-bar">
+    <span>Archive:</span>
+    <select id="archiveSelect"><option value="all">All Archives</option></select>
+    <span>Lemonade:</span>
+    <select id="socialModelSelect"><option value="">Loading models...</option></select>
+    <a class="btn-link" href="/" title="Switch to Rediscover Lexicon &amp; Craft Explorer">← Lexicon</a>
+  </div>
+  <div class="stats-strip" id="socialStatsStrip">Loading...</div>
+</header>
+
+<main>
+  <aside class="sidebar">
+    <div class="pane-header">
+      <div style="font-weight:700;color:#fff;margin-bottom:0.35rem">People &amp; Social Hubs</div>
+      <input id="actorSearch" placeholder="Filter people, roles, towns..." />
+      <select id="actorSort" style="margin-top:0.35rem">
+        <option value="mentions">Sort: Most Mentioned</option>
+        <option value="gossip">Sort: Most Gossiped About</option>
+        <option value="worst_rep">Sort: Worst Reputation</option>
+        <option value="best_rep">Sort: Best Reputation</option>
+      </select>
+    </div>
+    <div id="actorList" class="actor-list"></div>
+  </aside>
+
+  <section class="center-pane">
+    <div id="graphToolbar" class="graph-toolbar">
+      <div class="sign-pills">
+        <button class="pill active" data-sign="">All Edges</button>
+        <button class="pill" data-sign="positive">💚 Trust / Positive</button>
+        <button class="pill" data-sign="negative">❤️ Grudges / Negative</button>
+        <button class="pill" data-sign="gossip">🗣️ Gossip Only</button>
+      </div>
+      <label class="tb-opt">Min mentions: <input id="minMentionsIn" type="number" min="1" max="20" value="1" style="width:48px" /></label>
+      <button class="btn" id="fitSocialGraphBtn">Fit</button>
+      <button class="btn" id="relayoutSocialGraphBtn">Relayout</button>
+      <span id="graphMetaLabel" style="margin-left:auto;font-size:0.74rem;color:var(--muted)"></span>
+    </div>
+    <div id="socialCy"></div>
+    <div id="edgeCallout" class="edge-callout" style="display:none"></div>
+    <div id="viewPane" class="view-pane" style="display:none"></div>
+  </section>
+
+  <aside class="drawer" id="detailDrawer">
+    <div class="empty-state">
+      Click any <b>person</b> in the sidebar or graph to inspect their dossier, reputation &amp; gossip — or open any <b>letter</b> from the Inbox.
+    </div>
+  </aside>
+</main>
+
+<script src="/social-static/social.js"></script>
+</body>
+</html>

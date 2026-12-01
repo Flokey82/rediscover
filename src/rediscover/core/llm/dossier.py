@@ -40,6 +40,16 @@ DOMAIN_PROFILES: dict[str, dict[str, str]] = {
         "example_translit": "cadmia",
         "example_terms": "*cadmia*, *minium*, *agaricum*, *garum*",
     },
+    "sanskrit_ayurveda": {
+        "role_desc": "Classical & Medieval Sanskrit science, Ayurveda medicine, Nighaṇṭu botanical synonym lexicons, Rasaśāstra alchemy/metallurgy, gemology, agronomy, and Indian Ocean trade pharmacology",
+        "language_label": "Classical / Medieval Sanskrit (IAST)",
+        "key_label": "Sanskrit/Prakrit phonetic key",
+        "variant_note": "Indian manuscript & Prakrit orthographic variants (v/b, ś/ṣ/s, vowel length)",
+        "date_unit": "CE",
+        "example_gloss": "Harītakī — chebulic myrobalan (Terminalia chebula, Arabic halīlaj)",
+        "example_translit": "harītakī",
+        "example_terms": "*harītakī*, *śilājatu*, *karpūra*, *guggulu*, *hingula*",
+    },
     "historical_technical": {
         "role_desc": "early modern European metallurgy, assaying, chemistry, pigments, glassmaking, manufacturing, and technical recipe literature",
         "language_label": "Early Modern technical English/Latin",
@@ -71,9 +81,12 @@ def get_dossier_system_prompt(domain: str = "arabic_premodern") -> str:
     p = _domain_profile(domain)
     return f"""You are a historian of {p['role_desc']} assisting a researcher who wants clear English explanations.
 
-Given a rare or unknown {p['language_label']} word cluster (unified by its {p['key_label']}), its observed {p['variant_note']}, co-occurring guild terms, and attested passages from multiple historical manuscripts:
-1. Identify what the term most likely refers to based strictly on the attested contexts and historical knowledge.
-2. Never fabricate certainty: if the evidence is ambiguous or the term is genuinely obscure/unidentified, state that clearly and set "is_mystery": true.
+Given a rare or unknown {p['language_label']} word cluster (unified by its {p['key_label']}), its observed {p['variant_note']}, co-occurring guild terms, dictionary attestation metadata, and attested passages from multiple historical manuscripts:
+1. Identify what the term most likely refers to based strictly on the attested contexts, any supplied classical dictionary gloss, and reliable historical knowledge.
+2. NEVER fabricate cognates, ghost words, or certainty:
+   - Never invent nonexistent Latin/Greek/Arabic/Sanskrit root words or spellings in `etymology_and_variants` to rationalize a guess; if uncertain, say "Uncertain".
+   - Check grammatical agreement carefully: when the target word repeatedly modifies a known noun (e.g. Latin *uva taminia*, Greek *gē samia*, Arabic *ṭīn qīmuliyā*), evaluate whether it is a botanical/mineral **variety, species, or geographic epithet** rather than a processed byproduct.
+   - Reserve `"confidence": "high"` ONLY when the meaning is explicitly defined in the passages, confirmed by an official dictionary entry, or unmistakably established in standard historical lexica. If `dict_status` is `unattested` and inferred only from recipe context, cap confidence at `"medium"` or `"low"` and set `"is_mystery": true` whenever real ambiguity remains.
 3. Translate each provided concordance snippet faithfully into clear, natural English (marking the target word in **bold**, and keeping other rare/technical drug, plant, or source names cleanly transliterated—e.g. {p['example_terms']}—so they can be cross-linked).
 4. Return ONLY a valid JSON object matching this exact schema (no extra commentary outside JSON):
 {{
@@ -185,11 +198,22 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 10) -> str:
         )
     )
 
+    dict_status = detail.get("dict_status") or "unchecked"
+    dict_meta = detail.get("dict_meta") or {}
+    dict_gloss = (dict_meta.get("wiktionary_gloss") or "").strip()
+    dict_sources = ", ".join(dict_meta.get("in_dictionaries") or [])
+    dict_line = f"Dictionary attestation: {dict_status}"
+    if dict_sources:
+        dict_line += f" [{dict_sources}]"
+    if dict_gloss:
+        dict_line += f" — lexicon gloss: \"{dict_gloss}\""
+
     return (
         f"Domain: {dom} ({p['language_label']})\n"
         f"Canonical form: {detail['canonical_form']} (approx romanization: {detail.get('romanized', '')})\n"
         f"{p['key_label']}: {detail['variant_key']}\n"
         f"Observed variants: {variants}\n"
+        f"{dict_line}\n"
         f"Attested in {detail['doc_count']} manuscripts ({detail['total_occurrences']} total occurrences, "
         f"attestation_kind={detail['attestation_kind']})\n"
         f"Manuscript timeline: {docs_summary}\n"

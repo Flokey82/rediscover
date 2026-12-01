@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Persistent Warm WSL2 Kraken HTR + CTC Beam Search + Lattice Ensemble Daemon.
+
+Runs inside WSL2 `~/kraken-venv/bin/python` as a long-lived JSONL worker
+(stdin -> stdout, all diagnostic logs redirected to stderr). Keeps `blla.mlmodel`, active
+`TorchSeqRecognizer` models, and `HistoricalLanguageModel` (unigrams + word bigrams) warm in RAM,
+eliminating the ~12-15s cold PyTorch/Kraken startup tax on every escalation pass!
+
+Protocol (one compact JSON object per line):
+  Request:
+    {
+      "cmd": "ocr" | "ping" | "quit",
+      "image_path": "/mnt/c/...",
+      "model_path": "~/kraken-models/hebrew_genizah_ft.mlmodel",
+      "ensemble_model_path": "",          # optional 2nd Kraken model for CTC log-prob averaging!
+      "script": "hebrew",
+      "rtl": true,
+      "legacy_segment": false,
+      "decode_mode": "greedy" | "beam",
+      "lexicon_json": "/mnt/c/...",
+      "bigrams_json": "/mnt/c/...",
+      "beam_width": 16,
+      "alpha_word": 0.50,
+      "gamma_char": 0.13,
+      "beta_space": 1.10,
+      "alpha_bigram": 0.45
+    }
+  Response:
+    {
+      "ok": true,
+      "text": "...",
+      "greedy_text": "...",
+      "mean_conf": 0.84,
+      "line_count": 20,
+      "changed_lines": 14,
+      "total_uncertain_chars": 95,
+      "sec": 2.41,
+      "lines": [{"text": "...", "greedy": "...", "conf": 0.85, "bbox": [x0,y0,x1,y1], "uncertain_chars": [...]}]
+    }
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import time
+import traceback
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any
+
+# Redirect any stray library stdout prints to stderr so stdout stays 100% pure JSONL!
+_REAL_STDOUT = sys.stdout
+sys.stdout = sys.stderr
+
+import numpy as np
+import torch
+from PIL import Image
+from kraken import binarization, blla, pageseg, rpred
+from kraken.lib import models, vgsl
+
+# Load ctc_beam directly without triggering rediscover.ocr.__init__
+_CTC_BEAM_PATH = Path(__file__).resolve().parents[1] / "src" / "rediscover" / "ocr" / "ctc_beam.py"
+_spec = importlib.util.spec_from_file_location("ctc_beam", str(_CTC_BEAM_PATH))
+assert _spec and _spec.loader
+_ctc_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_ctc_mod)
+HistoricalLanguageModel = _ctc_mod.HistoricalLanguageModel
+ctc_prefix_beam_decode = _ctc_mod.ctc_prefix_beam_decode
+
+
+def _build_id_to_char(codec: Any) -> dict[int, str]:
+    out: dict[int, str] = {}
+    for k, v in getattr(codec, "l2c", {}).items():
+        if isinstance(k, tuple) and len(k) == 1:
+            out[int(k[0])] = str(v)
+        elif isinstance(k, int):
+            out[int(k)] = str(v)
+    return out
+
+
+def _detect_rtl_reverse(mat: np.ndarray, id_to_char: dict[int, str], kraken_pred: str) -> bool:
+    if not kraken_pred or mat.shape[1] == 0:
+        return False
+    g_fwd = ctc_prefix_beam_decode(mat, id_to_char, lm=None, rtl_reverse=False, beam_width=2)["greedy_text"]
+    g_rev = ctc_prefix_beam_decode(mat, id_to_char, lm=None, rtl_reverse=True, beam_width=2)["greedy_text"]
+    kp = kraken_pred.strip()
+    if g_rev.strip() == kp and g_fwd.strip() != kp:
+        return True
+    if g_fwd.strip() == kp and g_rev.strip() != kp:
+        return False
+    s_fwd = sum(a == b for a, b in zip(g_fwd.strip(), kp))
+    s_rev = sum(a == b for a, b in zip(g_rev.strip(), kp))
+    return s_rev > s_fwd
+
+
+def _line_bbox_from_rec(rec: Any) -> list[int] | None:
+    """Extract `[x0, y0, x1, y1]` pixel bounding box from a Kraken `ocr_record`."""
+    try:
+        line_obj = getattr(rec, "line", None)
+        pts = None
+        if line_obj is not None:
+            pts = getattr(line_obj, "boundary", None) or getattr(line_obj, "baseline", None)
+        if not pts:
+            pts = getattr(rec, "cuts", None)
+        if pts and len(pts) > 0:
+            xs, ys = [], []
+            for pt in pts:
+                if isinstance(pt, (list, tuple)) and len(pt) == 2 and isinstance(pt[0], (int, float)):
+                    xs.append(int(pt[0]))
+                    ys.append(int(pt[1]))
+                elif isinstance(pt, (list, tuple)):
+                    for sub in pt:
+                        if isinstance(sub, (list, tuple)) and len(sub) == 2:
+                            xs.append(int(sub[0]))
+                            ys.append(int(sub[1]))
+            if xs and ys:
+                return [min(xs), min(ys), max(xs), max(ys)]
+    except Exception:
+        pass
+    return None
+
+
+def _align_mat_to_codec(mat: np.ndarray, id_to_char: dict[int, str]) -> np.ndarray:
+    if mat.ndim == 3:
+        mat = mat[0]
+    expected_c = len(id_to_char) + 1
+    if mat.shape[0] != expected_c and mat.shape[1] == expected_c:
+        mat = mat.T
+    return mat
+
+
+def _project_probs_to_target_vocab(
+    probs_src: np.ndarray,
+    src_i2c: dict[int, str],
+    dst_i2c: dict[int, str],
+    target_t: int,
+) -> np.ndarray:
+    """Project a secondary model's `(C_src, T_src)` softmax matrix onto `(C_dst, target_t)` for log-prob ensembling."""
+    c_dst = len(dst_i2c) + 1
+    dst_c2i = {ch: idx for idx, ch in dst_i2c.items()}
+
+    # Linearly resample time axis if widths differ slightly (rare; usually identical on same line crop)
+    if probs_src.shape[1] != target_t and probs_src.shape[1] > 0 and target_t > 0:
+        x_old = np.linspace(0.0, 1.0, probs_src.shape[1], dtype=np.float32)
+        x_new = np.linspace(0.0, 1.0, target_t, dtype=np.float32)
+        resampled = np.empty((probs_src.shape[0], target_t), dtype=np.float32)
+        for ci in range(probs_src.shape[0]):
+            resampled[ci] = np.interp(x_new, x_old, probs_src[ci])
+        probs_src = resampled
+
+    out = np.full((c_dst, target_t), 1e-6, dtype=np.float32)
+    out[0] = np.clip(probs_src[0], 1e-6, 1.0)
+    for src_id, ch in src_i2c.items():
+        if src_id >= probs_src.shape[0]:
+            continue
+        dst_id = dst_c2i.get(ch)
+        if dst_id is not None:
+            out[dst_id] += probs_src[src_id]
+    col_sums = out.sum(axis=0, keepdims=True)
+    out /= np.clip(col_sums, 1e-8, None)
+    return out
+
+
+class WarmKrakenServer:
+    def __init__(self, max_models: int = 4) -> None:
+        self.max_models = max_models
+        self.models_cache: OrderedDict[str, tuple[Any, dict[int, str]]] = OrderedDict()
+        self.seg_models_cache: dict[str, Any] = {}
+        self.lm_cache: dict[tuple[str, str, str], HistoricalLanguageModel] = {}
+        self.rtl_rev_cache: dict[str, bool] = {}
+
+    def get_seg_model(self, seg_path: str) -> Any | None:
+        if not seg_path or not Path(seg_path).exists():
+            return None
+        if seg_path in self.seg_models_cache:
+            return self.seg_models_cache[seg_path]
+        seg_net = vgsl.TorchVGSLModel.load_model(seg_path)
+        self.seg_models_cache[seg_path] = seg_net
+        return seg_net
+
+    def get_model(self, model_path: str) -> tuple[Any, dict[int, str]]:
+        if model_path in self.models_cache:
+            self.models_cache.move_to_end(model_path)
+            return self.models_cache[model_path]
+        net = models.load_any(model_path)
+        i2c = _build_id_to_char(net.codec)
+        self.models_cache[model_path] = (net, i2c)
+        while len(self.models_cache) > self.max_models:
+            self.models_cache.popitem(last=False)
+        return net, i2c
+
+    def get_lm(self, script: str, lex_json: str, bg_json: str) -> HistoricalLanguageModel | None:
+        if not lex_json or not Path(lex_json).exists():
+            return None
+        key = (script, lex_json, bg_json or "")
+        if key in self.lm_cache:
+            return self.lm_cache[key]
+        raw_lex = json.loads(Path(lex_json).read_text(encoding="utf-8"))
+        wf = raw_lex.get("word_freqs") if isinstance(raw_lex, dict) and "word_freqs" in raw_lex else raw_lex
+        bgs = raw_lex.get("bigram_freqs") if isinstance(raw_lex, dict) else None
+        if bg_json and Path(bg_json).exists():
+            bgs = json.loads(Path(bg_json).read_text(encoding="utf-8"))
+        lm = HistoricalLanguageModel(wf, script=script, bigram_freqs=bgs)
+        self.lm_cache[key] = lm
+        return lm
+
+    def handle_ocr(self, req: dict[str, Any]) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        img_path = Path(os.path.expanduser(str(req["image_path"])))
+        model_path = os.path.expanduser(str(req["model_path"]))
+        seg_model_path = os.path.expanduser(str(req.get("seg_model_path") or "").strip())
+        ens_path = os.path.expanduser(str(req.get("ensemble_model_path") or "").strip())
+        ens_weight = float(req.get("ensemble_weight", 0.45))
+        script = str(req.get("script") or "hebrew").strip().lower()
+        rtl = bool(req.get("rtl", True))
+        legacy_seg = bool(req.get("legacy_segment", False))
+        decode_mode = str(req.get("decode_mode") or "greedy").strip().lower()
+        beam_width = int(req.get("beam_width", 16))
+        alpha_word = float(req.get("alpha_word", 0.50))
+        gamma_char = float(req.get("gamma_char", 0.13))
+        beta_space = float(req.get("beta_space", 1.10))
+        alpha_bigram = float(req.get("alpha_bigram", 0.45))
+
+        rec_model, id_to_char = self.get_model(model_path)
+        ens_model, ens_i2c = (self.get_model(ens_path) if ens_path and Path(ens_path).exists() else (None, None))
+        lm = (
+            self.get_lm(script, str(req.get("lexicon_json") or ""), str(req.get("bigrams_json") or ""))
+            if decode_mode == "beam"
+            else None
+        )
+
+        im = Image.open(img_path).convert("RGB")
+        seg_dir = "horizontal-rl" if rtl else "horizontal-lr"
+        bdir = "R" if rtl else "L"
+
+        if legacy_seg:
+            bw = binarization.nlbin(im)
+            seg = pageseg.segment(bw, text_direction=seg_dir)
+            rec_im = bw
+        else:
+            seg_net = self.get_seg_model(seg_model_path) if seg_model_path else None
+            if seg_net is not None:
+                seg = blla.segment(im, model=seg_net, text_direction=seg_dir, device="cpu")
+            else:
+                seg = blla.segment(im, text_direction=seg_dir, device="cpu")
+            rec_im = im
+
+        # Run primary recognizer and collect raw CTC lattices
+        prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None]] = []
+        for rec in rpred.rpred(rec_model, rec_im, seg, bidi_reordering=bdir):
+            k_pred = str(rec.prediction or "").strip()
+            k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
+            bbox = _line_bbox_from_rec(rec)
+            raw_out = getattr(rec_model, "outputs", None)
+            mat = _align_mat_to_codec(np.asarray(raw_out, dtype=np.float32), id_to_char) if raw_out is not None else None
+            prim_records.append((k_pred, k_conf, bbox, mat))
+
+        # Optional 2nd-model CTC log-probability ensembling on the exact same segmentation lines!
+        ens_mats: list[np.ndarray | None] = [None] * len(prim_records)
+        if ens_model is not None and ens_i2c is not None and prim_records:
+            for idx, rec2 in enumerate(rpred.rpred(ens_model, rec_im, seg, bidi_reordering=bdir)):
+                if idx >= len(ens_mats):
+                    break
+                raw2 = getattr(ens_model, "outputs", None)
+                if raw2 is not None:
+                    ens_mats[idx] = _align_mat_to_codec(np.asarray(raw2, dtype=np.float32), ens_i2c)
+
+        rtl_rev = self.rtl_rev_cache.get(model_path)
+        lines_out: list[dict[str, Any]] = []
+        final_lines: list[str] = []
+        greedy_lines: list[str] = []
+        confs: list[float] = []
+        changed_lines = 0
+        total_uncertain = 0
+
+        for idx, (k_pred, k_conf, bbox, mat) in enumerate(prim_records):
+            if mat is None or (decode_mode != "beam" and ens_mats[idx] is None):
+                if k_pred:
+                    final_lines.append(k_pred)
+                    greedy_lines.append(k_pred)
+                    confs.append(k_conf)
+                    lines_out.append({
+                        "text": k_pred,
+                        "greedy": k_pred,
+                        "conf": round(k_conf, 4),
+                        "bbox": bbox,
+                        "changed": False,
+                        "uncertain_chars": [],
+                    })
+                continue
+
+            if rtl_rev is None and len(k_pred) >= 4:
+                rtl_rev = _detect_rtl_reverse(mat, id_to_char, k_pred)
+                self.rtl_rev_cache[model_path] = rtl_rev
+            use_rev = bool(rtl_rev) if rtl_rev is not None else rtl
+
+            work_mat = mat
+            # Fuse 2nd model via geometric-mean (log-prob) averaging if present!
+            mat2 = ens_mats[idx]
+            if mat2 is not None and ens_i2c is not None and mat.shape[1] > 0:
+                proj2 = _project_probs_to_target_vocab(mat2, ens_i2c, id_to_char, mat.shape[1])
+                w1 = max(0.05, min(0.95, 1.0 - ens_weight))
+                w2 = 1.0 - w1
+                log_fused = w1 * np.log(np.clip(mat, 1e-7, 1.0)) + w2 * np.log(np.clip(proj2, 1e-7, 1.0))
+                log_fused -= log_fused.max(axis=0, keepdims=True)
+                fused = np.exp(log_fused)
+                fused /= np.clip(fused.sum(axis=0, keepdims=True), 1e-8, None)
+                work_mat = fused.astype(np.float32)
+
+            if decode_mode == "beam":
+                dec = ctc_prefix_beam_decode(
+                    work_mat,
+                    id_to_char,
+                    lm=lm,
+                    rtl_reverse=use_rev,
+                    beam_width=beam_width,
+                    alpha_word=alpha_word,
+                    gamma_char=gamma_char,
+                    beta_space=beta_space,
+                    alpha_bigram=alpha_bigram,
+                )
+            else:
+                # Greedy decode on fused lattice
+                dec = ctc_prefix_beam_decode(
+                    work_mat,
+                    id_to_char,
+                    lm=None,
+                    rtl_reverse=use_rev,
+                    beam_width=1,
+                )
+
+            g_txt = dec["greedy_text"].strip()
+            b_txt = (dec["text"] if decode_mode == "beam" else dec["greedy_text"]).strip()
+            # Keep Kraken's native calibrated character confidence (avoids space-frame deflation!)
+            conf = float(k_conf) if k_conf > 0.0 else float(dec["greedy_conf"] or 0.0)
+            if b_txt != g_txt:
+                changed_lines += 1
+            total_uncertain += len(dec["uncertain_chars"])
+            if b_txt:
+                final_lines.append(b_txt)
+            if g_txt:
+                greedy_lines.append(g_txt)
+            if b_txt or g_txt:
+                confs.append(conf)
+                lines_out.append({
+                    "text": b_txt,
+                    "greedy": g_txt,
+                    "conf": round(conf, 4),
+                    "bbox": bbox,
+                    "changed": b_txt != g_txt,
+                    "uncertain_chars": dec["uncertain_chars"][:12],
+                })
+
+        return {
+            "ok": True,
+            "text": "\n".join(final_lines),
+            "greedy_text": "\n".join(greedy_lines),
+            "mean_conf": round(float(np.mean(confs)) if confs else 0.0, 4),
+            "line_count": len(lines_out),
+            "changed_lines": changed_lines,
+            "total_uncertain_chars": total_uncertain,
+            "rtl_reverse": rtl_rev,
+            "sec": round(time.perf_counter() - t0, 3),
+            "lines": lines_out,
+        }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--threads", type=int, default=8)
+    args = ap.parse_args()
+    torch.set_num_threads(max(1, args.threads))
+
+    srv = WarmKrakenServer(max_models=4)
+    # Signal ready on stdout
+    _REAL_STDOUT.write(json.dumps({"ok": True, "ready": True, "pid": os.getpid()}) + "\n")
+    _REAL_STDOUT.flush()
+
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+            cmd = req.get("cmd", "ocr")
+            if cmd == "quit":
+                _REAL_STDOUT.write(json.dumps({"ok": True, "bye": True}) + "\n")
+                _REAL_STDOUT.flush()
+                break
+            if cmd == "ping":
+                _REAL_STDOUT.write(json.dumps({"ok": True, "pong": True, "models": list(srv.models_cache.keys())}) + "\n")
+                _REAL_STDOUT.flush()
+                continue
+            resp = srv.handle_ocr(req)
+        except Exception as exc:
+            resp = {"ok": False, "error": str(exc), "trace": traceback.format_exc()[-600:]}
+        _REAL_STDOUT.write(json.dumps(resp, ensure_ascii=False) + "\n")
+        _REAL_STDOUT.flush()
+
+
+if __name__ == "__main__":
+    main()

@@ -159,10 +159,17 @@ def parse_greek_tei_file(
                 if a_el is not None and _clean(a_el):
                     author = _clean(a_el)[:120]
 
-            # Remove editorial apparatus notes & Latin commentary footnotes before extracting Greek text
+            # Prefer <div type="edition"> blocks (prevents modern English/German/Latin
+            # translation, commentary, bibliography, or apparatus from leaking into Greek text)
             body = root.find(f".//{ns}text/{ns}body")
             if body is None:
                 body = root.find(f".//{ns}text")
+
+            _SKIP_TAGS = {
+                "note", "bibl", "fw", "head", "rdg", "desc",
+                "gap", "del", "surplus", "orig", "sic",
+            }
+            _SKIP_DIV_TYPES = {"apparatus", "commentary", "bibliography", "translation", "metadata"}
 
             def _extract_greek_text(node: ET.Element) -> str:
                 parts: list[str] = []
@@ -170,30 +177,91 @@ def parse_greek_tei_file(
                     parts.append(node.text)
                 for child in node:
                     local_tag = child.tag.split("}")[-1]
-                    if local_tag in {"note", "bibl", "fw", "head", "app", "rdg", "desc"}:
+                    if local_tag == "div" and (child.attrib.get("type") or "").lower() in _SKIP_DIV_TYPES:
+                        if child.tail:
+                            parts.append(child.tail)
+                        continue
+                    if local_tag in _SKIP_TAGS:
+                        if child.tail:
+                            parts.append(child.tail)
+                        continue
+                    if local_tag == "lb":
+                        # EpiDoc: break="no" continues the exact same word across lines!
+                        if (child.attrib.get("break") or "").lower() != "no":
+                            parts.append(" ")
+                        if child.tail:
+                            parts.append(child.tail)
+                        continue
+                    if local_tag in {"space", "g"}:
+                        parts.append(" ")
+                        if child.tail:
+                            parts.append(child.tail)
+                        continue
+                    if local_tag == "choice":
+                        # Prefer scholarly regularized/corrected/expanded form without duplicating <orig>/<sic>
+                        chosen = None
+                        for pref in ("reg", "corr", "expan"):
+                            chosen = child.find(f"{ns}{pref}")
+                            if chosen is not None:
+                                break
+                        if chosen is None:
+                            for sub in child:
+                                if sub.tag.split("}")[-1] not in _SKIP_TAGS:
+                                    chosen = sub
+                                    break
+                        if chosen is not None:
+                            parts.append(_extract_greek_text(chosen))
+                        if child.tail:
+                            parts.append(child.tail)
+                        continue
+                    if local_tag == "app":
+                        # Keep accepted lemma <lem> if present; skip variant <rdg>
+                        lem = child.find(f"{ns}lem")
+                        if lem is not None:
+                            parts.append(_extract_greek_text(lem))
+                        if child.tail:
+                            parts.append(child.tail)
+                        continue
+                    if local_tag == "subst":
+                        # Keep scribal correction <add>; skip deleted <del>
+                        add_el = child.find(f"{ns}add")
+                        if add_el is not None:
+                            parts.append(_extract_greek_text(add_el))
                         if child.tail:
                             parts.append(child.tail)
                         continue
                     parts.append(_extract_greek_text(child))
                     if child.tail:
                         parts.append(child.tail)
-                return " ".join(" ".join(parts).split())
+                return "".join(parts)
+
+            def _normalize_ws(text: str) -> str:
+                # Strip papyrological underdots (\u0323) & editorial brackets while preserving Greek
+                cleaned = text.replace("\u0323", "")
+                return " ".join(cleaned.split())
 
             if body is not None:
+                editions = [
+                    d for d in body.findall(f".//{ns}div")
+                    if (d.attrib.get("type") or "").lower() == "edition"
+                ]
+                search_roots = editions if editions else [body]
+
                 # Extract paragraph/div chunks (splitting very large chunks into ~1,500-char passages)
                 raw_chunks: list[str] = []
-                p_els = body.findall(f".//{ns}p")
-                if not p_els:
-                    p_els = body.findall(f".//{ns}ab")  # EpiDoc papyri use <ab> blocks!
-                if p_els:
-                    for p in p_els:
-                        txt = _extract_greek_text(p)
+                for sr in search_roots:
+                    p_els = sr.findall(f".//{ns}p")
+                    if not p_els:
+                        p_els = sr.findall(f".//{ns}ab")  # EpiDoc papyri use <ab> blocks!
+                    if p_els:
+                        for p in p_els:
+                            txt = _normalize_ws(_extract_greek_text(p))
+                            if len(GREEK_WORD_RE.findall(txt)) >= 4:
+                                raw_chunks.append(txt)
+                    else:
+                        txt = _normalize_ws(_extract_greek_text(sr))
                         if len(GREEK_WORD_RE.findall(txt)) >= 4:
                             raw_chunks.append(txt)
-                else:
-                    txt = _extract_greek_text(body)
-                    if txt:
-                        raw_chunks.append(txt)
 
                 # Pack small paragraphs into ~800-1800 char passages for rich co-occurrence context
                 buf: list[str] = []

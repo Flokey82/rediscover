@@ -359,14 +359,24 @@ def fetch_dicts_cmd(
     index_path: Path = typer.Option(DEFAULT_DATA_DIR / "vocabs" / "official_dictionaries.json", help="Compiled official dictionary index"),
     db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database to sync dict statuses into"),
     domain: str = typer.Option("arabic_premodern", help="Target domain"),
+    include_openiti_lexicons: bool = typer.Option(
+        True,
+        help="Also download & index OpenITI classical lexicons (al-Sihah, al-Mukhassas, Lisan al-Arab, al-Qamus al-Muhit)",
+    ),
 ) -> None:
-    """Download official Arabic dictionaries (al-Ayn, Dozy Supplement, Wiktionary) and classify clusters."""
+    """Download official Arabic dictionaries (al-Ayn, Sihah, Mukhassas, Lisan al-Arab, Qamus, Dozy, Wiktionary) and classify clusters."""
+    from rediscover.domains.arabic_premodern.dictionaries import fetch_openiti_classical_lexicons
+
     console.print("[bold]Downloading official Arabic dictionaries & building cross-check index...[/bold]")
-    lisan = cache_dir / "0711IbnManzurIfriqi.LisanCarab.mARkdown"
+    openiti_lexs: list[Path] = []
+    if include_openiti_lexicons:
+        meta_cache = DEFAULT_DATA_DIR / "corpora" / "openiti" / "OpenITI_metadata_light.csv"
+        openiti_lexs = fetch_openiti_classical_lexicons(meta_cache=meta_cache, cache_dir=cache_dir)
+        console.print(f"[cyan]OpenITI classical lexicons ready ({len(openiti_lexs)}):[/cyan] {[p.stem for p in openiti_lexs]}")
     res = fetch_and_build_official_dictionaries(
         cache_dir=cache_dir,
         output_path=index_path,
-        openiti_lexicon_files=[lisan] if lisan.exists() else [],
+        openiti_lexicon_files=openiti_lexs,
     )
     console.print(f"[green]Dictionary index built:[/green] {res['counts']}")
     if db_path.exists():
@@ -383,7 +393,7 @@ def fetch_dicts_cmd(
 def sync_dicts_cmd(
     index_path: Optional[Path] = typer.Option(None, help="Compiled official dictionary index (auto-selected by domain if omitted)"),
     db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
-    domain: str = typer.Option("arabic_premodern", help="Target domain (arabic_premodern | greek_ancient | latin_medieval)"),
+    domain: str = typer.Option("arabic_premodern", help="Target domain (arabic_premodern | greek_ancient | latin_medieval | sanskrit_ayurveda)"),
 ) -> None:
     """Cross-check all clusters in SQLite against the compiled official dictionaries index."""
     if domain in {"greek_ancient", "latin_medieval"}:
@@ -392,6 +402,11 @@ def sync_dicts_cmd(
         default_name = "official_dict_greek.json" if domain == "greek_ancient" else "official_dict_latin.json"
         idx_p = index_path or (DEFAULT_DATA_DIR / "vocabs" / default_name)
         didx: Any = ClassicalDictionaryIndex(idx_p, domain=domain)
+    elif domain == "sanskrit_ayurveda":
+        from rediscover.domains.sanskrit_ayurveda.dictionaries import SanskritDictionaryIndex
+
+        idx_p = index_path or (DEFAULT_DATA_DIR / "vocabs" / "official_dict_sanskrit.json")
+        didx = SanskritDictionaryIndex(idx_p)
     else:
         idx_p = index_path or (DEFAULT_DATA_DIR / "vocabs" / "official_dictionaries.json")
         didx = OfficialDictionaryIndex(idx_p)
@@ -630,6 +645,97 @@ def fetch_latin_cmd(
     console.print("[bold green]Latin Medieval/Late-Antique medical corpus ingested into Rediscover![/bold green]")
     for k, v in stats.items():
         console.print(f"  {k}: [bold]{v:,}[/bold]")
+    console.print(f"  Communities: {net['doc_communities']} text communities, {net['guild_communities']} ingredient guilds")
+
+
+@app.command("fetch-sanskrit")
+def fetch_sanskrit_cmd(
+    cache_dir: Path = typer.Option(
+        DEFAULT_DATA_DIR / "corpora" / "sanskrit_dcs_repo",
+        help="Sparse git cache folder for OliverHellwig/sanskrit (DCS)",
+    ),
+    target_dir: Path = typer.Option(
+        DEFAULT_DATA_DIR / "corpora" / "sanskrit_ayurveda" / "target",
+        help="Destination folder for Ayurveda, Nighantu & Rasasastra CoNLL-U works",
+    ),
+    background_dir: Path = typer.Option(
+        DEFAULT_DATA_DIR / "corpora" / "sanskrit_ayurveda" / "background",
+        help="Destination folder for general Sanskrit prose background works (Layer-0 vocab)",
+    ),
+    vocab_path: Path = typer.Option(
+        DEFAULT_DATA_DIR / "vocabs" / "layer0_sanskrit_general.json",
+        help="Output path for empirical Layer-0 general Sanskrit reference vocabulary",
+    ),
+    dict_cache: Path = typer.Option(
+        DEFAULT_DATA_DIR / "corpora" / "dictionaries",
+        help="Cache folder for Cologne Digital Sanskrit Dictionaries (MW/Apte/PW)",
+    ),
+    dict_index_path: Path = typer.Option(
+        DEFAULT_DATA_DIR / "vocabs" / "official_dict_sanskrit.json",
+        help="Compiled official Sanskrit dictionary index path",
+    ),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Download DCS Sanskrit Ayurveda/Nighantu/Rasasastra corpus + Cologne dictionaries, ingest & sync."""
+    from rediscover.domains.sanskrit_ayurveda.dictionaries import (
+        SanskritDictionaryIndex,
+        fetch_and_build_sanskrit_dictionary,
+    )
+    from rediscover.domains.sanskrit_ayurveda.fetcher import fetch_dcs_sanskrit_corpus
+
+    console.print("[bold]Fetching Digital Corpus of Sanskrit (DCS) Ayurveda, Nighaṇṭu & Rasaśāstra works...[/bold]")
+    res = fetch_dcs_sanskrit_corpus(
+        cache_dir=cache_dir,
+        target_dir=target_dir,
+        background_dir=background_dir,
+        on_progress=lambda m: console.print(f"[cyan]{m}[/cyan]"),
+    )
+    console.print(f"[green]Exported {res['target_count']} Sanskrit works + {res['background_count']} background works[/green]")
+
+    console.print("[bold]Fetching Cologne Digital Sanskrit Dictionaries (Monier-Williams, Apte, St. Petersburg PW)...[/bold]")
+    dres = fetch_and_build_sanskrit_dictionary(cache_dir=dict_cache, output_path=dict_index_path)
+    console.print(f"[green]Sanskrit dictionary index built:[/green] {dres['counts']}")
+
+    pack = get_domain_pack("sanskrit_ayurveda", min_key_len=4)
+    bg_files = sorted(background_dir.glob("*.conllu"))
+    if bg_files:
+        vstats = build_reference_vocab_from_corpus(pack=pack, files=bg_files, output_path=vocab_path, min_docs=2)
+        console.print(f"[cyan]Built Layer-0 General Sanskrit vocab:[/cyan] {vstats['vocab_size']:,} terms")
+    ref_vocab, hf_vocab = (
+        load_reference_vocab([vocab_path], high_freq_min_docs=2) if vocab_path.exists() else (set(), set())
+    )
+    mf = target_dir / "manifest.json"
+    meta_map: dict[str, dict] = {}
+    target_files: list[Path] = []
+    if mf.exists():
+        for entry in json.loads(mf.read_text(encoding="utf-8")):
+            p = target_dir / entry["filename"]
+            if p.exists():
+                meta_map[entry["filename"]] = entry
+                target_files.append(p)
+
+    store = RediscoverStore(db_path)
+    try:
+        run_pipeline(
+            pack=pack,
+            store=store,
+            corpus_files=target_files,
+            metadata_by_filename=meta_map,
+            reference_vocab=ref_vocab,
+            high_freq_vocab=hf_vocab,
+            min_docs=2,
+            reset_domain=True,
+        )
+        net = build_networks(store=store, domain="sanskrit_ayurveda", min_shared_clusters=2, min_co_docs=2)
+        didx = SanskritDictionaryIndex(dict_index_path)
+        dcounts = store.sync_dictionary_statuses(didx, domain="sanskrit_ayurveda")
+        stats = store.summary_stats(domain="sanskrit_ayurveda")
+    finally:
+        store.close()
+    console.print("[bold green]Sanskrit Ayurveda / Nighaṇṭu / Rasaśāstra corpus ingested & synced![/bold green]")
+    for k, v in stats.items():
+        console.print(f"  {k}: [bold]{v:,}[/bold]")
+    console.print(f"  Dictionary statuses: {dcounts}")
     console.print(f"  Communities: {net['doc_communities']} text communities, {net['guild_communities']} ingredient guilds")
 
 
@@ -1183,7 +1289,10 @@ def eval_xlinks_cmd(
 
 @app.command("expand")
 def expand_cmd(
-    target: str = typer.Argument(..., help="genizah | greek-galen | papyri | greek-byzantine | latin-receptaria"),
+    target: str = typer.Argument(
+        ...,
+        help="genizah | openiti-material | greek-galen | greek-byzantine | papyri | latin-medieval | latin-receptaria",
+    ),
     to: int = typer.Option(1000, help="genizah: total Genizah documents to export"),
     max_works: int = typer.Option(40, help="greek-galen: max additional Galenic treatises to add"),
     rebuild: bool = typer.Option(False, help="Re-run the domain pipeline + networks after expanding"),
@@ -1220,13 +1329,87 @@ def expand_cmd(
                 vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
                 db_path=db_path,
             )
-    elif target in {"papyri", "greek-byzantine", "latin-receptaria"}:
-        notes = {
-            "papyri": "Papyri.info/DCLP has no open medical-subject API; requires a sparse clone of papyri/idp.data + EpiDoc keyword filtering (roadmap).",
-            "greek-byzantine": "Oribasius, Aetius, Paul of Aegina & Alexander of Tralles are NOT in First1KGreek's open TEI; they need CMG PDF editions + OCR (roadmap).",
-            "latin-receptaria": "Marcellus Empiricus, Scribonius Largus & Pseudo-Apuleius are not in Perseus/Latin Library; Corpus Corporum or IIIF + OCR needed (roadmap).",
-        }
-        console.print(f"[yellow]Not automatable yet:[/yellow] {notes[target]}")
+    elif target == "greek-byzantine":
+        from rediscover.domains.greek_ancient.fetcher import fetch_byzantine_greek_corpus
+
+        res = fetch_byzantine_greek_corpus(DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target")
+        console.print(
+            f"[bold green]Added {res['added']} Late Antique / Byzantine Greek medical works[/bold green] "
+            f"(skipped {res['skipped']}; manifest now {res['manifest_works']} Greek works)"
+        )
+        if rebuild:
+            fetch_greek_cmd(
+                target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+                background_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "background",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
+                db_path=db_path,
+            )
+    elif target == "papyri":
+        from rediscover.domains.greek_ancient.fetcher import fetch_dclp_medical_papyri
+
+        res = fetch_dclp_medical_papyri(
+            cache_dir=DEFAULT_DATA_DIR / "corpora" / "papyri_dclp_repo",
+            target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+            max_docs=to,
+            on_progress=lambda msg: console.print(f"[cyan]{msg}[/cyan]"),
+        )
+        console.print(
+            f"[bold green]Exported {res['exported_docs']} DCLP medical papyri[/bold green] "
+            f"({res['bridge_3rd_8th_c_docs']} in 3rd–8th c. CE bridge; "
+            f"{res['medical_matches']} matches out of {res['scanned_xml']:,} DCLP XMLs; "
+            f"manifest now {res['manifest_works']} Greek works)"
+        )
+        if rebuild:
+            fetch_greek_cmd(
+                target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+                background_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "background",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
+                db_path=db_path,
+            )
+    elif target == "openiti-material":
+        from rediscover.domains.arabic_premodern.fetcher import fetch_openiti_material_culture_pack
+
+        res = fetch_openiti_material_culture_pack(
+            meta_cache=DEFAULT_DATA_DIR / "corpora" / "openiti" / "OpenITI_metadata_light.csv",
+            target_dir=DEFAULT_DATA_DIR / "corpora" / "openiti" / "target",
+        )
+        console.print(
+            f"[bold green]Added {res['added']} Arabic Material Culture / Trade / Crafts OpenITI works[/bold green] "
+            f"(matched {res['matched_in_metadata']}, skipped {len(res['skipped'])}; manifest now {res['manifest_total']} works)"
+        )
+        if rebuild:
+            run(
+                corpus_dir=DEFAULT_DATA_DIR / "corpora" / "openiti" / "target",
+                domain="arabic_premodern",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "arabic_layer0_general.json",
+                extra_vocab=None,
+                db_path=db_path,
+                min_docs=2,
+                min_key_len=4,
+            )
+    elif target == "latin-medieval":
+        from rediscover.domains.latin_medieval.fetcher import fetch_latin_medical_corpus
+
+        res = fetch_latin_medical_corpus(
+            target_dir=DEFAULT_DATA_DIR / "corpora" / "latin_medieval" / "target",
+            background_dir=DEFAULT_DATA_DIR / "corpora" / "latin_medieval" / "background",
+        )
+        console.print(
+            f"[bold green]Latin corpus now has {res['target_count']} works[/bold green] "
+            f"(+{res['background_count']} background prose works)"
+        )
+        if rebuild:
+            fetch_latin_cmd(
+                target_dir=DEFAULT_DATA_DIR / "corpora" / "latin_medieval" / "target",
+                background_dir=DEFAULT_DATA_DIR / "corpora" / "latin_medieval" / "background",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "layer0_latin_general.json",
+                db_path=db_path,
+            )
+    elif target == "latin-receptaria":
+        console.print(
+            "[yellow]Not automatable yet:[/yellow] Marcellus Empiricus, Scribonius Largus & Pseudo-Apuleius "
+            "are not in Perseus/Latin Library; Corpus Corporum or IIIF + OCR needed (roadmap)."
+        )
     else:
         console.print(f"[red]Unknown expand target '{target}'.[/red]")
         raise typer.Exit(code=1)
@@ -1410,3 +1593,248 @@ def stale_cmd(
             console.print(f"[bold green]Done:[/bold green] {evolved} evolved (old kept), {discarded} mere rephrasings discarded.")
     finally:
         store.close()
+
+
+@app.command("clean-pgp")
+def clean_pgp_cmd(
+    data_dir: Path = typer.Option(DEFAULT_DATA_DIR, help="Root data directory"),
+    max_docs: int = typer.Option(600, help="Max genuine primary PGP transcriptions to export"),
+) -> None:
+    """Re-export Cairo Genizah PGP corpus strictly from primary transcriptions (purging leaked translations)."""
+    cache_dir = data_dir / "corpora" / "pgp"
+    out_dir = data_dir / "corpora" / "openiti" / "target"
+    res = fetch_pgp_genizah_medical(cache_dir=cache_dir, out_dir=out_dir, max_docs=max_docs, force=False, clean_stale=True)
+    console.print(
+        f"[bold green]Clean PGP export complete:[/bold green] "
+        f"removed_stale={res['removed_stale']}, skipped_translations={res['skipped_translations']}, "
+        f"exported_primary_transcriptions={res['exported_docs']} -> {res['out_dir']}"
+    )
+
+
+@app.command("bench-ocr")
+def bench_ocr_cmd(
+    limit: int = typer.Option(6, help="Number of transcribed PGP Genizah fragments with IIIF scans to test"),
+    script: str = typer.Option("any", help="Script filter: any | arabic | hebrew"),
+    iiif_width: int = typer.Option(2600, help="IIIF image width in pixels"),
+    kraken_preset: Optional[str] = typer.Option(None, help="Optional Kraken preset override (arabic_muharaf | hebrew_biblia | hebrew_sephardi)"),
+    data_dir: Path = typer.Option(DEFAULT_DATA_DIR, help="Root data directory"),
+) -> None:
+    """Benchmark manuscript preprocessing recipes against real human-transcribed PGP Genizah fragments (CER/WER/Rasm-CER)."""
+    from rediscover.ocr.benchmark import run_ocr_preprocessing_benchmark
+
+    console.print(f"[bold]Running PGP Ground-Truth OCR Preprocessing Benchmark[/bold] (limit={limit}, script={script}, width={iiif_width}px)...")
+    rep = run_ocr_preprocessing_benchmark(
+        data_root=data_dir,
+        eval_dir=data_dir / "eval",
+        limit=limit,
+        script=script,
+        iiif_width=iiif_width,
+        kraken_preset=kraken_preset,
+    )
+    tbl = Table(title=f"OCR Benchmark Winner: {rep.get('best_recipe') or 'n/a'} (N={rep['fragments_tested']})")
+    tbl.add_column("Recipe", style="cyan")
+    tbl.add_column("N", justify="right")
+    tbl.add_column("Mean CER ↓", justify="right")
+    tbl.add_column("Mean Rasm-CER ↓", justify="right")
+    tbl.add_column("Rasm Recall ↑", justify="right")
+    tbl.add_column("Yield Ratio", justify="right")
+    for rec, s in (rep.get("summary_by_recipe") or {}).items():
+        if not s.get("n"):
+            continue
+        tbl.add_row(
+            rec,
+            str(s["n"]),
+            f"{s['mean_cer']:.3f}",
+            f"{s['mean_rasm_cer']:.3f}",
+            f"{s['mean_rasm_recall']:.3f}",
+            f"{s['mean_yield_ratio']:.2f}",
+        )
+    console.print(tbl)
+    console.print(f"Saved report -> [green]{data_dir / 'eval' / 'ocr_bench_latest.md'}[/green]")
+
+
+@app.command("agent-research")
+def agent_research_cmd(
+    goal: str = typer.Argument(
+        "Investigate top clean dictionary-unmatched medical/botanical terms, rule out morphological/OCR false positives, and identify untranscribed IIIF manuscripts that could corroborate genuine leads.",
+        help="Open-ended research question or goal for the autonomous agent",
+    ),
+    domain: str = typer.Option("arabic_premodern", help="Primary domain"),
+    max_steps: int = typer.Option(8, help="Maximum Observe/Think/Act steps"),
+    allow_fetch: bool = typer.Option(False, help="Allow the agent to download and Kraken-OCR new IIIF folios live"),
+    skeptic: bool = typer.Option(True, "--skeptic/--no-skeptic", help="Run adversarial Skeptic Philologist critique before promoting leads"),
+    min_free_gb: float = typer.Option(20.0, help="Disk space safety floor (GB): refuse IIIF downloads if free disk falls below this"),
+    max_scan_cache_gb: float = typer.Option(10.0, help="Max total size of data/scans/ cache (GB) before refusing new downloads"),
+    max_fetches: int = typer.Option(3, help="Max live IIIF downloads per agent run"),
+    model: Optional[str] = typer.Option(None, help="Optional Lemonade model override"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+    base_url: str = typer.Option(DEFAULT_LEMONADE_URL, help="Lemonade Server API base URL"),
+) -> None:
+    """Run the bounded tool-using Agentic Auto-Researcher (Scientist + Skeptic + Corpus-Gap Planner)."""
+    from rediscover.core.agentic_researcher import AgenticResearcher
+
+    store = RediscoverStore(db_path)
+    syr = SyriacEtymonIndex(db_path.parent / "vocabs" / "syriac_etymons.json")
+    router = LLMRouter(lemonade_url=base_url)
+    try:
+        agent = AgenticResearcher(
+            store=store,
+            router=router,
+            data_root=db_path.parent,
+            syriac_index=syr,
+            allow_fetch=allow_fetch,
+            model=model,
+            min_free_gb=min_free_gb,
+            max_scan_cache_gb=max_scan_cache_gb,
+            max_fetches_per_run=max_fetches,
+            enable_skeptic=skeptic,
+        )
+        res = agent.run(
+            goal=goal,
+            domain=domain,
+            max_steps=max_steps,
+            reports_dir=db_path.parent / "research_reports",
+            on_progress=lambda p, msg: console.print(f"[dim][{int(p * 100):2d}%][/dim] {msg}"),
+        )
+        rep = res.get("report") or {}
+        sk = res.get("skeptic_review") or {}
+        hyp = res.get("hypothesis") or {}
+        console.print(f"\n[bold green]Agentic Research Complete:[/bold green] {rep.get('title', res['run_id'])}")
+        console.print(
+            f"Scientist Verdict: [cyan]{rep.get('verdict', 'open')}[/cyan]"
+            + (f" | Skeptic: [magenta]{sk.get('overall_verdict')}[/magenta]" if sk else "")
+            + (f" | Hypothesis `{hyp.get('hyp_id')}` -> [bold]{hyp.get('status')}[/bold]" if hyp else "")
+            + f" | Steps: {res['steps_taken']}"
+        )
+        console.print(f"Summary: {rep.get('executive_summary', '')}")
+        if sk.get("summary"):
+            console.print(f"[yellow]Skeptic Critique:[/yellow] {sk['summary']}")
+        if res.get("md_path"):
+            console.print(f"Lab Report -> [bold]{res['md_path']}[/bold]")
+    finally:
+        store.close()
+
+
+@app.command("social-serve")
+def social_serve(
+    host: str = typer.Option("127.0.0.1", help="Bind host"),
+    port: int = typer.Option(8089, help="Bind port (separate from main :8088 Explorer)"),
+    social_db_path: Path = typer.Option(Path("data/social.db"), help="Separate SQLite DB for Rediscover Social"),
+    base_url: str = typer.Option(DEFAULT_LEMONADE_URL, help="Lemonade Server API base URL"),
+) -> None:
+    """Launch Rediscover Social (Ancient Correspondence, Gossip & Signed Social Graph) standalone."""
+    import uvicorn
+    from rediscover.social.router import create_social_app
+
+    console.print(f"[bold magenta]Rediscover Social[/bold magenta] -> http://{host}:{port}  (DB: {social_db_path})")
+    uvicorn.run(create_social_app(social_db_path=social_db_path, lemonade_url=base_url), host=host, port=port)
+
+
+@app.command("ocr-serve")
+def ocr_serve(
+    host: str = typer.Option("127.0.0.1", help="Bind host"),
+    port: int = typer.Option(8090, help="Bind port (standalone OCR & Paleography Studio)"),
+    data_root: Path = typer.Option(Path("data"), help="Root data directory (scans & corpora)"),
+    db_path: Path = typer.Option(Path("data/rediscover.db"), help="Rediscover Explorer DB for cross-import"),
+    social_db_path: Path = typer.Option(Path("data/social.db"), help="Rediscover Social DB for cross-import"),
+    base_url: str = typer.Option(DEFAULT_LEMONADE_URL, help="Lemonade Server API base URL"),
+) -> None:
+    """Launch standalone Rediscover OCR & Paleography Studio (layout, dewarping, joins, stylometry & cross-import)."""
+    import uvicorn
+    from rediscover.ocr_studio.router import create_ocr_studio_app
+
+    console.print(f"[bold cyan]Rediscover OCR Studio[/bold cyan] -> http://{host}:{port}  (Cross-import: Explorer + Social)")
+    uvicorn.run(
+        create_ocr_studio_app(
+            data_root=data_root,
+            db_path=db_path,
+            social_db_path=social_db_path,
+            lemonade_url=base_url,
+        ),
+        host=host,
+        port=port,
+    )
+
+
+@app.command("social-ingest")
+def social_ingest(
+    archive: str = typer.Option("cairo_genizah_letters", help="cairo_genizah_letters | vindolanda_tablets | zenon_archive | oxyrhynchus_letters"),
+    max_letters: int = typer.Option(120, help="Max letters to ingest"),
+    topic_filter: str = typer.Option("", help="Optional keyword filter for Cairo Genizah letters"),
+    social_db_path: Path = typer.Option(Path("data/social.db"), help="Separate SQLite DB for Rediscover Social"),
+) -> None:
+    """Ingest an open historical correspondence archive into data/social.db."""
+    from rediscover.social.fetchers import fetch_and_ingest_epidoc_archive, ingest_genizah_personal_letters
+    from rediscover.social.store import SocialStore
+
+    st = SocialStore(social_db_path)
+    try:
+        if archive == "cairo_genizah_letters":
+            res = ingest_genizah_personal_letters(st, max_letters=max_letters, topic_filter=topic_filter)
+        else:
+            res = fetch_and_ingest_epidoc_archive(st, archive_key=archive, max_letters=max_letters)
+        console.print(f"[bold green]Ingested:[/bold green] {res}")
+    finally:
+        st.close()
+
+
+@app.command("audit-lexicon")
+def audit_lexicon_cmd(
+    domain: str = typer.Option("all", help="Domain: all | arabic_premodern | greek_ancient | latin_medieval | sanskrit_ayurveda"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="Rediscover SQLite database (opened read-only)"),
+    audit_db_path: Path = typer.Option(DEFAULT_DATA_DIR / "vocabs" / "lexicon_audit.sqlite", help="Resumable audit SQLite database"),
+    vocabs_dir: Path = typer.Option(DEFAULT_DATA_DIR / "vocabs", help="Compiled dictionaries directory"),
+    report_path: Path = typer.Option(DEFAULT_DATA_DIR / "research_reports" / "lexicon_audit_report.md", help="Output Markdown report"),
+    run_tier0: bool = typer.Option(True, help="Run Tier 0 upgraded local dictionary recheck"),
+    run_tier1_embed: bool = typer.Option(False, help="Run Tier 1 local Lemonade embedding similarity pre-filter"),
+    run_tier2_llm: bool = typer.Option(False, help="Run Tier 2 batched LLM sense-comparison (16 words/call)"),
+    run_tier3_web: bool = typer.Option(False, help="Run Tier 3 batched Wiktionary web lookup (50 words/req)"),
+    max_llm_per_domain: int = typer.Option(250, help="Max pending clusters per domain for Tier 2 LLM batching"),
+    batch_size: int = typer.Option(8, help="Words per LLM batch prompt in Tier 2"),
+    max_web_per_domain: int = typer.Option(300, help="Max unmatched clusters per domain for Tier 3 Wiktionary lookup"),
+    provider: str = typer.Option("lemonade", help="LLM provider for Tier 2: lemonade | gemini"),
+    model: Optional[str] = typer.Option(None, help="Optional LLM model override for Tier 2"),
+    base_url: str = typer.Option(DEFAULT_LEMONADE_URL, help="Lemonade Server API base URL"),
+) -> None:
+    """Run non-disruptive multi-tier lexicon audit & sense-shift detection over 'not in dicts' clusters."""
+    from rediscover.core.lexicon_audit import (
+        ALL_DOMAINS,
+        generate_lexicon_audit_report,
+        run_tier0_local_recheck,
+        run_tier1_embedding_prefilter,
+        run_tier2_batched_llm_audit,
+        run_tier3_web_lookup,
+    )
+
+    doms = ALL_DOMAINS if domain == "all" else (domain,)
+    if run_tier0:
+        console.print(f"[bold]Tier 0:[/bold] Local multi-sense recheck ({', '.join(doms)})...")
+        r0 = run_tier0_local_recheck(db_path, audit_db_path, vocabs_dir=vocabs_dir, domains=doms)
+        console.print(f"[green]Tier 0 done in {r0['elapsed_s']}s:[/green] {json.dumps(r0['domains'], ensure_ascii=False)}")
+
+    if run_tier3_web:
+        console.print(f"[bold]Tier 3:[/bold] Batched Wiktionary web lookup (50 words/req)...")
+        r3 = run_tier3_web_lookup(audit_db_path, domains=doms, limit_per_domain=max_web_per_domain)
+        console.print(f"[cyan]Tier 3 done in {r3['elapsed_s']}s:[/cyan] {json.dumps(r3['domains'], ensure_ascii=False)}")
+
+    router = LLMRouter(lemonade_url=base_url) if (run_tier1_embed or run_tier2_llm) else None
+    if run_tier1_embed:
+        console.print("[bold]Tier 1:[/bold] Local embedding similarity pre-filter...")
+        r1 = run_tier1_embedding_prefilter(audit_db_path, router=router, domains=doms)
+        console.print(f"[cyan]Tier 1 done in {r1['elapsed_s']}s:[/cyan] {json.dumps(r1['domains'], ensure_ascii=False)}")
+
+    if run_tier2_llm:
+        console.print(f"[bold]Tier 2:[/bold] Batched LLM sense-comparison ({provider}, {batch_size} words/prompt)...")
+        r2 = run_tier2_batched_llm_audit(
+            audit_db_path,
+            router=router,
+            domains=doms,
+            batch_size=batch_size,
+            max_items_per_domain=max_llm_per_domain,
+            provider=provider,
+            model=model,
+        )
+        console.print(f"[magenta]Tier 2 done in {r2['elapsed_s']}s:[/magenta] {json.dumps(r2['domains'], ensure_ascii=False)}")
+
+    rep = generate_lexicon_audit_report(audit_db_path, output_md_path=report_path)
+    console.print(f"[bold green]Lexicon audit report written ->[/bold green] {rep['report_path']}")

@@ -193,27 +193,127 @@ function renderClusterDetail(d) {
     : `<span style="color:var(--muted);font-size:0.78rem">No explicit "called in Persian / Greek / Berber…" statement found next to this term.</span>`;
   const dm = d.dict_meta || {};
   const dictSourceDesc = activeDomain === "greek_ancient"
-    ? "Perseus LSJ (Liddell–Scott–Jones) or Ancient Greek Wiktionary"
+    ? "Perseus LSJ, Logeion ShortDefs, or Ancient/Koine Greek Wiktionary"
     : (activeDomain === "latin_medieval"
-        ? "Perseus Lewis & Short or Latin Wiktionary"
-        : "Kitāb al-ʿAyn, Dozy's Supplément, or Arabic Wiktionary");
+        ? "Perseus Lewis & Short, Whitaker's Words, or Latin Wiktionary"
+        : (activeDomain === "sanskrit_ayurveda"
+            ? "Cologne CSL (MW, Apte, PWG, VCP, SKD, SHS, Wilson, BHS) or Sanskrit Wiktionary"
+            : "Classical Arabic lexicons (al-ʿAyn, Ṣiḥāḥ, Muḥkam, Lisān, Qāmūs, Tāj al-ʿArūs), Dozy, or Arabic/Persian/Hebrew Wiktionary"));
   const keyDesc = activeDomain === "greek_ancient"
     ? "iotacism phonetic key"
-    : (activeDomain === "latin_medieval" ? "medieval Latin phonetic key" : "dotless rasm");
+    : (activeDomain === "latin_medieval" ? "medieval Latin phonetic key" : (activeDomain === "sanskrit_ayurveda" ? "Sanskrit/Prakrit phonetic key" : "dotless rasm"));
   const dictBanner = (() => {
     if (!d.dict_status || d.dict_status === "unchecked") return "";
     const wg = dm.wiktionary_gloss ? ` — <b style="color:#fff">📖 ${escapeHtml(dm.wiktionary_gloss)}</b>` : "";
+    const extraSenses = Array.isArray(dm.dict_senses) && dm.dict_senses.length > 1
+      ? `<div style="margin-top:0.25rem;font-size:0.72rem;color:#c9d1d9">${dm.dict_senses.slice(0, 4).map(s => `<span style="display:inline-block;margin-right:0.5rem"><b>[${escapeHtml(s.source || "Dict")}]</b> ${escapeHtml(s.gloss || "")}</span>`).join("")}</div>`
+      : "";
+    const compHint = Array.isArray(dm.compound_parts) && dm.compound_parts.length
+      ? `<div style="margin-top:0.25rem;font-size:0.72rem;color:#ffd866">Compound parts: ${dm.compound_parts.map(p => `<b>${escapeHtml(p.part)}</b>${p.gloss ? ` (${escapeHtml(p.gloss)})` : ""}`).join(" + ")}</div>`
+      : "";
+    if (d.dict_status === "ocr_artifact") {
+      return `<div style="background:#2d1a1e;border:1px solid #f8514988;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#ffb4ae"><b>⚠ Edition / OCR Artifact:</b> ${escapeHtml(dm.wiktionary_gloss || "Likely OCR/transcription artifact")}${dm.rasm_dict_match ? ` → <b>${escapeHtml(dm.rasm_dict_match)}</b>` : ""}</div>`;
+    }
+    if (d.dict_status === "found_externally") {
+      const ef = dm.external_found || {};
+      const srcLbl = ef.source || (d.lexicon_audit && d.lexicon_audit.external_found_source) || "External Dictionary";
+      const srcUrl = ef.url || (d.lexicon_audit && d.lexicon_audit.external_found_url) || "";
+      const noteTxt = ef.note || (d.lexicon_audit && d.lexicon_audit.external_found_note) || "";
+      const linkHtml = srcUrl ? ` <a href="${escapeHtml(srcUrl)}" target="_blank" rel="noopener" style="color:#79c0ff;text-decoration:underline">Open article ↗</a>` : "";
+      return `<div style="background:#102a2e;border:1px solid #39c5cf88;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#a5f3fc;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap"><span><b>🌐 Found Externally in ${escapeHtml(srcLbl)}:</b>${noteTxt ? ` ${escapeHtml(noteTxt)}` : ""}${linkHtml}</span><button class="btn" id="unmarkExternalBtn" style="padding:0.12rem 0.45rem;font-size:0.69rem;color:#ffb4ae;border-color:#f8514966">✕ Unmark</button></div>`;
+    }
     if (d.dict_status === "unattested") {
-      return `<div style="background:#3a2806;border:1px solid #d29922;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#ffd866"><b>★ Not in Official Dictionaries:</b> Neither exact form nor ${keyDesc} appears in ${dictSourceDesc}!</div>`;
+      return `<div style="background:#3a2806;border:1px solid #d29922;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#ffd866"><b>★ Not in Official Dictionaries:</b> Neither exact form nor ${keyDesc} appears in ${dictSourceDesc}!${compHint}</div>`;
     }
     if (d.dict_status === "unrecorded_variant") {
-      return `<div style="background:#28193d;border:1px solid #bc8cff88;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#e0c8ff"><b>★ Unrecorded Orthographic Variant:</b> Exact spelling absent from official dictionaries, but ${keyDesc} matches headword <span class="${isRtl ? 'ar' : ''}" style="font-size:1rem;color:#fff">${escapeHtml(dm.rasm_dict_match || "")}</span>${wg}.</div>`;
+      return `<div style="background:#28193d;border:1px solid #bc8cff88;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#e0c8ff"><b>★ Unrecorded Orthographic Variant:</b> Exact spelling absent from official dictionaries, but ${keyDesc} matches headword <span class="${isRtl ? 'ar' : ''}" style="font-size:1rem;color:#fff">${escapeHtml(dm.rasm_dict_match || "")}</span>${wg}.${extraSenses}</div>`;
     }
     if (d.dict_status === "dozy_only") {
-      return `<div style="background:#11293a;border:1px solid #58a6ff66;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#9cd1ff"><b>Dozy Supplément Only:</b> Absent from canonical classical lexicons; attested in Dozy's post-classical supplement${wg}.</div>`;
+      return `<div style="background:#11293a;border:1px solid #58a6ff66;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.65rem;font-size:0.78rem;color:#9cd1ff"><b>Dozy Supplément Only:</b> Absent from canonical classical lexicons; attested in Dozy's post-classical supplement${wg}.${extraSenses}</div>`;
     }
-    return `<div style="background:#12241c;border:1px solid #3fb95044;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.65rem;font-size:0.75rem;color:#9be9a8">Attested in official dictionaries (${escapeHtml((dm.in_dictionaries || []).join(", "))})${wg}</div>`;
+    return `<div style="background:#12241c;border:1px solid #3fb95044;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.65rem;font-size:0.75rem;color:#9be9a8">Attested in official dictionaries (${escapeHtml((dm.in_dictionaries || []).join(", "))})${wg}${extraSenses}</div>`;
   })();
+  const auditBanner = (() => {
+    const la = d.lexicon_audit;
+    if (!la) return "";
+    const parts = [];
+    const v = la.semantic_verdict;
+    const rsn = la.audit_reason ? ` — ${escapeHtml(la.audit_reason)}` : "";
+    const modelName = la.llm_model_checked || (la.audit_tier && la.audit_tier.startsWith("tier2_llm:") ? la.audit_tier.slice(10) : "");
+    const modelChip = modelName
+      ? `<span style="background:#1c2128;border:1px solid #444c56;border-radius:4px;padding:0.05rem 0.35rem;font-size:0.68rem;color:#adbac7;margin-left:0.35rem">🤖 ${escapeHtml(modelName)}${la.llm_knows_word === false ? " · model did NOT know word" : (la.llm_knows_word === true ? " · model recognized word" : "")}</span>`
+      : (la.audit_tier ? `<span style="color:var(--muted);font-size:0.69rem;margin-left:0.35rem">(${escapeHtml(la.audit_tier)})</span>` : "");
+
+    if (la.external_found_source && d.dict_status !== "found_externally") {
+      const lHtml = la.external_found_url ? ` <a href="${escapeHtml(la.external_found_url)}" target="_blank" rel="noopener" style="color:#79c0ff;text-decoration:underline">Open article ↗</a>` : "";
+      parts.push(`<div style="background:#102a2e;border:1px solid #39c5cf88;border-radius:7px;padding:0.4rem 0.65rem;margin-bottom:0.5rem;font-size:0.76rem;color:#a5f3fc;display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap"><span><b>🌐 External Reference (${escapeHtml(la.external_found_source)}):</b> ${escapeHtml(la.external_found_note || "")}${lHtml}</span><button class="btn" id="unmarkExternalBtn" style="padding:0.12rem 0.45rem;font-size:0.69rem;color:#ffb4ae;border-color:#f8514966">✕ Unmark</button></div>`);
+    }
+    if (v && v !== "pending" && v !== "found_externally") {
+      if (v === "known_novel_sense") {
+        parts.push(`<div style="background:#2b1644;border:1px solid #bc8cff;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.55rem;font-size:0.77rem;color:#f0d4ff"><b>✦ Sense Audit · Novel Sense / Semantic Shift:</b> Attested word with a distinct contextual meaning${rsn}${modelChip}</div>`);
+      } else if (v === "known_dossier_error") {
+        parts.push(`<div style="background:#3b1815;border:1px solid #f85149aa;border-radius:7px;padding:0.45rem 0.65rem;margin-bottom:0.55rem;font-size:0.77rem;color:#ffc4be;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap"><span><b>⚠ Sense Audit · Possible Dossier Mismatch:</b>${rsn || " Contextual dossier diverges from dictionary sense."}${modelChip}</span><button class="btn primary" id="reanalyzeAuditErrBtn" style="padding:0.15rem 0.5rem;font-size:0.71rem">↻ Re-analyze w/ Dict Gloss</button></div>`);
+      } else if (v === "genuinely_unattested") {
+        parts.push(`<div style="background:#382906;border:1px solid #e3b341;border-radius:7px;padding:0.4rem 0.65rem;margin-bottom:0.55rem;font-size:0.76rem;color:#ffe494"><b>★ Sense Audit · Unknown to Model &amp; Local Dicts:</b>${rsn}${modelChip}</div>`);
+      } else if (v === "ocr_or_proper_name") {
+        parts.push(`<div style="background:#222732;border:1px solid #8b949e66;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.55rem;font-size:0.74rem;color:#c9d1d9"><b>Sense Audit · OCR / Proper Name / Formula:</b>${rsn}${modelChip}</div>`);
+      } else if (v === "known_same_meaning") {
+        parts.push(`<div style="background:#102318;border:1px solid #3fb95055;border-radius:7px;padding:0.35rem 0.65rem;margin-bottom:0.55rem;font-size:0.74rem;color:#8ee89f"><b>✓ Sense Audit · Meaning Confirmed:</b> Contextual meaning aligns with official lexicons${rsn}${modelChip}</div>`);
+      }
+    }
+    return parts.join("");
+  })();
+
+  const portalLinks = d.external_portal_links || [];
+  const initExtHits = (d.lexicon_audit && Array.isArray(d.lexicon_audit.external_hits)) ? d.lexicon_audit.external_hits : [];
+  const initExtProv = (d.lexicon_audit && Array.isArray(d.lexicon_audit.external_checked_providers)) ? d.lexicon_audit.external_checked_providers : [];
+  const initExtAt = (d.lexicon_audit && d.lexicon_audit.external_checked_at) ? d.lexicon_audit.external_checked_at : "";
+
+  function _renderOnlineHitsHtml(hits, providers, checkedAt) {
+    if (!providers.length && !hits.length) return "";
+    const provLine = providers.length
+      ? `<div style="font-size:0.7rem;color:var(--muted);margin-bottom:0.3rem">Checked online: <b>${escapeHtml(providers.join(" · "))}</b>${checkedAt ? ` (${escapeHtml(checkedAt)} UTC)` : ""} → <b>${hits.length} hit${hits.length === 1 ? "" : "s"}</b></div>`
+      : "";
+    if (!hits.length) {
+      return `${provLine}<div style="font-size:0.73rem;color:var(--muted);font-style:italic">No automated API matches returned — try the 1-click portal links above or mark manually if you find an article.</div>`;
+    }
+    return provLine + hits.map((h, idx) => `
+      <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0.35rem 0.5rem;margin-bottom:0.3rem;font-size:0.74rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap">
+          <span><span class="badge independent" style="font-size:0.66rem">${escapeHtml(h.source || "Web")}</span>
+          ${h.url ? `<a href="${escapeHtml(h.url)}" target="_blank" rel="noopener" style="color:#79c0ff;font-weight:600;margin-left:0.3rem">${escapeHtml(h.title || h.url)} ↗</a>` : `<b style="margin-left:0.3rem">${escapeHtml(h.title || "")}</b>`}</span>
+          <button class="btn mark-from-hit-btn" data-hit-idx="${idx}" style="padding:0.1rem 0.42rem;font-size:0.68rem;border-color:#39c5cf88;color:#a5f3fc">✓ Mark Found Here</button>
+        </div>
+        ${h.gloss ? `<div style="color:#c9d1d9;margin-top:0.2rem;font-size:0.72rem">${escapeHtml(h.gloss)}</div>` : ""}
+      </div>`).join("");
+  }
+
+  const onlineDictPanel = `
+    <div style="background:var(--panel-alt);border:1px solid var(--border);border-radius:8px;padding:0.45rem 0.6rem;margin-bottom:0.65rem">
+      <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+        <button class="btn" id="checkOnlineDictBtn" style="padding:0.16rem 0.52rem;font-size:0.72rem;border-color:#58a6ff88;color:#79c0ff">🌐 Check Online Dictionaries</button>
+        <button class="btn" id="toggleMarkExternalBtn" style="padding:0.16rem 0.52rem;font-size:0.72rem;border-color:#39c5cf88;color:#a5f3fc">📌 Mark Found Externally</button>
+        ${portalLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="btn" style="padding:0.14rem 0.42rem;font-size:0.68rem;text-decoration:none;color:var(--muted)">${escapeHtml(l.name)} ↗</a>`).join("")}
+      </div>
+      <div id="onlineLookupSlot" style="margin-top:${(initExtProv.length || initExtHits.length) ? '0.45rem' : '0'}">${_renderOnlineHitsHtml(initExtHits, initExtProv, initExtAt)}</div>
+      <div id="markExternalFormSlot" style="display:none;margin-top:0.5rem;padding-top:0.45rem;border-top:1px solid var(--border)">
+        <div style="font-size:0.73rem;font-weight:700;color:#a5f3fc;margin-bottom:0.35rem">Record External Dictionary Article</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem;margin-bottom:0.35rem">
+          <input id="extSourceInput" placeholder="Dictionary / Source (e.g. Logeion LSJ, Du Cange, GlossGA)" value="${escapeHtml((d.lexicon_audit && d.lexicon_audit.external_found_source) || "")}" style="font-size:0.74rem;padding:0.25rem 0.4rem" />
+          <input id="extUrlInput" placeholder="Article URL (https://...)" value="${escapeHtml((d.lexicon_audit && d.lexicon_audit.external_found_url) || "")}" style="font-size:0.74rem;padding:0.25rem 0.4rem" />
+        </div>
+        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center">
+          <input id="extNoteInput" placeholder="Dictionary meaning / brief note (optional)" value="${escapeHtml((d.lexicon_audit && d.lexicon_audit.external_found_note) || "")}" style="flex:1;min-width:180px;font-size:0.74rem;padding:0.25rem 0.4rem" />
+          <select id="extRelSel" style="width:auto;font-size:0.73rem;padding:0.22rem 0.35rem">
+            <option value="same_meaning" selected>✓ Found externally (same/standard meaning)</option>
+            <option value="novel_sense">✦ Found externally — our context shows a NOVEL sense!</option>
+            <option value="dossier_error">⚠ Found externally — corrects our dossier guess</option>
+          </select>
+          <button class="btn primary" id="saveMarkExternalBtn" style="padding:0.2rem 0.6rem;font-size:0.73rem">Save</button>
+          <button class="btn" id="cancelMarkExternalBtn" style="padding:0.2rem 0.5rem;font-size:0.72rem">Cancel</button>
+        </div>
+      </div>
+    </div>`;
   const pinnedNow = typeof isClusterPinned === "function" && isClusterPinned(d.cluster_id);
   const discList = d.disciplines || [];
   const crossDiscHtml = discList.length >= 2 ? `
@@ -232,6 +332,8 @@ function renderClusterDetail(d) {
     ${staleBannerHtml}
     ${crossDiscHtml}
     ${dictBanner ? `<div style="display:flex;align-items:flex-start;gap:0.3rem">${prov("dictionary")}<div style="flex:1">${dictBanner}</div></div>` : ""}
+    ${auditBanner}
+    ${onlineDictPanel}
     ${dossierHtml ? `<div>${prov(dos && dos.human_verified ? "human" : "ai")}</div>${dossierHtml}` : ""}
     <div class="note-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.2rem">
@@ -355,6 +457,113 @@ function renderClusterDetail(d) {
     reStaleBtn.addEventListener("click", () => {
       const ab = document.getElementById("analyzeBtn");
       if (ab) ab.click();
+    });
+  }
+  const reAuditErrBtn = document.getElementById("reanalyzeAuditErrBtn");
+  if (reAuditErrBtn) {
+    reAuditErrBtn.addEventListener("click", () => {
+      const ab = document.getElementById("analyzeBtn");
+      if (ab) ab.click();
+    });
+  }
+
+  // ---- Online Dictionary Check & Manual "Mark Found Externally" wiring ----
+  let _currentOnlineHits = initExtHits.slice();
+  function _wireMarkFromHitButtons() {
+    document.querySelectorAll(".mark-from-hit-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const h = _currentOnlineHits[Number(btn.dataset.hitIdx)];
+        if (!h) return;
+        const formSlot = document.getElementById("markExternalFormSlot");
+        if (formSlot) formSlot.style.display = "block";
+        const srcIn = document.getElementById("extSourceInput");
+        const urlIn = document.getElementById("extUrlInput");
+        const noteIn = document.getElementById("extNoteInput");
+        if (srcIn) srcIn.value = h.source || "";
+        if (urlIn) urlIn.value = h.url || "";
+        if (noteIn && !noteIn.value.trim()) noteIn.value = (h.gloss || h.title || "").slice(0, 180);
+      });
+    });
+  }
+  _wireMarkFromHitButtons();
+
+  const checkOnlineBtn = document.getElementById("checkOnlineDictBtn");
+  if (checkOnlineBtn) {
+    checkOnlineBtn.addEventListener("click", async () => {
+      const slot = document.getElementById("onlineLookupSlot");
+      checkOnlineBtn.disabled = true;
+      checkOnlineBtn.textContent = "🌐 Checking online...";
+      if (slot) {
+        slot.style.marginTop = "0.45rem";
+        slot.innerHTML = `<div style="font-size:0.73rem;color:var(--muted)">Querying online dictionaries (Wiktionary, Wikidata${activeDomain === "sanskrit_ayurveda" ? ", Cologne CDSL" : (activeDomain === "arabic_premodern" ? ", AR Wikipedia, Sefaria" : "")})...</div>`;
+      }
+      try {
+        const res = await fetchJSON(`/api/clusters/${d.cluster_id}/online-lookup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force_refresh: false }),
+        });
+        _currentOnlineHits = res.hits || [];
+        if (slot) slot.innerHTML = _renderOnlineHitsHtml(_currentOnlineHits, res.checked_providers || [], res.checked_at || "");
+        _wireMarkFromHitButtons();
+      } catch (err) {
+        if (slot) slot.innerHTML = `<div style="font-size:0.73rem;color:#ff8b85">Online lookup failed: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        checkOnlineBtn.disabled = false;
+        checkOnlineBtn.textContent = "🌐 Check Online Dictionaries";
+      }
+    });
+  }
+
+  const toggleMarkExtBtn = document.getElementById("toggleMarkExternalBtn");
+  if (toggleMarkExtBtn) {
+    toggleMarkExtBtn.addEventListener("click", () => {
+      const slot = document.getElementById("markExternalFormSlot");
+      if (slot) slot.style.display = slot.style.display === "none" ? "block" : "none";
+    });
+  }
+  const cancelMarkExtBtn = document.getElementById("cancelMarkExternalBtn");
+  if (cancelMarkExtBtn) {
+    cancelMarkExtBtn.addEventListener("click", () => {
+      const slot = document.getElementById("markExternalFormSlot");
+      if (slot) slot.style.display = "none";
+    });
+  }
+  const saveMarkExtBtn = document.getElementById("saveMarkExternalBtn");
+  if (saveMarkExtBtn) {
+    saveMarkExtBtn.addEventListener("click", async () => {
+      const source_name = (document.getElementById("extSourceInput").value || "").trim();
+      const url = (document.getElementById("extUrlInput").value || "").trim();
+      const note = (document.getElementById("extNoteInput").value || "").trim();
+      const meaning_relation = document.getElementById("extRelSel").value || "same_meaning";
+      if (!source_name) {
+        alert("Please enter the dictionary or source name (e.g., Logeion LSJ, Du Cange, Wiktionary).");
+        return;
+      }
+      saveMarkExtBtn.disabled = true;
+      saveMarkExtBtn.textContent = "Saving...";
+      try {
+        await fetchJSON(`/api/clusters/${d.cluster_id}/mark-external`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source_name, url, note, meaning_relation, sync_cluster_status: true }),
+        });
+        await selectCluster(d.cluster_id);
+        loadClusters();
+      } catch (err) {
+        alert("Failed to save external reference: " + err.message);
+      } finally {
+        saveMarkExtBtn.disabled = false;
+        saveMarkExtBtn.textContent = "Save";
+      }
+    });
+  }
+  const unmarkExtBtn = document.getElementById("unmarkExternalBtn");
+  if (unmarkExtBtn) {
+    unmarkExtBtn.addEventListener("click", async () => {
+      await fetchJSON(`/api/clusters/${d.cluster_id}/mark-external`, { method: "DELETE" });
+      await selectCluster(d.cluster_id);
+      loadClusters();
     });
   }
 

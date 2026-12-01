@@ -33,10 +33,37 @@ async function loadClusters() {
     list.innerHTML = `<div class="empty-state">No clusters match these filters. Try clicking <b>Reset</b> in the Filters bar.</div>`;
     return;
   }
-  const dictBadgeHtml = (ds) => {
-    if (ds === "unattested") return `<span class="badge mystery" style="background:#573c06;color:#ffd866;border:1px solid #d2992288">★ Not in Dicts</span>`;
-    if (ds === "unrecorded_variant") return `<span class="badge mystery" style="background:#3e235c;color:#d2a8ff">★ Unrec. Variant</span>`;
+  const dictBadgeHtml = (ds, extSrc) => {
+    if (ds === "found_externally") {
+      const tip = extSrc ? `Marked found externally in ${extSrc}` : "Marked found in an external dictionary";
+      return `<span class="badge independent" style="background:#0d2d45;color:#79c0ff;border:1px solid #58a6ff88" title="${escapeHtml(tip)}">🌐 ${escapeHtml(extSrc ? extSrc.slice(0, 18) : "Found Ext.")}</span>`;
+    }
+    if (ds === "unattested") return `<span class="badge mystery" style="background:#573c06;color:#ffd866;border:1px solid #d2992288" title="Candidate not matched in loaded dictionaries (pre-audit; may include unlemmatized or foreign forms)">★ Dict-Unmatched</span>`;
+    if (ds === "unrecorded_variant") return `<span class="badge mystery" style="background:#3e235c;color:#d2a8ff" title="Exact spelling absent, but rasm/phonetic skeleton matches a dictionary headword">★ Unrec. Variant</span>`;
     if (ds === "dozy_only") return `<span class="badge independent" style="background:#14384e;color:#79c0ff">Dozy Only</span>`;
+    if (ds === "hebrew_known") return `<span class="badge independent" style="background:#1b3228;color:#7ee787" title="Recognized Hebrew/Aramaic term (Genizah code-switching)">Heb/Aram</span>`;
+    if (ds === "ocr_artifact") return `<span class="badge" style="background:#4b1d1d;color:#ff8b85" title="Known upstream printed-edition OCR artifact">⚠ OCR Typo</span>`;
+    return "";
+  };
+  const auditBadgeHtml = (av, reason, dictStatus, extSrc, llmModel, llmKnows) => {
+    const unknownToModel = llmKnows === false || llmKnows === 0;
+    const knownToModel = llmKnows === true || llmKnows === 1;
+    const modelNote = llmModel
+      ? ` [${llmModel}: ${unknownToModel ? "model did NOT know word" : (knownToModel ? "model recognized word" : "checked")}]`
+      : "";
+    const tipText = (reason || "") + modelNote;
+    const tip = tipText ? ` title="${escapeHtml(tipText.trim())}"` : "";
+    if (av === "found_externally") {
+      if (dictStatus === "found_externally") return "";
+      return `<span class="badge independent" style="background:#0d2d45;color:#79c0ff;border:1px solid #58a6ff88"${tip}>🌐 ${escapeHtml(extSrc ? extSrc.slice(0, 18) : "Found Ext.")}</span>`;
+    }
+    if (av === "known_novel_sense") return `<span class="badge mystery" style="background:#3e1f5c;color:#f0c6ff;border:1px solid #bc8cff"${tip}>✦ Novel Sense</span>`;
+    if (av === "known_dossier_error") return `<span class="badge" style="background:#572318;color:#ffa198;border:1px solid #f8514988"${tip}>⚠ Dossier Error</span>`;
+    if (av === "genuinely_unattested") {
+      const lbl = llmModel && unknownToModel ? `★ Unknown (${escapeHtml(llmModel.split("-")[0])})` : "★ Verified Unatt.";
+      return `<span class="badge mystery" style="background:#4a3500;color:#ffe28a;border:1px solid #e3b341"${tip}>${lbl}</span>`;
+    }
+    if (av === "known_same_meaning") return `<span class="badge independent" style="background:#132f1e;color:#7ee787"${tip}>✓ Sense OK</span>`;
     return "";
   };
   const showSecondScript = activeDomain === "arabic_premodern" || activeDomain === "greek_ancient";
@@ -55,7 +82,8 @@ async function loadClusters() {
         <span>${c.doc_count} docs</span>
         <span>${c.total_occurrences} occs</span>
         <span>${Object.keys(c.variant_forms).length} vars</span>
-        ${dictBadgeHtml(c.dict_status)}
+        ${dictBadgeHtml(c.dict_status, c.external_found_source || (c.dict_meta && c.dict_meta.external_found && c.dict_meta.external_found.source) || "")}
+        ${auditBadgeHtml(c.audit_verdict, c.audit_reason, c.dict_status, c.external_found_source, c.llm_model_checked, c.llm_knows_word)}
         ${c.is_stale ? `<span class="badge mystery" style="background:#3e2408;color:#ffa657" title="${escapeHtml((c.stale_reasons || []).join(' · '))}">↻ new evidence</span>` : ""}
         ${c.user_note ? `<span class="badge independent" style="background:#3a3008;color:#ffd866" title="${escapeHtml(c.user_note)}">📝</span>` : ""}
         ${c.last_seen_at ? `<span style="color:var(--muted);font-size:0.68rem" title="Last inspected ${escapeHtml(formatRelativeTime(c.last_seen_at))}">👁 ${escapeHtml(formatRelativeTime(c.last_seen_at))}</span>` : ""}

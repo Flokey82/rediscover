@@ -290,10 +290,22 @@ def classify_scan_with_vision(
     image_url: str,
     router: Any,
     model: str | None = None,
+    metadata_hint: dict[str, Any] | None = None,
+    auto_rotate: bool = True,
+    dual_view: bool = True,
 ) -> dict[str, Any]:
-    """Run a fast local Lemonade Vision classification pass on an untranscribed manuscript folio."""
+    """Run a fast local Lemonade Vision classification pass on an untranscribed manuscript folio.
+
+    Uses auto-crop, orientation detection (`0/90/180/270`), dual-view stain removal (`bg_div_red_clahe`),
+    and optional archival metadata hinting so sideways/stained fragments are read accurately.
+    """
     import base64
     from rediscover.core.llm.client import extract_json_object
+    from rediscover.ocr.adapters.lemonade_vision import (
+        _format_metadata_hint_block,
+        detect_orientation_vlm,
+    )
+    from rediscover.ocr.preprocess import prepare_vlm_views
 
     dl_models = router.list_downloaded_models()
     vis_ids = [m["id"] for m in dl_models if "vision" in (m.get("labels") or [])]
@@ -310,20 +322,60 @@ def classify_scan_with_vision(
         resp.raise_for_status()
         img_bytes = resp.content
 
-    b64 = base64.b64encode(img_bytes).decode("ascii")
-    data_uri = f"data:image/jpeg;base64,{b64}"
+    rot_deg = 0
+    ori_info: dict[str, Any] | None = None
+    views: dict[str, Any] | None = None
+    tmp_path: Path | None = None
+    try:
+        fd, tname = tempfile.mkstemp(suffix=".jpg", prefix="rediscover_sift_")
+        os.close(fd)
+        tmp_path = Path(tname)
+        tmp_path.write_bytes(img_bytes)
+        if auto_rotate:
+            ori_info = detect_orientation_vlm(tmp_path, router=router, model=chosen)
+            rot_deg = int(ori_info.get("rotate_cw_deg", 0))
+        views = prepare_vlm_views(tmp_path, rotation_deg=rot_deg, recipe="bg_div_red_clahe", deskew=True, max_dim=1600)
+    except Exception:
+        views = None
+    finally:
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+    meta_block = _format_metadata_hint_block(metadata_hint)
+    user_content: list[dict[str, Any]] = [
+        {
+            "type": "text",
+            "text": (
+                "Classify this untranscribed manuscript fragment scan. "
+                + (
+                    "Image 1 is the cropped upright color parchment; Image 2 is a stain-removed high-contrast view — use both together. "
+                    if (views is not None and dual_view)
+                    else ""
+                )
+                + f"Return ONLY the JSON object.{meta_block}"
+            ),
+        }
+    ]
+    if views is not None:
+        user_content.append(
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(views["color_jpeg"]).decode("ascii")}}
+        )
+        if dual_view:
+            user_content.append(
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(views["enhanced_jpeg"]).decode("ascii")}}
+            )
+    else:
+        b64 = base64.b64encode(img_bytes).decode("ascii")
+        user_content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
 
     payload = {
         "model": chosen,
         "messages": [
             {"role": "system", "content": VISION_CLASSIFY_PROMPT},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "Classify this untranscribed manuscript fragment scan. Return ONLY the JSON object."},
-                    {"type": "image_url", "image_url": {"url": data_uri}},
-                ],
-            },
+            {"role": "user", "content": user_content},
         ],
         "temperature": 0.15,
         "frequency_penalty": 0.25,
@@ -373,11 +425,16 @@ def classify_scan_with_vision(
     return {
         "model_used": chosen,
         "category": str(parsed.get("category") or "non_medical").strip(),
-        "script": str(parsed.get("script") or "Unclear").strip(),
+        "script": str(parsed.get("script") or (ori_info or {}).get("script") or "Unclear").strip(),
         "legibility": str(parsed.get("legibility") or "medium").strip().lower(),
         "contains_medical_or_botanical": bool(parsed.get("contains_medical_or_botanical", False)),
         "contains_technical_recipe": bool(parsed.get("contains_technical_recipe", parsed.get("contains_medical_or_botanical", False))),
         "summary": str(parsed.get("summary") or "").strip(),
         "sample_words": norm_sw,
         "partial_translation": str(parsed.get("partial_translation") or "").strip(),
+        "rotation_deg": rot_deg,
+        "deskew_deg": (views["meta"]["deskew_deg"] if views else 0.0),
+        "dual_view": bool(views is not None and dual_view),
+        "has_rotated_marginalia": bool((ori_info or {}).get("has_rotated_marginalia", False)),
+        "marginalia_note": str((ori_info or {}).get("marginalia_note") or ""),
     }

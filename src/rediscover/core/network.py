@@ -52,6 +52,8 @@ def build_networks(
     min_shared_clusters: int = 2,
     min_co_docs: int = 2,
     max_clusters_per_passage: int = 40,
+    max_doc_df_ratio: float = 0.45,
+    max_edges_per_cluster: int = 40,
     doc_resolution: float = 1.05,
     guild_resolution: float = 1.1,
 ) -> dict[str, Any]:
@@ -103,9 +105,13 @@ def build_networks(
     pair_reuse: dict[tuple[str, str], int] = defaultdict(int)
     pair_terms: dict[tuple[str, str], list[tuple[float, str]]] = defaultdict(list)
 
+    max_docs_for_projection = max(25, int(len(doc_ids) * max_doc_df_ratio)) if len(doc_ids) >= 30 else len(doc_ids)
     for cid, dlist in cluster_to_docs.items():
         meta = clean_clusters.get(cid)
         if not meta or len(dlist) < 2:
+            continue
+        # Guard against O(D^2) blowup from ubiquitous terms appearing in >45% of a large corpus
+        if len(dlist) > max_docs_for_projection:
             continue
         idf = meta["idf_score"]
         term = meta["canonical_form"]
@@ -223,6 +229,26 @@ def build_networks(
         guild_leiden_edges.append((c1, c2, weight))
         active_cids.add(c1)
         active_cids.add(c2)
+
+    # Prune dense guild graphs to top-K strongest neighbors per cluster (prevents quadratic DB bloat!)
+    if max_edges_per_cluster > 0 and len(cluster_edges) > 25000:
+        cluster_edges.sort(key=lambda e: -e["weight"])
+        deg: dict[int, int] = defaultdict(int)
+        pruned_edges: list[dict[str, Any]] = []
+        pruned_leiden: list[tuple[int, int, float]] = []
+        pruned_cids: set[int] = set()
+        for e in cluster_edges:
+            u, v = e["src_cluster_id"], e["dst_cluster_id"]
+            if deg[u] < max_edges_per_cluster or deg[v] < max_edges_per_cluster:
+                deg[u] += 1
+                deg[v] += 1
+                pruned_edges.append(e)
+                pruned_leiden.append((u, v, e["weight"]))
+                pruned_cids.add(u)
+                pruned_cids.add(v)
+        cluster_edges = pruned_edges
+        guild_leiden_edges = pruned_leiden
+        active_cids = pruned_cids
 
     cluster_communities = _run_leiden(
         sorted(active_cids), guild_leiden_edges, resolution=guild_resolution

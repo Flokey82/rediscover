@@ -1,0 +1,361 @@
+{
+  "benchmark_5_1_multilingual": {
+    "items": [
+      {
+        "item": "phase5_bilingual_basel_a_vii_3_f015",
+        "kind": "bilingual_greek_latin",
+        "scripts_tested": [
+          "greek",
+          "latin"
+        ],
+        "is_multilingual": true,
+        "has_two_columns": true,
+        "scripts_detected": [
+          "greek",
+          "latin"
+        ],
+        "script_line_counts": {
+          "latin": 55,
+          "greek": 40
+        },
+        "line_count": 95,
+        "zone_count": 36,
+        "total_words": 362,
+        "total_lex3": 124,
+        "mean_confidence": 0.9009,
+        "elapsed_s": 57.6,
+        "sample_zones": [
+          {
+            "script": "latin",
+            "lines": "1-1",
+            "words": 3,
+            "lex3": 2,
+            "conf": 0.9971,
+            "snippet": "tuã & secundũ"
+          },
+          {
+            "script": "greek",
+            "lines": "2-3",
+            "words": 12,
+            "lex3": 8,
+            "conf": 0.8758,
+            "snippet": "ἵνοσ θι τια μιρϛʹ\nσου· καὶ· κατὰ τὴν. δκακίαν. λου· θπεʹ· μοι·"
+          },
+          {
+            "script": "latin",
+            "lines": "4-6",
+            "words": 3,
+            "lex3": 1,
+            "conf": 0.9274,
+            "snippet": "peccatorum\n&\ndiriger"
+          },
+          {
+            "script": "greek",
+            "lines": "7-8",
+            "words": 6,
+            "lex3": 2,
+            "conf": 0.8915,
+            "snippet": "ἀμαρτώλων. καὶ· κατ’ ετθυνεις δικαιομ·\nθγʹ"
+          }
+        ]
+      },
+      {
+        "item": "phase5_bilingual_basel_a_vii_3_f035",
+        "kind": "bilingual_greek_latin",
+        "scripts_tested": [
+          "greek",
+          "latin"
+        ],
+        "is_multilingual": true,
+        "has_two_columns": true,
+        "scripts_detected": [
+          "greek",
+          "latin"
+        ],
+        "script_line_counts": {
+          "latin": 69,
+          "greek": 24
+        },
+        "line_count": 93,
+        "zone_count": 32,
+        "total_words": 258,
+        "total_lex3": 90,
+        "mean_confidence": 0.9121,
+        "elapsed_s": 46.2,
+        "sample_zones": [
+          {
+            "script": "latin",
+            "lines": "1-15",
+            "words": 24,
+            "lex3": 10,
+            "conf": 0.9594,
+            "snippet": "tauri\nmulti\nor\nsuꝑ me\nrugiens\nossa mea\nomnia\ntanꝙ cera ligescens\ntanꝙ terta\naruit\nfaucibur\nmea adhest\nde duxirti me\nꝯciliũ łꝯg̃gatio\nl."
+          },
+          {
+            "script": "greek",
+            "lines": "16-16",
+            "words": 1,
+            "lex3": 1,
+            "conf": 0.7024,
+            "snippet": "μια"
+          },
+          {
+            "script": "latin",
+            "lines": "17-28",
+            "words": 20,
+            "lex3": 4,
+            "conf": 0.8623,
+            "snippet": "dit\nECXON. UE\ndinumerauerunt amnia\nOnderauerunt\n6\nipn\nuertem\nclñe ne Elongaueris\ndefenonem\ntun. artnatiuꝙine mor. rspoexec. meã\nanimã\nfra"
+          },
+          {
+            "script": "greek",
+            "lines": "29-29",
+            "words": 6,
+            "lex3": 3,
+            "conf": 0.9579,
+            "snippet": "ρον φρας. την· φγχην· μου: πιρα"
+          }
+        ]
+      },
+      {
+        "item": "dent_med_pgp_18527",
+        "kind": "arabic_in_genizah",
+        "scripts_tested": [
+          "hebrew",
+          "arabic"
+        ],
+        "is_multilingual": false,
+        "has_two_columns": false,
+        "scripts_detected": [
+          "arabic"
+        ],
+        "script_line_counts": {
+          "arabic": 5,
+          "hebrew": 3
+        },
+        "line_count": 8,
+        "zone_count": 4,
+        "total_words": 11,
+        "total_lex3": 6,
+        "mean_confidence": 0.5029,
+        "elapsed_s": 38.5,
+        "sample_zones": [
+          {
+            "script": "arabic",
+            "lines": "1-1",
+            "words": 1,
+            "lex3": 1,
+            "conf": 0.6651,
+            "snippet": "وال"
+          },
+          {
+            "script": "hebrew",
+            "lines": "2-3",
+            "words": 2,
+            "lex3": 1,
+            "conf": 0.514,
+            "snippet": "אלא\nאמלל"
+          },
+          {
+            "script": "arabic",
+            "lines": "4-7",
+            "words": 7,
+            "lex3": 4,
+            "conf": 0.4657,
+            "snippet": "راف ل\nملك العد\nبك الا\nع"
+          },
+          {
+            "script": "hebrew",
+            "lines": "8-8",
+            "words": 1,
+            "lex3": 0,
+            "conf": 0.4672,
+            "snippet": "סח"
+          }
+        ]
+      },
+      {
+        "item": "dent_med_pgp_15970",
+        "kind": "hebrew_in_genizah",
+        "scripts_tested": [
+          "hebrew",
+          "arabic"
+        ],
+        "is_multilingual": false,
+        "has_two_columns": true,
+        "scripts_detected": [
+          "hebrew"
+        ],
+        "script_line_counts": {
+          "hebrew": 16
+        },
+        "line_count": 16,
+        "zone_count": 1,
+        "total_words": 37,
+        "total_lex3": 15,
+        "mean_confidence": 0.8344,
+        "elapsed_s": 42.5,
+        "sample_zones": [
+          {
+            "script": "hebrew",
+            "lines": "1-16",
+            "words": 37,
+            "lex3": 15,
+            "conf": 0.8344,
+            "snippet": "מה\nפכצה פלא דג\nפי לכתב\nאכתב\nוקךרמי באן אבתד\nד\nמן אלף כתאד\nגרצה\nעלסהם צפאת דתעאכג בתא\nכיטתי מתבתה\nמאלפה פראממ\nצה מני\nכתאב לך\nצחהא עליך ורפע ל"
+          }
+        ]
+      }
+    ]
+  },
+  "benchmark_5_2_hangman": {
+    "per_script": {
+      "hebrew": {
+        "total": 35,
+        "attempted": 34,
+        "coverage": 0.971,
+        "top1_on_attempted": 0.794,
+        "top5_on_attempted": 0.941,
+        "top1_overall": 0.771,
+        "examples": [
+          {
+            "pattern": "אלאסו_______רחמתה",
+            "gold": "אלאסוא ענך ברחמתה",
+            "top1": "אלאסוא ענך ברחמתה",
+            "width_fit": 0.995,
+            "target_px": 304.5,
+            "est_px": 298.92,
+            "hit": true
+          },
+          {
+            "pattern": "וכב_________סדתה",
+            "gold": "וכבת באלדל חסדתה",
+            "top1": "וכבת אעדאה וחסדתה",
+            "width_fit": 0.994,
+            "target_px": 280.7,
+            "est_px": 286.32,
+            "hit": false
+          },
+          {
+            "pattern": "שבוע_________לא",
+            "gold": "שבועה בעולם ולא",
+            "top1": "שבועה חמירתא ולא",
+            "width_fit": 0.987,
+            "target_px": 265.3,
+            "est_px": 273.0,
+            "hit": false
+          }
+        ]
+      },
+      "latin": {
+        "total": 30,
+        "attempted": 27,
+        "coverage": 0.9,
+        "top1_on_attempted": 0.889,
+        "top5_on_attempted": 0.926,
+        "top1_overall": 0.8,
+        "examples": [
+          {
+            "pattern": "illi____________uorum",
+            "gold": "illic reptilia quorum",
+            "top1": "illic reptilia quorum",
+            "width_fit": 0.961,
+            "target_px": 340.5,
+            "est_px": 323.04,
+            "hit": true
+          },
+          {
+            "pattern": "ceter____________nim",
+            "gold": "cetera varietas enim",
+            "top1": "cetera varietas enim",
+            "width_fit": 0.998,
+            "target_px": 336.3,
+            "est_px": 332.4,
+            "hit": true
+          },
+          {
+            "pattern": "car_______uae",
+            "gold": "caro est quae",
+            "top1": "carpunt quae",
+            "width_fit": 0.908,
+            "target_px": 224.1,
+            "est_px": 206.16,
+            "hit": false
+          }
+        ]
+      }
+    },
+    "abstention_precision": 1.0,
+    "abstention_n": 6
+  },
+  "benchmark_5_3_partial_glyph": {
+    "items": [
+      {
+        "item": "dent_lat_csg_751_p040",
+        "script": "latin",
+        "preset": "latin_catmus",
+        "train_lines": 26,
+        "test_lines": 26,
+        "bank_unique_chars": 36,
+        "bank_total_glyphs": 478,
+        "random_baseline_top1": 0.028,
+        "sides": {
+          "full": {
+            "tested": 120,
+            "top1": 0.033,
+            "top3": 0.133,
+            "top5": 0.2,
+            "hangman_bracket_hit": 0.158
+          },
+          "top": {
+            "tested": 120,
+            "top1": 0.042,
+            "top3": 0.158,
+            "top5": 0.258,
+            "hangman_bracket_hit": 0.192
+          },
+          "bottom": {
+            "tested": 120,
+            "top1": 0.067,
+            "top3": 0.133,
+            "top5": 0.2,
+            "hangman_bracket_hit": 0.167
+          }
+        }
+      },
+      {
+        "item": "dent_med_pgp_15970",
+        "script": "hebrew",
+        "preset": "hebrew_genizah_ft",
+        "train_lines": 6,
+        "test_lines": 7,
+        "bank_unique_chars": 20,
+        "bank_total_glyphs": 79,
+        "random_baseline_top1": 0.05,
+        "sides": {
+          "full": {
+            "tested": 35,
+            "top1": 0.143,
+            "top3": 0.343,
+            "top5": 0.457,
+            "hangman_bracket_hit": 0.371
+          },
+          "top": {
+            "tested": 35,
+            "top1": 0.114,
+            "top3": 0.286,
+            "top5": 0.371,
+            "hangman_bracket_hit": 0.343
+          },
+          "bottom": {
+            "tested": 35,
+            "top1": 0.2,
+            "top3": 0.314,
+            "top5": 0.457,
+            "hangman_bracket_hit": 0.4
+          }
+        }
+      }
+    ]
+  }
+}

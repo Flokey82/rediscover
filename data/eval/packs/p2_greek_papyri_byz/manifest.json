@@ -1,0 +1,56 @@
+{
+  "pack_id": "p2_greek_papyri_byz",
+  "description": "Greek stratified: Ptolemaic Zenon Papyri (3rd c. BCE) vs Byzantine Mount Athos Codices",
+  "created_at": "2026-11-28T17:40:29.831682+00:00",
+  "item_count": 4,
+  "items": [
+    {
+      "item_id": "zen6565706_P.Cair.Zen.II.59263r",
+      "shelfmark": "P.Cair.Zen.II.59263r",
+      "image_path": "data/eval/packs/p2_greek_papyri_byz/imgs/P.Cair.Zen.II.59263r.jpg",
+      "gt_text": "φιλων ζηνωνι χαιρειν ειαυτοϲ   τεερρωϲαικαιταλλαϲοιεϲτινκατανουν\nηανωϲεγωθελωυγιαινονδεκαιαυτοϲεγραψενμοιμαιανδριαοτιχλαμυδα\nαυτηνκελευειϲεξυφαναινυνιμενουνμαλακωϲδιακιταιωϲανδεραειϲηι\nεϲταιϲοιηϲτοληγινωϲκεδεκαιαπολλωνιονπαριληφοτατακαταπολινπαντα\nκαιεγλογιϲτευονταδιονυϲοδωρονεγραψαουνϲοιεινιδειϲ\nερρωϲο  λδ μεχειρ θ̅",
+      "language": "Ancient Greek (Ptolemaic)",
+      "script": "greek",
+      "region": "Fayum, Egypt",
+      "century": "3rd c. BCE",
+      "genre": "Papyrus Letter/Account",
+      "condition": "papyrus"
+    },
+    {
+      "item_id": "zen6565706_P.Cair.Zen.III.59376",
+      "shelfmark": "P.Cair.Zen.III.59376",
+      "image_path": "data/eval/packs/p2_greek_papyri_byz/imgs/P.Cair.Zen.III.59376.jpg",
+      "gt_text": "λογοϲ παραιϲχινου\nζηνωνι τηϲκρι\nθηϲ των ι Ǻ ημερων\nδυο γινονταιπενθημι\nαρταβιαχοινικεϲτεϲϲα\nρεϲ καιαριϲτοντηιτριτηι\nημυϲυχοινικεϲεξ\nκαιημιονωιτριημιαρτα\nβια καιημιαρταβιον\nοτεογλαυκοϲιπποϲεμενεν\nωδε ωιχετοεχων αριϲτο\nμαχοϲτοδελοιπονενε\nμοι καιαποτριτηϲανη\nλιϲκω τοιϲιπποιϲτοιδυο\nδειπνον\nκαιτουοψωνιουελαβοντοιϲιπ\nποκομοιϲ Ͱϲ αριϲτομαχωι Ͱβ\nαρυωτηι Ͱβ καιδιονυϲιοϲ\nͰαⲺ / τολοιπον ∫Ⲻ\nτουτουεχειδωριωνοτον\nπωλονθεραπευων",
+      "language": "Ancient Greek (Ptolemaic)",
+      "script": "greek",
+      "region": "Fayum, Egypt",
+      "century": "3rd c. BCE",
+      "genre": "Papyrus Letter/Account",
+      "condition": "papyrus"
+    },
+    {
+      "item_id": "zen6565706_P.Cair.Zen.III.59377",
+      "shelfmark": "P.Cair.Zen.III.59377",
+      "image_path": "data/eval/packs/p2_greek_papyri_byz/imgs/P.Cair.Zen.III.59377.jpg",
+      "gt_text": "υπομνημα ζην παρααλεξανδρου και\nιϲμαηλουαξι μενϲεεπειδηπερυϲιεργαϲα\nμενωνημων γ𐅵 ϲυμβαινε ημιν εκεινα\nτεεργαϲαϲθαιημαϲ καιαλληνπλεωτουτου\nχερϲονγεγενηϲθαιπαρατομηϲεχορηγεινημιν\nτακατην ϲυν γραφην νυνουναξιουμενϲεποιεν\nκαθαπερεπηγγειλουωϲτεκαιπροδανιζεινημιν\nαυτοϲγαρ επιϲτη τιουθενγενημαγεγονεν\nπαρατο τ ηνανυδριανγενεϲθαικαιειϲτονεπερ\nχoμενονχρoνονπεπoνηκεν νυνιουναποφανον\nημινοανϲοιδοκηιναμηκαταφθειρωμεϲθα",
+      "language": "Ancient Greek (Ptolemaic)",
+      "script": "greek",
+      "region": "Fayum, Egypt",
+      "century": "3rd c. BCE",
+      "genre": "Papyrus Letter/Account",
+      "condition": "papyrus"
+    },
+    {
+      "item_id": "zen6565706_P.Cair.Zen.III.59381r",
+      "shelfmark": "P.Cair.Zen.III.59381r",
+      "image_path": "data/eval/packs/p2_greek_papyri_byz/imgs/P.Cair.Zen.III.59381r.jpg",
+      "gt_text": "αμυληϲζηνωνιχαι\nρειναπεϲτιλαϲωι\nεπιτηϲμεριδοϲω\nμοϲαϲκελοϲαχη\nνεοναπλερανα\nημιπλεριονκαι",
+      "language": "Ancient Greek (Ptolemaic)",
+      "script": "greek",
+      "region": "Fayum, Egypt",
+      "century": "3rd c. BCE",
+      "genre": "Papyrus Letter/Account",
+      "condition": "papyrus"
+    }
+  ]
+}

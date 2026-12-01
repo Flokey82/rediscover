@@ -31,6 +31,8 @@
     <span>Lemonade:</span>
     <select id="modelSelect"><option value="">Loading models...</option></select>
     <button class="btn" id="toggleDrawerBtn" style="padding:0.25rem 0.5rem;font-size:0.74rem" title="Collapse or expand right dossier pane">⇔ Pane</button>
+    <a class="btn" href="/social" style="padding:0.25rem 0.5rem;font-size:0.74rem;text-decoration:none;border-color:#bc8cff66;color:#e0c8ff" title="Open Rediscover Social (Ancient Correspondence, Gossip &amp; Signed Social Graph)">✉️ Social</a>
+    <a class="btn" href="http://127.0.0.1:8090" target="_blank" style="padding:0.25rem 0.5rem;font-size:0.74rem;text-decoration:none;border-color:#58a6ff66;color:#79c0ff" title="Open Standalone Rediscover OCR &amp; Paleography Studio (:8090)">🔬 OCR Studio</a>
   </div>
   <div class="stats-strip" id="statsStrip">Loading...</div>
 </header>
@@ -117,6 +119,11 @@
             <option value="unattested">★ Not in Official Dictionaries (Unattested)</option>
             <option value="unrecorded_variant">★ Unrecorded Variant (Phonetic/Rasm Match)</option>
             <option value="not_in_dicts">★ All Missing from Official Dictionaries</option>
+            <option value="found_externally">🌐 Found Externally (Marked w/ URL)</option>
+            <option value="audit:known_novel_sense">✦ Audited: Novel Sense / Semantic Shift</option>
+            <option value="audit:known_dossier_error">⚠ Audited: Possible Dossier Error</option>
+            <option value="audit:genuinely_unattested">★ Audited: Genuinely Unattested</option>
+            <option value="ocr_artifact">⚠ Edition / OCR Artifacts</option>
             <option value="dozy_only">Dozy Supplement Only (Post-Classical)</option>
             <option value="in_classical_dict">In Classical Lexicon / Wiktionary</option>
           </select>

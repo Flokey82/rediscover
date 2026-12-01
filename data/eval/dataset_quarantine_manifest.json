@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-01",
+  "audit_source": "data/eval/training_data_audit_v1.json",
+  "summary": "Verified training-data audit findings across 4,850 scans (19 datasets). Corrupt macOS AppleDouble files were deleted; bilingual/wrong-script and modern-annotation/verso scans are preserved on disk and cataloged here for explicit handling during OCR fine-tuning.",
+  "deleted_corrupt_appledouble": {
+    "description": "4 KB macOS AppleDouble resource-fork files (._* and __MACOSX/) extracted from Zenodo zips. Permanently removed from data/corpora_htr/ so glob-based Kraken/XML loaders do not crash.",
+    "corpora_cleaned": [
+      {
+        "corpus": "htr:latin_onb_3891_13c",
+        "removed_jpg_junk": 14,
+        "removed_macosx_tree": "data/corpora_htr/latin_onb_3891_13c/extracted/O_NB_Cod._3891/__MACOSX"
+      },
+      {
+        "corpus": "htr:latin_transcriboquest_2025",
+        "removed_jpg_junk": 18,
+        "removed_note": "Inline ._* AppleDouble files across manuscript subdirectories"
+      }
+    ]
+  },
+  "wrong_script_or_bilingual_in_compiled_xml": [
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data/ft_arabic_muharaf/extracted/muharaf/KEllis2020-137b.jpg",
+      "xml_path": "data/ft_arabic_muharaf/extracted/muharaf/KEllis2020-137b.xml",
+      "declared_route": "arabic_naskh",
+      "verified_finding": "1972 NASA Kennedy Space Center postcard — mostly printed + handwritten English with only 4 short handwritten Arabic lines; XML includes the English text.",
+      "recommendation": "Exclude from pure-Arabic Kraken fine-tuning (or route to bilingual/mixed-script eval)."
+    },
+    {
+      "dataset": "ft_arabic_muharaf",
+      "image_path": "data/ft_arabic_muharaf/extracted/muharaf/KEllis2020-138b.jpg",
+      "xml_path": "data/ft_arabic_muharaf/extracted/muharaf/KEllis2020-138b.xml",
+      "declared_route": "arabic_naskh",
+      "verified_finding": "1972 bilingual English + Arabic letter (~70% English cursive, 3 lines of Arabic).",
+      "recommendation": "Exclude from pure-Arabic Kraken fine-tuning (or route to bilingual/mixed-script eval)."
+    },
+    {
+      "dataset": "htr:latin_transcriboquest_2025",
+      "image_path": "data/corpora_htr/latin_transcriboquest_2025/extracted/TranscriboQuest2025_Medieval_Latin_Team/TranscriboQuest2025_Medieval_Latin_Team/Basel_UniversitatsBibliothek_AVIII3/e-codices_ubb-A-VII-0003_0004r_max.jpg",
+      "declared_route": "latin_medieval",
+      "verified_finding": "Basel UB A VII 3 (9th c. bilingual Greek-Latin Psalter) — dominant Greek uncial/majuscule lines with interlinear Carolingian Latin glosses.",
+      "recommendation": "Do not mix silently into a pure-Latin Kraken fine-tune; keep tagged as bilingual Greek-Latin (great mixed-script benchmark folio!)."
+    }
+  ],
+  "modern_annotations_and_versos_callout": [
+    {
+      "dataset": "ft_german_kanzlei_v1",
+      "image_path": "data/ft_german_kanzlei_v1/train_page/u_17_0431_p01.jpg",
+      "xml_path": "data/ft_german_kanzlei_v1/train_page/u_17_0431_p01.xml",
+      "verified_finding": "Verso of Königsfelden charter #431 — wax seal, recto bleed-through, and ~6 tiny modern/archival docket lines (K. D. 57).",
+      "recommendation": "Callout only (kept on disk): verify whether modern archival stamps/dockets help or slightly hurt pure-Kanzlei Kraken training."
+    },
+    {
+      "dataset": "ft_german_kanzlei_v1",
+      "image_path": "data/ft_german_kanzlei_v1/train_page/u_17_0473_p01.jpg",
+      "xml_path": "data/ft_german_kanzlei_v1/train_page/u_17_0473_p01.xml",
+      "verified_finding": "Verso of Königsfelden charter #473 — blue 'Staatsarchiv AARGAU' stamp, pencil 'Königsf. 473', two wax seals, faint recto bleed-through, zero charter text.",
+      "recommendation": "Callout only (kept on disk): useful awareness for handling real archival stamps/annotations in OCR, or exclude if training a pure charter-recto model."
+    }
+  ],
+  "raw_download_only_excluded_by_alignment": {
+    "note": "Already excluded from compiled training XMLs (in_compiled_train_xml=false), listed so nobody re-imports raw imgs/ without filtering.",
+    "hebrew_deeds_in_raw_arabic_pgp": [
+      "data/ft_arabic_doc_v4/imgs/pgp_35408.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_35283.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_32721.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_38904.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_30140.jpg"
+    ],
+    "blank_flyleaves_and_backing_sheets": [
+      "data/ft_arabic_doc_v4/imgs/pgp_40989.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_40990.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_40999.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_41006.jpg",
+      "data/ft_arabic_doc_v4/imgs/pgp_41012.jpg",
+      "data/ft_genizah_v3/imgs/pgp_2534.jpg"
+    ]
+  }
+}

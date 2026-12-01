@@ -19,7 +19,7 @@ PERSEUS_LATIN_RAW = "https://raw.githubusercontent.com/PerseusDL/canonical-latin
 LATIN_LIBRARY_BASE = "https://www.thelatinlibrary.com"
 LA_WIKISOURCE_API = "https://la.wikisource.org/w/api.php"
 
-USER_AGENT = "RediscoverResearchBot/0.1 (historical philology project; https://github.com/rediscover)"
+USER_AGENT = "RediscoverResearchBot/0.2 (https://github.com/rediscover; philology@example.org)"
 
 CURATED_LATIN_MEDICAL: list[dict[str, Any]] = [
     # --- Early Roman Agriculture & Herbal Remedies ---
@@ -220,6 +220,341 @@ CURATED_LATIN_MEDICAL: list[dict[str, Any]] = [
         "region": "France / Loire Valley",
         "source_type": "medieval_herbal",
     },
+    # --- Additional Roman Agronomy, Architecture, Spices & Trees ---
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/varro.rr1.html",
+        "filename": "0037BCEVarro.DeReRustica1.html",
+        "doc_id": "0037BCEVarro.DeReRustica1",
+        "title": "De Re Rustica Book I (Varro — Roman Agronomy, Oil & Wine)",
+        "author": "Varro",
+        "date_ah": -37,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/varro.rr2.html",
+        "filename": "0037BCEVarro.DeReRustica2.html",
+        "doc_id": "0037BCEVarro.DeReRustica2",
+        "title": "De Re Rustica Book II (Varro — Livestock, Wool, Milk & Cheese-Making)",
+        "author": "Varro",
+        "date_ah": -37,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/varro.rr3.html",
+        "filename": "0037BCEVarro.DeReRustica3.html",
+        "doc_id": "0037BCEVarro.DeReRustica3",
+        "title": "De Re Rustica Book III (Varro — Beekeeping, Honey, Fishponds & Game)",
+        "author": "Varro",
+        "date_ah": -37,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/vitruvius/vitruvius1.html",
+        "filename": "0025BCEVitruvius.DeArchitectura1_Urbanism.html",
+        "doc_id": "0025BCEVitruvius.DeArchitectura1_Urbanism",
+        "title": "De Architectura Book I (Vitruvius — Engineering Principles, Site & Winds)",
+        "author": "Vitruvius",
+        "date_ah": -25,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/vitruvius/vitruvius2.html",
+        "filename": "0025BCEVitruvius.DeArchitectura2_Materials.html",
+        "doc_id": "0025BCEVitruvius.DeArchitectura2_Materials",
+        "title": "De Architectura Book II (Vitruvius — Concrete, Lime, Bricks & Timber)",
+        "author": "Vitruvius",
+        "date_ah": -25,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/vitruvius/vitruvius5.html",
+        "filename": "0025BCEVitruvius.DeArchitectura5_AcousticsHarbors.html",
+        "doc_id": "0025BCEVitruvius.DeArchitectura5_AcousticsHarbors",
+        "title": "De Architectura Book V (Vitruvius — Acoustics, Baths & Marine Concrete Harbors)",
+        "author": "Vitruvius",
+        "date_ah": -25,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/vitruvius/vitruvius8.html",
+        "filename": "0025BCEVitruvius.DeArchitectura8_Hydraulics.html",
+        "doc_id": "0025BCEVitruvius.DeArchitectura8_Hydraulics",
+        "title": "De Architectura Book VIII (Vitruvius — Hydraulics, Aqueducts & Mineral Waters)",
+        "author": "Vitruvius",
+        "date_ah": -25,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/vitruvius/vitruvius9.html",
+        "filename": "0025BCEVitruvius.DeArchitectura9_ClocksAstronomy.html",
+        "doc_id": "0025BCEVitruvius.DeArchitectura9_ClocksAstronomy",
+        "title": "De Architectura Book IX (Vitruvius — Sundials, Water Clocks & Archimedes)",
+        "author": "Vitruvius",
+        "date_ah": -25,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/vitruvius/vitruvius10.html",
+        "filename": "0025BCEVitruvius.DeArchitectura10_Machines.html",
+        "doc_id": "0025BCEVitruvius.DeArchitectura10_Machines",
+        "title": "De Architectura Book X (Vitruvius — Cranes, Waterwheels, Gears & Pumps)",
+        "author": "Vitruvius",
+        "date_ah": -25,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "De Arboribus",
+        "filename": "0065Columella.DeArboribus.txt",
+        "doc_id": "0065Columella.DeArboribus",
+        "title": "De Arboribus (Columella — Trees, Vines, Olives & Grafting)",
+        "author": "Columella",
+        "date_ah": 65,
+        "region": "Hispania / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "perseus_xml_shared",
+        "shared_file": "_raw_0077Pliny.NaturalisHistoria_full.xml",
+        "rel_path": "phi0978/phi001/phi0978.phi001.perseus-lat2.xml",
+        "filename": "0077Pliny.NaturalisHistoria_SpicesResinsOils.txt",
+        "books": [12, 13, 14, 15],
+        "doc_id": "0077Pliny.NaturalisHistoria_SpicesResinsOils",
+        "title": "Naturalis Historia Books XII–XV (Pliny — Exotic Spices, Resins, Perfumes, Wines & Oils)",
+        "author": "Pliny the Elder",
+        "date_ah": 77,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    {
+        "kind": "perseus_xml_shared",
+        "shared_file": "_raw_0077Pliny.NaturalisHistoria_full.xml",
+        "rel_path": "phi0978/phi001/phi0978.phi001.perseus-lat2.xml",
+        "filename": "0077Pliny.NaturalisHistoria_TreesPitchCrops.txt",
+        "books": [16, 17, 18, 19],
+        "doc_id": "0077Pliny.NaturalisHistoria_TreesPitchCrops",
+        "title": "Naturalis Historia Books XVI–XIX (Pliny — Forest Trees, Pitch, Flax & Garden Plants)",
+        "author": "Pliny the Elder",
+        "date_ah": 77,
+        "region": "Italy / Rome",
+        "source_type": "latin_classical",
+    },
+    # --- Late Antique Agriculture & Veterinary Medicine (Palladius, c. 450 CE!) ---
+    {
+        "kind": "wikisource_multi",
+        "pages": [
+            "Opus agriculturae/I",
+            "Opus agriculturae/II",
+            "Opus agriculturae/III",
+            "Opus agriculturae/IV",
+            "Opus agriculturae/V",
+            "Opus agriculturae/VI",
+            "Opus agriculturae/VII",
+            "Opus agriculturae/VIII",
+            "Opus agriculturae/IX",
+            "Opus agriculturae/X",
+            "Opus agriculturae/XI",
+            "Opus agriculturae/XII",
+            "Opus agriculturae/XIII",
+        ],
+        "filename": "0450Palladius.OpusAgriculturae.txt",
+        "doc_id": "0450Palladius.OpusAgriculturae",
+        "title": "Opus Agriculturae Books I–XIII (Palladius — Late Antique Herbs, Wines & Grafting)",
+        "author": "Palladius",
+        "date_ah": 450,
+        "region": "Italy / Gaul",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "Opus agriculturae/XIV",
+        "filename": "0450Palladius.DeVeterinariaMedicina.txt",
+        "doc_id": "0450Palladius.DeVeterinariaMedicina",
+        "title": "De Veterinaria Medicina / Opus Agriculturae Book XIV (Palladius — Veterinary Remedies)",
+        "author": "Palladius",
+        "date_ah": 450,
+        "region": "Italy / Gaul",
+        "source_type": "medieval_latin",
+    },
+    # --- Early Medieval Visigothic Science & Crafts (Isidore, 613-625 CE) ---
+    {
+        "kind": "wikisource_single",
+        "page": "De natura rerum (Isidorus)",
+        "filename": "0613Isidore.DeNaturaRerum.txt",
+        "doc_id": "0613Isidore.DeNaturaRerum",
+        "title": "De Natura Rerum (Isidore of Seville — Elements, Meteorology & Natural Philosophy)",
+        "author": "Isidore of Seville",
+        "date_ah": 613,
+        "region": "Hispania / Seville",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/isidore/11.shtml",
+        "filename": "0625Isidore.Etymologiae11_Anatomia.shtml",
+        "doc_id": "0625Isidore.Etymologiae11_Anatomia",
+        "title": "Etymologiae Book XI: De Homine / Human Anatomy (Isidore of Seville)",
+        "author": "Isidore of Seville",
+        "date_ah": 625,
+        "region": "Hispania / Seville",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/isidore/13.shtml",
+        "filename": "0625Isidore.Etymologiae13_ElementaAquae.shtml",
+        "doc_id": "0625Isidore.Etymologiae13_ElementaAquae",
+        "title": "Etymologiae Book XIII: Elements, Mineral Springs & Waters (Isidore of Seville)",
+        "author": "Isidore of Seville",
+        "date_ah": 625,
+        "region": "Hispania / Seville",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "http_html",
+        "url": f"{LATIN_LIBRARY_BASE}/isidore/19.shtml",
+        "filename": "0625Isidore.Etymologiae19_CraftsTextiles.shtml",
+        "doc_id": "0625Isidore.Etymologiae19_CraftsTextiles",
+        "title": "Etymologiae Book XIX: Ships, Buildings, Textiles, Dyes & Tools (Isidore)",
+        "author": "Isidore of Seville",
+        "date_ah": 625,
+        "region": "Hispania / Seville",
+        "source_type": "medieval_latin",
+    },
+    # --- Carolingian Encyclopedia (Hrabanus Maurus, c. 844 CE — 9th c. CE!) ---
+    {
+        "kind": "wikisource_single",
+        "page": "De rerum naturis (Rabanus)/VI",
+        "filename": "0844HrabanusMaurus.DeRerumNaturis06_Anatomia.txt",
+        "doc_id": "0844HrabanusMaurus.DeRerumNaturis06_Anatomia",
+        "title": "De Rerum Naturis Book VI: Human Anatomy (Hrabanus Maurus)",
+        "author": "Hrabanus Maurus",
+        "date_ah": 844,
+        "region": "Germany / Fulda",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "De rerum naturis (Rabanus)/VIII",
+        "filename": "0844HrabanusMaurus.DeRerumNaturis08_Animalia.txt",
+        "doc_id": "0844HrabanusMaurus.DeRerumNaturis08_Animalia",
+        "title": "De Rerum Naturis Book VIII: Animals & Venoms (Hrabanus Maurus)",
+        "author": "Hrabanus Maurus",
+        "date_ah": 844,
+        "region": "Germany / Fulda",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "De rerum naturis (Rabanus)/XVII",
+        "filename": "0844HrabanusMaurus.DeRerumNaturis17_LapidesMetalla.txt",
+        "doc_id": "0844HrabanusMaurus.DeRerumNaturis17_LapidesMetalla",
+        "title": "De Rerum Naturis Book XVII: Stones, Gems & Metals (Hrabanus Maurus)",
+        "author": "Hrabanus Maurus",
+        "date_ah": 844,
+        "region": "Germany / Fulda",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "De rerum naturis (Rabanus)/XVIII",
+        "filename": "0844HrabanusMaurus.DeRerumNaturis18_Medicina.txt",
+        "doc_id": "0844HrabanusMaurus.DeRerumNaturis18_Medicina",
+        "title": "De Rerum Naturis Book XVIII: Medicine, Weights & Measures (Hrabanus Maurus)",
+        "author": "Hrabanus Maurus",
+        "date_ah": 844,
+        "region": "Germany / Fulda",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "De rerum naturis (Rabanus)/XIX",
+        "filename": "0844HrabanusMaurus.DeRerumNaturis19_Botanica.txt",
+        "doc_id": "0844HrabanusMaurus.DeRerumNaturis19_Botanica",
+        "title": "De Rerum Naturis Book XIX: Trees, Herbs, Spices & Aromatics (Hrabanus Maurus)",
+        "author": "Hrabanus Maurus",
+        "date_ah": 844,
+        "region": "Germany / Fulda",
+        "source_type": "medieval_herbal",
+    },
+    {
+        "kind": "wikisource_single",
+        "page": "De rerum naturis (Rabanus)/XXII",
+        "filename": "0844HrabanusMaurus.DeRerumNaturis22_Cibaria.txt",
+        "doc_id": "0844HrabanusMaurus.DeRerumNaturis22_Cibaria",
+        "title": "De Rerum Naturis Book XXII: Foods, Drinks & Culinary Vessels (Hrabanus Maurus)",
+        "author": "Hrabanus Maurus",
+        "date_ah": 844,
+        "region": "Germany / Fulda",
+        "source_type": "cookbook_dietetics",
+    },
+    # --- High Medieval Scholastic Natural History (Albertus Magnus, c. 1260 CE!) ---
+    {
+        "kind": "wikisource_single",
+        "page": "De animalibus/Liber XXII",
+        "filename": "1260AlbertusMagnus.DeAnimalibus22.txt",
+        "doc_id": "1260AlbertusMagnus.DeAnimalibus22",
+        "title": "De Animalibus Book XXII (Albertus Magnus — Quadrupeds & Animal Materia Medica, citing Avicenna)",
+        "author": "Albertus Magnus",
+        "date_ah": 1260,
+        "region": "Germany / Cologne",
+        "source_type": "medieval_latin",
+    },
+    # --- Renaissance Metallurgy, Vitriols, Alums & Furnace Chemistry (Agricola, 1556 CE) ---
+    {
+        "kind": "wikisource_multi",
+        "pages": [
+            "De re metallica/Liber I",
+            "De re metallica/Liber II",
+            "De re metallica/Liber III",
+            "De re metallica/Liber IV",
+            "De re metallica/Liber V",
+            "De re metallica/Liber VI",
+        ],
+        "filename": "1556Agricola.DeReMetallica_I_VI.txt",
+        "doc_id": "1556Agricola.DeReMetallica_I_VI",
+        "title": "De Re Metallica Books I–VI (Georgius Agricola — Mining, Ores & Veins)",
+        "author": "Georgius Agricola",
+        "date_ah": 1556,
+        "region": "Germany / Saxony",
+        "source_type": "medieval_latin",
+    },
+    {
+        "kind": "wikisource_multi",
+        "pages": [
+            "De re metallica/Liber VII",
+            "De re metallica/Liber VIII",
+            "De re metallica/Liber IX",
+            "De re metallica/Liber X",
+            "De re metallica/Liber XI",
+            "De re metallica/Liber XII",
+        ],
+        "filename": "1556Agricola.DeReMetallica_VII_XII.txt",
+        "doc_id": "1556Agricola.DeReMetallica_VII_XII",
+        "title": "De Re Metallica Books VII–XII (Georgius Agricola — Assaying, Smelting, Vitriols, Alums & Salts)",
+        "author": "Georgius Agricola",
+        "date_ah": 1556,
+        "region": "Germany / Saxony",
+        "source_type": "medieval_latin",
+    },
 ]
 
 # General non-medical Classical Latin prose works (Perseus TEI-XML) for empirical Layer-0 Latin vocab
@@ -232,6 +567,9 @@ CURATED_LATIN_BACKGROUND: list[dict[str, Any]] = [
 
 
 def _fetch_wikisource_page(client: httpx.Client, title: str) -> str:
+    import html as _html
+    import re as _re
+
     r = client.get(
         LA_WIKISOURCE_API,
         params={
@@ -246,13 +584,36 @@ def _fetch_wikisource_page(client: httpx.Client, title: str) -> str:
     if r.status_code != 200:
         return ""
     pages = r.json().get("query", {}).get("pages", {})
+    raw = ""
     for pid, pd in pages.items():
         if pid == "-1":
             continue
         revs = pd.get("revisions", [])
         if revs:
-            return revs[0].get("slots", {}).get("main", {}).get("*", "")
-    return ""
+            raw = revs[0].get("slots", {}).get("main", {}).get("*", "")
+            break
+    # If the page uses ProofreadPage <pages .../> transclusion (e.g. Agricola De Re Metallica),
+    # fetch the rendered HTML via action=parse and strip tags to get the full Latin text.
+    if "<pages " in raw or "<pages\n" in raw:
+        rp = client.get(
+            LA_WIKISOURCE_API,
+            params={
+                "action": "parse",
+                "page": title,
+                "prop": "text",
+                "disableeditsection": "1",
+                "format": "json",
+            },
+        )
+        if rp.status_code == 200:
+            html_txt = rp.json().get("parse", {}).get("text", {}).get("*", "")
+            if html_txt:
+                html_txt = _re.sub(r"<(script|style|table)[^>]*>.*?</\1>", " ", html_txt, flags=_re.S | _re.I)
+                html_txt = _re.sub(r"<span[^>]*class=\"[^\"]*pagenum[^\"]*\"[^>]*>.*?</span>", " ", html_txt, flags=_re.S | _re.I)
+                html_txt = _re.sub(r"</(?:p|div|br|h\d|li)[^>]*>", "\n\n", html_txt, flags=_re.I)
+                plain = _html.unescape(_re.sub(r"<[^>]+>", " ", html_txt))
+                return "\n\n".join(" ".join(p.split()) for p in plain.split("\n\n") if len(p.strip()) > 3)
+    return raw
 
 
 def fetch_latin_medical_corpus(
@@ -306,11 +667,14 @@ def fetch_latin_medical_corpus(
                         continue
                     dest.write_text(txt, encoding="utf-8")
                 elif kind == "wikisource_multi":
+                    import time as _time
+
                     parts: list[str] = []
                     for pg in item["pages"]:
                         t = _fetch_wikisource_page(client, pg)
                         if len(t) >= 200:
                             parts.append(t)
+                        _time.sleep(0.15)
                     if not parts:
                         continue
                     dest.write_text("\n\n".join(parts), encoding="utf-8")

@@ -1,0 +1,124 @@
+{
+  "items": [
+    {
+      "item": "dent_lat_csg_751_p040",
+      "script": "latin",
+      "bank_chars": 40,
+      "random_top1": 0.025,
+      "modes": {
+        "baseline_ncc": {
+          "ms_per_query": 82.2,
+          "sides": {
+            "full": {
+              "tested": 120,
+              "top1": 0.017,
+              "top3": 0.067,
+              "top5": 0.117,
+              "hangman_bracket_hit": 0.108
+            },
+            "top": {
+              "tested": 120,
+              "top1": 0.017,
+              "top3": 0.092,
+              "top5": 0.142,
+              "hangman_bracket_hit": 0.108
+            },
+            "bottom": {
+              "tested": 120,
+              "top1": 0.033,
+              "top3": 0.058,
+              "top5": 0.133,
+              "hangman_bracket_hit": 0.083
+            }
+          }
+        },
+        "phase5_3b_onnx_hybrid": {
+          "ms_per_query": 184.4,
+          "sides": {
+            "full": {
+              "tested": 120,
+              "top1": 0.025,
+              "top3": 0.133,
+              "top5": 0.167,
+              "hangman_bracket_hit": 0.142
+            },
+            "top": {
+              "tested": 120,
+              "top1": 0.017,
+              "top3": 0.058,
+              "top5": 0.142,
+              "hangman_bracket_hit": 0.108
+            },
+            "bottom": {
+              "tested": 120,
+              "top1": 0.05,
+              "top3": 0.15,
+              "top5": 0.233,
+              "hangman_bracket_hit": 0.167
+            }
+          }
+        }
+      }
+    },
+    {
+      "item": "dent_med_pgp_15970",
+      "script": "hebrew",
+      "bank_chars": 20,
+      "random_top1": 0.05,
+      "modes": {
+        "baseline_ncc": {
+          "ms_per_query": 42.6,
+          "sides": {
+            "full": {
+              "tested": 52,
+              "top1": 0.058,
+              "top3": 0.154,
+              "top5": 0.288,
+              "hangman_bracket_hit": 0.231
+            },
+            "top": {
+              "tested": 52,
+              "top1": 0.077,
+              "top3": 0.173,
+              "top5": 0.346,
+              "hangman_bracket_hit": 0.192
+            },
+            "bottom": {
+              "tested": 52,
+              "top1": 0.058,
+              "top3": 0.173,
+              "top5": 0.308,
+              "hangman_bracket_hit": 0.269
+            }
+          }
+        },
+        "phase5_3b_onnx_hybrid": {
+          "ms_per_query": 108.4,
+          "sides": {
+            "full": {
+              "tested": 52,
+              "top1": 0.058,
+              "top3": 0.173,
+              "top5": 0.327,
+              "hangman_bracket_hit": 0.288
+            },
+            "top": {
+              "tested": 52,
+              "top1": 0.0,
+              "top3": 0.231,
+              "top5": 0.327,
+              "hangman_bracket_hit": 0.288
+            },
+            "bottom": {
+              "tested": 52,
+              "top1": 0.077,
+              "top3": 0.135,
+              "top5": 0.346,
+              "hangman_bracket_hit": 0.192
+            }
+          }
+        }
+      }
+    }
+  ]
+}

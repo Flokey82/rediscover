@@ -2,6 +2,67 @@
 
 let timelineSubTab = "activity";
 let timelineEventFilter = "";
+let timelineMysteryOnly = false;
+
+function renderConfidencePill(conf) {
+  if (!conf) return "";
+  const c = String(conf).toLowerCase();
+  const styles = {
+    high: ["#143322", "#7ee787", "#3fb95066", "● high"],
+    medium: ["#3b2c0c", "#ffd866", "#d2992266", "● medium"],
+    low: ["#4b1d1d", "#ff8b85", "#f8514966", "● low"],
+  };
+  const [bg, fg, bd, lbl] = styles[c] || ["#21262d", "#c9d6e8", "#30363d", `● ${c}`];
+  return `<span class="badge" style="background:${bg};color:${fg};border:1px solid ${bd}" title="Dossier confidence: ${escapeHtml(c)}">${escapeHtml(lbl)}</span>`;
+}
+
+function renderDictStatusPill(ds) {
+  if (!ds || ds === "unchecked") return "";
+  if (ds === "unattested") return `<span class="badge mystery" style="background:#573c06;color:#ffd866;border:1px solid #d2992288" title="Not matched in loaded dictionaries">★ Dict-Unmatched</span>`;
+  if (ds === "unrecorded_variant") return `<span class="badge mystery" style="background:#3e235c;color:#d2a8ff" title="Spelling variant absent, skeleton matches headword">★ Unrec. Variant</span>`;
+  if (ds === "dozy_only") return `<span class="badge independent" style="background:#14384e;color:#79c0ff">Dozy Only</span>`;
+  if (ds === "hebrew_known") return `<span class="badge independent" style="background:#1b3228;color:#7ee787">Heb/Aram</span>`;
+  if (ds === "ocr_artifact") return `<span class="badge" style="background:#4b1d1d;color:#ff8b85">⚠ OCR Typo</span>`;
+  if (ds === "in_classical_dict") return `<span class="badge independent" style="background:#132a1d;color:#7ee787">In Dicts</span>`;
+  return `<span class="badge independent">${escapeHtml(ds)}</span>`;
+}
+
+function renderModelPill(modelUsed) {
+  if (!modelUsed) return "";
+  const shortM = String(modelUsed).replace(/-GGUF$/i, "");
+  return `<span class="badge" style="background:#162233;color:#8bd5ff;border:1px solid #58a6ff44;font-family:monospace;font-size:0.65rem" title="Analyzed with model: ${escapeHtml(modelUsed)}">🤖 ${escapeHtml(shortM)}</span>`;
+}
+
+function renderTimelineTagsRow(it, opts = {}) {
+  const conf = opts.confidence !== undefined ? opts.confidence : it.confidence;
+  const isMys = opts.is_mystery !== undefined ? opts.is_mystery : it.is_mystery;
+  const cat = opts.category !== undefined ? opts.category : it.category;
+  const model = opts.model_used !== undefined ? opts.model_used : it.model_used;
+  const verified = opts.human_verified !== undefined ? opts.human_verified : it.human_verified;
+  const homo = opts.homograph_flag !== undefined ? opts.homograph_flag : it.homograph_flag;
+  const ds = opts.dict_status !== undefined ? opts.dict_status : it.dict_status;
+  const att = opts.attestation_kind !== undefined ? opts.attestation_kind : it.attestation_kind;
+  const colls = Array.isArray(it.collections) ? it.collections : [];
+  const triage = it.triage_verdict || "";
+
+  const pills = [];
+  if (conf) pills.push(renderConfidencePill(conf));
+  if (isMys) pills.push(`<span class="badge mystery" style="background:#4a1d5c;color:#f2b6ff;border:1px solid #bc8cff88">🔍 mystery</span>`);
+  if (verified) pills.push(`<span class="badge" style="background:#143322;color:#7ee787;border:1px solid #3fb95066">✓ verified</span>`);
+  if (cat) pills.push(`<span class="badge category">${escapeHtml(cat)}</span>`);
+  if (ds) pills.push(renderDictStatusPill(ds));
+  if (att) pills.push(`<span class="badge ${escapeHtml(att)}">${escapeHtml(att)}</span>`);
+  if (homo) pills.push(`<span class="badge" style="background:#4b2b10;color:#ffa657;border:1px solid #f0883e66">⚠ homograph</span>`);
+  if (triage) pills.push(`<span class="badge" style="background:#12343b;color:#56d4dd;border:1px solid #39c5cf55">⚡ ${escapeHtml(triage)}</span>`);
+  if (it.has_note) pills.push(`<span class="badge" style="background:#3a3008;color:#ffd866">📝 note</span>`);
+  colls.forEach(c => {
+    pills.push(`<span class="badge" style="background:#33280a;color:#e3b341;border:1px solid #e3b34155">⭐ ${escapeHtml(c)}</span>`);
+  });
+  if (model) pills.push(renderModelPill(model));
+  const clean = pills.filter(Boolean);
+  if (!clean.length) return "";
+  return `<div style="display:flex;flex-wrap:wrap;gap:0.25rem;align-items:center;margin-top:0.22rem">${clean.join("")}</div>`;
+}
 
 function formatRelativeTime(iso) {
   if (!iso) return "";
@@ -227,7 +288,8 @@ async function renderTimelineSubBody(staleCache, revsCache) {
     const q = new URLSearchParams({ limit: "150" });
     if (timelineEventFilter) q.set("event_type", timelineEventFilter);
     const data = await fetchJSON(`/api/activity?${q}`);
-    const items = data.items || [];
+    const rawItems = data.items || [];
+    const items = timelineMysteryOnly ? rawItems.filter(it => Boolean(it.is_mystery)) : rawItems;
     const filters = [
       ["", "All"],
       ["analyzed", "🧪 Analyzed"],
@@ -238,12 +300,13 @@ async function renderTimelineSubBody(staleCache, revsCache) {
       ["triaged", "⚡ Triaged"],
       ["viewed", "👁 Viewed"],
     ];
-    const filterBar = `<div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-bottom:0.75rem">
+    const filterBar = `<div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem">
       ${filters.map(([k, lbl]) => `<button class="preset-pill ${timelineEventFilter === k ? "active-pill" : ""}" data-ev-filter="${k}">${lbl}</button>`).join("")}
+      <button class="preset-pill ${timelineMysteryOnly ? "active-pill" : ""}" id="tlMysteryOnlyBtn" style="margin-left:auto;border-color:#bc8cff88" title="Show only timeline items flagged as Mystery">🔍 Mysteries Only</button>
     </div>`;
 
     if (!items.length) {
-      body.innerHTML = `${filterBar}<div class="empty-state">No recorded research activity yet! Click any cluster, write a note, compare witnesses, or analyze with Lemonade — everything automatically lands on your rebuild-proof timeline here.</div>`;
+      body.innerHTML = `${filterBar}<div class="empty-state">${timelineMysteryOnly ? "No mystery items in the recent timeline slice." : "No recorded research activity yet! Click any cluster, write a note, compare witnesses, or analyze with Lemonade — everything automatically lands on your rebuild-proof timeline here."}</div>`;
     } else {
       const grouped = {};
       for (const it of items) {
@@ -259,8 +322,8 @@ async function renderTimelineSubBody(staleCache, revsCache) {
             const [icon, lbl, col] = eventIconAndLabel(it.event_type);
             const canOpen = Boolean(it.cluster_id);
             return `
-            <div class="tl-row ${canOpen ? "clickable" : ""}" ${canOpen ? `data-act-cid="${it.cluster_id}" data-act-dom="${escapeHtml(it.domain)}"` : ""} style="align-items:center;gap:0.6rem">
-              <span style="color:${col};font-weight:700;font-size:0.74rem;min-width:96px">${icon} ${lbl}</span>
+            <div class="tl-row ${canOpen ? "clickable" : ""}" ${canOpen ? `data-act-cid="${it.cluster_id}" data-act-dom="${escapeHtml(it.domain)}"` : ""} style="align-items:flex-start;gap:0.6rem">
+              <span style="color:${col};font-weight:700;font-size:0.74rem;min-width:96px;padding-top:0.1rem">${icon} ${lbl}</span>
               <div style="flex:1;min-width:0">
                 <div>
                   <b style="color:#fff">${escapeHtml(it.romanized || it.canonical_form || it.variant_key)}</b>
@@ -268,7 +331,8 @@ async function renderTimelineSubBody(staleCache, revsCache) {
                   <span class="badge independent" style="margin-left:0.35rem">${escapeHtml(it.domain)}</span>
                   ${it.english_gloss ? `<span style="color:#7ee787;margin-left:0.35rem;font-size:0.78rem">— ${escapeHtml(it.english_gloss)}</span>` : ""}
                 </div>
-                ${it.detail ? `<div style="font-size:0.74rem;color:var(--muted);margin-top:0.1rem">${escapeHtml(it.detail)}</div>` : ""}
+                ${renderTimelineTagsRow(it)}
+                ${it.detail ? `<div style="font-size:0.73rem;color:var(--muted);margin-top:0.15rem">${escapeHtml(it.detail)}</div>` : ""}
               </div>
               <span style="font-size:0.72rem;color:var(--muted);white-space:nowrap" title="${escapeHtml(it.created_at)}">${formatRelativeTime(it.created_at)}</span>
             </div>`;
@@ -282,6 +346,13 @@ async function renderTimelineSubBody(staleCache, revsCache) {
         renderTimelineSubBody(staleCache, revsCache);
       });
     });
+    const mysBtn = document.getElementById("tlMysteryOnlyBtn");
+    if (mysBtn) {
+      mysBtn.addEventListener("click", () => {
+        timelineMysteryOnly = !timelineMysteryOnly;
+        renderTimelineSubBody(staleCache, revsCache);
+      });
+    }
     body.querySelectorAll("[data-act-cid]").forEach(el => {
       el.addEventListener("click", () => jumpToDomainCluster(el.dataset.actDom, Number(el.dataset.actCid)));
     });
@@ -297,17 +368,24 @@ async function renderTimelineSubBody(staleCache, revsCache) {
           <b>${stale.stale_count}</b> of ${stale.total_dossiers} analyzed dossiers in <b>${escapeHtml(activeDomain)}</b> have fresh manuscripts, explicit synonyms, or cross-lingual bridges.
           Re-analyzing keeps the old interpretation <b>only if a fact or nuance actually changes</b> (mere rephrasings are discarded).
         </div>
-        ${items.length ? `<button class="btn primary" id="batchReanalyzeBtn" style="font-size:0.75rem">↻ Queue Top 5 Stale on Lemonade</button>` : ""}
+        ${items.length ? `
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+            <button class="btn" id="batchReanalyzeBtn" style="font-size:0.75rem">↻ Queue Top 5 Stale</button>
+            <button class="btn primary" id="batchReanalyzeAllBtn" style="font-size:0.75rem;font-weight:700">↻ Queue ALL ${stale.stale_count} Stale</button>
+          </div>` : ""}
       </div>
       <div style="display:flex;flex-direction:column;gap:0.45rem">
         ${items.length ? items.map(it => `
           <div class="occ-card" id="staleCard_${it.cluster_id}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.6rem;flex-wrap:wrap">
-              <div style="cursor:pointer" data-stale-open="${it.cluster_id}" data-stale-dom="${escapeHtml(it.domain)}">
-                <b style="color:#fff;font-size:0.92rem">${escapeHtml(it.romanized)}</b>
-                <span class="ar" style="margin-left:0.35rem;color:var(--muted)">${escapeHtml(it.canonical_form)}</span>
-                <span style="color:#7ee787;margin-left:0.4rem;font-size:0.82rem">— ${escapeHtml(it.english_gloss)}</span>
-                ${it.revision_count ? `<span class="badge category" style="margin-left:0.35rem">🧬 ${it.revision_count} prev ver</span>` : ""}
+              <div style="cursor:pointer;flex:1;min-width:200px" data-stale-open="${it.cluster_id}" data-stale-dom="${escapeHtml(it.domain)}">
+                <div>
+                  <b style="color:#fff;font-size:0.92rem">${escapeHtml(it.romanized)}</b>
+                  <span class="ar" style="margin-left:0.35rem;color:var(--muted)">${escapeHtml(it.canonical_form)}</span>
+                  <span style="color:#7ee787;margin-left:0.4rem;font-size:0.82rem">— ${escapeHtml(it.english_gloss)}</span>
+                  ${it.revision_count ? `<span class="badge category" style="margin-left:0.35rem">🧬 ${it.revision_count} prev ver</span>` : ""}
+                </div>
+                ${renderTimelineTagsRow(it)}
               </div>
               <div style="display:flex;gap:0.35rem;align-items:center">
                 <span style="font-size:0.7rem;color:var(--muted)">analyzed ${formatRelativeTime(it.analyzed_at)}</span>
@@ -336,6 +414,24 @@ async function renderTimelineSubBody(staleCache, revsCache) {
             job_type: "reanalyze_stale",
             title: `Re-analyze Top 5 Stale (${activeDomain})`,
             payload: { domain: activeDomain, limit: 5, model },
+          }),
+        });
+      });
+    }
+    const batchAllBtn = document.getElementById("batchReanalyzeAllBtn");
+    if (batchAllBtn) {
+      batchAllBtn.addEventListener("click", async () => {
+        batchAllBtn.disabled = true;
+        batchAllBtn.textContent = "Queued ALL in Mission Control ✓";
+        const model = document.getElementById("modelSelect").value || null;
+        await fetchJSON("/api/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain: activeDomain,
+            job_type: "reanalyze_stale",
+            title: `Full Auto Re-Research: ALL ${stale.stale_count} Stale (${activeDomain}${model ? " · " + model : ""})`,
+            payload: { domain: activeDomain, limit: 0, model },
           }),
         });
       });
@@ -389,6 +485,10 @@ async function renderTimelineSubBody(staleCache, revsCache) {
                 <b style="color:#fff;cursor:pointer" ${r.cluster_id ? `data-evo-cid="${r.cluster_id}" data-evo-dom="${escapeHtml(r.domain)}"` : ""}>${escapeHtml(r.transliteration || r.canonical_form || r.variant_key)}</b>
                 <span class="badge ${r.change_kind === "major_shift" ? "mystery" : "category"}" style="margin-left:0.35rem">v${r.version_num} · ${escapeHtml(r.change_kind)}</span>
                 <span class="badge independent">${escapeHtml(r.domain)}</span>
+                ${renderDictStatusPill(r.dict_status)}
+                ${r.attestation_kind ? `<span class="badge ${escapeHtml(r.attestation_kind)}">${escapeHtml(r.attestation_kind)}</span>` : ""}
+                ${(r.collections || []).map(c => `<span class="badge" style="background:#33280a;color:#e3b341;border:1px solid #e3b34155">⭐ ${escapeHtml(c)}</span>`).join("")}
+                ${r.triage_verdict ? `<span class="badge" style="background:#12343b;color:#56d4dd;border:1px solid #39c5cf55">⚡ ${escapeHtml(r.triage_verdict)}</span>` : ""}
               </div>
               <span style="font-size:0.72rem;color:var(--muted)">${formatRelativeTime(r.archived_at)}</span>
             </div>
@@ -397,12 +497,24 @@ async function renderTimelineSubBody(staleCache, revsCache) {
               <div class="evo-col evo-old">
                 <div style="font-size:0.69rem;color:var(--muted);font-weight:700">PREVIOUS (v${r.version_num} · ${escapeHtml(r.created_at || "")})</div>
                 <div style="font-weight:700;color:#ffb4a2">${escapeHtml(r.english_gloss)} <small>(${escapeHtml(r.category)})</small></div>
-                <div style="font-size:0.74rem;color:#c9d6e8;margin-top:0.2rem">${escapeHtml(r.summary)}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.25rem;margin-top:0.2rem">
+                  ${renderConfidencePill(r.confidence)}
+                  ${r.is_mystery ? `<span class="badge mystery" style="background:#4a1d5c;color:#f2b6ff;border:1px solid #bc8cff88">🔍 mystery</span>` : ""}
+                  ${renderModelPill(r.model_used)}
+                </div>
+                <div style="font-size:0.74rem;color:#c9d6e8;margin-top:0.25rem">${escapeHtml(r.summary)}</div>
               </div>
               <div class="evo-col evo-new">
                 <div style="font-size:0.69rem;color:var(--muted);font-weight:700">CURRENT</div>
                 <div style="font-weight:700;color:#7ee787">${escapeHtml(r.current_gloss || "—")} <small>(${escapeHtml(r.current_category || "")})</small></div>
-                <div style="font-size:0.74rem;color:#c9d6e8;margin-top:0.2rem">${escapeHtml(r.current_summary || "")}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.25rem;margin-top:0.2rem">
+                  ${renderConfidencePill(r.current_confidence)}
+                  ${r.current_is_mystery ? `<span class="badge mystery" style="background:#4a1d5c;color:#f2b6ff;border:1px solid #bc8cff88">🔍 mystery</span>` : ""}
+                  ${r.current_human_verified ? `<span class="badge" style="background:#143322;color:#7ee787;border:1px solid #3fb95066">✓ verified</span>` : ""}
+                  ${r.current_homograph_flag ? `<span class="badge" style="background:#4b2b10;color:#ffa657;border:1px solid #f0883e66">⚠ homograph</span>` : ""}
+                  ${renderModelPill(r.current_model_used)}
+                </div>
+                <div style="font-size:0.74rem;color:#c9d6e8;margin-top:0.25rem">${escapeHtml(r.current_summary || "")}</div>
               </div>
             </div>
           </div>

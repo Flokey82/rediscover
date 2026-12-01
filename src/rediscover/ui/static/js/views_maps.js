@@ -66,7 +66,7 @@ async function renderTradeRouteMap(clusterId = null) {
       termTooltipRegistry[String(t.cluster_id)] = t;
     });
     extraHtml = `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1.1rem">
+      <div class="grid-2-auto" style="margin-top:1.1rem">
         <div>
           <div class="section-title">Wide Trade-Route Travelers (&ge; 4 Regions)</div>
           <div class="chips">
@@ -224,7 +224,7 @@ async function renderPharmacologyMatrix(sourceType = "", discipline = "", target
     </div>
     <table class="hm-table"><thead>${head}</thead><tbody>${rows}</tbody></table>
     <div class="section-title" style="margin-top:1.1rem">Top Rare Substances Associated With Each Target Domain / Application</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">${topByAilHtml}</div>
+    <div class="grid-2-auto" style="gap:0.75rem">${topByAilHtml}</div>
   `;
   bindCrosslinks(pane);
   document.getElementById("pharmaSourceSel").addEventListener("change", (e) => renderPharmacologyMatrix(e.target.value, document.getElementById("pharmaDiscSel").value, targetEl));
@@ -463,7 +463,7 @@ async function renderOcrAudit() {
       <div style="font-size:0.78rem;color:var(--muted);margin-bottom:0.5rem">
         Paste any open <b>Wellcome Collection</b>, <b>Qatar Digital Library</b>, or <b>Cambridge CUDL Genizah</b> IIIF manifest URL (or click <b>🔎 Find Scan</b> on any dirty OpenITI book below). Downloads folios, runs local Kraken Muharaf HTR, and auto-ingests straight into Rediscover — zero CLI needed!
       </div>
-      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0.4rem;margin-bottom:0.45rem">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 180px), 1fr));gap:0.4rem;margin-bottom:0.45rem">
         <input id="studioIiifUrl" placeholder="IIIF Manifest URL..." value="https://iiif.wellcomecollection.org/presentation/f6bhehmh" />
         <input id="studioDocId" placeholder="Doc ID (e.g. wellcome_ms_arabic_9)" value="wellcome_ms_arabic_9" />
         <input id="studioPages" placeholder="Start,Max (e.g. 10,3)" value="10,2" />
@@ -744,12 +744,12 @@ function renderJobsListHtml() {
   if (!allJobs.length) {
     return `<div style="font-size:0.8rem;color:var(--muted);padding:0.5rem">Queue is idle. Launch a Research Plan, Dictionary Sync, IIIF/Kraken OCR job, or FAIR Export below to watch real-time progress here!</div>`;
   }
-  const activeCnt = allJobs.filter(j => j.status === "queued" || j.status === "running").length;
+  const activeCnt = allJobs.filter(j => j.status === "queued" || j.status === "running" || j.status === "paused").length;
   const doneCnt = allJobs.filter(j => j.status === "done").length;
   const failCnt = allJobs.filter(j => j.status === "failed" || j.status === "cancelled").length;
 
   const filtered = allJobs.filter(j => {
-    if (jobsStatusFilter === "active") return j.status === "queued" || j.status === "running";
+    if (jobsStatusFilter === "active") return j.status === "queued" || j.status === "running" || j.status === "paused";
     if (jobsStatusFilter === "done") return j.status === "done";
     if (jobsStatusFilter === "failed") return j.status === "failed" || j.status === "cancelled";
     return true;
@@ -777,16 +777,25 @@ function renderJobsListHtml() {
     </div>
   `;
 
-  const statusColor = { queued: "#8b949e", running: "#58a6ff", done: "#3fb950", failed: "#f85149", cancelled: "#d29922" };
+  const statusColor = { queued: "#8b949e", running: "#58a6ff", paused: "#e3b341", done: "#3fb950", failed: "#f85149", cancelled: "#d29922" };
   const cardsHtml = pageJobs.length ? pageJobs.map(j => {
     const pct = Math.round((j.progress || 0) * 100);
     const col = statusColor[j.status] || "#8b949e";
     const lastLogs = (j.logs || []).slice(-2).map(l => `<div style="font-family:monospace;font-size:0.69rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(l)}">${escapeHtml(l)}</div>`).join("");
+    const controls = [];
+    if (j.status === "queued" || j.status === "running") {
+      controls.push(`<button class="btn" data-pause-job="${j.job_id}" style="font-size:0.68rem;padding:0.1rem 0.45rem;border-color:#e3b34188;color:#ffd866">⏸ Pause</button>`);
+    } else if (j.status === "paused") {
+      controls.push(`<button class="btn" data-resume-job="${j.job_id}" style="font-size:0.68rem;padding:0.1rem 0.48rem;border-color:#3fb95088;color:#7ee787">▶ Resume</button>`);
+    }
+    if (j.status === "queued" || j.status === "running" || j.status === "paused") {
+      controls.push(`<button class="btn" data-cancel-job="${j.job_id}" style="font-size:0.68rem;padding:0.1rem 0.45rem">Cancel</button>`);
+    }
     return `
       <div class="occ-card" style="border-color:${col}66;margin-bottom:0.4rem;padding:0.55rem 0.7rem">
         <div class="occ-meta" style="margin-bottom:0.2rem">
           <span><b>#${j.job_id} ${escapeHtml(j.title)}</b> <span class="badge independent" style="background:${col}22;color:${col}">${escapeHtml(j.status)} (${pct}%)</span></span>
-          ${(j.status === "queued" || j.status === "running") ? `<button class="btn" data-cancel-job="${j.job_id}" style="font-size:0.68rem;padding:0.1rem 0.45rem">Cancel</button>` : ""}
+          ${controls.length ? `<span style="display:flex;gap:0.3rem">${controls.join("")}</span>` : ""}
         </div>
         <div style="height:4px;background:#1c2536;border-radius:4px;overflow:hidden;margin:0.25rem 0">
           <div style="width:${pct}%;height:100%;background:${col};transition:width 0.25s"></div>
@@ -805,6 +814,18 @@ function updateLiveJobsPane() {
   const slot = document.getElementById("liveJobsSlot");
   if (!slot) return;
   slot.innerHTML = renderJobsListHtml();
+  slot.querySelectorAll("[data-pause-job]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const job = await fetchJSON(`/api/jobs/${btn.dataset.pauseJob}/pause`, { method: "POST" });
+      if (job && job.job_id != null) { liveJobsMap[job.job_id] = job; updateLiveJobsPane(); }
+    });
+  });
+  slot.querySelectorAll("[data-resume-job]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const job = await fetchJSON(`/api/jobs/${btn.dataset.resumeJob}/resume`, { method: "POST" });
+      if (job && job.job_id != null) { liveJobsMap[job.job_id] = job; updateLiveJobsPane(); }
+    });
+  });
   slot.querySelectorAll("[data-cancel-job]").forEach(btn => {
     btn.addEventListener("click", async () => {
       await fetchJSON(`/api/jobs/${btn.dataset.cancelJob}/cancel`, { method: "POST" });
@@ -840,6 +861,9 @@ function ensureJobsStream() {
           loadClusters();
           if (currentView === "mission") {
             refreshMissionSecondary();
+            if (typeof window._refreshMissionAutoPreviews === "function") {
+              window._refreshMissionAutoPreviews();
+            }
           }
         }
       }
@@ -848,18 +872,94 @@ function ensureJobsStream() {
 }
 
 async function refreshMissionSecondary() {
-  const [dStats, reports, exportsList] = await Promise.all([
+  const hypQp = new URLSearchParams({ domain: activeDomain, limit: "40" });
+  if (typeof missionHypFilter === "string" && missionHypFilter) hypQp.set("status", missionHypFilter);
+  const [dStats, reports, exportsList, diskInfo, hypData] = await Promise.all([
     fetchJSON(`/api/dictionaries/stats?domain=${encodeURIComponent(activeDomain)}`),
     fetchJSON("/api/research/reports"),
     fetchJSON("/api/export/list"),
+    fetchJSON("/api/agent/disk").catch(() => null),
+    fetchJSON(`/api/hypotheses?${hypQp}`).catch(() => ({ stats: {}, items: [] })),
   ]);
+  const diskEl = document.getElementById("agentDiskBadge");
+  if (diskEl && diskInfo) {
+    const okColor = diskInfo.ok ? "#3fb950" : "#f85149";
+    diskEl.style.borderColor = okColor;
+    diskEl.innerHTML = `💾 Free: <b>${diskInfo.free_gb} GB</b> / ${diskInfo.total_gb} GB · Scans: <b>${(diskInfo.scans_cache_gb * 1024).toFixed(1)} MB</b>`;
+  }
+  const hStatsEl = document.getElementById("hypStatsBar");
+  const hSlot = document.getElementById("hypothesesSlot");
+  if (hStatsEl && hypData && hypData.stats) {
+    const st = hypData.stats;
+    const pills = [
+      ["", `All (${st.total || 0})`],
+      ["open", `⏳ Open (${st.open || 0})`],
+      ["supported", `✓ Supported (${st.supported || 0})`],
+      ["needs_expert", `❓ Needs Expert (${st.needs_expert || 0})`],
+      ["refuted", `✗ Refuted (${st.refuted || 0})`],
+    ];
+    hStatsEl.innerHTML = pills.map(([val, lbl]) =>
+      `<button class="btn ${missionHypFilter === val ? "primary" : ""}" data-hyp-filter="${val}" style="font-size:0.7rem;padding:0.12rem 0.45rem">${lbl}</button>`
+    ).join("");
+    hStatsEl.querySelectorAll("[data-hyp-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        missionHypFilter = btn.dataset.hypFilter;
+        refreshMissionSecondary();
+      });
+    });
+  }
+  if (hSlot && hypData) {
+    const items = hypData.items || [];
+    const skColor = (v) => v === "survived" ? "#3fb950" : (v === "debunked" ? "#f85149" : "#d29922");
+    const stColor = (s) => s === "supported" ? "#3fb950" : (s === "refuted" ? "#f85149" : (s === "needs_expert" ? "#d29922" : "#58a6ff"));
+    hSlot.innerHTML = items.length
+      ? items.map(h => `
+          <div class="tl-row" style="flex-direction:column;align-items:stretch;gap:0.25rem">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap">
+              <span>
+                <b style="color:#fff">${escapeHtml(h.title || h.hyp_id)}</b>
+                ${h.romanized ? `<span class="badge independent">${escapeHtml(h.romanized)}</span>` : ""}
+                <span class="badge" style="background:${stColor(h.status)}22;color:${stColor(h.status)};border:1px solid ${stColor(h.status)}55">${escapeHtml(h.status)}</span>
+                ${h.skeptic_verdict && h.skeptic_verdict !== "unreviewed" ? `<span class="badge" style="background:${skColor(h.skeptic_verdict)}22;color:${skColor(h.skeptic_verdict)}">🧐 ${escapeHtml(h.skeptic_verdict)}</span>` : ""}
+                ${h.human_verified ? prov("human") : prov("ai")}
+              </span>
+              <div style="display:flex;gap:0.25rem">
+                <button class="btn" data-hyp-set="${escapeHtml(h.hyp_id)}" data-hyp-st="supported" style="padding:0.1rem 0.38rem;font-size:0.68rem;color:#7ee787">✓ Confirm</button>
+                <button class="btn" data-hyp-set="${escapeHtml(h.hyp_id)}" data-hyp-st="needs_expert" style="padding:0.1rem 0.38rem;font-size:0.68rem;color:#ffd866">❓ Expert</button>
+                <button class="btn" data-hyp-set="${escapeHtml(h.hyp_id)}" data-hyp-st="refuted" style="padding:0.1rem 0.38rem;font-size:0.68rem;color:#ff8b85">✗ Refute</button>
+                <button class="btn" data-hyp-del="${escapeHtml(h.hyp_id)}" style="padding:0.1rem 0.35rem;font-size:0.68rem;color:var(--muted)" title="Delete hypothesis">🗑</button>
+              </div>
+            </div>
+            <div style="font-size:0.75rem;color:#c9d6e8">${escapeHtml(h.claim || "")}</div>
+            ${h.skeptic_notes ? `<div style="font-size:0.72rem;color:#ffd866"><b>Skeptic:</b> ${escapeHtml(h.skeptic_notes)}</div>` : ""}
+          </div>
+        `).join("")
+      : `<div style="font-size:0.77rem;color:var(--muted);padding:0.35rem">No saved hypotheses yet — click <b>🚀 Launch Agentic Researcher</b> above to investigate mysteries and populate persistent Hypothesis Memory!</div>`;
+    hSlot.querySelectorAll("[data-hyp-set]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        await fetchJSON(`/api/hypotheses/${encodeURIComponent(btn.dataset.hypSet)}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: btn.dataset.hypSt, human_verified: true }),
+        });
+        refreshMissionSecondary();
+      });
+    });
+    hSlot.querySelectorAll("[data-hyp-del]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        await fetchJSON(`/api/hypotheses/${encodeURIComponent(btn.dataset.hypDel)}`, { method: "DELETE" });
+        refreshMissionSecondary();
+      });
+    });
+  }
   const dsEl = document.getElementById("dictStatusSummary");
   if (dsEl) {
     const c = dStats.cluster_status_counts || {};
     dsEl.innerHTML = dStats.loaded
-      ? `<span class="chip" style="border-color:#d29922">★ Unattested: <b>${c.unattested || 0}</b></span>
+      ? `<span class="chip" style="border-color:#d29922">★ Dict-Unmatched: <b>${c.unattested || 0}</b></span>
          <span class="chip" style="border-color:#bc8cff">★ Unrec. Variants: <b>${c.unrecorded_variant || 0}</b></span>
          <span class="chip" style="border-color:#58a6ff">Dozy Only: <b>${c.dozy_only || 0}</b></span>
+         ${c.hebrew_known ? `<span class="chip" style="border-color:#7ee787">Heb/Aram: <b>${c.hebrew_known}</b></span>` : ""}
          <span class="chip" style="border-color:#3fb950">In Dicts: <b>${c.in_classical_dict || 0}</b></span>
          <span class="chip">Indexed headwords: <b>${((dStats.counts || {}).total_unique_terms || 0).toLocaleString()}</b></span>`
       : `<span style="color:var(--muted);font-size:0.78rem">Official dictionaries not downloaded yet (run <code>rediscover fetch-dicts</code>).</span>`;
@@ -869,11 +969,16 @@ async function refreshMissionSecondary() {
     repEl.innerHTML = reports.length
       ? reports.map(r => `
           <div class="tl-row" style="cursor:pointer" data-open-report="${escapeHtml(r.plan_id)}">
-            <span><b>${escapeHtml(r.plan_id)}</b> · ${r.finding_count} targets <span class="badge independent">${escapeHtml(r.model_used)}</span></span>
-            <span style="color:var(--accent)">Read Report →</span>
+            <span>
+              ${r.kind === "agentic" ? `<span class="badge mystery" style="background:#3e235c;color:#e0c8ff">🤖 Agentic</span>` : `<span class="badge independent">📋 Plan</span>`}
+              <b>${escapeHtml(r.title || r.plan_id)}</b> · ${r.finding_count} ${r.kind === "agentic" ? "steps" : "targets"}
+              ${r.skeptic_verdict ? `<span class="badge mystery">🧐 ${escapeHtml(r.skeptic_verdict)}</span>` : ""}
+              <span class="badge independent">${escapeHtml(r.model_used)}</span>
+            </span>
+            <span style="color:var(--accent);flex-shrink:0;white-space:nowrap">Read Report →</span>
           </div>
         `).join("")
-      : `<div style="font-size:0.78rem;color:var(--muted);padding:0.4rem">No Autonomous Research Reports yet — click <b>Propose Plan</b> then <b>Run Plan</b> above!</div>`;
+      : `<div style="font-size:0.78rem;color:var(--muted);padding:0.4rem">No Autonomous Research Reports yet — click <b>🚀 Launch Agentic Researcher</b> or <b>Run Plan</b> above!</div>`;
     repEl.querySelectorAll("[data-open-report]").forEach(el => {
       el.addEventListener("click", async () => {
         const rep = await fetchJSON(`/api/research/reports/${encodeURIComponent(el.dataset.openReport)}`);

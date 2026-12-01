@@ -45,6 +45,7 @@ LATIN_STOPWORDS: set[str] = {
     "datur", "dantur", "dari", "sumitur", "miscetur", "ponitur", "coquitur", "bibitur",
     "lib", "cap", "liber", "caput", "pars", "parte", "modo", "genus", "generis", "genera",
     "res", "rerum", "rebus", "causa", "loco", "locis", "tempore", "diebus", "anno", "annos",
+    "nbsp",
 }
 
 ROMAN_NUMERAL_RE = re.compile(r"^[ivxlcdm]+$")
@@ -111,8 +112,8 @@ def is_known_latin(normalized_token: str, reference_vocab: set[str]) -> bool:
         return True
     if normalized_token in reference_vocab:
         return True
-    # Enclitic host words: 'ique', 'quodcum', 'aquaque', 'hocne' -> known host + -que/-cum/-ve/-ne
-    for enc in ("que", "cum", "ve", "ne"):
+    # Enclitic host words: 'ique', 'quodcum', 'aquaque', 'minusue', 'hocne' -> known host + -que/-cum/-ve/-ue/-ne
+    for enc in ("que", "cum", "ve", "ue", "ne"):
         if normalized_token.endswith(enc):
             host = normalized_token[: -len(enc)]
             if len(host) <= 2 or host in LATIN_STOPWORDS or host in reference_vocab:
@@ -158,6 +159,7 @@ def _clean_html_paragraphs(raw: str) -> list[str]:
         if "thelatinlibrary.com" in b.lower() or "class=\"pagehead\"" in b.lower():
             continue
         cleaned = html_lib.unescape(re.sub(r"<[^>]+>", " ", b))
+        cleaned = re.sub(r"&?nbsp;?", " ", cleaned, flags=re.I)
         cleaned = " ".join(cleaned.split()).strip()
         # Skip boilerplate footer links
         if cleaned.lower().startswith(("the latin library", "the classics page", "medieval latin")):

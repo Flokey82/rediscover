@@ -447,21 +447,33 @@ def execute_research_plan(
 
 
 def list_research_reports(reports_dir: Path) -> list[dict[str, Any]]:
-    """List saved autonomous research lab reports (newest first)."""
+    """List saved autonomous research lab reports (both `agent_*.json` and `plan_*.json`, newest first)."""
     if not reports_dir.exists():
         return []
+    files = sorted(
+        [*reports_dir.glob("plan_*.json"), *reports_dir.glob("agent_*.json")],
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )[:40]
     out: list[dict[str, Any]] = []
-    for jp in sorted(reports_dir.glob("plan_*.json"), reverse=True)[:30]:
+    for jp in files:
         try:
             d = json.loads(jp.read_text(encoding="utf-8"))
+            is_agent = jp.name.startswith("agent_") or d.get("kind") == "agentic"
+            sk = d.get("skeptic_review") if isinstance(d.get("skeptic_review"), dict) else {}
+            rep = d.get("report") if isinstance(d.get("report"), dict) else {}
             out.append(
                 {
-                    "plan_id": d.get("plan_id", jp.stem),
+                    "plan_id": d.get("plan_id") or d.get("run_id") or jp.stem,
+                    "kind": "agentic" if is_agent else "plan",
                     "domain": d.get("domain", "arabic_premodern"),
                     "generated_at": d.get("generated_at", ""),
+                    "title": rep.get("title") or "",
                     "goal": d.get("goal", ""),
                     "model_used": d.get("model_used", ""),
-                    "finding_count": int(d.get("finding_count", 0)),
+                    "finding_count": int(d.get("finding_count", d.get("steps_taken", 0))),
+                    "verdict": rep.get("verdict", ""),
+                    "skeptic_verdict": sk.get("overall_verdict", ""),
                     "markdown_path": str(jp.with_suffix(".md")),
                 }
             )

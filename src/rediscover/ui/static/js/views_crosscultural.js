@@ -14,7 +14,9 @@ let cachedXcultData = null;
 
 function cultureColor(culture) {
   const c = (culture || "").toLowerCase();
-  if (c.includes("greek") || c.includes("papyrus")) return "#39c5cf";
+  if (c.includes("byzantine")) return "#a5a6ff";
+  if (c.includes("papyrus")) return "#2ec4b6";
+  if (c.includes("greek")) return "#39c5cf";
   if (c.includes("syriac")) return "#bc8cff";
   if (c.includes("genizah")) return "#e3b341";
   if (c.includes("cookbook") || c.includes("cookery")) return "#f0883e";
@@ -160,7 +162,7 @@ async function renderCrossCulturalView() {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:0.55rem;margin-bottom:0.85rem">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:0.55rem;margin-bottom:0.85rem">
       <div style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:0.55rem 0.7rem">
         <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase">Cross-Lang Bridges</div>
         <div style="font-size:1.25rem;font-weight:700;color:var(--accent)">${data.cognate_bridge_count}</div>
@@ -171,14 +173,14 @@ async function renderCrossCulturalView() {
         <div style="font-size:1.25rem;font-weight:700;color:var(--gold)">${totalUnknown}</div>
         <div style="font-size:0.7rem;color:var(--muted)">${(data.unknown_translation_candidates || []).length} Ar↔Gr · ${(data.unknown_latin_candidates || []).length} Ar↔Lat</div>
       </div>
-      <div style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:0.55rem 0.7rem;grid-column:span 2">
+      <div style="background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:0.55rem 0.7rem">
         <div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase">Earliest First-Mention Culture (Top Bridges)</div>
         <div style="font-size:0.8rem;color:var(--text);margin-top:0.25rem;line-height:1.4">${fmSummary}</div>
       </div>
     </div>
 
     <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.65rem">
-      <select id="xcultFilterMode" style="width:auto;min-width:240px">
+      <select id="xcultFilterMode" style="width:auto;min-width:180px;max-width:100%">
         <option value="all">All Cross-Language Bridges (${(data.cognate_bridges || []).length} shown)</option>
         <option value="trilingual">★ Live 3-Way Greek ↔ Arabic ↔ Latin (${data.trilingual_bridge_count || 0})</option>
         <option value="known">Known Greco-Arabic-Latin Bridges</option>

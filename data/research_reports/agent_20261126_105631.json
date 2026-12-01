@@ -1,0 +1,149 @@
+{
+  "plan_id": "agent_20261126_105631",
+  "run_id": "agent_20261126_105631",
+  "kind": "agentic",
+  "generated_at": "2026-11-26T11:08:14.424599+00:00",
+  "domain": "arabic_premodern",
+  "goal": "Use find_corpus_gaps and query_external_catalogs to identify missing 4th-8th c. temporal bridges and encyclopedia-only drugs missing from everyday practice, then propose specific open primary sources to ingest next.",
+  "model_used": "Qwen3.6-27B-MTP-GGUF",
+  "allow_fetch": false,
+  "disk_budget_after": {
+    "ok": true,
+    "free_gb": 327.91,
+    "total_gb": 1860.79,
+    "min_free_gb": 20.0,
+    "scans_cache_gb": 0.003,
+    "max_scan_cache_gb": 10.0,
+    "fetches_used": 0,
+    "max_fetches_per_run": 3,
+    "reason": ""
+  },
+  "human_verified": false,
+  "steps_taken": 6,
+  "report": {
+    "title": "Partial Agentic Investigation: Use find_corpus_gaps and query_external_catalogs to identify missing 4th-8th c. ",
+    "verdict": "open_investigation",
+    "executive_summary": "Agent reached step budget before calling finish_report; inspect tool trace below.",
+    "primary_evidence": [],
+    "working_hypotheses": [],
+    "recommended_sources_to_pull": [],
+    "open_questions_for_domain_expert": []
+  },
+  "skeptic_review": {
+    "overall_verdict": "debunked",
+    "recommended_hypothesis_status": "refuted",
+    "summary": "The Scientist Agent failed to produce any substantive output, returning an empty draft with no hypotheses or evidence. Furthermore, the raw tool observations contain trivial philological errors (e.g., 'qlqnd' is simply 'qalqand'/rock candy; 'abīdhīmīā' is the standard Arabic transliteration of the Hippocratic 'Epidemics') that the agent should have resolved rather than flagging as 'gaps'. The report is vacuous and philologically naive.",
+    "challenges": [
+      {
+        "check": "evidence_grounding",
+        "severity": "high",
+        "detail": "The scientist_draft is entirely empty (primary_evidence: [], working_hypotheses: []). The agent did not perform the requested analysis or propose any sources, rendering the report useless."
+      },
+      {
+        "check": "morphology",
+        "severity": "high",
+        "detail": "The tool output flags 'qlqnd' (قلقند) as an 'unattested loanword'. This is philologically absurd; it is the standard Arabic term for 'qalqand' (rock candy/sugar candy), a well-known substance in medieval pharmacology and cuisine. The agent failed to recognize this common term."
+      },
+      {
+        "check": "proper_name",
+        "severity": "high",
+        "detail": "The tool output flags 'abīdhīmīā' (ابيذيميا) as a gap. This is the standard Arabic transliteration of the Greek 'Epidemia' (Epidemics), referring to the Hippocratic corpus. It is not a 'missing drug' or 'unattested loanword' in the sense of a mystery substance, but a known title of a medical treatise. The agent failed to identify this as a proper noun/title."
+      },
+      {
+        "check": "botanical",
+        "severity": "medium",
+        "detail": "The tool output flags 'jūzbūā' (جوزبوا) as unattested. The sample passages explicitly link it to 'جوز الطيب' (nutmeg) and Persian 'kuzbūya'. While the variant spelling is unusual, the identification is clear in the text. The agent should have identified this as a variant of nutmeg rather than a 'gap'."
+      },
+      {
+        "check": "chronology",
+        "severity": "low",
+        "detail": "The goal mentions '4th-8th c. temporal bridges', but the agent did not analyze the dates of the identified terms (e.g., Ibn Sahl d. 260 AH / 873 CE, Razi d. 313 AH / 925 CE) to determine if they fill the requested gap. The report is empty, so no chronological analysis was performed."
+      }
+    ],
+    "surviving_leads": [],
+    "debunked_claims": [
+      "The claim that 'qlqnd' is an unattested mystery term is false; it is rock candy.",
+      "The claim that 'abīdhīmīā' is an unattested loanword is false; it is the title of the Hippocratic Epidemics.",
+      "The claim that 'jūzbūā' is an unattested mystery term is misleading; it is a variant of nutmeg (juz al-tayyib)."
+    ],
+    "model_used": "Qwen3.6-27B-MTP-GGUF"
+  },
+  "hypothesis": {
+    "hyp_id": "hyp_agent_20261126_105631",
+    "domain": "arabic_premodern",
+    "variant_key": "",
+    "canonical_form": "",
+    "romanized": "",
+    "title": "Partial Agentic Investigation: Use find_corpus_gaps and query_external_catalogs to identify missing 4th-8th c. ",
+    "claim": "Agent reached step budget before calling finish_report; inspect tool trace below.",
+    "status": "refuted",
+    "skeptic_verdict": "debunked",
+    "skeptic_notes": "The Scientist Agent failed to produce any substantive output, returning an empty draft with no hypotheses or evidence. Furthermore, the raw tool observations contain trivial philological errors (e.g., 'qlqnd' is simply 'qalqand'/rock candy; 'abīdhīmīā' is the standard Arabic transliteration of the Hippocratic 'Epidemics') that the agent should have resolved rather than flagging as 'gaps'. The report is vacuous and philologically naive.",
+    "human_verified": false,
+    "model_used": "Qwen3.6-27B-MTP-GGUF",
+    "run_id": "agent_20261126_105631",
+    "created_at": "2026-11-26 11:08:14",
+    "updated_at": "2026-11-26 11:08:14",
+    "evidence": [],
+    "sources": []
+  },
+  "trace": [
+    {
+      "step": 1,
+      "thought": "The goal is to identify missing temporal bridges (4th-8th c.) and encyclopedia-only drugs in the Arabic premodern corpus. I will start by querying for corpus gaps in the `arabic_premodern` domain to see what structural or lexical voids the system has already identified.",
+      "tool": "find_corpus_gaps",
+      "args": {
+        "domain": "arabic_premodern",
+        "limit": 10
+      },
+      "observation_preview": "{\"domain\": \"arabic_premodern\", \"gap_count\": 5, \"gaps\": [{\"gap_type\": \"unattested_loanword\", \"priority\": 2, \"cluster_id\": 590636, \"term\": \"abīdhīmīā\", \"canonical_form\": \"ابيذيميا\", \"meaning\": \"Epidemia — Hippocratic treatise on epidemics\", \"summary\": \"Dictionary-unmatched term 'abīdhīmīā' appears in 15 formal books (openiti) but lacks Persian/Syriac/Genizah or unedited manuscript corroboration.\", \"recommended_catalogs\": [\"persian_kitab_al_abniya\", \"maimonides_drug_glossary\", \"qdl_bl_ibn_razin_fadalat\"]}, {\"gap_type\": \"unattested_loanword\", \"priority\": 2, \"cluster_id\": 590694, \"term\": \"astḥṣāf\", \"canonical_form\": \"استحصاف\", \"meaning\": \"\", \"summary\": \"Dictionary-unmatched term 'astḥṣāf' appears in 14 formal books (openiti) but lacks Persian/Syriac/Genizah or unedited manuscript corroboration.\", \"recommended_catalogs\": [\"persian_kitab_al_abniya\", \"maimonides_drug_glossary\", \"qdl_bl_ibn_razin_fadalat\"]}, {\"gap_type\": \"unattested_loanword\", \"priority\": 2, \"cluster_id\": 590677, \"term\": \"jūzbūā\", \"canonical_form\": \"جوزبوا\", \"meaning\": \"\", \"summary\": \"Dictionary-unmatched term 'jūzbūā' appears in 14 formal books (openiti) but lacks Persian/Syriac/Genizah or unedited manuscript corroboration"
+    },
+    {
+      "step": 2,
+      "thought": "The `find_corpus_gaps` output lists several 'unattested_loanword' clusters. However, Rule 1 explicitly warns against claiming words are unattested if they are well-known drugs. I recognize:\n1. `qlqnd` (قلقند) is almost certainly *qalqand* (green vitriol/copper sulfate), a very common drug.\n2. `jūzbūā` (جوزبوا) is likely *jawzbūā* (nutmeg), also common.\n3. `abīdhīmīā` looks like a transliteration of the Greek *epidemia* or a specific treatise title.\n4. `astḥṣāf` might be a verbal noun or a specific technical term.\n\nI must inspect these clusters to verify if they are false positives (well-known terms with OCR/variant issues) or genuine gaps. I will start with `qlqnd` (cluster 590570) as it is a high-frequency drug name that should be attested.",
+      "tool": "inspect_cluster",
+      "args": {
+        "cluster_id": 590570
+      },
+      "observation_preview": "{\"cluster_id\": 590570, \"domain\": \"arabic_premodern\", \"canonical_form\": \"قلقند\", \"romanized\": \"qlqnd\", \"variant_key\": \"ڡلڡٮد\", \"variant_forms\": {\"قلقند\": 64, \"قلقتد\": 1}, \"doc_count\": 18, \"dict_status\": \"unattested\", \"dict_meta\": {\"dict_status\": \"unattested\", \"in_dictionaries\": [], \"wiktionary_gloss\": \"\", \"rasm_dict_match\": \"\", \"lemma_match\": \"\", \"match_type\": \"none\"}, \"existing_dossier\": {\"english_gloss\": \"\", \"category\": \"\", \"summary\": \"\"}, \"syriac_cognates\": [], \"explicit_synonyms\": [], \"sample_passages\": [{\"doc_id\": \"0260IbnSahlTabari.FirdawsHikmaFiTibb\", \"date_ah\": 260, \"region\": \"Daylam\", \"surface_form\": \"بقلقند\", \"snippet\": \"فرفيور قتله بالبرد وهو غذاء \\\" الذرازير \\\" فإنها ترعى منه فلا تضره، وان بخرت البيت 【بقلقند】 خرج عنه الفار وان بخرت البيت بزبل الذباب اجتمعت اليه الفار، وان نظر من كان برجله\"}, {\"doc_id\": \"0260IbnSahlTabari.FirdawsHikmaFiTibb\", \"date_ah\": 260, \"region\": \"Daylam\", \"surface_form\": \"والقلقند\", \"snippet\": \"ن بخر البيت ببقلة الحمقاء والقنة والسمن خرجت عنه الحيات، وان بخر البيت بالشيونيز 【والقلقند】 والكبريت أو بالمقل لم يدخله البق، وان أنقعت الاسفيداج واصل قثا الحمار في ماء الب\"}, {\"doc_id\": \"0260IbnSahlTabari.FirdawsHikmaFiTibb\", \"date_ah\": 260, \"region\": \"Dayla"
+    },
+    {
+      "step": 3,
+      "thought": "The inspection of cluster 590570 (`qlqnd` / قلقند) confirms that this is indeed *qalqand* (green vitriol/copper sulfate). The passages from Ibn Sahl (d. 260 AH) and al-Razi (d. 313 AH) use it in standard pharmacological contexts (fumigation, treating roughness of the eye, etc.). The `dict_status: unattested` is clearly a false positive due to the specific variant key `ڡلڡٮد` or lack of dictionary matching in the current system, despite the word being extremely common in Arabic medical literature. I will rule this out as a false positive per Rule 1.\n\nNext, I will inspect cluster 590677 (`jūzbūā` / جوزبوا), which I suspect is *jawzbūā* (nutmeg), another common drug.",
+      "tool": "inspect_cluster",
+      "args": {
+        "cluster_id": 590677
+      },
+      "observation_preview": "{\"cluster_id\": 590677, \"domain\": \"arabic_premodern\", \"canonical_form\": \"جوزبوا\", \"romanized\": \"jūzbūā\", \"variant_key\": \"حورٮوا\", \"variant_forms\": {\"جوزبوا\": 163}, \"doc_count\": 14, \"dict_status\": \"unrecorded_variant\", \"dict_meta\": {\"dict_status\": \"unrecorded_variant\", \"in_dictionaries\": [], \"wiktionary_gloss\": \"\", \"rasm_dict_match\": \"حوربوا\", \"lemma_match\": \"\", \"match_type\": \"rasm_match\"}, \"existing_dossier\": {\"english_gloss\": \"\", \"category\": \"\", \"summary\": \"\"}, \"syriac_cognates\": [], \"explicit_synonyms\": [{\"language\": \"Persian\", \"foreign\": \"كوزبويا\", \"doc_id\": \"0395IbnJazzar.Ictimad\", \"context\": \"أن جوزبوا ينفع من نمش الوجه والكلف تداخل، ف43. والمادة من مهملات (م) و(د) . والجوزبوا من الفارسية «كوزبويا» (O5z - b8)3) - ابن مراد: المصطلح\"}, {\"language\": \"Greek (Rūmī/Byzantine)\", \"foreign\": \"العرسيا\", \"doc_id\": \"1008DawudAntaki.TadhkiratUliAlbab\", \"context\": \"نصفه أفتيمون أو ثلثه فربعه ملح هندي [بسباسة] قشر جوزبوا أو شجرته أو أوراقها وهو الدراكسية وبالرومية العرسيا واليونانية الماقن أوراق متراكمة \"}, {\"language\": \"Greek\", \"foreign\": \"فادليون\", \"doc_id\": \"1008DawudAntaki.TadhkiratUliAlbab\", \"context\": \"أو نفس الجوزبوا [بسذ] بالمعجمة هو المرجان أو هو أصله والمرجان الفرع أو العكس ويسمى ال"
+    },
+    {
+      "step": 4,
+      "thought": "Cluster 590677 (`jūzbūā` / جوزبوا) is confirmed as *jawzbūā* (nutmeg/mace). The passages from al-Razi and Ibn Jazzar clearly identify it as a spice/drug from India, with explicit Persian (*kuzbūyā*) and Greek (*makis/makis*) synonyms. The `dict_status: unrecorded_variant` is another false positive, likely due to the specific rasm matching issue (`حوربوا`). This is a well-known drug, not a genuine mystery.\n\nNext, I will inspect cluster 590636 (`abīdhīmīā` / ابيذيميا). The summary suggests it means \"Epidemia — Hippocratic treatise on epidemics\". This might be a genuine loanword for a specific text title or a medical concept, rather than a common drug. It could be a transliteration of the Greek *epidemia* or *peri epidemion*.",
+      "tool": "inspect_cluster",
+      "args": {
+        "cluster_id": 590636
+      },
+      "observation_preview": "{\"cluster_id\": 590636, \"domain\": \"arabic_premodern\", \"canonical_form\": \"ابيذيميا\", \"romanized\": \"Abīdhīmīā\", \"variant_key\": \"اٮٮدٮمٮا\", \"variant_forms\": {\"ابيذيميا\": 334, \"ابيديميا\": 44, \"ايبذيميا\": 4, \"ابيذيمياء\": 1, \"ابتذيميا\": 1, \"ايبذيمبا\": 1}, \"doc_count\": 15, \"dict_status\": \"unattested\", \"dict_meta\": {\"dict_status\": \"unattested\", \"in_dictionaries\": [], \"wiktionary_gloss\": \"\", \"rasm_dict_match\": \"\", \"lemma_match\": \"\", \"match_type\": \"none\"}, \"existing_dossier\": {\"english_gloss\": \"\", \"category\": \"\", \"summary\": \"\"}, \"syriac_cognates\": [{\"syriac\": \"ܒܕܡܐ\", \"romanized\": \"bdmʾ\"}, {\"syriac\": \"ܒܐܕܡ\", \"romanized\": \"bʾdm\"}, {\"syriac\": \"ܒܕܡ\", \"romanized\": \"bdm\"}], \"explicit_synonyms\": [{\"language\": \"Greek\", \"foreign\": \"تتم\", \"doc_id\": \"0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur\", \"context\": \"الثانية من كتابه المعروف بابيديميا التى انما جعلها تذكرة له وهو بعد بحث هل التسعة الشهور اليونانية تتم فى مائتى يوم وسبعين يوما على ما ظن من\"}], \"sample_passages\": [{\"doc_id\": \"0259HunaynIbnIshaq.JalinusFiMawludLiSabcatAshhur\", \"date_ah\": 259, \"region\": \"\", \"surface_form\": \"ابيديميا\", \"snippet\": \"هور فى جميع هذه الاربعة الحدود ثلثين ثلثين يوما. فاما فى المقالة الثانية من كتاب 【ابيديميا】 فانه قال"
+    },
+    {
+      "step": 5,
+      "thought": "Cluster 590636 (`abīdhīmīā` / ابيذيميا) is clearly a transliteration of the Greek *Epidemia* (or *Peri Epidemion*), referring to the Hippocratic treatise *On Epidemics*. The passages from Hunayn ibn Ishaq (d. 259 AH) and Hubaysh ibn Hasan (d. 300 AH) cite it as a book title (\"Kitab Abīdimiā\"). This is a known loanword for a specific text, not a missing drug or everyday practice term. It is a false positive for a \"genuine historical mystery\" regarding pharmacological/botanical gaps, though it is an interesting philological data point for Greek-to-Arabic translation history. I will rule this out as a false positive for the current goal.\n\nNext, I will inspect cluster 590694 (`astḥṣāf` / استحصاف). The summary says it's a dictionary-unmatched term. This looks like an Arabic Form VIII verbal noun (*istafʿala*). It might be a technical term or a rare variant. I need to check the passages to see if it's a genuine gap or a known term with a spelling variant.",
+      "tool": "inspect_cluster",
+      "args": {
+        "cluster_id": 590694
+      },
+      "observation_preview": "{\"cluster_id\": 590694, \"domain\": \"arabic_premodern\", \"canonical_form\": \"استحصاف\", \"romanized\": \"astḥṣāf\", \"variant_key\": \"اسٮحصاڡ\", \"variant_forms\": {\"استحصاف\": 50}, \"doc_count\": 14, \"dict_status\": \"unattested\", \"dict_meta\": {\"dict_status\": \"unattested\", \"in_dictionaries\": [], \"wiktionary_gloss\": \"\", \"rasm_dict_match\": \"\", \"lemma_match\": \"\", \"match_type\": \"none\"}, \"existing_dossier\": {\"english_gloss\": \"\", \"category\": \"\", \"summary\": \"\"}, \"syriac_cognates\": [], \"explicit_synonyms\": [], \"sample_passages\": [{\"doc_id\": \"0259HunaynIbnIshaq.SharhJalinusLiIfidhimiya\", \"date_ah\": 259, \"region\": \"\", \"surface_form\": \"واستحصاف\", \"snippet\": \"يره مما أشبهه» فتدخله إلى الحمام وأعني بالأسباب «الشبيهة بالتعب» الاغتمام والبرد 【واستحصاف】 الجلد من ماء الشب والسهر والتخم والاهتمام. ومن الناس قوم إذا أبطؤوا عن دخول الحم\"}, {\"doc_id\": \"0259HunaynIbnIshaq.SharhJalinusLiIfidhimiya\", \"date_ah\": 259, \"region\": \"\", \"surface_form\": \"استحصاف\", \"snippet\": \"ن تعب أو من حر شمس أو من سهر أو من غيظ أو من غم أو من هم فأما من حم من برد أو من 【استحصاف】 فينبغي أن نسقيه الشراب وفيه بعض الصروفة. وصاحب هذه الحال هو المأمور بأن «يلتحف ب\"}, {\"doc_id\": \"0313IbnZakariyyaRazi.HawiFiTibb\", \"date_ah\": 313, \"region\": \"Jibal\", \"sur"
+    },
+    {
+      "step": 6,
+      "thought": "",
+      "tool": "",
+      "args": {},
+      "observation_preview": "{\"error\": \"Unknown tool: \"}"
+    }
+  ],
+  "summary": "Agentic report agent_20261126_105631: Partial Agentic Investigation: Use find_corpus_gaps and query_external_catalogs to identify missing 4th-8th c.  [Skeptic: debunked → refuted]",
+  "markdown_path": "data\\research_reports\\agent_20261126_105631.md",
+  "json_path": "data\\research_reports\\agent_20261126_105631.json",
+  "md_path": "data\\research_reports\\agent_20261126_105631.md"
+}

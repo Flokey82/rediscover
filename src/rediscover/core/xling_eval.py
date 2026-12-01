@@ -33,13 +33,16 @@ from rediscover.domains.classical_etymons import CLASSICAL_ETYMONS
 from rediscover.domains.greek_ancient.normalizer import normalize_greek
 from rediscover.domains.latin_medieval.normalizer import normalize_latin, to_latin_phonetic_key
 
-# Known false pairings produced by earlier, purely phonetic versions of the matcher.
+# Known false pairings produced by earlier phonetic or loose-gloss versions of the matcher.
 GOLD_NEGATIVES: list[tuple[str, str, str]] = [
     ("kardamomon", "certaminibus", "cardamom vs. 'contests'"),
     ("styrax", "stercus", "storax resin vs. 'dung'"),
     ("melanthion", "malunt", "black cumin vs. 'they prefer'"),
     ("basilikon", "vena", "basilic vein lexicon hint resolved to generic 'vein'"),
     ("skammonia", "scamna", "scammony vs. 'benches'"),
+    ("melanthiou", "cuminum", "Nigella sativa ('black cumin') conflated with true Cuminum cyminum"),
+    ("glaykiou", "papaveris", "Glaucium ('horned poppy') conflated with Papaver"),
+    ("pissan", "pineis", "pitch/pine tar conflated with pine nut/tree"),
 ]
 
 
@@ -103,7 +106,9 @@ def evaluate_cross_lingual(store: RediscoverStore, bridges_result: dict[str, Any
             sem_checked += 1
             sem_agree += int(gloss_compatible(b.get("known_meaning", ""), lat_gloss))
         if kind == "english_pivot":
-            pivot_samples.append(f"{b['greek'].get('romanized','')} ↔ {lat.get('canonical_form','')} ('{lat_gloss[:40]}' ~ '{b.get('known_meaning','')[:40]}')")
+            sample_str = f"{b['greek'].get('romanized','')} ↔ {lat.get('canonical_form','')} ('{lat_gloss[:40]}' ~ '{b.get('known_meaning','')[:40]}')"
+            if sample_str not in pivot_samples:
+                pivot_samples.append(sample_str)
         if verdict == "incorrect":
             mismatches.append(
                 {

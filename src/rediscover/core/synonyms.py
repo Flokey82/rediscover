@@ -243,8 +243,11 @@ def list_explicit_synonyms(
         params.append(language)
     rows = store.conn.execute(
         f"""
-        SELECT s.*, c.canonical_form AS anchor_canonical, c.doc_count AS anchor_doc_count, d.english_gloss
+        SELECT s.*, p.heading AS passage_heading, ddoc.date_ah, ddoc.date_ce, ddoc.title AS doc_title,
+               c.canonical_form AS anchor_canonical, c.doc_count AS anchor_doc_count, d.english_gloss
         FROM explicit_synonyms s
+        LEFT JOIN passages p ON p.passage_id = s.passage_id
+        LEFT JOIN documents ddoc ON ddoc.doc_id = s.doc_id
         LEFT JOIN clusters c ON c.cluster_id = s.cluster_id
         LEFT JOIN dossiers d ON d.cluster_id = s.cluster_id
         WHERE {' AND '.join(where)}

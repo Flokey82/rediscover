@@ -79,6 +79,7 @@ async function renderSifterView() {
         <div class="subtab-bar">
           <button class="subtab ${sifterSubTab === "queue" ? "active" : ""}" data-sifter-tab="queue">🃏 Sift Queue <span class="count-pill">${Number(data.deck_total || 0).toLocaleString()}</span></button>
           <button class="subtab ${sifterSubTab === "classified" ? "active" : ""}" data-sifter-tab="classified">⭐ My Classified Scans <span class="count-pill">${cs.total || 0}</span></button>
+          <button class="subtab ${sifterSubTab === "joins" ? "active" : ""}" data-sifter-tab="joins">🧬 Fragment Joins &amp; Clusters</button>
         </div>
 
         <div id="sifterBody"></div>
@@ -94,6 +95,8 @@ async function renderSifterView() {
 
     if (sifterSubTab === "classified") {
       await renderSifterClassifiedList();
+    } else if (sifterSubTab === "joins") {
+      await renderSifterJoinsPanel();
     } else {
       await renderSifterQueue(data);
     }
@@ -163,7 +166,7 @@ async function drawActiveSifterCard() {
   }
   const item = sifterItems[sifterIdx];
   slot.innerHTML = `
-    <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:0.85rem;align-items:start">
+    <div class="grid-2-auto" style="gap:0.85rem;align-items:start">
       <div class="occ-card" style="margin:0;padding:0.65rem">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.45rem;flex-wrap:wrap">
           <span style="font-size:0.75rem;color:var(--muted)">Card <b>${sifterIdx + 1}</b> / ${sifterItems.length} · <b style="color:#fff">${escapeHtml(item.shelfmark)}</b></span>
@@ -312,15 +315,33 @@ async function drawActiveSifterCard() {
           : `⚡ Kraken OCR → Ingest → Translate (3 folios from p.${sifterFolioIdx + 1})`;
       }
       const im = document.getElementById("sfMainImg");
-      if (im) im.addEventListener("click", () => openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx));
+      const _buildMetaHint = () => ({
+        shelfmark: item.shelfmark || "",
+        title: item.title || "",
+        languages: item.languages || "",
+        orig_type: item.orig_type || "",
+        region: item.region || "",
+        tags: item.tags || "",
+        description: item.description || "",
+      });
+      if (im) im.addEventListener("click", () => openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx, _buildMetaHint()));
     };
+    const _sifterMetaHint = () => ({
+      shelfmark: item.shelfmark || "",
+      title: item.title || "",
+      languages: item.languages || "",
+      orig_type: item.orig_type || "",
+      region: item.region || "",
+      tags: item.tags || "",
+      description: item.description || "",
+    });
     renderImg();
     document.getElementById("sfPrevPageBtn").addEventListener("click", () => { if (sifterFolioIdx > 0) { sifterFolioIdx--; renderImg(); } });
     document.getElementById("sfNextPageBtn").addEventListener("click", () => { if (sifterFolioIdx < sifterCurrentFolios.length - 1) { sifterFolioIdx++; renderImg(); } });
-    document.getElementById("sfZoomBtn").addEventListener("click", () => openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx));
+    document.getElementById("sfZoomBtn").addEventListener("click", () => openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx, _sifterMetaHint()));
     document.getElementById("sfAiTagBtn").addEventListener("click", runSifterAiTag);
     document.getElementById("sfVisionOcrBtn").addEventListener("click", () => {
-      openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx);
+      openLocalFolioLightbox(item.title, sifterCurrentFolios, sifterFolioIdx, _sifterMetaHint());
       setTimeout(() => { const vb = document.getElementById("folioVisionBtn"); if (vb && !vb.disabled) vb.click(); }, 180);
     });
   } catch (err) {
@@ -341,10 +362,26 @@ async function runSifterAiTag() {
   btn.textContent = "👁 Inspecting scan...";
   slot.innerHTML = `<div style="font-size:0.75rem;color:var(--muted)">Running Lemonade Vision (${escapeHtml(chosenVision)}) on this fragment...</div>`;
   try {
+    const activeItem = sifterItems[sifterIdx] || {};
+    const metaHint = {
+      shelfmark: activeItem.shelfmark || "",
+      title: activeItem.title || "",
+      languages: activeItem.languages || "",
+      orig_type: activeItem.orig_type || "",
+      region: activeItem.region || "",
+      tags: activeItem.tags || "",
+      description: activeItem.description || "",
+    };
     const res = await fetchJSON("/api/sifter/ai-tag", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image_url: cur.image_url, model: chosenVision }),
+      body: JSON.stringify({
+        image_url: cur.image_url,
+        model: chosenVision,
+        auto_rotate: true,
+        dual_view: true,
+        metadata_hint: metaHint,
+      }),
     });
     sifterCurrentAi = res;
     const kSel = document.getElementById("sfKrakenModelSel");
@@ -365,6 +402,9 @@ async function runSifterAiTag() {
           <span class="badge category">${escapeHtml(res.category)}</span>
           <span class="badge independent">${escapeHtml(res.script)}</span>
           <span class="badge independent">legibility: ${escapeHtml(res.legibility)}</span>
+          ${res.rotation_deg ? `<span class="badge independent" style="background:#2d2208;color:#ffd866">🔄 Auto-rotated ${res.rotation_deg}°</span>` : ""}
+          ${res.dual_view ? `<span class="badge independent" style="background:#142840;color:#79c0ff">🎨 Dual-View</span>` : ""}
+          ${res.has_rotated_marginalia ? `<span class="badge independent" style="background:#2a1b3d;color:#d2a8ff" title="${escapeHtml(res.marginalia_note || "")}">📝 Rotated Marginalia</span>` : ""}
           ${res.contains_medical_or_botanical ? `<span class="badge independent" style="background:#153621;color:#7ee787">🧪 Medical/Botanical</span>` : ""}
         </div>
         <div style="color:#d0dcef;line-height:1.45">${escapeHtml(res.summary)}</div>
@@ -494,4 +534,258 @@ async function renderSifterClassifiedList() {
     a.download = "rediscover_classified_scans.json";
     a.click();
   });
+}
+
+async function renderSifterJoinsPanel() {
+  const body = document.getElementById("sifterBody");
+  if (!body) return;
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr;gap:0.9rem">
+      <div class="card" style="padding:0.85rem;border-color:#2d4a6e">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.45rem">
+          <div>
+            <b style="color:#79c0ff;font-size:0.93rem">📥 Pull Open IIIF Fragment Batch into Local Pool</b>
+            <div style="font-size:0.75rem;color:var(--muted);margin-top:0.1rem">
+              Download real Cairo Genizah fragment scans straight from Cambridge CUDL &amp; Oxford Bodleian IIIF into <code>data/scans/</code> (32,280 open IIIF scans indexed — 591 medical, 1,597 known multi-fragment joins!).
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+          <select id="fetchBatchPreset" style="width:auto">
+            <option value="medical_recipes">🧪 Cairo Genizah Medical &amp; Recipes (591 avail.)</option>
+            <option value="known_joins">🧩 Real Known Genizah Joins — Blind Test (pairs)</option>
+            <option value="same_box">📦 Same Archival Box (hunt undiscovered joins!)</option>
+            <option value="unclassified">🔍 Unclassified Untranscribed Pool</option>
+          </select>
+          <input id="fetchBatchBoxPrefix" value="T-S Ar.39" placeholder="Box prefix (e.g. T-S Ar.39, T-S NS 90, Moss.)" style="display:none;width:190px" />
+          <select id="fetchBatchCount" style="width:auto">
+            <option value="8">8 items</option>
+            <option value="15" selected>15 items</option>
+            <option value="25">25 items</option>
+            <option value="40">40 items</option>
+          </select>
+          <button class="btn primary" id="runFetchBatchBtn">📥 Fetch IIIF Batch</button>
+          <span id="fetchBatchStatus" style="font-size:0.75rem;color:var(--muted)"></span>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0.85rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.55rem">
+          <div>
+            <b style="color:#fff;font-size:0.95rem">🧬 Visual &amp; Codicological Fragment Clustering + Join-Finding</b>
+            <div style="font-size:0.76rem;color:var(--muted);margin-top:0.12rem">
+              Compares local manuscript scans by <b>scribal handwriting ductus</b> (scale-normalized Gabor + HOG), <b>parchment/ink CIE Lab chemistry</b>, <b>line-spacing pitch &amp; scroll state</b>, and <b>interlocking torn-edge contours</b>. Click any thumbnail to open in the Folio Lightbox!
+            </div>
+          </div>
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+            <select id="joinsPoolFilter" style="width:auto">
+              <option value="all">All Local Scans</option>
+              <option value="medical_recipes">🧪 Medical Batch Only</option>
+              <option value="known_joins">🧩 Known Joins (Blind Test)</option>
+              <option value="same_box">📦 Same-Box Batch Only</option>
+              <option value="unclassified">🔍 Unclassified Batch Only</option>
+            </select>
+            <label style="font-size:0.74rem;color:var(--muted)">Threshold: <b id="joinsThrVal">0.72</b>
+              <input type="range" id="joinsThrSlider" min="0.50" max="0.92" step="0.02" value="0.72" style="width:90px;vertical-align:middle" />
+            </label>
+            <button class="btn primary" id="runClusterJoinsBtn">🧬 Run Clustering &amp; Join Scan</button>
+          </div>
+        </div>
+        <div id="joinsClusterOut" style="font-size:0.78rem;color:var(--muted)">Click <b>Run Clustering &amp; Join Scan</b> to fingerprint local scans and surface likely joins &amp; same-scribe groups.</div>
+      </div>
+
+      <div class="card" style="padding:0.85rem">
+        <b style="color:#fff;font-size:0.95rem">📚 Base-Text Attribution &amp; Disconnected-Corner Linker</b>
+        <div style="font-size:0.76rem;color:var(--muted);margin:0.15rem 0 0.5rem">
+          Paste partial/noisy OCR from one or two disconnected corners (e.g., top-right &amp; bottom-left of a torn folio) to match against primary treatises even with ~20% OCR error and zero shared edge.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.55rem;margin-bottom:0.5rem">
+          <textarea id="baseFragA" rows="3" placeholder="Fragment A text (e.g. top-right corner OCR snippet)..." style="width:100%;font-size:0.82rem;padding:0.45rem;background:#0d131d;color:#fff;border:1px solid var(--border);border-radius:6px"></textarea>
+          <textarea id="baseFragB" rows="3" placeholder="Optional Fragment B text (e.g. bottom-left corner snippet to check if they belong to the same page)..." style="width:100%;font-size:0.82rem;padding:0.45rem;background:#0d131d;color:#fff;border:1px solid var(--border);border-radius:6px"></textarea>
+        </div>
+        <div style="display:flex;gap:0.45rem;align-items:center;margin-bottom:0.55rem">
+          <button class="btn" id="runBaseTextMatchBtn" style="border-color:#58a6ff88;color:#79c0ff">🔎 Match Base Text &amp; Check Page Join</button>
+          <span style="font-size:0.72rem;color:var(--muted)">Domain: <code>${escapeHtml(activeDomain)}</code></span>
+        </div>
+        <div id="baseTextOut" style="font-size:0.78rem"></div>
+      </div>
+    </div>
+  `;
+
+  const sl = document.getElementById("joinsThrSlider");
+  const slVal = document.getElementById("joinsThrVal");
+  if (sl && slVal) sl.addEventListener("input", () => { slVal.textContent = Number(sl.value).toFixed(2); });
+
+  const presetSel = document.getElementById("fetchBatchPreset");
+  const boxInput = document.getElementById("fetchBatchBoxPrefix");
+  if (presetSel && boxInput) {
+    presetSel.addEventListener("change", () => {
+      boxInput.style.display = presetSel.value === "same_box" ? "inline-block" : "none";
+    });
+  }
+
+  const runBtn = document.getElementById("runClusterJoinsBtn");
+  const outEl = document.getElementById("joinsClusterOut");
+  const poolSel = document.getElementById("joinsPoolFilter");
+
+  async function executeClusterScan() {
+    if (!runBtn || !outEl) return;
+    runBtn.disabled = true;
+    runBtn.textContent = "🧬 Fingerprinting scans...";
+    outEl.innerHTML = `<div style="color:var(--muted)">Extracting scale-normalized scribal hand, parchment Lab chroma, line-pitch ratio, and torn-edge profiles (cached scans re-cluster instantly)...</div>`;
+    try {
+      const thr = sl ? Number(sl.value) : 0.72;
+      const pf = poolSel ? poolSel.value : "all";
+      const data = await fetchJSON("/api/scans/cluster-joins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pool_filter: pf, similarity_threshold: thr, top_joins: 25 }),
+      });
+      const clusters = data.clusters || [];
+      const joins = (data.join_candidates || []).slice(0, 20);
+      const verifiedHits = joins.filter(j => j.known_join_verified).length;
+      const clHtml = clusters.map(cl => `
+        <div style="padding:0.55rem;background:#0d131d;border:1px solid var(--border);border-radius:6px;margin-bottom:0.45rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
+            <b style="color:#79c0ff">Group #${cl.cluster_id} (${cl.size} ${cl.size === 1 ? "fragment" : "fragments"})</b>
+            <span class="chip">Cohesion: <b>${Math.round((cl.cohesion || 0) * 100)}%</b></span>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            ${(cl.members || []).map(m => `
+              <div class="join-thumb-card" data-jurl="${escapeHtml(m.image_url || "")}" data-jtitle="${escapeHtml(m.shelfmark || m.frag_id)}" style="width:154px;background:#131c2b;border:1px solid ${m.join_group_id ? "#3fb95066" : "#243248"};border-radius:5px;padding:0.3rem;font-size:0.69rem;cursor:pointer">
+                ${m.image_url ? `<img src="${escapeHtml(m.image_url)}" style="width:100%;height:92px;object-fit:cover;border-radius:4px;margin-bottom:0.25rem" />` : ""}
+                <div style="color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(m.shelfmark || m.frag_id)}">${escapeHtml(m.shelfmark || m.frag_id)}</div>
+                <div style="color:var(--muted)">Pitch: ${m.metrics && m.metrics.line_pitch_ratio ? m.metrics.line_pitch_ratio : "?"}x · Ink: ${m.metrics && m.metrics.ink_density ? Math.round(m.metrics.ink_density * 100) : "?"}%</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      const jHtml = joins.map(j => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;padding:0.45rem 0.55rem;background:#0d131d;border:1px solid ${j.known_join_verified ? "#3fb95088" : "#1e2d42"};border-radius:6px;margin-bottom:0.35rem;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+            ${j.image_url_a ? `<img class="join-thumb-card" data-jurl="${escapeHtml(j.image_url_a)}" data-jtitle="${escapeHtml(j.shelfmark_a || j.frag_a)}" src="${escapeHtml(j.image_url_a)}" style="width:46px;height:46px;object-fit:cover;border-radius:4px;cursor:pointer" />` : ""}
+            <span style="color:#fff;font-weight:600" title="${escapeHtml(j.frag_a)}">${escapeHtml(j.shelfmark_a || j.frag_a)}</span>
+            <span style="color:#7ee787">↔</span>
+            ${j.image_url_b ? `<img class="join-thumb-card" data-jurl="${escapeHtml(j.image_url_b)}" data-jtitle="${escapeHtml(j.shelfmark_b || j.frag_b)}" src="${escapeHtml(j.image_url_b)}" style="width:46px;height:46px;object-fit:cover;border-radius:4px;cursor:pointer" />` : ""}
+            <span style="color:#fff;font-weight:600" title="${escapeHtml(j.frag_b)}">${escapeHtml(j.shelfmark_b || j.frag_b)}</span>
+            ${j.known_join_verified ? `<span class="badge independent" style="background:#103820;color:#7ee787">✅ REAL SCHOLARLY JOIN!</span>` : ""}
+          </div>
+          <div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center">
+            <span class="badge independent" style="background:#153621;color:#7ee787">Match ${Math.round(j.score * 100)}%</span>
+            <span class="chip">Hand ${Math.round(j.handwriting_sim * 100)}%</span>
+            <span class="chip">Substrate ${Math.round(j.substrate_sim * 100)}%</span>
+            <span class="chip">Scroll ${Math.round(j.codicology_sim * 100)}%</span>
+            ${j.tear_fit >= 0.62 ? `<span class="chip" style="border-color:#ffd86688;color:#ffd866">Tear ${Math.round(j.tear_fit * 100)}% (${escapeHtml(j.tear_relation)})</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      outEl.innerHTML = `
+        <div style="margin-bottom:0.55rem;color:#c9d1d9">Fingerprinted <b>${data.count || 0}</b> local scans → <b>${clusters.length}</b> manuscript/scribe clusters.${verifiedHits ? ` <span style="color:#7ee787;font-weight:700">Rediscovered ${verifiedHits} real scholarly Genizah joins in top ${joins.length}!</span>` : ""}</div>
+        ${joins.length ? `<div style="margin-bottom:0.3rem;font-weight:700;color:#7ee787">🔗 Top Ranked Join &amp; Sibling-Folio Candidates</div>${jHtml}` : ""}
+        <div style="margin-top:0.7rem;margin-bottom:0.3rem;font-weight:700;color:#79c0ff">🗂️ Fragment Clusters</div>
+        ${clHtml || `<div style="color:var(--muted)">No local scans matched this pool filter. Use <b>📥 Fetch IIIF Batch</b> above to pull scans!</div>`}
+      `;
+      outEl.querySelectorAll(".join-thumb-card").forEach(el => {
+        el.addEventListener("click", () => {
+          const u = el.dataset.jurl;
+          const t = el.dataset.jtitle || "Fragment";
+          if (u && typeof openFolioModal === "function") {
+            openFolioModal(t, [{ label: t, image_url: u }], 0, "", "", {});
+          }
+        });
+      });
+    } catch (err) {
+      outEl.innerHTML = `<div style="color:var(--red)">Clustering failed: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = "🧬 Run Clustering & Join Scan";
+    }
+  }
+
+  if (runBtn) runBtn.addEventListener("click", executeClusterScan);
+
+  const fetchBtn = document.getElementById("runFetchBatchBtn");
+  const fetchStatus = document.getElementById("fetchBatchStatus");
+  if (fetchBtn && fetchStatus) {
+    fetchBtn.addEventListener("click", async () => {
+      const preset = presetSel ? presetSel.value : "medical_recipes";
+      const count = Number((document.getElementById("fetchBatchCount") || {}).value || 15);
+      const boxPrefix = boxInput ? boxInput.value.trim() : "T-S Ar.39";
+      fetchBtn.disabled = true;
+      fetchBtn.textContent = "📥 Fetching IIIF scans...";
+      fetchStatus.textContent = "Downloading open IIIF manifests & folios in parallel (~10-25s)...";
+      try {
+        const r = await fetchJSON("/api/scans/fetch-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preset, box_prefix: boxPrefix, count, max_pages_per_frag: 1 }),
+        });
+        fetchStatus.innerHTML = `<span style="color:#7ee787">✓ Downloaded <b>${r.downloaded || 0}</b> new (${r.skipped_existing || 0} cached, ${r.failed || 0} failed). Running clustering...</span>`;
+        if (poolSel && ["medical_recipes", "known_joins", "same_box", "unclassified"].includes(preset)) {
+          poolSel.value = preset;
+        }
+        await executeClusterScan();
+      } catch (err) {
+        fetchStatus.innerHTML = `<span style="color:var(--red)">Fetch failed: ${escapeHtml(err.message)}</span>`;
+      } finally {
+        fetchBtn.disabled = false;
+        fetchBtn.textContent = "📥 Fetch IIIF Batch";
+      }
+    });
+  }
+
+  const btBtn = document.getElementById("runBaseTextMatchBtn");
+  const btOut = document.getElementById("baseTextOut");
+  if (btBtn && btOut) {
+    btBtn.addEventListener("click", async () => {
+      const a = (document.getElementById("baseFragA").value || "").trim();
+      const b = (document.getElementById("baseFragB").value || "").trim();
+      if (!a && !b) return;
+      btBtn.disabled = true;
+      btBtn.textContent = "🔎 Indexing & matching...";
+      btOut.innerHTML = `<div style="color:var(--muted)">Running character 5-gram IDF attribution against primary treatises...</div>`;
+      try {
+        const payload = { domain: activeDomain, top_k: 5, max_seq_gap: 1 };
+        if (a && b) payload.fragments = { "Fragment A": a, "Fragment B": b };
+        else payload.text = a || b;
+        const res = await fetchJSON("/api/scans/match-base-text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        let html = `<div style="font-size:0.72rem;color:var(--muted);margin-bottom:0.35rem">Searched <b>${Number(res.indexed_passages || 0).toLocaleString()}</b> primary passages.</div>`;
+        if (res.fragment_links && res.fragment_links.length) {
+          html += res.fragment_links.map(lk => `
+            <div style="padding:0.5rem;background:#10291b;border:1px solid #3fb95088;border-radius:6px;margin-bottom:0.45rem;color:#d6f5dc">
+              <b>✅ SAME-PAGE / BASE-TEXT JOIN FOUND!</b> <code>${escapeHtml(lk.frag_a)}</code> ↔ <code>${escapeHtml(lk.frag_b)}</code> both map to <b>${escapeHtml(lk.title)}</b> (${lk.same_passage ? `exact same passage #${lk.seq_a}` : `adjacent passages #${lk.seq_a} & #${lk.seq_b}`}, score <b>${Math.round(lk.score * 100)}%</b>)
+            </div>
+          `).join("");
+        } else if (a && b) {
+          html += `<div style="padding:0.4rem 0.55rem;background:#231b10;border:1px solid #e3b34166;border-radius:6px;margin-bottom:0.45rem;color:#ffd866">No shared base-text passage join detected between Fragment A and Fragment B.</div>`;
+        }
+        const renderHits = (title, hits) => {
+          if (!hits || !hits.length) return `<div style="color:var(--muted)">${escapeHtml(title)}: no primary treatise match found.</div>`;
+          return `<div style="margin-top:0.35rem"><b style="color:#79c0ff">${escapeHtml(title)}</b>` + hits.map(h => `
+            <div style="padding:0.35rem 0.45rem;background:#0d131d;border:1px solid var(--border);border-radius:5px;margin-top:0.25rem">
+              <div><b>${escapeHtml(h.title)}</b> (passage #${h.seq_idx}) · IDF coverage <b>${Math.round(h.idf_coverage * 100)}%</b> (${h.shingle_hits}/${h.query_shingles} shingles)</div>
+              <div class="ar" style="font-size:0.84rem;color:var(--muted);margin-top:0.15rem">${escapeHtml(h.snippet || "")}</div>
+            </div>
+          `).join("") + `</div>`;
+        };
+        if (res.matches && res.matches.length) html += renderHits("Top Base-Text Matches", res.matches);
+        if (res.per_fragment) {
+          Object.entries(res.per_fragment).forEach(([k, v]) => { html += renderHits(k, v); });
+        }
+        btOut.innerHTML = html;
+      } catch (err) {
+        btOut.innerHTML = `<div style="color:var(--red)">Base-text match failed: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        btBtn.disabled = false;
+        btBtn.textContent = "🔎 Match Base Text & Check Page Join";
+      }
+    });
+  }
 }

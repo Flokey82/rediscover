@@ -1,0 +1,1555 @@
+"""Unified Stage 0 -> Stage 4 OCR Escalation Ladder.
+
+Automatically selects the cheapest recovery method that yields a lexically plausible transcription,
+escalating only when the fast visual probes or unsupervised corpus-lexicon score (`lex3`) indicate a problem:
+
+  Stage 0 (Fast probe, ~0.2-2s):
+    - `isolate_parchment_clean()` (with dark-ink hole filling) + `probe_contrast_uniformity()` (grid contrast
+      & neighbor-falloff detector for patchy/washed-out ink) + `segment_orientation_layers()` (glyph-level
+      multi-direction separation).
+  Stage 1 (Cheap default pass):
+    - Primary HTR model (`hebrew_genizah_ft` / `hebrew_biblia` for Hebrew/JA; `arabic_tarima` for Arabic)
+      on clean cropped parchment (if single-direction) or each leveled orientation layer (+ 0°/180° check
+      on non-horizontal layers).
+  Stage 2 (Targeted contrast rescue — only if Stage 0 flagged patchy/faint contrast OR a layer has weak `lex3`):
+    - Escalates the weak layer/page to `local_sauvola` (and `retinex_log` when stained/patchy), keeping
+      whichever variant maximizes `lexical_page_score`.
+  Stage 3 (Edge-case rescue — only if page `lex3 < 5` or a non-horizontal layer yielded near-zero text):
+    - 3a. Mirror-image offset rescue (`mirror=True` + `local_sauvola` / `retinex_log`, catches Bodl. d 66/49).
+    - 3b. Cross-script probe (tries Arabic `arabic_tarima` + `strikethrough_clean` if Hebrew yielded `lex3 < 5`,
+          catching verso/catalog script mismatches like Bodl. e 74/57).
+    - 3c. Curved flow-line ribbon fallback (`reconstruct_flow`) on low-yield non-horizontal margins.
+  Stage 4 (Yelp & investigation queue):
+    - If still below legibility threshold after Stages 0-3, marks `needs_investigation=True` with structured
+      diagnostics and optionally appends a record to `data/eval/ocr_needs_investigation.jsonl`.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+import cv2
+import numpy as np
+
+from rediscover.ocr.adapters.kraken_wsl import (
+    KRAKEN_MODELS,
+    default_hebrew_kraken_preset,
+    default_kraken_preset_for_script,
+    transcribe_page_kraken_wsl,
+)
+from rediscover.ocr.flowlines import reconstruct_flow
+from rediscover.ocr.layout import (
+    _load_bgr,
+    detect_and_level_tilted_scrap,
+    detect_bifolium_gutter,
+    detect_detached_fragments,
+    enhance_patch_variants,
+    erase_non_parchment_mat,
+    estimate_line_pitch_and_scale,
+    isolate_parchment_clean,
+    probe_contrast_uniformity,
+    probe_ink_chromaticity,
+    segment_orientation_layers,
+    split_bifolium_leaves,
+)
+from rediscover.ocr.lexicon import lexical_page_score, lexicon_hits
+from rediscover.ocr.preprocess import score_ocr_page_unsupervised
+from rediscover.ocr.schema import OcrPage
+
+# Signature of injectable OCR runner: (bgr_image, preset_name, rtl) -> OcrPage
+OcrRunnerFn = Callable[[np.ndarray, str, bool], OcrPage]
+
+
+def _default_kraken_runner(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
+    model_info = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+    script = str(model_info.get("script") or "hebrew")
+    fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_krk_")
+    os.close(fd)
+    tp = Path(tmp_name)
+    try:
+        cv2.imwrite(str(tp), bgr)
+        try:
+            from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
+
+            return transcribe_page_kraken_warm(
+                tp, page_num=1, model_path=model_info["path"], script=script, rtl=rtl, decode_mode="greedy"
+            )
+        except Exception:
+            return transcribe_page_kraken_wsl(tp, page_num=1, model_path=model_info["path"], rtl=rtl)
+    finally:
+        tp.unlink(missing_ok=True)
+
+
+def _default_kraken_runner_legacy(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
+    """Classical Kraken `binarize + segment` fallback when neural `blla` drops lines on macro scraps."""
+    model_info = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+    script = str(model_info.get("script") or "hebrew")
+    fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_leg_")
+    os.close(fd)
+    tp = Path(tmp_name)
+    try:
+        cv2.imwrite(str(tp), bgr)
+        try:
+            from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
+
+            return transcribe_page_kraken_warm(
+                tp,
+                page_num=1,
+                model_path=model_info["path"],
+                script=script,
+                rtl=rtl,
+                legacy_segment=True,
+                decode_mode="greedy",
+            )
+        except Exception:
+            return transcribe_page_kraken_wsl(tp, page_num=1, model_path=model_info["path"], rtl=rtl, legacy_segment=True)
+    finally:
+        tp.unlink(missing_ok=True)
+
+
+def _run_warm_beam_pass(
+    bgr: np.ndarray,
+    preset: str,
+    script: str,
+    rtl: bool,
+    *,
+    legacy_segment: bool = False,
+    lexicon_json: Path | None = None,
+    bigrams_json: Path | None = None,
+    ensemble_model_path: str | None = None,
+    ensemble_weight: float = 0.35,
+) -> OcrPage | None:
+    """Run ONE warm CTC Prefix Beam Search + Historical Bigram LM pass on a winning block image."""
+    model_info = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+    fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_beam_")
+    os.close(fd)
+    tp = Path(tmp_name)
+    try:
+        cv2.imwrite(str(tp), bgr)
+        from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
+
+        return transcribe_page_kraken_warm(
+            tp,
+            page_num=1,
+            model_path=model_info["path"],
+            script=script,
+            rtl=rtl,
+            legacy_segment=legacy_segment,
+            decode_mode="beam",
+            lexicon_json=lexicon_json,
+            bigrams_json=bigrams_json,
+            ensemble_model_path=ensemble_model_path,
+            ensemble_weight=ensemble_weight,
+        )
+    except Exception:
+        return None
+    finally:
+        tp.unlink(missing_ok=True)
+
+
+def _pad_parchment(bgr: np.ndarray, pad_frac: float = 0.05) -> np.ndarray:
+    """Add parchment-median border margin so Kraken's neural `blla` never drops lines touching torn edges."""
+    h, w = bgr.shape[:2]
+    pad = max(28, min(64, int(min(h, w) * pad_frac)))
+    med = tuple(int(np.median(bgr[:, :, c])) for c in range(3))
+    return cv2.copyMakeBorder(bgr, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=med)
+
+
+def _score_page(page: OcrPage, script: str) -> tuple[float, int]:
+    """Return `(combined_score, lex3_hits)` using multi-script corpus lexicon + tiny generic tie-breaker."""
+    sc_low = (script or "hebrew").strip().lower()
+    if sc_low in {"hebrew", "arabic", "persian", "ottoman", "greek", "latin", "sanskrit", "european", "english"}:
+        hits = lexicon_hits(page.text, sc_low)
+        sc = lexical_page_score(page.text, page.confidence, sc_low)
+        tie = 0.01 * score_ocr_page_unsupervised(page, script=sc_low)
+        return round(sc + tie, 4), int(hits["lex3"])
+    return round(score_ocr_page_unsupervised(page, script=sc_low), 4), len(page.text.split())
+
+
+def _append_investigation_record(log_path: Path, record: dict[str, Any]) -> None:
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+# Empirically verified Stage 3e specialist line-crop rescue routing (from Line-Crop Arena + European Script Atlas):
+# - Early Modern European (`european`): LightOnOCR-3-4B jumped hard lines 0.427 -> 0.710 (18.0% CER, 2.4s/ln, 7W/0L/1T)
+# - Medieval Latin (`latin`): Medusa0.1Line-9B is the ONLY VLM reading MUFI sigla blind (halves CER on Charters/Uncialis)
+# - Preset-aware overrides pair German Kanzleischrift -> Medusa0.1Line-9B (6.8% CER) and
+#   19th-c. German Kurrent -> LightOnOCR-3-1B-German-Kurrent (0.5% CER / 0.984 tri_f1!)
+# - Hebrew & Arabic are STRICTLY EXCLUDED here (blind VLMs hallucinate on rapid Genizah/Fatimid cursive!).
+SPECIALIST_LINE_RESCUE_POLICY: dict[str, dict[str, Any]] = {
+    "european": {
+        "models": ("LightOnOCR-3-4B", "Medusa0.1Line-9B", "LightOnOCR-3-1B-German-Kurrent"),
+        "mode": "ocr_direct",
+        "conf_threshold": 0.80,
+        "min_uncertain": 2,
+        "max_lines_per_block": 30,
+    },
+    "latin": {
+        "models": ("Medusa0.1Line-9B",),
+        "mode": "ocr_direct",
+        "conf_threshold": 0.72,
+        "min_uncertain": 3,
+        "max_lines_per_block": 16,
+    },
+}
+
+PRESET_LINE_RESCUE_OVERRIDES: dict[str, tuple[str, ...]] = {
+    "german_kanzlei_ft": ("Medusa0.1Line-9B", "LightOnOCR-3-4B"),
+    "german_kurrent_ft": ("LightOnOCR-3-1B-German-Kurrent", "LightOnOCR-3-4B"),
+    "western_early_modern_ft": ("LightOnOCR-3-4B", "Medusa0.1Line-9B"),
+}
+
+_CACHED_VISUAL_ROUTER: Any = None
+_CACHED_VISUAL_ROUTER_LOADED: bool = False
+
+
+def _get_cached_visual_router() -> Any:
+    """Lazy-load the 4.03 MB MobileNetV3-Small ONNX multi-script router once per process."""
+    global _CACHED_VISUAL_ROUTER, _CACHED_VISUAL_ROUTER_LOADED
+    if not _CACHED_VISUAL_ROUTER_LOADED:
+        _CACHED_VISUAL_ROUTER_LOADED = True
+        try:
+            from rediscover.ocr.script_router import load_best_router
+
+            _CACHED_VISUAL_ROUTER = load_best_router(prefer_cnn=True)
+        except Exception:
+            _CACHED_VISUAL_ROUTER = None
+    return _CACHED_VISUAL_ROUTER
+
+
+def auto_route_manuscript_image(image_path: Path | str, *, data_root: Path | None = None) -> dict[str, Any]:
+    """Run our 4.03 MB MobileNetV3-Small ONNX multi-script router (~225 ms CPU) to choose script, Kraken preset, and Stage 3e VLM."""
+    from rediscover.ocr.adapters.kraken_wsl import is_wsl_kraken_model_installed
+    from rediscover.ocr.script_router import ROUTER_ROUTES
+
+    router = _get_cached_visual_router()
+    if router is None:
+        from rediscover.ocr.script_atlas import predict_european_script_route
+
+        return predict_european_script_route(image_path, data_root=data_root or Path("data"))
+
+    res = router.route_image(image_path)
+    route_id = str(res.get("recommended_route") or "")
+    rcfg = ROUTER_ROUTES.get(route_id, {})
+    cand_preset = str(rcfg.get("kraken_preset") or res.get("kraken_preset") or "")
+    fb_preset = str(rcfg.get("kraken_fallback") or "")
+    # Automatically select installed specialist or fall back gracefully if a preset isn't trained yet
+    chosen_preset = cand_preset
+    if chosen_preset and not is_wsl_kraken_model_installed(chosen_preset):
+        if fb_preset and is_wsl_kraken_model_installed(fb_preset):
+            chosen_preset = fb_preset
+
+    # Map route -> escalation script namespace (`european` for early-modern / German, else canonical script)
+    if route_id in {"european_early_modern", "german_kanzlei", "german_kurrent"}:
+        esc_script = "european"
+    else:
+        esc_script = str(rcfg.get("script") or (res.get("scripts_detected") or ["hebrew"])[0])
+
+    return {
+        "route": route_id,
+        "label": str(res.get("route_label") or rcfg.get("label") or route_id),
+        "backend": str(res.get("backend") or "mobilenetv3_onnx"),
+        "confidence": float(res.get("confidence") or 0.0),
+        "script": esc_script,
+        "scripts_detected": res.get("scripts_detected") or [esc_script],
+        "is_mixed_script": bool(res.get("is_mixed_script", False)),
+        "two_column_script_split": bool(res.get("two_column_script_split", False)),
+        "predicted_region": str(res.get("predicted_region") or ""),
+        "predicted_century": res.get("predicted_century"),
+        "rtl": bool(rcfg.get("rtl", res.get("rtl", False))),
+        "kraken_preset": chosen_preset or default_kraken_preset_for_script(esc_script),
+        "preferred_preset": cand_preset,
+        "stage3e_model": str(rcfg.get("vlm_rescue") or "none"),
+        "top_routes": res.get("top_routes") or [],
+        "nearest_hands": res.get("nearest_hands") or [],
+        "nearest_manuscripts": [
+            {
+                "shelfmark": h.get("label") or h.get("item_id") or "",
+                "script_class": h.get("route") or "",
+                "century": h.get("century") or "",
+                "similarity": h.get("similarity") or 0.0,
+            }
+            for h in (res.get("nearest_hands") or [])
+        ],
+    }
+
+_SPECIALIST_CACHE: dict[str, tuple[float, str, str]] = {}  # cache_key -> (ts, model_id, lem_url)
+
+
+def _pick_installed_specialist_model(script: str, preset: str = "") -> tuple[str, str]:
+    """Return `(model_id, lemonade_url)` if a verified specialist HTR GGUF is installed in Lemonade, else `('', '')`."""
+    sc = (script or "").strip().lower()
+    pr = (preset or "").strip()
+    policy = SPECIALIST_LINE_RESCUE_POLICY.get(sc)
+    if not policy:
+        return "", ""
+    candidates = PRESET_LINE_RESCUE_OVERRIDES.get(pr, policy["models"])
+    cache_key = f"{sc}:{pr}" if pr in PRESET_LINE_RESCUE_OVERRIDES else sc
+    now = time.time()
+    cached = _SPECIALIST_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < 60.0:
+        return cached[1], cached[2]
+    try:
+        import httpx
+        from rediscover.ocr.line_arena import _resolve_reachable_lemonade
+
+        lem_url = _resolve_reachable_lemonade()
+        r = httpx.get(f"{lem_url}/models", timeout=3.0)
+        if r.status_code != 200:
+            _SPECIALIST_CACHE[cache_key] = (now, "", "")
+            return "", ""
+        dl_ids = {str(m.get("id") or "") for m in r.json().get("data", []) if m.get("downloaded")}
+        for cand in candidates:
+            if cand in dl_ids:
+                _SPECIALIST_CACHE[cache_key] = (now, cand, lem_url)
+                return cand, lem_url
+    except Exception:
+        pass
+    _SPECIALIST_CACHE[cache_key] = (now, "", "")
+    return "", ""
+
+
+def _ensure_lemonade_model_hot(model_id: str, lemonade_url: str) -> bool:
+    """Load `model_id` onto GPU via Lemonade only if it is not already loaded hot."""
+    try:
+        import httpx
+        from rediscover.ocr.line_arena import lemonade_load_model
+
+        h = httpx.get(f"{lemonade_url}/health", timeout=4.0).json()
+        for lm in h.get("all_models_loaded") or []:
+            mn = str(lm.get("model_name") or "")
+            ck = str(lm.get("checkpoint") or "")
+            if mn == model_id or model_id.lower() in mn.lower() or model_id.lower() in ck.lower():
+                return True
+        lemonade_load_model(model_id, lemonade_url=lemonade_url, timeout=180.0)
+        return True
+    except Exception:
+        return False
+
+
+def _accept_specialist_line_rescue(orig_text: str, cand_text: str, script: str) -> bool:
+    """Strict anti-hallucination gate before accepting a specialist VLM line replacement."""
+    cand = (cand_text or "").strip()
+    orig = (orig_text or "").strip()
+    if len(cand) < 2:
+        return False
+    # Reject non-Latin script leakage on Latin/European lines (e.g. stray CJK/Arabic/Hebrew hallucinations)
+    if script in {"latin", "european"}:
+        if re.search(r"[\u0590-\u06FF\u4E00-\u9FFF\u3040-\u30FF]", cand):
+            return False
+        latin_letters = len(re.findall(r"[A-Za-z\u00C0-\u024F]", cand))
+        if latin_letters < max(2, int(len(cand) * 0.35)):
+            return False
+    # Length ratio guard against runaway hallucination or catastrophic truncation
+    if len(orig) >= 8:
+        ratio = len(cand) / float(len(orig))
+        if ratio < 0.35 or ratio > 2.40:
+            return False
+    elif len(cand) > 40:
+        return False
+    return True
+
+
+def _is_contrast_noise_explosion(base_page: OcrPage, cand_page: OcrPage, *, is_non_horizontal: bool = False) -> bool:
+    """Reject Stage 2 contrast variants (sauvola_soft/retinex) that turn blank paper grain into dozens of 1-word noise specks."""
+    base_words = (base_page.text or "").split()
+    cand_words = (cand_page.text or "").split()
+    cand_conf = float(cand_page.confidence or 0.0)
+    cand_lines = max(1, len(cand_page.lines or (cand_page.text or "").splitlines()))
+    cand_wpl = len(cand_words) / float(cand_lines)
+
+    # Universal paper-grain / blank-layer retinex flood detector (catches empty ghost layers turned into 80-130 1-word specks!):
+    if cand_lines >= 18 and cand_wpl < 1.85 and cand_conf < 0.62:
+        return True
+    if is_non_horizontal and cand_lines >= 10 and (cand_conf < 0.58 or cand_wpl < 1.65):
+        return True
+
+    if len(base_words) < 6 or float(base_page.confidence or 0.0) < 0.70:
+        return False
+    base_conf = float(base_page.confidence or 0.0)
+    base_lines = max(1, len(base_page.lines or (base_page.text or "").splitlines()))
+    # Classic blank-margin paper-grain explosion: confidence plummets while lines/words explode with 1-2 word fragments!
+    if cand_conf < base_conf - 0.14:
+        if cand_lines > max(20, int(base_lines * 1.8)):
+            return True
+        if len(cand_words) > int(len(base_words) * 2.0) and cand_wpl < 3.0:
+            return True
+    # Even if confidence drop is slightly smaller, extreme >3x line explosion of 1-2 word specks is always paper grain!
+    if cand_lines > max(40, int(base_lines * 3.0)) and cand_wpl < 2.2:
+        return True
+    return False
+
+
+def rescue_low_conf_lines_specialist(
+    win_img: np.ndarray,
+    lines_detail: list[dict[str, Any]],
+    *,
+    script: str,
+    model_id: str = "",
+    lemonade_url: str = "",
+    line_infer_fn: Callable[[np.ndarray, dict[str, Any], str, str], str] | None = None,
+) -> dict[str, Any]:
+    """Run Stage 3e specialist HTR line-crop rescue on qualifying low-confidence lines in a winning block."""
+    sc = (script or "").strip().lower()
+    policy = SPECIALIST_LINE_RESCUE_POLICY.get(sc)
+    if not policy or not lines_detail or win_img is None:
+        return {"applied": False, "rescued_count": 0, "candidate_count": 0, "model": "", "text": ""}
+
+    if line_infer_fn is None:
+        if not model_id or not lemonade_url:
+            model_id, lemonade_url = _pick_installed_specialist_model(sc)
+        if not model_id or not lemonade_url:
+            return {"applied": False, "rescued_count": 0, "candidate_count": 0, "model": "", "text": ""}
+
+    conf_thr = float(policy["conf_threshold"])
+    min_unc = int(policy["min_uncertain"])
+    max_lines = int(policy["max_lines_per_block"])
+    mode = str(policy["mode"])
+
+    # Identify qualifying low-confidence lines (preserving exact original line order!)
+    qual_indices: list[int] = []
+    for idx, ln in enumerate(lines_detail):
+        txt = str(ln.get("text") or "").strip()
+        bbox = ln.get("bbox")
+        conf = float(ln.get("conf", 1.0))
+        uncs = ln.get("uncertain_chars") or []
+        if not bbox or len(bbox) != 4 or len(txt) < 6:
+            continue
+        bbox_w = int(bbox[2]) - int(bbox[0])
+        bbox_h = max(1, int(bbox[3]) - int(bbox[1]))
+        if bbox_w < 60 or (len(txt.split()) < 2 and len(txt) < 10):
+            continue
+        # Never overwrite already-Tier-1 lines (`conf >= 0.88`), and scale uncertain-char trigger with line length
+        # so 150-char panoramic charters at 95% confidence aren't unnecessarily sent to VLM downsampling!
+        if conf >= 0.88:
+            continue
+        if (bbox_w / float(bbox_h)) > 45.0 and conf >= 0.78:
+            continue
+        unc_ratio_ok = len(uncs) >= max(min_unc, int(len(txt) * 0.06))
+        if conf < conf_thr or unc_ratio_ok:
+            qual_indices.append(idx)
+
+    if not qual_indices:
+        return {"applied": False, "rescued_count": 0, "candidate_count": 0, "model": model_id, "text": ""}
+
+    # If more qualifying lines than budget, prioritize the lowest-confidence ones first
+    if len(qual_indices) > max_lines:
+        qual_indices = sorted(qual_indices, key=lambda i: float(lines_detail[i].get("conf", 1.0)))[:max_lines]
+    qual_set = set(qual_indices)
+
+    if line_infer_fn is None:
+        if not _ensure_lemonade_model_hot(model_id, lemonade_url):
+            return {"applied": False, "rescued_count": 0, "candidate_count": len(qual_set), "model": model_id, "text": ""}
+
+    from rediscover.ocr.line_arena import _crop_line_strip, _run_lemonade_single_line
+
+    new_lines: list[str] = []
+    rescued = 0
+    for idx, ln in enumerate(lines_detail):
+        orig_txt = str(ln.get("text") or "").strip()
+        if idx not in qual_set:
+            if orig_txt:
+                new_lines.append(orig_txt)
+            continue
+        crop = _crop_line_strip(win_img, ln["bbox"], pad_x=18, pad_y=14, min_height=72)
+        if crop is None:
+            if orig_txt:
+                new_lines.append(orig_txt)
+            continue
+
+        cand_txt = ""
+        if line_infer_fn is not None:
+            cand_txt = line_infer_fn(crop, ln, model_id or policy["models"][0], mode)
+        else:
+            fd, tname = tempfile.mkstemp(suffix=".png", prefix="s3e_line_")
+            os.close(fd)
+            tp = Path(tname)
+            try:
+                cv2.imwrite(str(tp), crop)
+                fake_item = {"script": sc, "kraken_beam": orig_txt, "kraken_hint": orig_txt}
+                cand_txt, _sec, err = _run_lemonade_single_line(
+                    fake_item,
+                    tp,
+                    model_id=model_id,
+                    mode=mode,
+                    lemonade_url=lemonade_url,
+                )
+                if err:
+                    cand_txt = ""
+            finally:
+                tp.unlink(missing_ok=True)
+
+        if _accept_specialist_line_rescue(orig_txt, cand_txt, sc):
+            new_lines.append(cand_txt.strip())
+            rescued += 1
+        elif orig_txt:
+            new_lines.append(orig_txt)
+
+    return {
+        "applied": rescued > 0,
+        "rescued_count": rescued,
+        "candidate_count": len(qual_set),
+        "model": model_id or policy["models"][0],
+        "text": "\n".join(new_lines),
+    }
+
+
+def escalate_ocr_page(
+    image_path: Path | str,
+    *,
+    script: str = "hebrew",  # hebrew | arabic | latin | european | greek | syriac | auto
+    kraken_preset: str | None = None,
+    rtl: bool = True,
+    allow_stage2_contrast: bool = True,
+    allow_stage3_edge_cases: bool = True,
+    min_acceptable_lex3: int = 6,
+    investigation_log_path: Path | None = None,
+    runner: OcrRunnerFn | None = None,
+    allow_bifolium_split: bool = True,
+    allow_detached_split: bool = True,
+    use_beam: bool = True,
+    beam_lexicon_json: Path | None = None,
+    beam_bigrams_json: Path | None = None,
+    enable_line_rescue: bool = True,
+    auto_route: bool = False,
+) -> dict[str, Any]:
+    """Run the unified Stage 0 -> Stage 4 OCR escalation ladder on a manuscript scan."""
+    run_ocr = runner or _default_kraken_runner
+    img_path = Path(image_path)
+    trace: list[dict[str, Any]] = []
+    auto_route_info: dict[str, Any] | None = None
+    primary_script = (script or "hebrew").strip().lower()
+    req_preset = (kraken_preset or "").strip()
+
+    # Stage 0a (optional): 225 ms MobileNetV3-Small ONNX multi-script auto-router when script="auto" or auto_route=True!
+    if auto_route or primary_script == "auto" or req_preset == "auto":
+        try:
+            auto_route_info = auto_route_manuscript_image(img_path)
+            primary_script = str(auto_route_info.get("script") or "hebrew").strip().lower()
+            req_preset = str(auto_route_info.get("kraken_preset") or "")
+            rtl = bool(auto_route_info.get("rtl", rtl))
+            trace.append(
+                {
+                    "stage": "stage0a_onnx_visual_router",
+                    "route": auto_route_info.get("route"),
+                    "script": primary_script,
+                    "preset": req_preset,
+                    "confidence": auto_route_info.get("confidence"),
+                    "backend": auto_route_info.get("backend"),
+                    "is_mixed_script": auto_route_info.get("is_mixed_script"),
+                }
+            )
+        except Exception as exc:
+            trace.append({"stage": "stage0a_onnx_visual_router", "error": str(exc)})
+            if primary_script == "auto":
+                primary_script = "hebrew"
+            if req_preset == "auto":
+                req_preset = ""
+
+    if primary_script in {"persian", "ottoman"}:
+        primary_script = "arabic"
+    primary_preset = req_preset or default_kraken_preset_for_script(primary_script)
+    if primary_preset in KRAKEN_MODELS:
+        rtl = bool(KRAKEN_MODELS[primary_preset].get("rtl", rtl))
+
+    bgr_full = _load_bgr(img_path)
+
+    # ------------------------------------------------------------------ Stage 0: Fast visual probes
+    parch_raw, mask, crop_box = isolate_parchment_clean(bgr_full)
+    # Paint out jagged bright-blue / dark scanner mat corners & interior blue holes with smooth parchment median
+    # so red-channel / Sauvola filters NEVER turn mat corners into pitch-black border blobs!
+    parch = erase_non_parchment_mat(parch_raw, mask)
+    # Auto-level rectangular scraps slipped diagonally (12°-78°) into museum sleeves (e.g. ENA NS 8.12 at -44°!)
+    parch, mask, deskew_deg = detect_and_level_tilted_scrap(parch, mask)
+
+    # Stage 0b: Open 2-page bifolium / facing-page spread detection (e.g. T-S Ar.47.145, Or.1080 3.39, T-S Ar.30.222).
+    # Splits along the physical gutter so each leaf gets independent orientation, contrast, and exact reading order!
+    if allow_bifolium_split:
+        bif = detect_bifolium_gutter(parch, mask)
+        if bif["is_bifolium"]:
+            leaves = split_bifolium_leaves(parch, mask, bif["split_x"], rtl=rtl)
+            leaf_blocks: list[dict[str, Any]] = []
+            leaf_sections: list[str] = []
+            leaf_traces: list[dict[str, Any]] = [{"stage": "stage0b_bifolium_split", **bif}]
+            leaf_rescues: list[str] = [f"bifolium_split(x={bif['split_x']},frac={bif['split_frac']})"]
+            total_lex3_b = 0
+            total_words_b = 0
+            confs_b: list[float] = []
+            stages_b: list[str] = []
+            scripts_b: list[str] = []
+
+            for lf in leaves:
+                fd_l, tname_l = tempfile.mkstemp(suffix=".png", prefix=f"bif_{lf['side']}_")
+                os.close(fd_l)
+                tp_l = Path(tname_l)
+                try:
+                    cv2.imwrite(str(tp_l), lf["image_bgr"])
+                    lr = escalate_ocr_page(
+                        tp_l,
+                        script=primary_script,
+                        kraken_preset=primary_preset,
+                        rtl=rtl,
+                        allow_stage2_contrast=allow_stage2_contrast,
+                        allow_stage3_edge_cases=allow_stage3_edge_cases,
+                        min_acceptable_lex3=max(3, min_acceptable_lex3 // 2),
+                        investigation_log_path=None,
+                        runner=runner,
+                        allow_bifolium_split=False,
+                        allow_detached_split=False,
+                        use_beam=use_beam,
+                        beam_lexicon_json=beam_lexicon_json,
+                        beam_bigrams_json=beam_bigrams_json,
+                        enable_line_rescue=enable_line_rescue,
+                    )
+                finally:
+                    tp_l.unlink(missing_ok=True)
+
+                for blk in lr.get("blocks") or []:
+                    bcopy = dict(blk)
+                    bcopy["block_id"] = f"{lf['leaf_id']}__{blk.get('block_id', 'blk')}"
+                    bcopy["kind"] = f"{lf['side']}_leaf:{blk.get('kind', 'main_horizontal')}"
+                    leaf_blocks.append(bcopy)
+                ltxt = (lr.get("combined_text") or "").strip()
+                if ltxt:
+                    hdr = f"=== [{lf['leaf_id'].upper()}] ({lr.get('detected_script', primary_script)}, {lr.get('highest_stage', '')}, lex3={lr.get('total_lex3', 0)}) ==="
+                    leaf_sections.append(f"{hdr}\n{ltxt}")
+                total_lex3_b += int(lr.get("total_lex3") or 0)
+                total_words_b += int(lr.get("total_words") or 0)
+                if lr.get("total_words"):
+                    confs_b.append(float(lr.get("mean_confidence") or 0.0))
+                stages_b.append(str(lr.get("highest_stage") or "stage1_default"))
+                scripts_b.append(str(lr.get("detected_script") or primary_script))
+                leaf_traces.extend(lr.get("escalation_trace") or [])
+                leaf_rescues.extend(f"{lf['side']}:{er}" for er in (lr.get("edge_rescues") or []))
+
+            mean_conf_b = round(sum(confs_b) / len(confs_b), 4) if confs_b else 0.0
+            needs_inv_b = bool(total_lex3_b < min_acceptable_lex3 or (total_words_b < 8 and mean_conf_b < 0.65))
+            highest_b = "stage4_needs_investigation" if needs_inv_b else (stages_b[0] if len(set(stages_b)) == 1 else "stage0b_bifolium_split")
+            return {
+                "mode": "escalation_ladder_bifolium",
+                "engine": f"kraken_wsl:{primary_preset}:bifolium",
+                "model_used": f"Kraken ({primary_preset}) [bifolium_split]",
+                "primary_script": primary_script,
+                "detected_script": scripts_b[0] if len(set(scripts_b)) == 1 else "+".join(dict.fromkeys(scripts_b)),
+                "highest_stage": highest_b,
+                "is_bifolium": True,
+                "bifolium_gutter": bif,
+                "multi_directional": any(b.get("family") != "h" for b in leaf_blocks),
+                "block_count": len(leaf_blocks),
+                "blocks": leaf_blocks,
+                "degraded_rescues": [],
+                "edge_rescues": leaf_rescues,
+                "contrast_probe": probe_contrast_uniformity(parch, mask),
+                "total_words": total_words_b,
+                "total_lex3": total_lex3_b,
+                "mean_confidence": mean_conf_b,
+                "needs_investigation": needs_inv_b,
+                "yelp": f"YELP: bifolium low_lex3={total_lex3_b}" if needs_inv_b else "",
+                "combined_text": "\n\n".join(leaf_sections),
+                "escalation_trace": leaf_traces,
+            }
+
+    # Stage 0c: Detached multi-piece glass-frame splitting (e.g. ENA 2805.17 where top & bottom pieces
+    # sit physically separated in one sleeve and can have independent 0°/180° orientations!).
+    if allow_detached_split:
+        detached = detect_detached_fragments(parch, mask)
+        if len(detached) >= 2:
+            p_blocks: list[dict[str, Any]] = []
+            p_sections: list[str] = []
+            p_traces: list[dict[str, Any]] = [{"stage": "stage0c_detached_split", "piece_count": len(detached)}]
+            p_rescues: list[str] = [f"detached_split(n={len(detached)})"]
+            total_lex3_d = 0
+            total_words_d = 0
+            confs_d: list[float] = []
+            stages_d: list[str] = []
+            scripts_d: list[str] = []
+
+            for pc in detached:
+                fd_p, tname_p = tempfile.mkstemp(suffix=".png", prefix=f"det_{pc['piece_id']}_")
+                os.close(fd_p)
+                tp_p = Path(tname_p)
+                try:
+                    cv2.imwrite(str(tp_p), pc["image_bgr"])
+                    pr = escalate_ocr_page(
+                        tp_p,
+                        script=primary_script,
+                        kraken_preset=primary_preset,
+                        rtl=rtl,
+                        allow_stage2_contrast=allow_stage2_contrast,
+                        allow_stage3_edge_cases=allow_stage3_edge_cases,
+                        min_acceptable_lex3=max(3, min_acceptable_lex3 // 2),
+                        investigation_log_path=None,
+                        runner=runner,
+                        allow_bifolium_split=False,
+                        allow_detached_split=False,
+                        use_beam=use_beam,
+                        beam_lexicon_json=beam_lexicon_json,
+                        beam_bigrams_json=beam_bigrams_json,
+                        enable_line_rescue=enable_line_rescue,
+                    )
+                finally:
+                    tp_p.unlink(missing_ok=True)
+
+                for blk in pr.get("blocks") or []:
+                    bcopy = dict(blk)
+                    bcopy["block_id"] = f"{pc['piece_id']}__{blk.get('block_id', 'blk')}"
+                    p_blocks.append(bcopy)
+                ptxt = (pr.get("combined_text") or "").strip()
+                if ptxt:
+                    p_sections.append(f"=== [{pc['piece_id'].upper()}] ===\n{ptxt}")
+                total_lex3_d += int(pr.get("total_lex3") or 0)
+                total_words_d += int(pr.get("total_words") or 0)
+                if pr.get("total_words"):
+                    confs_d.append(float(pr.get("mean_confidence") or 0.0))
+                stages_d.append(str(pr.get("highest_stage") or "stage1_default"))
+                scripts_d.append(str(pr.get("detected_script") or primary_script))
+                p_traces.extend(pr.get("escalation_trace") or [])
+                p_rescues.extend(f"{pc['piece_id']}:{er}" for er in (pr.get("edge_rescues") or []))
+
+            mean_conf_d = round(sum(confs_d) / len(confs_d), 4) if confs_d else 0.0
+            needs_inv_d = bool(total_lex3_d < min_acceptable_lex3 or (total_words_d < 8 and mean_conf_d < 0.65))
+            highest_d = "stage4_needs_investigation" if needs_inv_d else "stage0c_detached_split"
+            return {
+                "mode": "escalation_ladder_detached",
+                "engine": f"kraken_wsl:{primary_preset}:detached",
+                "model_used": f"Kraken ({primary_preset}) [detached_split]",
+                "primary_script": primary_script,
+                "detected_script": scripts_d[0] if len(set(scripts_d)) == 1 else "+".join(dict.fromkeys(scripts_d)),
+                "highest_stage": highest_d,
+                "is_bifolium": False,
+                "multi_directional": any(b.get("family") != "h" for b in p_blocks),
+                "block_count": len(p_blocks),
+                "blocks": p_blocks,
+                "degraded_rescues": [],
+                "edge_rescues": p_rescues,
+                "contrast_probe": probe_contrast_uniformity(parch, mask),
+                "total_words": total_words_d,
+                "total_lex3": total_lex3_d,
+                "mean_confidence": mean_conf_d,
+                "needs_investigation": needs_inv_d,
+                "yelp": f"YELP: detached_pieces low_lex3={total_lex3_d}" if needs_inv_d else "",
+                "combined_text": "\n\n".join(p_sections),
+                "escalation_trace": p_traces,
+            }
+
+    contrast_probe = probe_contrast_uniformity(parch, mask)
+    chroma_probe = probe_ink_chromaticity(parch, mask)
+    seg = segment_orientation_layers(parch if abs(deskew_deg) >= 12.0 else bgr_full)
+    raw_layers = seg["layers"] or [
+        {"family": "h", "ink_frac": 1.0, "angle_deg": 0.0, "bbox": [0, 0, parch.shape[1], parch.shape[0]], "image_bgr": parch}
+    ]
+    is_multi_dir = len(raw_layers) > 1 or any(l["family"] != "h" for l in raw_layers)
+    # If single horizontal layer, keep the full unmasked cropped parchment (with clean border padding so
+    # Kraken's neural `blla` segmenter never drops edge lines touching the tear boundary!)
+    parch_padded = _pad_parchment(parch)
+    layers_to_run = (
+        raw_layers
+        if is_multi_dir
+        else [{"family": "h", "ink_frac": 1.0, "angle_deg": 0.0, "bbox": [0, 0, parch.shape[1], parch.shape[0]], "image_bgr": parch_padded}]
+    )
+    trace.append(
+        {
+            "stage": "stage0_probe",
+            "contrast_status": contrast_probe["status"],
+            "global_contrast": contrast_probe["global_contrast"],
+            "contrast_cv": contrast_probe["contrast_cv"],
+            "max_neighbor_drop": contrast_probe["max_neighbor_drop"],
+            "is_reddish_ink": chroma_probe["is_reddish_ink"],
+            "blue_over_red": chroma_probe["blue_over_red"],
+            "multi_directional": is_multi_dir,
+            "layer_families": [l["family"] for l in layers_to_run],
+        }
+    )
+
+    # ------------------------------------------------------------------ Stage 1 + Stage 2 per layer
+    layer_results: list[dict[str, Any]] = []
+    highest_stage = "stage1_default"
+
+    for idx, lay in enumerate(layers_to_run, 1):
+        img_base = lay["image_bgr"]
+        fam = lay["family"]
+        p0 = run_ocr(img_base, primary_preset, rtl)
+        sc0, lex0 = _score_page(p0, primary_script)
+        best_page, best_sc, best_lex = p0, sc0, lex0
+        best_variant = "raw_crop"
+        flipped_180 = False
+        stage_used = "stage1_default"
+        oriented_img = img_base
+
+        # Non-horizontal layers ALWAYS have 0/180 ambiguity -> check 180 deg and pick higher lexical/CTC score.
+        # Horizontal layers check 180 deg right here when contrast is already clean (`not needs_contrast_rescue`)
+        # yet lexical precision is weak (catches crisp upside-down scraps like ENA 2805.13!). For patchy/faint
+        # pages, Stage 2 contrast rescue runs first and 180 deg is checked afterward if still weak.
+        layer_probe = probe_contrast_uniformity(oriented_img) if is_multi_dir else contrast_probe
+        if fam != "h":
+            img_180 = cv2.rotate(img_base, cv2.ROTATE_180)
+            p1 = run_ocr(img_180, primary_preset, rtl)
+            sc1, lex1 = _score_page(p1, primary_script)
+            if (sc1 > best_sc + 0.05) or (lex1 == best_lex and p1.confidence > best_page.confidence + 0.02):
+                best_page, best_sc, best_lex = p1, sc1, lex1
+                flipped_180 = True
+                oriented_img = img_180
+        elif not layer_probe["needs_contrast_rescue"]:
+            lh0 = lexicon_hits(p0.text, primary_script) if primary_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"lex3_ratio": 1.0}
+            r0 = float(lh0.get("lex3_ratio", 0.0))
+            suspicious_upside_down = (
+                (best_lex < 6 and r0 < 0.65)
+                or (best_lex < 16 and r0 < 0.55)
+                or (p0.confidence < 0.76 and r0 < 0.48)
+                or (len(p0.text.split()) >= 12 and r0 < 0.36)
+            )
+            if suspicious_upside_down:
+                img_180 = cv2.rotate(img_base, cv2.ROTATE_180)
+                p1 = run_ocr(img_180, primary_preset, rtl)
+                sc1, lex1 = _score_page(p1, primary_script)
+                trace.append(
+                    {
+                        "stage": "stage1_horiz_180_probe",
+                        "layer": f"layer_{idx}_{fam}",
+                        "lex3": lex1,
+                        "score": sc1,
+                        "conf": p1.confidence,
+                    }
+                )
+                if (sc1 > best_sc * 1.15 + 0.5 and lex1 >= best_lex + 2) or (best_lex < 5 and lex1 >= best_lex + 4):
+                    best_page, best_sc, best_lex = p1, sc1, lex1
+                    flipped_180 = True
+                    oriented_img = img_180
+                    stage_used = "stage1_horiz_180_rescue"
+
+        trace.append(
+            {
+                "stage": "stage1_default",
+                "layer": f"layer_{idx}_{fam}",
+                "preset": primary_preset,
+                "flipped_180": flipped_180,
+                "lex3": best_lex,
+                "score": best_sc,
+                "conf": best_page.confidence,
+            }
+        )
+
+        # Stage 2: Targeted contrast rescue ONLY when Stage 0 detected patchy/faint/reddish ink OR this layer scored weakly
+        best_win_img = oriented_img
+        is_red_ink = bool(chroma_probe.get("is_reddish_ink"))
+        base_is_crisp_short = (
+            float(best_page.confidence or 0.0) >= 0.80
+            and len((best_page.text or "").split()) >= 10
+        )
+        need_contrast = allow_stage2_contrast and (
+            (layer_probe["needs_contrast_rescue"] and not (primary_script in {"european", "latin"} and base_is_crisp_short))
+            or (is_red_ink and (best_page.confidence < 0.80 or best_lex < 25))
+            or (fam == "h" and best_lex < 10 and not base_is_crisp_short)
+            or (fam != "h" and lay["ink_frac"] >= 0.08 and best_lex < 4)
+        )
+        if need_contrast:
+            sw = enhance_patch_variants(oriented_img)["variants"]
+            if is_red_ink:
+                # Reddish/oxidized iron-gall & rubricated ink absorbs BLUE strongly and reflects RED:
+                # run blue-channel filters FIRST and skip `rb_chroma_pierce` (which erases reddish ink!).
+                cands = ["blue_sauvola", "blue_ghost_retinex", "sauvola_soft"]
+            else:
+                cands = ["sauvola_soft"]
+                if fam == "h" and (layer_probe["status"] == "patchy" or layer_probe["bg_std"] >= 8.0 or best_lex < 12):
+                    cands.append("rb_chroma_pierce")
+                if layer_probe["status"] == "patchy" or layer_probe["bg_std"] >= 8.0 or best_lex < 4:
+                    cands.append("retinex_log")
+                if layer_probe["is_globally_faint"]:
+                    cands.append("blue_sauvola")
+            for vname in cands:
+                pv = run_ocr(sw[vname]["image_bgr"], primary_preset, rtl)
+                scv, lexv = _score_page(pv, primary_script)
+                noise_boom = _is_contrast_noise_explosion(best_page, pv, is_non_horizontal=(fam != "h"))
+                trace.append(
+                    {
+                        "stage": "stage2_contrast_rescue",
+                        "layer": f"layer_{idx}_{fam}",
+                        "variant": vname,
+                        "lex3": lexv,
+                        "score": scv,
+                        "conf": pv.confidence,
+                        "rejected_noise_explosion": noise_boom,
+                    }
+                )
+                if not noise_boom and scv > best_sc + 0.25:
+                    best_page, best_sc, best_lex = pv, scv, lexv
+                    best_variant = vname
+                    best_win_img = sw[vname]["image_bgr"]
+                    stage_used = "stage2_contrast_rescue"
+                    highest_stage = "stage2_contrast_rescue"
+
+        layer_results.append(
+            {
+                "block_id": f"layer_{idx}_{fam}",
+                "family": fam,
+                "kind": {"h": "main_horizontal", "v": "vertical_block"}.get(fam, "diagonal_margin"),
+                "angle_deg": lay["angle_deg"],
+                "area_frac": lay["ink_frac"],
+                "flipped_180": flipped_180,
+                "variant": best_variant,
+                "stage_used": stage_used,
+                "used_straightened": False,
+                "lex3": best_lex,
+                "score": best_sc,
+                "confidence": best_page.confidence,
+                "line_count": len(best_page.lines),
+                "word_count": len(best_page.text.split()),
+                "text": best_page.text,
+                "translation": "",
+                "_win_img": best_win_img,
+                "_win_legacy": False,
+            }
+        )
+
+    detected_script = primary_script
+    active_preset = primary_preset
+    total_lex3 = sum(r["lex3"] for r in layer_results)
+    total_score = sum(r["score"] for r in layer_results)
+    edge_rescues: list[str] = []
+
+    # Guard against decorative ruled frames or noisy secondary orientation clusters falsely triggering
+    # multi-directional masking and shredding clean horizontal letters: compare against padded unmasked parchment!
+    cur_confs_1b = [r["confidence"] for r in layer_results if r["word_count"] > 0]
+    cur_mean_conf_1b = (sum(cur_confs_1b) / len(cur_confs_1b)) if cur_confs_1b else 0.0
+    if is_multi_dir and (total_lex3 < 20 or cur_mean_conf_1b < 0.72):
+        unm_cands: list[tuple[str, np.ndarray]] = [("raw_crop", parch_padded)]
+        if allow_stage2_contrast and (contrast_probe["needs_contrast_rescue"] or total_lex3 < 15):
+            sw_u = enhance_patch_variants(parch_padded)["variants"]
+            unm_cands.append(("sauvola_soft", sw_u["sauvola_soft"]["image_bgr"]))
+        best_u = None
+        for uvname, uimg in unm_cands:
+            p_full = run_ocr(uimg, primary_preset, rtl)
+            sc_full, lex_full = _score_page(p_full, primary_script)
+            u_noise = bool(uvname != "raw_crop" and best_u is not None and _is_contrast_noise_explosion(best_u[0], p_full))
+            trace.append(
+                {
+                    "stage": "stage1b_unmasked_full_guard",
+                    "preset": primary_preset,
+                    "variant": uvname,
+                    "lex3": lex_full,
+                    "score": sc_full,
+                    "conf": p_full.confidence,
+                    "rejected_noise_explosion": u_noise,
+                }
+            )
+            if not u_noise and (best_u is None or sc_full > best_u[1]):
+                best_u = (p_full, sc_full, lex_full, uvname, uimg)
+        if best_u and (
+            (best_u[1] > total_score + 0.35 and best_u[2] >= total_lex3)
+            or (best_u[2] > total_lex3 and best_u[0].confidence >= cur_mean_conf_1b + 0.08)
+        ):
+            p_full, sc_full, lex_full, uvname, uimg_win = best_u
+            layer_results = [
+                {
+                    "block_id": "full_parchment_guard",
+                    "family": "h",
+                    "kind": "main_horizontal",
+                    "angle_deg": 0.0,
+                    "area_frac": 1.0,
+                    "flipped_180": False,
+                    "variant": uvname,
+                    "stage_used": "stage1b_unmasked_full_guard",
+                    "used_straightened": False,
+                    "lex3": lex_full,
+                    "score": sc_full,
+                    "confidence": p_full.confidence,
+                    "line_count": len(p_full.lines),
+                    "word_count": len(p_full.text.split()),
+                    "text": p_full.text,
+                    "translation": "",
+                    "_win_img": uimg_win,
+                    "_win_legacy": False,
+                }
+            ]
+            total_lex3, total_score = lex_full, sc_full
+            is_multi_dir = False
+            edge_rescues.append(f"unmasked_full_guard({uvname})")
+
+    # ------------------------------------------------------------------ Stage 2b: Autocorrelation Line-Pitch Macro Scale + Legacy Segmenter Rescue
+    # Rescues close-up macro scans of tiny scraps (giant 80-160px line pitch, e.g. Or. 1081 J.60 & T-S NS 320.45)
+    # where Kraken's neural `blla` shatters single lines into 50-150 micro-fragments or drops lines completely!
+    cur_confs_2b = [r["confidence"] for r in layer_results if r["word_count"] > 0]
+    cur_mean_conf_2b = (sum(cur_confs_2b) / len(cur_confs_2b)) if cur_confs_2b else 0.0
+    cur_words_2b = sum(r["word_count"] for r in layer_results)
+    cur_lines_2b = sum(r["line_count"] for r in layer_results)
+    pitch_probe = estimate_line_pitch_and_scale(parch, mask)
+    expected_lines_pitch = (parch.shape[0] / max(24.0, pitch_probe["pitch_px"])) if pitch_probe["pitch_px"] > 0 else 0.0
+    shattered_macro = bool(
+        pitch_probe["needs_rescale"]
+        and (cur_lines_2b > max(20, int(expected_lines_pitch * 1.75)) or cur_mean_conf_2b < 0.72 or total_lex3 < 20)
+    )
+    if allow_stage2_contrast and (
+        shattered_macro
+        or (total_lex3 < 10 and cur_mean_conf_2b < 0.82)
+        or (total_lex3 < 15 and cur_mean_conf_2b < 0.75)
+        or (cur_mean_conf_2b < 0.65)
+    ):
+        # 2b-1: Autocorrelation-guided macro scale normalization (target ~48px line pitch + parchment padding)
+        if min(parch.shape[:2]) >= 320:
+            sc_factor = float(pitch_probe["scale"]) if pitch_probe["needs_rescale"] else 0.55
+            parch_scaled = _pad_parchment(cv2.resize(parch, None, fx=sc_factor, fy=sc_factor, interpolation=cv2.INTER_AREA))
+            macro_cands: list[tuple[str, np.ndarray]] = [(f"scale_{sc_factor:.2f}x_padded", parch_scaled)]
+            if chroma_probe.get("is_reddish_ink"):
+                sw_m2b = enhance_patch_variants(parch_scaled)["variants"]
+                macro_cands.append((f"scale_{sc_factor:.2f}x_blue_sauvola", sw_m2b["blue_sauvola"]["image_bgr"]))
+            elif pitch_probe["needs_rescale"]:
+                sw_m2b = enhance_patch_variants(parch_scaled)["variants"]
+                macro_cands.append((f"scale_{sc_factor:.2f}x_sauvola_soft", sw_m2b["sauvola_soft"]["image_bgr"]))
+
+            best_m2b = None
+            for mvname, mimg in macro_cands:
+                p_sc = run_ocr(mimg, primary_preset, rtl)
+                sc_sc, lex_sc = _score_page(p_sc, primary_script)
+                trace.append(
+                    {
+                        "stage": "stage2b_macro_scale_rescue",
+                        "scale": round(sc_factor, 3),
+                        "pitch_px": pitch_probe["pitch_px"],
+                        "variant": mvname,
+                        "preset": primary_preset,
+                        "lex3": lex_sc,
+                        "score": sc_sc,
+                        "conf": p_sc.confidence,
+                        "lines": len(p_sc.lines),
+                    }
+                )
+                if best_m2b is None or sc_sc > best_m2b[1]:
+                    best_m2b = (p_sc, sc_sc, lex_sc, mvname, mimg)
+
+            if best_m2b and (
+                (best_m2b[1] > total_score + 0.35 and best_m2b[2] >= total_lex3)
+                or (best_m2b[2] >= total_lex3 + 3 and best_m2b[0].confidence >= 0.52)
+            ):
+                p_sc, sc_sc, lex_sc, mvname, mimg_win = best_m2b
+                layer_results = [
+                    {
+                        "block_id": "macro_scale_pitch",
+                        "family": "h",
+                        "kind": "main_horizontal",
+                        "angle_deg": 0.0,
+                        "area_frac": 1.0,
+                        "flipped_180": False,
+                        "variant": mvname,
+                        "stage_used": "stage2b_macro_scale_rescue",
+                        "used_straightened": False,
+                        "lex3": lex_sc,
+                        "score": sc_sc,
+                        "confidence": p_sc.confidence,
+                        "line_count": len(p_sc.lines),
+                        "word_count": len(p_sc.text.split()),
+                        "text": p_sc.text,
+                        "translation": "",
+                        "_win_img": mimg_win,
+                        "_win_legacy": False,
+                    }
+                ]
+                total_lex3, total_score = lex_sc, sc_sc
+                cur_words_2b = len(p_sc.text.split())
+                highest_stage = "stage2b_macro_scale_rescue"
+                edge_rescues.append(f"macro_scale({mvname})")
+
+        # 2b-2: Classical Kraken `binarize + segment` fallback when neural `blla` still dropped lines!
+        # Downscale large macro scraps (>=850px) to 0.55x-0.65x so giant strokes fit classical line-height bounds;
+        # also tries `rb_chroma_pierce` when `sauvola_soft` yields weak lex3 on heavily water-stained brown parchment!
+        if runner is None and (total_lex3 < 12 or cur_words_2b < 15):
+            try:
+                leg_scale = 0.55 if max(parch.shape[:2]) >= 1050 else (0.65 if max(parch.shape[:2]) >= 750 else 1.0)
+                leg_base = (
+                    cv2.resize(parch, None, fx=leg_scale, fy=leg_scale, interpolation=cv2.INTER_AREA)
+                    if leg_scale < 1.0
+                    else parch
+                )
+                sw_leg_all = enhance_patch_variants(_pad_parchment(leg_base))["variants"]
+                leg_cands: list[tuple[str, np.ndarray]] = [("sauvola_soft+legacy_seg", sw_leg_all["sauvola_soft"]["image_bgr"])]
+                best_leg = None
+                for lvname, limg in leg_cands:
+                    p_leg = _default_kraken_runner_legacy(limg, primary_preset, rtl)
+                    sc_leg, lex_leg = _score_page(p_leg, primary_script)
+                    trace.append(
+                        {
+                            "stage": "stage2b_legacy_segment_rescue",
+                            "preset": primary_preset,
+                            "variant": lvname,
+                            "lex3": lex_leg,
+                            "score": sc_leg,
+                            "conf": p_leg.confidence,
+                            "words": len(p_leg.text.split()),
+                        }
+                    )
+                    if best_leg is None or sc_leg > best_leg[1]:
+                        best_leg = (p_leg, sc_leg, lex_leg, lvname, limg)
+                # If sauvola_soft+legacy_seg still yielded <8 lex3 (e.g. heavy amber water stains like ENA NS 8.12),
+                # also try `rb_chroma_pierce` (R - 0.65*B chroma subtraction cancels brown stains!).
+                if best_leg is None or best_leg[2] < 8:
+                    rb_img = sw_leg_all["rb_chroma_pierce"]["image_bgr"]
+                    p_rb = _default_kraken_runner_legacy(rb_img, primary_preset, rtl)
+                    sc_rb, lex_rb = _score_page(p_rb, primary_script)
+                    trace.append(
+                        {
+                            "stage": "stage2b_legacy_segment_rescue",
+                            "preset": primary_preset,
+                            "variant": "rb_chroma_pierce+legacy_seg",
+                            "lex3": lex_rb,
+                            "score": sc_rb,
+                            "conf": p_rb.confidence,
+                            "words": len(p_rb.text.split()),
+                        }
+                    )
+                    if best_leg is None or sc_rb > best_leg[1]:
+                        best_leg = (p_rb, sc_rb, lex_rb, "rb_chroma_pierce+legacy_seg", rb_img)
+                if best_leg is not None:
+                    p_leg, sc_leg, lex_leg, lvname, limg_win = best_leg
+                    if (
+                        (sc_leg > total_score + 0.35 and lex_leg >= total_lex3)
+                        or (lex_leg >= total_lex3 + 3 and p_leg.confidence >= 0.50)
+                        or (cur_words_2b < 6 and len(p_leg.text.split()) >= 12 and lex_leg >= max(3, total_lex3 + 2))
+                    ):
+                        layer_results = [
+                            {
+                                "block_id": "legacy_segment_rescue",
+                                "family": "h",
+                                "kind": "main_horizontal",
+                                "angle_deg": deskew_deg,
+                                "area_frac": 1.0,
+                                "flipped_180": False,
+                                "variant": lvname,
+                                "stage_used": "stage2b_legacy_segment_rescue",
+                                "used_straightened": False,
+                                "lex3": lex_leg,
+                                "score": sc_leg,
+                                "confidence": p_leg.confidence,
+                                "line_count": len(p_leg.lines),
+                                "word_count": len(p_leg.text.split()),
+                                "text": p_leg.text,
+                                "translation": "",
+                                "_win_img": limg_win,
+                                "_win_legacy": True,
+                            }
+                        ]
+                        total_lex3, total_score = lex_leg, sc_leg
+                        highest_stage = "stage2b_legacy_segment_rescue"
+                        edge_rescues.append(f"legacy_segment({lvname.split('+')[0]})")
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------ Stage 3: Edge-case rescues
+    if allow_stage3_edge_cases:
+        # 3a. Mirror-image offset rescue (catches ink offsets like Bodl. d 66/49)
+        if total_lex3 < 5:
+            flipped_parch = cv2.flip(parch, 1)
+            sw_m = enhance_patch_variants(flipped_parch)["variants"]
+            best_m = None
+            for vname in ("sauvola_soft", "retinex_log"):
+                pm = run_ocr(sw_m[vname]["image_bgr"], primary_preset, rtl)
+                scm, lexm = _score_page(pm, primary_script)
+                trace.append(
+                    {
+                        "stage": "stage3a_mirror_rescue",
+                        "variant": vname,
+                        "lex3": lexm,
+                        "score": scm,
+                        "conf": pm.confidence,
+                    }
+                )
+                if best_m is None or scm > best_m[1]:
+                    best_m = (pm, scm, lexm, vname)
+            if best_m and best_m[1] > total_score + 0.5 and best_m[2] >= max(5, total_lex3 + 3):
+                pm, scm, lexm, vname = best_m
+                layer_results = [
+                    {
+                        "block_id": "mirror_rescue",
+                        "family": "h",
+                        "kind": "mirror_offset",
+                        "angle_deg": 0.0,
+                        "area_frac": 1.0,
+                        "flipped_180": False,
+                        "mirrored": True,
+                        "variant": vname,
+                        "stage_used": "stage3a_mirror_rescue",
+                        "used_straightened": False,
+                        "lex3": lexm,
+                        "score": scm,
+                        "confidence": pm.confidence,
+                        "line_count": len(pm.lines),
+                        "word_count": len(pm.text.split()),
+                        "text": pm.text,
+                        "translation": "",
+                    }
+                ]
+                total_lex3, total_score = lexm, scm
+                highest_stage = "stage3a_mirror_rescue"
+                edge_rescues.append(f"mirror_offset({vname})")
+
+        # 3b. Cross-script probe (catches verso/catalog script mismatches like Bodl. e 74/57 & T-S AS 184.187!)
+        # Trigger when lex3 is very low OR low-confidence fragmented hits suggest wrong script (even if Stage 1b/2b ran!).
+        cur_confs = [r["confidence"] for r in layer_results if r["word_count"] > 0]
+        cur_mean_conf = (sum(cur_confs) / len(cur_confs)) if cur_confs else 0.0
+        has_mirror = any(e.startswith("mirror_offset") for e in edge_rescues)
+        if primary_script in {"hebrew", "arabic"} and (total_lex3 < 5 or (total_lex3 < 10 and cur_mean_conf < 0.55)) and not has_mirror:
+            alt_script = "arabic" if primary_script == "hebrew" else "hebrew"
+            alt_preset = "arabic_tarima" if alt_script == "arabic" else default_hebrew_kraken_preset()
+            sw_cs = enhance_patch_variants(parch_padded)["variants"]
+            best_cs = None
+            cs_runs: list[tuple[str, np.ndarray, bool]] = [
+                ("raw_crop", parch_padded, False),
+                ("sauvola_soft", sw_cs["sauvola_soft"]["image_bgr"], False),
+                ("strikethrough_clean", sw_cs["strikethrough_clean"]["image_bgr"], False),
+            ]
+            if runner is None and max(parch.shape[:2]) >= 850:
+                p_cs55 = _pad_parchment(cv2.resize(parch, None, fx=0.55, fy=0.55, interpolation=cv2.INTER_AREA))
+                sw_cs55 = enhance_patch_variants(p_cs55)["variants"]["sauvola_soft"]["image_bgr"]
+                cs_runs.append(("0.55x_legacy_sauv", sw_cs55, True))
+            for vname, img_cs, use_leg in cs_runs:
+                pcs = _default_kraken_runner_legacy(img_cs, alt_preset, True) if use_leg else run_ocr(img_cs, alt_preset, True)
+                sccs, lexcs = _score_page(pcs, alt_script)
+                cs_ratio = lexicon_hits(pcs.text, alt_script)["lex3_ratio"]
+                trace.append(
+                    {
+                        "stage": "stage3b_cross_script",
+                        "alt_script": alt_script,
+                        "preset": alt_preset,
+                        "variant": vname,
+                        "lex3": lexcs,
+                        "lex3_ratio": cs_ratio,
+                        "score": sccs,
+                        "conf": pcs.confidence,
+                    }
+                )
+                if best_cs is None or sccs > best_cs[1]:
+                    best_cs = (pcs, sccs, lexcs, cs_ratio, vname)
+            # Require BOTH real lexical density (ratio >= 0.25 AND lex3/total_words >= 0.18 so single-char
+            # Arabic hallucinations like 'ع / ل / و' never pass) AND a decisive lex3 jump!
+            if (
+                best_cs
+                and best_cs[2] >= max(7, total_lex3 + 4)
+                and best_cs[3] >= 0.25
+                and (best_cs[2] / max(1, len(best_cs[0].text.split()))) >= 0.18
+            ):
+                pcs, sccs, lexcs, _, vname = best_cs
+                detected_script = alt_script
+                active_preset = alt_preset
+                layer_results = [
+                    {
+                        "block_id": f"cross_script_{alt_script}",
+                        "family": "h",
+                        "kind": "cross_script_rescue",
+                        "angle_deg": 0.0,
+                        "area_frac": 1.0,
+                        "flipped_180": False,
+                        "variant": vname,
+                        "stage_used": "stage3b_cross_script",
+                        "used_straightened": False,
+                        "lex3": lexcs,
+                        "score": sccs,
+                        "confidence": pcs.confidence,
+                        "line_count": len(pcs.lines),
+                        "word_count": len(pcs.text.split()),
+                        "text": pcs.text,
+                        "translation": "",
+                    }
+                ]
+                total_lex3, total_score = lexcs, sccs
+                highest_stage = "stage3b_cross_script"
+                edge_rescues.append(f"cross_script->{alt_script}({alt_preset},{vname})")
+
+            # 3b-Latin fallback: catches Medieval Latin / Romance leaves mixed into Genizah folders (e.g. Or.1080 4.12!)
+            # Only triggers when BOTH Hebrew and Arabic failed (total_lex3 < 5) and latin_catmus is installed.
+            if total_lex3 < 5 and runner is None and "latin_catmus" in KRAKEN_MODELS:
+                best_lat = None
+                for vname_l, img_l in [("raw_crop", parch_padded), ("sauvola_soft", sw_cs["sauvola_soft"]["image_bgr"])]:
+                    p_lat = run_ocr(img_l, "latin_catmus", False)
+                    sc_lat, lex_lat = _score_page(p_lat, "latin")
+                    lat_ratio = lexicon_hits(p_lat.text, "latin")["lex3_ratio"]
+                    trace.append(
+                        {
+                            "stage": "stage3b_cross_script_latin",
+                            "alt_script": "latin",
+                            "preset": "latin_catmus",
+                            "variant": vname_l,
+                            "lex3": lex_lat,
+                            "lex3_ratio": lat_ratio,
+                            "score": sc_lat,
+                            "conf": p_lat.confidence,
+                        }
+                    )
+                    if best_lat is None or sc_lat > best_lat[1]:
+                        best_lat = (p_lat, sc_lat, lex_lat, lat_ratio, vname_l)
+                if (
+                    best_lat
+                    and best_lat[2] >= max(8, total_lex3 + 5)
+                    and best_lat[3] >= 0.25
+                    and best_lat[0].confidence >= 0.62
+                ):
+                    p_lat, sc_lat, lex_lat, _, vname_l = best_lat
+                    detected_script = "latin"
+                    active_preset = "latin_catmus"
+                    layer_results = [
+                        {
+                            "block_id": "cross_script_latin",
+                            "family": "h",
+                            "kind": "cross_script_rescue",
+                            "angle_deg": 0.0,
+                            "area_frac": 1.0,
+                            "flipped_180": False,
+                            "variant": vname_l,
+                            "stage_used": "stage3b_cross_script",
+                            "used_straightened": False,
+                            "lex3": lex_lat,
+                            "score": sc_lat,
+                            "confidence": p_lat.confidence,
+                            "line_count": len(p_lat.lines),
+                            "word_count": len(p_lat.text.split()),
+                            "text": p_lat.text,
+                            "translation": "",
+                        }
+                    ]
+                    total_lex3, total_score = lex_lat, sc_lat
+                    highest_stage = "stage3b_cross_script"
+                    edge_rescues.append(f"cross_script->latin(latin_catmus,{vname_l})")
+
+        # 3c. Curved flow-line ribbon rescue on weak non-horizontal margins
+        weak_nonh = [r for r in layer_results if r["family"] != "h" and r["area_frac"] >= 0.04 and r["lex3"] == 0]
+        if weak_nonh and not edge_rescues:
+            try:
+                flow = reconstruct_flow(bgr_full, min_words_chain=2, crop=True, merge=True)
+                for r in weak_nonh:
+                    grp = flow["groups"].get(r["family"])
+                    if grp is None or min(grp.shape[:2]) < 24:
+                        continue
+                    p0 = run_ocr(grp, active_preset, rtl)
+                    p1 = run_ocr(cv2.rotate(grp, cv2.ROTATE_180), active_preset, rtl)
+                    sc0, lx0 = _score_page(p0, detected_script)
+                    sc1, lx1 = _score_page(p1, detected_script)
+                    best_p, best_s, best_l, flp = (p0, sc0, lx0, False) if sc0 >= sc1 else (p1, sc1, lx1, True)
+                    trace.append(
+                        {
+                            "stage": "stage3c_curved_ribbons",
+                            "layer": r["block_id"],
+                            "flipped_180": flp,
+                            "lex3": best_l,
+                            "score": best_s,
+                            "conf": best_p.confidence,
+                        }
+                    )
+                    if best_l > r["lex3"] or (best_s > r["score"] + 0.3 and len(best_p.text.split()) > r["word_count"]):
+                        r["text"] = best_p.text
+                        r["lex3"] = best_l
+                        r["score"] = best_s
+                        r["confidence"] = best_p.confidence
+                        r["line_count"] = len(best_p.lines)
+                        r["word_count"] = len(best_p.text.split())
+                        r["flipped_180"] = flp
+                        r["used_straightened"] = True
+                        r["stage_used"] = "stage3c_curved_ribbons"
+                        highest_stage = "stage3c_curved_ribbons"
+                        edge_rescues.append(f"curved_ribbons({r['block_id']})")
+                total_lex3 = sum(r["lex3"] for r in layer_results)
+                total_score = sum(r["score"] for r in layer_results)
+            except Exception:
+                pass
+
+    # ------------------------------------------------------------------ Stage 3d: Native Warm CTC Beam + Word-Bigrams Fusion
+    # Runs ONE fast (~1-4s) warm CTC Prefix Beam Search + Historical Bigram LM pass on each winning block!
+    if use_beam and runner is None:
+        eff_rtl_beam = bool(KRAKEN_MODELS.get(active_preset, {}).get("rtl", rtl))
+        # Empirically verified on Gold-20 Arabic (-4.07pp CER, +107 GT hits): fuse arabic_tarima (w=0.35)
+        # in CTC log-probability space with arabic_documentary_ft!
+        ens_path: str | None = None
+        if active_preset == "arabic_documentary_ft" and "arabic_tarima" in KRAKEN_MODELS:
+            from rediscover.ocr.adapters.kraken_wsl import is_wsl_kraken_model_installed
+
+            if is_wsl_kraken_model_installed("arabic_tarima"):
+                ens_path = KRAKEN_MODELS["arabic_tarima"]["path"]
+        beam_applied = 0
+        for r in layer_results:
+            w_img = r.get("_win_img")
+            r_conf = float(r.get("confidence") or 0.0)
+            # Skip blank/pure-noise blocks (conf < 0.35, e.g. blank verso ENA 3965.12) so LM beam never hallucinates!
+            if w_img is None or int(r.get("word_count") or 0) < 2 or r_conf < 0.35:
+                continue
+            # Only blend formal/Maghrebi `arabic_tarima` when greedy conf >= 0.72 (formal codices);
+            # cursive Genizah documentary hands (conf < 0.72) perform much better with pure `arabic_documentary_ft v4`!
+            use_ens = ens_path if (ens_path and r_conf >= 0.72) else None
+            p_bm = _run_warm_beam_pass(
+                w_img,
+                active_preset,
+                detected_script,
+                eff_rtl_beam,
+                legacy_segment=bool(r.get("_win_legacy", False)),
+                lexicon_json=beam_lexicon_json,
+                bigrams_json=beam_bigrams_json,
+                ensemble_model_path=use_ens,
+                ensemble_weight=0.30,
+            )
+            if p_bm is not None and p_bm.text.strip():
+                sc_bm, lex_bm = _score_page(p_bm, detected_script)
+                trace.append(
+                    {
+                        "stage": "stage3d_ctc_beam_fusion",
+                        "block_id": r["block_id"],
+                        "greedy_lex3": r["lex3"],
+                        "beam_lex3": lex_bm,
+                        "greedy_score": r["score"],
+                        "beam_score": sc_bm,
+                        "changed_lines": p_bm.metadata.get("changed_lines", 0),
+                    }
+                )
+                if lex_bm >= int(r["lex3"]) or sc_bm >= float(r["score"]) - 0.15:
+                    r["greedy_text"] = r["text"]
+                    r["text"] = p_bm.text
+                    r["lex3"] = lex_bm
+                    r["score"] = sc_bm
+                    r["line_count"] = len(p_bm.lines)
+                    r["word_count"] = len(p_bm.text.split())
+                    r["confidence"] = p_bm.confidence
+                    r["beam_decoded"] = True
+                    r["uncertain_chars_count"] = int(p_bm.metadata.get("total_uncertain_chars", 0))
+                    beam_applied += 1
+                # Always stash exact line bboxes/confidences from warm Kraken pass for Stage 3e line rescue!
+                if p_bm.metadata.get("lines_detail"):
+                    r["_lines_detail"] = p_bm.metadata.get("lines_detail")
+        if beam_applied > 0:
+            total_lex3 = sum(r["lex3"] for r in layer_results)
+            total_score = sum(r["score"] for r in layer_results)
+            edge_rescues.append(f"ctc_beam_lm({beam_applied}blk)")
+
+    # ------------------------------------------------------------------ Stage 3e: Specialist Line-Crop HTR Rescue
+    # Routes qualifying low-confidence lines on Early Modern European (-> LightOnOCR-3-4B),
+    # German Kanzleischrift (-> Medusa0.1Line-9B), German Kurrent (-> LightOnOCR-3-1B-German-Kurrent),
+    # and Medieval Latin/Charters (-> Medusa0.1Line-9B). Strictly skips Hebrew & Arabic!
+    if enable_line_rescue and runner is None and detected_script in SPECIALIST_LINE_RESCUE_POLICY:
+        spec_model, spec_url = _pick_installed_specialist_model(detected_script, preset=active_preset)
+        if spec_model and spec_url:
+            total_rescued_lines = 0
+            for r in layer_results:
+                w_img = r.get("_win_img")
+                ldet = r.get("_lines_detail") or []
+                if w_img is None or not ldet or float(r.get("confidence") or 0.0) < 0.35:
+                    continue
+                res3e = rescue_low_conf_lines_specialist(
+                    w_img,
+                    ldet,
+                    script=detected_script,
+                    model_id=spec_model,
+                    lemonade_url=spec_url,
+                )
+                if res3e["applied"] and res3e["text"].strip():
+                    sc_3e = lexical_page_score(res3e["text"], max(float(r.get("confidence") or 0.0), 0.72), detected_script)
+                    lx_3e = lexicon_hits(res3e["text"], detected_script)["lex3"]
+                    trace.append(
+                        {
+                            "stage": "stage3e_specialist_line_rescue",
+                            "block_id": r["block_id"],
+                            "model": spec_model,
+                            "rescued_lines": res3e["rescued_count"],
+                            "candidate_lines": res3e["candidate_count"],
+                            "before_lex3": r["lex3"],
+                            "after_lex3": lx_3e,
+                        }
+                    )
+                    r["pre_rescue_text"] = r["text"]
+                    r["text"] = res3e["text"]
+                    r["lex3"] = lx_3e
+                    r["score"] = max(float(r["score"]), sc_3e)
+                    r["word_count"] = len(res3e["text"].split())
+                    r["specialist_line_rescue"] = {
+                        "model": spec_model,
+                        "rescued_lines": res3e["rescued_count"],
+                        "candidate_lines": res3e["candidate_count"],
+                    }
+                    total_rescued_lines += int(res3e["rescued_count"])
+            if total_rescued_lines > 0:
+                total_lex3 = sum(r["lex3"] for r in layer_results)
+                total_score = sum(r["score"] for r in layer_results)
+                highest_stage = "stage3e_specialist_line_rescue"
+                edge_rescues.append(f"line_rescue:{spec_model}({total_rescued_lines}ln)")
+
+    # Strip internal image buffers before JSON serialization
+    for r in layer_results:
+        r.pop("_win_img", None)
+        r.pop("_win_legacy", None)
+        r.pop("_lines_detail", None)
+
+    # ------------------------------------------------------------------ Stage 4: Yelp & investigation queue
+    confs = [r["confidence"] for r in layer_results if r["word_count"] > 0]
+    mean_conf = round(sum(confs) / len(confs), 4) if confs else 0.0
+    total_words = sum(r["word_count"] for r in layer_results)
+
+    reasons: list[str] = []
+    if total_lex3 < min_acceptable_lex3:
+        reasons.append(f"low_lex3({total_lex3}<{min_acceptable_lex3})")
+    if total_words < 5 or (total_words < 10 and total_lex3 < min_acceptable_lex3):
+        reasons.append(f"low_word_yield({total_words})")
+    if total_lex3 < min_acceptable_lex3 * 2 and mean_conf < 0.62:
+        reasons.append(f"low_confidence({mean_conf:.2f}<0.62)")
+    if contrast_probe["is_globally_faint"] and total_lex3 < min_acceptable_lex3 * 2:
+        reasons.append(f"globally_faint({contrast_probe['global_contrast']:.3f})")
+
+    needs_investigation = len(reasons) > 0
+    yelp = (
+        f"YELP: low OCR recovery after Stages 0-3 ({', '.join(reasons)}) — marked to investigate."
+        if needs_investigation
+        else ""
+    )
+    if needs_investigation:
+        highest_stage = "stage4_needs_investigation"
+        if investigation_log_path is not None:
+            _append_investigation_record(
+                investigation_log_path,
+                {
+                    "logged_at": datetime.now(timezone.utc).isoformat(),
+                    "image_path": str(img_path),
+                    "requested_script": primary_script,
+                    "detected_script": detected_script,
+                    "preset": active_preset,
+                    "total_lex3": total_lex3,
+                    "total_words": total_words,
+                    "mean_confidence": mean_conf,
+                    "contrast_probe": contrast_probe,
+                    "edge_rescues": edge_rescues,
+                    "reasons": reasons,
+                },
+            )
+
+    combined_sections = [
+        f"=== {r['block_id']} ({r['kind']}, {r['angle_deg']:+.0f}deg, {r['variant']}"
+        + (", flipped" if r.get("flipped_180") else "")
+        + (", mirrored" if r.get("mirrored") else "")
+        + f") ===\n{r['text'].strip()}"
+        for r in layer_results
+        if r["text"].strip()
+    ]
+
+    return {
+        "mode": "escalation_ladder",
+        "engine": f"kraken_wsl:{active_preset}:escalate",
+        "model_used": f"Kraken ({active_preset})",
+        "requested_script": primary_script,
+        "detected_script": detected_script,
+        "highest_stage": highest_stage,
+        "contrast_probe": contrast_probe,
+        "multi_directional": is_multi_dir,
+        "block_count": len(layer_results),
+        "blocks": layer_results,
+        "degraded_rescues": [],
+        "edge_rescues": edge_rescues,
+        "total_words": total_words,
+        "total_lex3": total_lex3,
+        "mean_confidence": mean_conf,
+        "needs_investigation": needs_investigation,
+        "investigation_reasons": reasons,
+        "yelp": yelp,
+        "combined_text": "\n\n".join(combined_sections),
+        "trace": trace,
+    }

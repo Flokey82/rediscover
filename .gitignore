@@ -10,28 +10,78 @@ build/
 .pytest_cache/
 .ruff_cache/
 
-# Large rebuildable data (kept local, reproducible via `rediscover rebuild-all`)
-data/*
+# Databases & heavy binaries (never commit images, model weights, or raw archives!)
 *.db
 *.db-shm
 *.db-wal
 *.sqlite*
+*.mlmodel
+*.onnx
+*.onnx.data
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.pkl
+*.npz
+*.parquet
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
 
-# ...but DO track small, irreplaceable or reproducibility-critical artifacts:
+# Large rebuildable data (kept local, reproducible via setup / fetch scripts)
+data/*
+
+# ...but DO track small, irreplaceable or reproducibility-critical JSON/MD artifacts:
 !data/curation/
 data/curation/*
 !data/curation/*.json
 
 !data/research_reports/
+data/research_reports/*
+!data/research_reports/*.md
+!data/research_reports/*.json
+
 !data/eval/
+data/eval/*
+!data/eval/*.json
+!data/eval/*.md
+!data/eval/*.jsonl
+!data/eval/packs/
+data/eval/packs/*
+!data/eval/packs/*/
+data/eval/packs/*/*
+!data/eval/packs/*/manifest.json
 
 !data/corpora/
-data/corpora/**
-!data/corpora/**/
-!data/corpora/**/manifest.json
+data/corpora/*
+!data/corpora/*/
+data/corpora/*/*
+!data/corpora/*/target/
+data/corpora/*/target/*
+!data/corpora/*/target/manifest.json
+!data/corpora/*/manifest.json
+
+!data/corpora_htr/
+data/corpora_htr/*
+!data/corpora_htr/CATALOG.json
+!data/corpora_htr/README.md
+
+# Never track raw manuscript scans or nested git clones inside data/
+data/**/*.jpg
+data/**/*.jpeg
+data/**/*.png
+data/**/*.tif
+data/**/*.tiff
+data/**/*.pdf
+data/**/*.xml
+data/corpora/*_repo/
 
 # Environment & IDE
 .env
+.env.*
 .vscode/
 .idea/
 .DS_Store

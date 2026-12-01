@@ -1,0 +1,970 @@
+{
+  "gold20_arabic_regional": {
+    "sec": 258.9,
+    "wins": 1,
+    "losses": 15,
+    "ties": 4,
+    "stock_blla": {
+      "mean_tri_f1": 0.4924,
+      "mean_skel_cer": 0.5103,
+      "mean_word_prec": 0.2762,
+      "mean_word_rec": 0.2766,
+      "total_gt_hits": 1097,
+      "mean_lines": 26.1
+    },
+    "blla_archival_ft": {
+      "mean_tri_f1": 0.4532,
+      "mean_skel_cer": 0.5566,
+      "mean_word_prec": 0.2503,
+      "mean_word_rec": 0.2536,
+      "total_gt_hits": 1018,
+      "mean_lines": 27.0
+    },
+    "rows": [
+      {
+        "item_id": "pgp_1258",
+        "shelfmark": "T-S Ar.38.1",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.1118,
+          "skel_cer": 0.7224,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 21,
+          "conf": 0.3997
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.0,
+          "skel_cer": 0.951,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 8,
+          "conf": 0.4311
+        }
+      },
+      {
+        "item_id": "pgp_4442",
+        "shelfmark": "ENA 3965.12",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 0,
+          "conf": 0.0
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 0,
+          "conf": 0.0
+        }
+      },
+      {
+        "item_id": "pgp_1255",
+        "shelfmark": "T-S Ar.30.154",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.4066,
+          "skel_cer": 0.6425,
+          "word_prec": 0.115,
+          "word_rec": 0.0798,
+          "gt_hits": 13,
+          "lines": 46,
+          "conf": 0.6993
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.3503,
+          "skel_cer": 0.7052,
+          "word_prec": 0.1591,
+          "word_rec": 0.0859,
+          "gt_hits": 14,
+          "lines": 44,
+          "conf": 0.676
+        }
+      },
+      {
+        "item_id": "pgp_2297",
+        "shelfmark": "L-G Ar. I.49",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.304,
+          "skel_cer": 0.875,
+          "word_prec": 0.1695,
+          "word_rec": 0.2632,
+          "gt_hits": 10,
+          "lines": 29,
+          "conf": 0.6197
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.2718,
+          "skel_cer": 0.8125,
+          "word_prec": 0.1481,
+          "word_rec": 0.2105,
+          "gt_hits": 8,
+          "lines": 27,
+          "conf": 0.6063
+        }
+      },
+      {
+        "item_id": "pgp_1242",
+        "shelfmark": "T-S 13Ja1.1",
+        "region": "Ascalon",
+        "stock_blla": {
+          "tri_f1": 0.4631,
+          "skel_cer": 0.6658,
+          "word_prec": 0.2388,
+          "word_rec": 0.1399,
+          "gt_hits": 48,
+          "lines": 35,
+          "conf": 0.6347
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4294,
+          "skel_cer": 0.6899,
+          "word_prec": 0.2472,
+          "word_rec": 0.1283,
+          "gt_hits": 44,
+          "lines": 44,
+          "conf": 0.6326
+        }
+      },
+      {
+        "item_id": "pgp_4465",
+        "shelfmark": "T-S NS 306.1b",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.2201,
+          "skel_cer": 0.805,
+          "word_prec": 0.3143,
+          "word_rec": 0.1183,
+          "gt_hits": 11,
+          "lines": 12,
+          "conf": 0.6996
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.1585,
+          "skel_cer": 0.8532,
+          "word_prec": 0.1613,
+          "word_rec": 0.0538,
+          "gt_hits": 5,
+          "lines": 17,
+          "conf": 0.5495
+        }
+      },
+      {
+        "item_id": "pgp_6095",
+        "shelfmark": "T-S NS 338.95",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.2787,
+          "skel_cer": 0.7649,
+          "word_prec": 0.1538,
+          "word_rec": 0.0541,
+          "gt_hits": 12,
+          "lines": 34,
+          "conf": 0.462
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.1399,
+          "skel_cer": 0.8807,
+          "word_prec": 0.1379,
+          "word_rec": 0.018,
+          "gt_hits": 4,
+          "lines": 17,
+          "conf": 0.4013
+        }
+      },
+      {
+        "item_id": "pgp_5468",
+        "shelfmark": "T-S Ar.40.56",
+        "region": "ʿAydhāb",
+        "stock_blla": {
+          "tri_f1": 0.5944,
+          "skel_cer": 0.4996,
+          "word_prec": 0.3846,
+          "word_rec": 0.279,
+          "gt_hits": 65,
+          "lines": 31,
+          "conf": 0.7518
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.5457,
+          "skel_cer": 0.5763,
+          "word_prec": 0.396,
+          "word_rec": 0.2532,
+          "gt_hits": 59,
+          "lines": 42,
+          "conf": 0.681
+        }
+      },
+      {
+        "item_id": "pgp_4468",
+        "shelfmark": "T-S NS 320.45",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.0561,
+          "skel_cer": 0.9343,
+          "word_prec": 0.1667,
+          "word_rec": 0.0128,
+          "gt_hits": 1,
+          "lines": 9,
+          "conf": 0.3518
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 6,
+          "conf": 0.3764
+        }
+      },
+      {
+        "item_id": "pgp_6900",
+        "shelfmark": "ENA NS 2.29",
+        "region": "Yemen / India Trade",
+        "stock_blla": {
+          "tri_f1": 0.4227,
+          "skel_cer": 0.5764,
+          "word_prec": 0.1558,
+          "word_rec": 0.1364,
+          "gt_hits": 24,
+          "lines": 24,
+          "conf": 0.6285
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4171,
+          "skel_cer": 0.5849,
+          "word_prec": 0.1575,
+          "word_rec": 0.1307,
+          "gt_hits": 23,
+          "lines": 30,
+          "conf": 0.585
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1926_0157",
+        "shelfmark": "BULAC MS.ARA.1926 (0157)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.2662,
+          "skel_cer": 0.6452,
+          "word_prec": 0.0588,
+          "word_rec": 0.0312,
+          "gt_hits": 1,
+          "lines": 16,
+          "conf": 0.5696
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.2039,
+          "skel_cer": 0.6989,
+          "word_prec": 0.0625,
+          "word_rec": 0.0312,
+          "gt_hits": 1,
+          "lines": 13,
+          "conf": 0.4599
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1946_0033",
+        "shelfmark": "BULAC MS.ARA.1946 (0033)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.7713,
+          "skel_cer": 0.1481,
+          "word_prec": 0.375,
+          "word_rec": 0.506,
+          "gt_hits": 42,
+          "lines": 21,
+          "conf": 0.8079
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.7279,
+          "skel_cer": 0.2468,
+          "word_prec": 0.3009,
+          "word_rec": 0.4096,
+          "gt_hits": 34,
+          "lines": 19,
+          "conf": 0.8623
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1947_178606",
+        "shelfmark": "BULAC MS.ARA.1947 (178606)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.5893,
+          "skel_cer": 0.6628,
+          "word_prec": 0.2742,
+          "word_rec": 0.2857,
+          "gt_hits": 34,
+          "lines": 35,
+          "conf": 0.7213
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.5342,
+          "skel_cer": 0.703,
+          "word_prec": 0.2154,
+          "word_rec": 0.2353,
+          "gt_hits": 28,
+          "lines": 38,
+          "conf": 0.7182
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1960_180927",
+        "shelfmark": "BULAC MS.ARA.1960 (180927)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.8407,
+          "skel_cer": 0.1776,
+          "word_prec": 0.6184,
+          "word_rec": 0.7151,
+          "gt_hits": 128,
+          "lines": 29,
+          "conf": 0.8912
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.8038,
+          "skel_cer": 0.1804,
+          "word_prec": 0.5419,
+          "word_rec": 0.6145,
+          "gt_hits": 110,
+          "lines": 33,
+          "conf": 0.8114
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1977_0071",
+        "shelfmark": "BULAC MS.ARA.1977 (0071)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.678,
+          "skel_cer": 0.2523,
+          "word_prec": 0.2614,
+          "word_rec": 0.2482,
+          "gt_hits": 103,
+          "lines": 31,
+          "conf": 0.8962
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.6747,
+          "skel_cer": 0.2546,
+          "word_prec": 0.2684,
+          "word_rec": 0.2554,
+          "gt_hits": 106,
+          "lines": 33,
+          "conf": 0.8737
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1982_182152",
+        "shelfmark": "BULAC MS.ARA.1982 (182152)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.7593,
+          "skel_cer": 0.1785,
+          "word_prec": 0.4427,
+          "word_rec": 0.5276,
+          "gt_hits": 201,
+          "lines": 47,
+          "conf": 0.8533
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.7295,
+          "skel_cer": 0.3295,
+          "word_prec": 0.3922,
+          "word_rec": 0.4724,
+          "gt_hits": 180,
+          "lines": 58,
+          "conf": 0.8282
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1983_177822",
+        "shelfmark": "BULAC MS.ARA.1983 (177822)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.8009,
+          "skel_cer": 0.1289,
+          "word_prec": 0.5371,
+          "word_rec": 0.6154,
+          "gt_hits": 152,
+          "lines": 33,
+          "conf": 0.9029
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.8001,
+          "skel_cer": 0.1358,
+          "word_prec": 0.5362,
+          "word_rec": 0.5992,
+          "gt_hits": 148,
+          "lines": 32,
+          "conf": 0.9072
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_417_0035",
+        "shelfmark": "BULAC MS.ARA.417 (0035)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.6989,
+          "skel_cer": 0.1935,
+          "word_prec": 0.4394,
+          "word_rec": 0.5088,
+          "gt_hits": 29,
+          "lines": 12,
+          "conf": 0.8636
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.724,
+          "skel_cer": 0.1613,
+          "word_prec": 0.5,
+          "word_rec": 0.5789,
+          "gt_hits": 33,
+          "lines": 14,
+          "conf": 0.8481
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_45b_36416",
+        "shelfmark": "BULAC MS.ARA.45b (36416)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.8286,
+          "skel_cer": 0.1475,
+          "word_prec": 0.4856,
+          "word_rec": 0.593,
+          "gt_hits": 118,
+          "lines": 28,
+          "conf": 0.9011
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.8171,
+          "skel_cer": 0.1534,
+          "word_prec": 0.4358,
+          "word_rec": 0.5628,
+          "gt_hits": 112,
+          "lines": 31,
+          "conf": 0.8623
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_6_49789",
+        "shelfmark": "BULAC MS.ARA.6 (49789)",
+        "region": "Maghreb / North Africa",
+        "stock_blla": {
+          "tri_f1": 0.7568,
+          "skel_cer": 0.1857,
+          "word_prec": 0.3333,
+          "word_rec": 0.4167,
+          "gt_hits": 105,
+          "lines": 30,
+          "conf": 0.8059
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.7361,
+          "skel_cer": 0.214,
+          "word_prec": 0.3449,
+          "word_rec": 0.4325,
+          "gt_hits": 109,
+          "lines": 34,
+          "conf": 0.8035
+        }
+      }
+    ]
+  },
+  "gold20_genizah_hebrew": {
+    "sec": 314.2,
+    "wins": 1,
+    "losses": 16,
+    "ties": 3,
+    "stock_blla": {
+      "mean_tri_f1": 0.4721,
+      "mean_skel_cer": 0.5566,
+      "mean_word_prec": 0.4318,
+      "mean_word_rec": 0.3487,
+      "total_gt_hits": 1342,
+      "mean_lines": 37.0
+    },
+    "blla_archival_ft": {
+      "mean_tri_f1": 0.4078,
+      "mean_skel_cer": 0.6338,
+      "mean_word_prec": 0.387,
+      "mean_word_rec": 0.2748,
+      "total_gt_hits": 1086,
+      "mean_lines": 44.6
+    },
+    "rows": [
+      {
+        "item_id": "pgp_694",
+        "shelfmark": "ENA 2805.13",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.2181,
+          "skel_cer": 0.7286,
+          "word_prec": 0.0827,
+          "word_rec": 0.0381,
+          "gt_hits": 11,
+          "lines": 69,
+          "conf": 0.4572
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.2005,
+          "skel_cer": 0.7212,
+          "word_prec": 0.0956,
+          "word_rec": 0.045,
+          "gt_hits": 13,
+          "lines": 65,
+          "conf": 0.4796
+        }
+      },
+      {
+        "item_id": "pgp_711",
+        "shelfmark": "ENA 2805.26",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.3712,
+          "skel_cer": 0.713,
+          "word_prec": 0.4257,
+          "word_rec": 0.2108,
+          "gt_hits": 43,
+          "lines": 60,
+          "conf": 0.3478
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.3496,
+          "skel_cer": 0.7232,
+          "word_prec": 0.3939,
+          "word_rec": 0.1912,
+          "gt_hits": 39,
+          "lines": 55,
+          "conf": 0.505
+        }
+      },
+      {
+        "item_id": "pgp_705",
+        "shelfmark": "ENA 2805.21",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.2764,
+          "skel_cer": 0.7223,
+          "word_prec": 0.2889,
+          "word_rec": 0.139,
+          "gt_hits": 26,
+          "lines": 23,
+          "conf": 0.561
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.2326,
+          "skel_cer": 0.7482,
+          "word_prec": 0.2286,
+          "word_rec": 0.0856,
+          "gt_hits": 16,
+          "lines": 49,
+          "conf": 0.4731
+        }
+      },
+      {
+        "item_id": "pgp_692",
+        "shelfmark": "ENA 2805.12",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.6955,
+          "skel_cer": 0.3483,
+          "word_prec": 0.6316,
+          "word_rec": 0.6094,
+          "gt_hits": 156,
+          "lines": 54,
+          "conf": 0.5678
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.6481,
+          "skel_cer": 0.4109,
+          "word_prec": 0.6106,
+          "word_rec": 0.5391,
+          "gt_hits": 138,
+          "lines": 84,
+          "conf": 0.5132
+        }
+      },
+      {
+        "item_id": "pgp_700",
+        "shelfmark": "ENA 2805.17",
+        "region": "Egypt",
+        "stock_blla": {
+          "tri_f1": 0.3713,
+          "skel_cer": 0.7162,
+          "word_prec": 0.1805,
+          "word_rec": 0.2124,
+          "gt_hits": 24,
+          "lines": 47,
+          "conf": 0.5748
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.3375,
+          "skel_cer": 0.6419,
+          "word_prec": 0.1765,
+          "word_rec": 0.1858,
+          "gt_hits": 21,
+          "lines": 36,
+          "conf": 0.592
+        }
+      },
+      {
+        "item_id": "pgp_673",
+        "shelfmark": "ENA 2772.1",
+        "region": "Palestine / Syria",
+        "stock_blla": {
+          "tri_f1": 0.7953,
+          "skel_cer": 0.1337,
+          "word_prec": 0.695,
+          "word_rec": 0.705,
+          "gt_hits": 98,
+          "lines": 23,
+          "conf": 0.6323
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.7243,
+          "skel_cer": 0.2171,
+          "word_prec": 0.6154,
+          "word_rec": 0.6331,
+          "gt_hits": 88,
+          "lines": 27,
+          "conf": 0.7913
+        }
+      },
+      {
+        "item_id": "pgp_734",
+        "shelfmark": "ENA 3011.1",
+        "region": "Palestine / Syria",
+        "stock_blla": {
+          "tri_f1": 0.1424,
+          "skel_cer": 1.0824,
+          "word_prec": 0.013,
+          "word_rec": 0.0235,
+          "gt_hits": 2,
+          "lines": 43,
+          "conf": 0.769
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.1336,
+          "skel_cer": 0.9953,
+          "word_prec": 0.0205,
+          "word_rec": 0.0353,
+          "gt_hits": 3,
+          "lines": 61,
+          "conf": 0.6314
+        }
+      },
+      {
+        "item_id": "pgp_657",
+        "shelfmark": "ENA 2557.1",
+        "region": "Palestine / Syria",
+        "stock_blla": {
+          "tri_f1": 0.5577,
+          "skel_cer": 0.3102,
+          "word_prec": 0.384,
+          "word_rec": 0.412,
+          "gt_hits": 96,
+          "lines": 42,
+          "conf": 0.6632
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4925,
+          "skel_cer": 0.5981,
+          "word_prec": 0.4223,
+          "word_rec": 0.3734,
+          "gt_hits": 87,
+          "lines": 53,
+          "conf": 0.5706
+        }
+      },
+      {
+        "item_id": "pgp_703",
+        "shelfmark": "ENA 2805.19",
+        "region": "Palestine / Syria",
+        "stock_blla": {
+          "tri_f1": 0.3822,
+          "skel_cer": 0.7051,
+          "word_prec": 0.46,
+          "word_rec": 0.2072,
+          "gt_hits": 92,
+          "lines": 51,
+          "conf": 0.6226
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.3496,
+          "skel_cer": 0.7394,
+          "word_prec": 0.4124,
+          "word_rec": 0.1802,
+          "gt_hits": 80,
+          "lines": 48,
+          "conf": 0.6312
+        }
+      },
+      {
+        "item_id": "pgp_766",
+        "shelfmark": "ENA 4010.47",
+        "region": "Palestine / Syria",
+        "stock_blla": {
+          "tri_f1": 0.6763,
+          "skel_cer": 0.3723,
+          "word_prec": 0.6,
+          "word_rec": 0.5167,
+          "gt_hits": 93,
+          "lines": 42,
+          "conf": 0.623
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.6235,
+          "skel_cer": 0.418,
+          "word_prec": 0.5894,
+          "word_rec": 0.4944,
+          "gt_hits": 89,
+          "lines": 56,
+          "conf": 0.559
+        }
+      },
+      {
+        "item_id": "pgp_702",
+        "shelfmark": "ENA 2805.18.1",
+        "region": "Maghreb / Sicily",
+        "stock_blla": {
+          "tri_f1": 0.4137,
+          "skel_cer": 0.6102,
+          "word_prec": 0.5188,
+          "word_rec": 0.2652,
+          "gt_hits": 83,
+          "lines": 36,
+          "conf": 0.6043
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.3954,
+          "skel_cer": 0.6901,
+          "word_prec": 0.597,
+          "word_rec": 0.2556,
+          "gt_hits": 80,
+          "lines": 28,
+          "conf": 0.5383
+        }
+      },
+      {
+        "item_id": "pgp_1669",
+        "shelfmark": "T-S 12.468",
+        "region": "Maghreb / Sicily",
+        "stock_blla": {
+          "tri_f1": 0.7164,
+          "skel_cer": 0.3259,
+          "word_prec": 0.6866,
+          "word_rec": 0.6571,
+          "gt_hits": 92,
+          "lines": 47,
+          "conf": 0.5548
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4838,
+          "skel_cer": 0.5736,
+          "word_prec": 0.3962,
+          "word_rec": 0.3,
+          "gt_hits": 42,
+          "lines": 66,
+          "conf": 0.6089
+        }
+      },
+      {
+        "item_id": "pgp_2893",
+        "shelfmark": "T-S 10J17.18",
+        "region": "Maghreb / Sicily",
+        "stock_blla": {
+          "tri_f1": 0.7766,
+          "skel_cer": 0.3257,
+          "word_prec": 0.8455,
+          "word_rec": 0.6788,
+          "gt_hits": 93,
+          "lines": 29,
+          "conf": 0.7078
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.6771,
+          "skel_cer": 0.4086,
+          "word_prec": 0.7629,
+          "word_rec": 0.5401,
+          "gt_hits": 74,
+          "lines": 28,
+          "conf": 0.7324
+        }
+      },
+      {
+        "item_id": "pgp_1095",
+        "shelfmark": "T-S 13J29.2",
+        "region": "Maghreb / Sicily",
+        "stock_blla": {
+          "tri_f1": 0.5058,
+          "skel_cer": 0.5639,
+          "word_prec": 0.3738,
+          "word_rec": 0.3208,
+          "gt_hits": 77,
+          "lines": 42,
+          "conf": 0.6843
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4332,
+          "skel_cer": 0.6118,
+          "word_prec": 0.3263,
+          "word_rec": 0.2583,
+          "gt_hits": 62,
+          "lines": 61,
+          "conf": 0.5678
+        }
+      },
+      {
+        "item_id": "pgp_1073",
+        "shelfmark": "T-S 13J25.3",
+        "region": "Maghreb / Sicily",
+        "stock_blla": {
+          "tri_f1": 0.4143,
+          "skel_cer": 0.6376,
+          "word_prec": 0.3427,
+          "word_rec": 0.1984,
+          "gt_hits": 49,
+          "lines": 36,
+          "conf": 0.5173
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4121,
+          "skel_cer": 0.6657,
+          "word_prec": 0.3194,
+          "word_rec": 0.1862,
+          "gt_hits": 46,
+          "lines": 28,
+          "conf": 0.6596
+        }
+      },
+      {
+        "item_id": "pgp_5233",
+        "shelfmark": "JRL B 4089",
+        "region": "Yemen / India Trade",
+        "stock_blla": {
+          "tri_f1": 0.0076,
+          "skel_cer": 0.9925,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 2,
+          "conf": 0.0
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.0226,
+          "skel_cer": 0.9835,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 4,
+          "conf": 0.0
+        }
+      },
+      {
+        "item_id": "pgp_4738",
+        "shelfmark": "T-S Misc.25.103",
+        "region": "Yemen / India Trade",
+        "stock_blla": {
+          "tri_f1": 0.0025,
+          "skel_cer": 0.9975,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 2,
+          "conf": 0.0
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.0074,
+          "skel_cer": 0.9946,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 4,
+          "conf": 0.0
+        }
+      },
+      {
+        "item_id": "pgp_5407",
+        "shelfmark": "ENA NS 48.8",
+        "region": "Yemen / India Trade",
+        "stock_blla": {
+          "tri_f1": 0.7107,
+          "skel_cer": 0.2884,
+          "word_prec": 0.7286,
+          "word_rec": 0.6258,
+          "gt_hits": 102,
+          "lines": 36,
+          "conf": 0.7948
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.5169,
+          "skel_cer": 0.5792,
+          "word_prec": 0.6421,
+          "word_rec": 0.3742,
+          "gt_hits": 61,
+          "lines": 45,
+          "conf": 0.6082
+        }
+      },
+      {
+        "item_id": "pgp_5403",
+        "shelfmark": "T-S 8J16.23",
+        "region": "Yemen / India Trade",
+        "stock_blla": {
+          "tri_f1": 0.7193,
+          "skel_cer": 0.2682,
+          "word_prec": 0.7292,
+          "word_rec": 0.6069,
+          "gt_hits": 105,
+          "lines": 27,
+          "conf": 0.8365
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.4651,
+          "skel_cer": 0.5857,
+          "word_prec": 0.49,
+          "word_rec": 0.2832,
+          "gt_hits": 49,
+          "lines": 49,
+          "conf": 0.6021
+        }
+      },
+      {
+        "item_id": "pgp_4714",
+        "shelfmark": "T-S 8J7.23",
+        "region": "Yemen / India Trade",
+        "stock_blla": {
+          "tri_f1": 0.6882,
+          "skel_cer": 0.2908,
+          "word_prec": 0.6494,
+          "word_rec": 0.5464,
+          "gt_hits": 100,
+          "lines": 29,
+          "conf": 0.8251
+        },
+        "blla_archival_ft": {
+          "tri_f1": 0.6512,
+          "skel_cer": 0.3692,
+          "word_prec": 0.6405,
+          "word_rec": 0.5355,
+          "gt_hits": 98,
+          "lines": 45,
+          "conf": 0.7511
+        }
+      }
+    ]
+  }
+}

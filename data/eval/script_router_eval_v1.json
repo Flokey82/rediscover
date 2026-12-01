@@ -1,0 +1,752 @@
+{
+  "n_eval_folios": 131,
+  "overall_route_top1_acc": 0.7939,
+  "overall_route_top2_acc": 0.9084,
+  "overall_script_acc": 0.9389,
+  "overall_region_acc": 0.8092,
+  "century_mae": 1.56,
+  "mean_latency_ms_per_page": 433.2,
+  "per_route": {
+    "arabic_documentary": {
+      "n": 10,
+      "route_ok": 7,
+      "top2_ok": 9,
+      "script_ok": 8,
+      "region_ok": 9,
+      "route_acc": 0.7,
+      "top2_acc": 0.9,
+      "script_acc": 0.8
+    },
+    "arabic_maghrebi": {
+      "n": 10,
+      "route_ok": 8,
+      "top2_ok": 9,
+      "script_ok": 10,
+      "region_ok": 9,
+      "route_acc": 0.8,
+      "top2_acc": 0.9,
+      "script_acc": 1.0
+    },
+    "arabic_naskh": {
+      "n": 12,
+      "route_ok": 11,
+      "top2_ok": 12,
+      "script_ok": 12,
+      "region_ok": 11,
+      "route_acc": 0.917,
+      "top2_acc": 1.0,
+      "script_acc": 1.0
+    },
+    "european_early_modern": {
+      "n": 9,
+      "route_ok": 9,
+      "top2_ok": 9,
+      "script_ok": 9,
+      "region_ok": 6,
+      "route_acc": 1.0,
+      "top2_acc": 1.0,
+      "script_acc": 1.0
+    },
+    "german_kanzlei": {
+      "n": 12,
+      "route_ok": 11,
+      "top2_ok": 12,
+      "script_ok": 12,
+      "region_ok": 11,
+      "route_acc": 0.917,
+      "top2_acc": 1.0,
+      "script_acc": 1.0
+    },
+    "german_kurrent": {
+      "n": 12,
+      "route_ok": 11,
+      "top2_ok": 11,
+      "script_ok": 12,
+      "region_ok": 11,
+      "route_acc": 0.917,
+      "top2_acc": 0.917,
+      "script_acc": 1.0
+    },
+    "greek_byzantine": {
+      "n": 10,
+      "route_ok": 2,
+      "top2_ok": 7,
+      "script_ok": 7,
+      "region_ok": 1,
+      "route_acc": 0.2,
+      "top2_acc": 0.7,
+      "script_acc": 0.7
+    },
+    "greek_papyrus": {
+      "n": 4,
+      "route_ok": 4,
+      "top2_ok": 4,
+      "script_ok": 4,
+      "region_ok": 4,
+      "route_acc": 1.0,
+      "top2_acc": 1.0,
+      "script_acc": 1.0
+    },
+    "hebrew_genizah": {
+      "n": 20,
+      "route_ok": 15,
+      "top2_ok": 19,
+      "script_ok": 19,
+      "region_ok": 18,
+      "route_acc": 0.75,
+      "top2_acc": 0.95,
+      "script_acc": 0.95
+    },
+    "latin_medieval": {
+      "n": 20,
+      "route_ok": 15,
+      "top2_ok": 16,
+      "script_ok": 19,
+      "region_ok": 14,
+      "route_acc": 0.75,
+      "top2_acc": 0.8,
+      "script_acc": 0.95
+    },
+    "syriac_codex": {
+      "n": 12,
+      "route_ok": 11,
+      "top2_ok": 11,
+      "script_ok": 11,
+      "region_ok": 12,
+      "route_acc": 0.917,
+      "top2_acc": 0.917,
+      "script_acc": 0.917
+    }
+  },
+  "confusion": {
+    "arabic_documentary": {
+      "arabic_documentary": 7,
+      "german_kanzlei": 1,
+      "arabic_naskh": 1,
+      "hebrew_genizah": 1
+    },
+    "arabic_maghrebi": {
+      "arabic_naskh": 2,
+      "arabic_maghrebi": 8
+    },
+    "arabic_naskh": {
+      "arabic_naskh": 11,
+      "arabic_maghrebi": 1
+    },
+    "european_early_modern": {
+      "european_early_modern": 9
+    },
+    "german_kanzlei": {
+      "german_kanzlei": 11,
+      "latin_medieval": 1
+    },
+    "german_kurrent": {
+      "german_kurrent": 11,
+      "latin_medieval": 1
+    },
+    "greek_byzantine": {
+      "latin_medieval": 4,
+      "greek_byzantine": 2,
+      "german_kurrent": 4
+    },
+    "greek_papyrus": {
+      "greek_papyrus": 4
+    },
+    "hebrew_genizah": {
+      "hebrew_genizah": 15,
+      "arabic_naskh": 1,
+      "latin_medieval": 2,
+      "arabic_documentary": 2
+    },
+    "latin_medieval": {
+      "latin_medieval": 15,
+      "european_early_modern": 2,
+      "german_kanzlei": 2,
+      "arabic_maghrebi": 1
+    },
+    "syriac_codex": {
+      "syriac_codex": 11,
+      "hebrew_genizah": 1
+    }
+  },
+  "bilingual_psalter_tests": [
+    {
+      "folio": "phase5_bilingual_basel_a_vii_3_f015",
+      "has_two_columns": false,
+      "two_column_script_split": false,
+      "is_mixed_script": false,
+      "scripts_detected": [
+        "latin"
+      ],
+      "script_probs": {
+        "hebrew": 0.02,
+        "arabic": 0.038,
+        "greek": 0.048,
+        "latin": 0.915,
+        "syriac": 0.0
+      },
+      "top_routes": [
+        {
+          "route": "latin_medieval",
+          "prob": 0.9196
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.0524
+        },
+        {
+          "route": "european_early_modern",
+          "prob": 0.0142
+        }
+      ]
+    },
+    {
+      "folio": "phase5_bilingual_basel_a_vii_3_f035",
+      "has_two_columns": false,
+      "two_column_script_split": false,
+      "is_mixed_script": false,
+      "scripts_detected": [
+        "latin"
+      ],
+      "script_probs": {
+        "hebrew": 0.084,
+        "arabic": 0.041,
+        "greek": 0.132,
+        "latin": 0.654,
+        "syriac": 0.023
+      },
+      "top_routes": [
+        {
+          "route": "latin_medieval",
+          "prob": 0.5782
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.1536
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.1009
+        }
+      ]
+    }
+  ],
+  "text_sorter_probes": [
+    {
+      "probe": "judaeo_arabic",
+      "valid": true,
+      "script_profile": {
+        "total_alpha": 47,
+        "dominant_script": "hebrew",
+        "shares": {
+          "hebrew": 1.0
+        },
+        "counts": {
+          "hebrew": 47
+        },
+        "scripts": [
+          "hebrew"
+        ],
+        "is_mixed_script": false
+      },
+      "dominant_language": "judaeo_arabic",
+      "language_probs": {
+        "judaeo_arabic": 0.9954,
+        "hebrew": 0.0046
+      },
+      "is_mixed_script": false,
+      "is_mixed_language": false,
+      "is_transliterated": true,
+      "transliteration_type": "allographic_judaeo_arabic",
+      "code_switches": []
+    },
+    {
+      "probe": "pure_hebrew",
+      "valid": true,
+      "script_profile": {
+        "total_alpha": 50,
+        "dominant_script": "hebrew",
+        "shares": {
+          "hebrew": 1.0
+        },
+        "counts": {
+          "hebrew": 50
+        },
+        "scripts": [
+          "hebrew"
+        ],
+        "is_mixed_script": false
+      },
+      "dominant_language": "hebrew",
+      "language_probs": {
+        "hebrew": 0.9273,
+        "judaeo_arabic": 0.0727
+      },
+      "is_mixed_script": false,
+      "is_mixed_language": false,
+      "is_transliterated": false,
+      "transliteration_type": null,
+      "code_switches": []
+    },
+    {
+      "probe": "mixed_script_ar_heb",
+      "valid": true,
+      "script_profile": {
+        "total_alpha": 56,
+        "dominant_script": "arabic",
+        "shares": {
+          "arabic": 0.6429,
+          "hebrew": 0.3571
+        },
+        "counts": {
+          "arabic": 36,
+          "hebrew": 20
+        },
+        "scripts": [
+          "arabic",
+          "hebrew"
+        ],
+        "is_mixed_script": true
+      },
+      "dominant_language": "arabic",
+      "language_probs": {
+        "arabic": 0.9241,
+        "judaeo_arabic": 0.0534,
+        "hebrew": 0.0226
+      },
+      "is_mixed_script": true,
+      "is_mixed_language": true,
+      "is_transliterated": false,
+      "transliteration_type": null,
+      "code_switches": []
+    },
+    {
+      "probe": "mixed_lang_de_lat",
+      "valid": true,
+      "script_profile": {
+        "total_alpha": 71,
+        "dominant_script": "latin",
+        "shares": {
+          "latin": 1.0
+        },
+        "counts": {
+          "latin": 71
+        },
+        "scripts": [
+          "latin"
+        ],
+        "is_mixed_script": false
+      },
+      "dominant_language": "german_enhg",
+      "language_probs": {
+        "german_enhg": 0.5645,
+        "german_modern": 0.2479,
+        "latin": 0.1406,
+        "french": 0.0367,
+        "english": 0.0103
+      },
+      "is_mixed_script": false,
+      "is_mixed_language": true,
+      "is_transliterated": false,
+      "transliteration_type": null,
+      "code_switches": [
+        {
+          "token_span": [
+            6,
+            11
+          ],
+          "language": "latin",
+          "script": "latin",
+          "prob": 0.9148,
+          "snippet": "nos dedimus privilegium in perpetuum"
+        }
+      ]
+    },
+    {
+      "probe": "latin_translit_ar",
+      "valid": true,
+      "script_profile": {
+        "total_alpha": 59,
+        "dominant_script": "latin",
+        "shares": {
+          "latin": 1.0
+        },
+        "counts": {
+          "latin": 59
+        },
+        "scripts": [
+          "latin"
+        ],
+        "is_mixed_script": false
+      },
+      "dominant_language": "german_modern",
+      "language_probs": {
+        "german_modern": 0.3134,
+        "german_enhg": 0.2443,
+        "english": 0.2183,
+        "french": 0.1233,
+        "latin": 0.1007
+      },
+      "is_mixed_script": false,
+      "is_mixed_language": false,
+      "is_transliterated": true,
+      "transliteration_type": "latin_scientific_transliteration",
+      "code_switches": []
+    }
+  ],
+  "sample_failures": [
+    {
+      "id": "gold20_genizah_hebrew:pgp_705",
+      "true_route": "hebrew_genizah",
+      "pred_route": "arabic_naskh",
+      "conf": 0.2759,
+      "top_routes": [
+        {
+          "route": "arabic_naskh",
+          "prob": 0.2759
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.26
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.168
+        }
+      ],
+      "scripts": [
+        "arabic",
+        "hebrew"
+      ]
+    },
+    {
+      "id": "gold20_genizah_hebrew:pgp_673",
+      "true_route": "hebrew_genizah",
+      "pred_route": "latin_medieval",
+      "conf": 0.5954,
+      "top_routes": [
+        {
+          "route": "latin_medieval",
+          "prob": 0.5954
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.1905
+        },
+        {
+          "route": "german_kanzlei",
+          "prob": 0.0861
+        }
+      ],
+      "scripts": [
+        "latin",
+        "hebrew"
+      ]
+    },
+    {
+      "id": "gold20_genizah_hebrew:pgp_702",
+      "true_route": "hebrew_genizah",
+      "pred_route": "latin_medieval",
+      "conf": 0.4507,
+      "top_routes": [
+        {
+          "route": "latin_medieval",
+          "prob": 0.4507
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.3059
+        },
+        {
+          "route": "german_kanzlei",
+          "prob": 0.1024
+        }
+      ],
+      "scripts": [
+        "latin",
+        "hebrew"
+      ]
+    },
+    {
+      "id": "gold20_genizah_hebrew:pgp_5233",
+      "true_route": "hebrew_genizah",
+      "pred_route": "arabic_documentary",
+      "conf": 0.8447,
+      "top_routes": [
+        {
+          "route": "arabic_documentary",
+          "prob": 0.8447
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.1416
+        },
+        {
+          "route": "latin_medieval",
+          "prob": 0.0086
+        }
+      ],
+      "scripts": [
+        "arabic",
+        "hebrew"
+      ]
+    },
+    {
+      "id": "gold20_genizah_hebrew:pgp_4738",
+      "true_route": "hebrew_genizah",
+      "pred_route": "arabic_documentary",
+      "conf": 0.6931,
+      "top_routes": [
+        {
+          "route": "arabic_documentary",
+          "prob": 0.6931
+        },
+        {
+          "route": "greek_papyrus",
+          "prob": 0.3047
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.0018
+        }
+      ],
+      "scripts": [
+        "greek",
+        "arabic"
+      ]
+    },
+    {
+      "id": "gold20_arabic_regional:pgp_4442",
+      "true_route": "arabic_documentary",
+      "pred_route": "german_kanzlei",
+      "conf": 0.908,
+      "top_routes": [
+        {
+          "route": "german_kanzlei",
+          "prob": 0.908
+        },
+        {
+          "route": "arabic_documentary",
+          "prob": 0.0479
+        },
+        {
+          "route": "german_kurrent",
+          "prob": 0.0225
+        }
+      ],
+      "scripts": [
+        "latin"
+      ]
+    },
+    {
+      "id": "gold20_arabic_regional:pgp_4465",
+      "true_route": "arabic_documentary",
+      "pred_route": "arabic_naskh",
+      "conf": 0.4765,
+      "top_routes": [
+        {
+          "route": "arabic_naskh",
+          "prob": 0.4765
+        },
+        {
+          "route": "arabic_documentary",
+          "prob": 0.3391
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.1225
+        }
+      ],
+      "scripts": [
+        "arabic"
+      ]
+    },
+    {
+      "id": "gold20_arabic_regional:pgp_5468",
+      "true_route": "arabic_documentary",
+      "pred_route": "hebrew_genizah",
+      "conf": 0.5896,
+      "top_routes": [
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.5896
+        },
+        {
+          "route": "arabic_naskh",
+          "prob": 0.1244
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.0948
+        }
+      ],
+      "scripts": [
+        "hebrew",
+        "arabic"
+      ]
+    },
+    {
+      "id": "gold20_arabic_regional:rasam_BULAC_MS_ARA_1926_0157",
+      "true_route": "arabic_maghrebi",
+      "pred_route": "arabic_naskh",
+      "conf": 0.4371,
+      "top_routes": [
+        {
+          "route": "arabic_naskh",
+          "prob": 0.4371
+        },
+        {
+          "route": "arabic_documentary",
+          "prob": 0.2126
+        },
+        {
+          "route": "latin_medieval",
+          "prob": 0.1408
+        }
+      ],
+      "scripts": [
+        "arabic"
+      ]
+    },
+    {
+      "id": "gold20_arabic_regional:rasam_BULAC_MS_ARA_417_0035",
+      "true_route": "arabic_maghrebi",
+      "pred_route": "arabic_naskh",
+      "conf": 0.4981,
+      "top_routes": [
+        {
+          "route": "arabic_naskh",
+          "prob": 0.4981
+        },
+        {
+          "route": "arabic_maghrebi",
+          "prob": 0.3637
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.0897
+        }
+      ],
+      "scripts": [
+        "arabic",
+        "latin"
+      ]
+    },
+    {
+      "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_f142",
+      "true_route": "latin_medieval",
+      "pred_route": "european_early_modern",
+      "conf": 0.8069,
+      "top_routes": [
+        {
+          "route": "european_early_modern",
+          "prob": 0.8069
+        },
+        {
+          "route": "hebrew_genizah",
+          "prob": 0.1049
+        },
+        {
+          "route": "arabic_naskh",
+          "prob": 0.0805
+        }
+      ],
+      "scripts": [
+        "latin"
+      ]
+    },
+    {
+      "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_40r",
+      "true_route": "latin_medieval",
+      "pred_route": "german_kanzlei",
+      "conf": 0.8865,
+      "top_routes": [
+        {
+          "route": "german_kanzlei",
+          "prob": 0.8865
+        },
+        {
+          "route": "european_early_modern",
+          "prob": 0.0827
+        },
+        {
+          "route": "german_kurrent",
+          "prob": 0.0114
+        }
+      ],
+      "scripts": [
+        "latin"
+      ]
+    },
+    {
+      "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_23v-24r",
+      "true_route": "latin_medieval",
+      "pred_route": "german_kanzlei",
+      "conf": 0.5589,
+      "top_routes": [
+        {
+          "route": "german_kanzlei",
+          "prob": 0.5589
+        },
+        {
+          "route": "latin_medieval",
+          "prob": 0.3158
+        },
+        {
+          "route": "arabic_naskh",
+          "prob": 0.1044
+        }
+      ],
+      "scripts": [
+        "latin"
+      ]
+    },
+    {
+      "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_29",
+      "true_route": "latin_medieval",
+      "pred_route": "european_early_modern",
+      "conf": 0.3766,
+      "top_routes": [
+        {
+          "route": "european_early_modern",
+          "prob": 0.3766
+        },
+        {
+          "route": "arabic_maghrebi",
+          "prob": 0.1935
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.153
+        }
+      ],
+      "scripts": [
+        "arabic",
+        "latin"
+      ]
+    },
+    {
+      "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_Biblioteca Apostolica Vatica",
+      "true_route": "latin_medieval",
+      "pred_route": "arabic_maghrebi",
+      "conf": 0.785,
+      "top_routes": [
+        {
+          "route": "arabic_maghrebi",
+          "prob": 0.785
+        },
+        {
+          "route": "greek_byzantine",
+          "prob": 0.1268
+        },
+        {
+          "route": "arabic_naskh",
+          "prob": 0.0603
+        }
+      ],
+      "scripts": [
+        "arabic"
+      ]
+    }
+  ]
+}

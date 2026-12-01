@@ -1,0 +1,204 @@
+{
+  "evaluated_at": "2026-11-26T08:50:09",
+  "bridges_total": 80,
+  "trilingual_total": 42,
+  "latin_attachment_precision": {
+    "exact_hint": {
+      "precision": 1.0,
+      "correct": 20,
+      "unverifiable": 3
+    },
+    "ALL": {
+      "precision": 1.0,
+      "correct": 33,
+      "needs_review": 6,
+      "unverifiable": 3
+    },
+    "english_pivot": {
+      "precision": null,
+      "needs_review": 6
+    },
+    "stem_hint": {
+      "precision": 1.0,
+      "correct": 13
+    }
+  },
+  "precision_method": "Lexicon-based: Latin cluster stem must match the curated Latin equivalent of the bridge's Greek term. Bridges whose Greek term has no curated Latin equivalent are 'unverifiable' (e.g. most english_pivot links) and need human review.",
+  "dictionary_gloss_agreement": {
+    "checked": 23,
+    "agree": 20,
+    "rate": 0.87,
+    "note": "Independent check on exact/phonetic lexicon hits: does Lewis & Short/Wiktionary's gloss agree with the known meaning?"
+  },
+  "english_pivot_samples_for_review": [
+    "phlegma ↔ pituitae ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
+    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
+    "krokos ↔ croco ('crocus, saffron' ~ 'Saffron (Crocus sativus)')"
+  ],
+  "gold_negatives_checked": 8,
+  "gold_negatives_hit": [],
+  "lexicon_trilingual_recall": {
+    "expected_in_db": 71,
+    "found_in_top_bridges": 19,
+    "recall": 0.268,
+    "note": "Recall is bounded by the top-N bridge cut (limit_cognates) shown in the UI."
+  },
+  "explicit_synonym_evidence": [
+    {
+      "domain": "arabic_premodern",
+      "language": "Amazigh (Berber)",
+      "statements": 113
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Coptic",
+      "statements": 28
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Frankish",
+      "statements": 8
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Greek",
+      "statements": 1317
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Greek (Rūmī/Byzantine)",
+      "statements": 536
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Hebrew",
+      "statements": 21
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Indian (Sanskrit/Prakrit)",
+      "statements": 222
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Latin",
+      "statements": 52
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Nabataean (Aramaic)",
+      "statements": 324
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Persian",
+      "statements": 870
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Romance (ʿAjamiyya/Andalusi)",
+      "statements": 30
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Syriac",
+      "statements": 407
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Turkish",
+      "statements": 11
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Arabic",
+      "statements": 1
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Armenian",
+      "statements": 1
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Cappadocian",
+      "statements": 3
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Egyptian",
+      "statements": 4
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Etruscan",
+      "statements": 1
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Gaulish",
+      "statements": 1
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Latin (Romans)",
+      "statements": 36
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Persian",
+      "statements": 1
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Punic (Africans)",
+      "statements": 6
+    },
+    {
+      "domain": "greek_ancient",
+      "language": "Syriac",
+      "statements": 4
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Barbarian (vernacular)",
+      "statements": 1
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Egyptian",
+      "statements": 1
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Gaulish",
+      "statements": 5
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Greek",
+      "statements": 253
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Hispanic",
+      "statements": 2
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Latin (vernacular)",
+      "statements": 11
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Punic (Africans)",
+      "statements": 1
+    },
+    {
+      "domain": "latin_medieval",
+      "language": "Syriac",
+      "statements": 1
+    }
+  ],
+  "incorrect_examples": []
+}

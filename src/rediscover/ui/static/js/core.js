@@ -272,6 +272,8 @@ function renderMarkdown(md) {
   return `<div class="md-body">${out.join("\n")}</div>`;
 }
 
+let availableLlmModels = [];
+let defaultLlmModel = "";
 let visionModelsList = [];
 let visionModelsSet = new Set();
 let defaultVisionModel = "";
@@ -287,9 +289,13 @@ async function loadModels() {
   try {
     const m = await fetchJSON("/api/llm/models");
     if (!m.online || !m.models.length) {
+      availableLlmModels = [];
+      defaultLlmModel = "";
       sel.innerHTML = `<option value="">Lemonade offline</option>`;
       return;
     }
+    availableLlmModels = m.models.slice();
+    defaultLlmModel = m.default_model || m.models[0] || "";
     visionModelsList = m.vision_models || [];
     visionModelsSet = new Set(visionModelsList);
     defaultVisionModel = m.default_vision_model || visionModelsList[0] || "";
@@ -300,6 +306,8 @@ async function loadModels() {
       })
       .join("");
   } catch {
+    availableLlmModels = [];
+    defaultLlmModel = "";
     sel.innerHTML = `<option value="">Lemonade unreachable</option>`;
   }
 }
@@ -404,6 +412,23 @@ const DOMAIN_UI_CONFIG = {
       ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
     ],
   },
+  sanskrit_ayurveda: {
+    datasets: [
+      ["", "All Sanskrit datasets (Ayurveda + Nighaṇṭus + Rasaśāstra + Agronomy)"],
+      ["dcs_ayurveda", "Ayurveda Medical Canons (Caraka, Suśruta, Vāgbhaṭa, Bhāvaprakāśa)"],
+      ["dcs_nighantu", "Nighaṇṭu Botanical Synonym Lexicons (Dhanvantari, Rāja, Kaiyadeva)"],
+      ["dcs_rasasastra", "Rasaśāstra Alchemy & Metallurgy (Rasārṇava, Rasaratnasamuccaya)"],
+      ["dcs_technical", "Gemology, Agronomy & Trade (Arthaśāstra, Kṛṣiparāśara, Ratnaparīkṣā)"],
+    ],
+    presets: [
+      ["unattested", "★ Not in MW/Apte/PW", "Absent from Monier-Williams, Apte & St. Petersburg Sanskrit lexicons"],
+      ["unrecorded_variant", "★ Orth. Variants", "Sanskrit/Prakrit spelling variants (v↔b, ś↔ṣ↔s)"],
+      ["nighantu", "🌿 Nighaṇṭus", "Botanical & drug synonym lexicons"],
+      ["rasasastra", "⚗️ Rasaśāstra", "Alchemy, mercury, minerals & distillation"],
+      ["mysteries", "🔍 Mysteries", "Unidentified mysteries flagged by Lemonade"],
+      ["collections", "⭐ Collections", "Open your saved Research Collections & Bookmarks"],
+    ],
+  },
   historical_technical: {
     datasets: [["", "All historical technical texts"]],
     presets: [
@@ -465,6 +490,10 @@ function applyDiscoveryPreset(p) {
     document.getElementById("datasetFilter").value = "ocr";
   } else if (p === "papyrus") {
     document.getElementById("datasetFilter").value = "greek_papyrus";
+  } else if (p === "nighantu") {
+    document.getElementById("datasetFilter").value = "dcs_nighantu";
+  } else if (p === "rasasastra") {
+    document.getElementById("datasetFilter").value = "dcs_rasasastra";
   } else if (p === "herbal") {
     if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "agronomy_botany";
   }
@@ -499,7 +528,7 @@ function readSavedState() {
 }
 
 // ------------------------------------------------------------------ Multi-Page Fragment & Folio Lightbox
-let folioViewerState = { folios: [], idx: 0, title: "", manifestUrl: "", docId: "" };
+let folioViewerState = { folios: [], idx: 0, title: "", manifestUrl: "", docId: "", metadataHint: null, lastRotationDeg: 0 };
 
 function _syncFolioModalView() {
   const st = folioViewerState;
@@ -563,8 +592,8 @@ function _syncFolioModalView() {
   }
 }
 
-function openLocalFolioLightbox(title, folios, startIdx = 0) {
-  folioViewerState = { folios, idx: startIdx, title, manifestUrl: "", docId: "" };
+function openLocalFolioLightbox(title, folios, startIdx = 0, metadataHint = null) {
+  folioViewerState = { folios, idx: startIdx, title, manifestUrl: "", docId: "", metadataHint: metadataHint || null, lastRotationDeg: 0 };
   document.getElementById("folioModal").style.display = "flex";
   _syncFolioModalView();
 }

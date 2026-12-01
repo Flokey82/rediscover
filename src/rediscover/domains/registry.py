@@ -9,12 +9,14 @@ from rediscover.domains.base import DomainPack
 from rediscover.domains.greek_ancient.pack import GreekAncientPack
 from rediscover.domains.historical_technical.pack import HistoricalTechnicalPack
 from rediscover.domains.latin_medieval.pack import LatinMedievalPack
+from rediscover.domains.sanskrit_ayurveda.pack import SanskritAyurvedaPack
 
 DOMAIN_REGISTRY: dict[str, type] = {
     "arabic_premodern": ArabicPremodernPack,
     "greek_ancient": GreekAncientPack,
     "historical_technical": HistoricalTechnicalPack,
     "latin_medieval": LatinMedievalPack,
+    "sanskrit_ayurveda": SanskritAyurvedaPack,
 }
 
 

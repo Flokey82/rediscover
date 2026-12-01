@@ -1,56 +1,46 @@
 {
-  "evaluated_at": "2026-11-25T15:59:35",
+  "evaluated_at": "2026-11-26T08:50:09",
   "bridges_total": 80,
-  "trilingual_total": 47,
+  "trilingual_total": 42,
   "latin_attachment_precision": {
     "exact_hint": {
       "precision": 1.0,
-      "correct": 22,
+      "correct": 20,
       "unverifiable": 3
     },
     "ALL": {
       "precision": 1.0,
-      "correct": 31,
-      "needs_review": 13,
+      "correct": 33,
+      "needs_review": 6,
       "unverifiable": 3
     },
     "english_pivot": {
       "precision": null,
-      "needs_review": 13
+      "needs_review": 6
     },
     "stem_hint": {
       "precision": 1.0,
-      "correct": 9
+      "correct": 13
     }
   },
   "precision_method": "Lexicon-based: Latin cluster stem must match the curated Latin equivalent of the bridge's Greek term. Bridges whose Greek term has no curated Latin equivalent are 'unverifiable' (e.g. most english_pivot links) and need human review.",
   "dictionary_gloss_agreement": {
-    "checked": 25,
-    "agree": 22,
-    "rate": 0.88,
+    "checked": 23,
+    "agree": 20,
+    "rate": 0.87,
     "note": "Independent check on exact/phonetic lexicon hits: does Lewis & Short/Wiktionary's gloss agree with the known meaning?"
   },
   "english_pivot_samples_for_review": [
     "phlegma ↔ pituitae ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
-    "strobilon ↔ pineis ('pine' ~ 'Pine nut / stone pine (Pinus pinea)')",
-    "melanthiou ↔ cuminum ('cumin' ~ 'Black cumin (Nigella sativa)')",
     "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
-    "glaykiou ↔ papaveris ('poppy' ~ 'Horned poppy juice (Glaucium corniculatu')",
-    "phlegma ↔ pituitae ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
-    "strobilon ↔ pineis ('pine' ~ 'Pine nut / stone pine (Pinus pinea)')",
-    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
-    "pissan ↔ pineis ('pine' ~ 'Pitch / pine tar')",
-    "petroselinon ↔ apio ('parsley (with fragrant leaves)' ~ 'Rock parsley (Petroselinum)')",
-    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
-    "glaykiou ↔ papaveris ('poppy' ~ 'Horned poppy juice (Glaucium corniculatu')",
-    "mastiche ↔ lentisci ('The mastic-tree (Pistacia lentiscus)' ~ 'Mastic resin (Pistacia lentiscus)')"
+    "krokos ↔ croco ('crocus, saffron' ~ 'Saffron (Crocus sativus)')"
   ],
-  "gold_negatives_checked": 5,
+  "gold_negatives_checked": 8,
   "gold_negatives_hit": [],
   "lexicon_trilingual_recall": {
-    "expected_in_db": 68,
-    "found_in_top_bridges": 22,
-    "recall": 0.324,
+    "expected_in_db": 71,
+    "found_in_top_bridges": 19,
+    "recall": 0.268,
     "note": "Recall is bounded by the top-N bridge cut (limit_cognates) shown in the UI."
   },
   "explicit_synonym_evidence": [
@@ -62,62 +52,62 @@
     {
       "domain": "arabic_premodern",
       "language": "Coptic",
-      "statements": 14
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Frankish",
-      "statements": 4
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Greek",
-      "statements": 1298
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Greek (Rūmī/Byzantine)",
-      "statements": 524
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Hebrew",
-      "statements": 16
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Indian (Sanskrit/Prakrit)",
-      "statements": 195
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Latin",
-      "statements": 49
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Nabataean (Aramaic)",
-      "statements": 315
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Persian",
-      "statements": 734
-    },
-    {
-      "domain": "arabic_premodern",
-      "language": "Romance (ʿAjamiyya/Andalusi)",
       "statements": 28
     },
     {
       "domain": "arabic_premodern",
+      "language": "Frankish",
+      "statements": 8
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Greek",
+      "statements": 1317
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Greek (Rūmī/Byzantine)",
+      "statements": 536
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Hebrew",
+      "statements": 21
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Indian (Sanskrit/Prakrit)",
+      "statements": 222
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Latin",
+      "statements": 52
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Nabataean (Aramaic)",
+      "statements": 324
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Persian",
+      "statements": 870
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Romance (ʿAjamiyya/Andalusi)",
+      "statements": 30
+    },
+    {
+      "domain": "arabic_premodern",
       "language": "Syriac",
-      "statements": 360
+      "statements": 407
     },
     {
       "domain": "arabic_premodern",
       "language": "Turkish",
-      "statements": 3
+      "statements": 11
     },
     {
       "domain": "greek_ancient",

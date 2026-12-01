@@ -1,0 +1,655 @@
+{
+  "plan_id": "plan_20261126_210020",
+  "domain": "sanskrit_ayurveda",
+  "generated_at": "2026-11-26T21:11:07.341682+00:00",
+  "goal": "Investigate high-signal unlexicalized / unrecorded-variant / cross-dataset clusters, produce URI-grounded dossiers with Syriac & spatiotemporal context, and document findings with strict separation of Primary Witness Evidence vs. AI Working Hypotheses.",
+  "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+  "markdown_path": "data\\research_reports\\plan_20261126_210020.md",
+  "finding_count": 6,
+  "findings": [
+    {
+      "cluster_id": 747909,
+      "stream": "unrecorded_scribal_variant",
+      "rationale": "Exact spelling absent from official dictionaries with 2 orthographies across 2 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "atichattrakā",
+        "romanized": "atichattrakā",
+        "variant_key": "atichatraka",
+        "variant_forms": {
+          "atichattrakā": 2,
+          "atichattraka": 1
+        },
+        "doc_count": 2,
+        "total_occurrences": 3,
+        "attestation_kind": "independent",
+        "dict_status": "unrecorded_variant",
+        "earliest_date_ah": 100,
+        "regions": [
+          "Other / Unspecified"
+        ],
+        "core_co_ingredients": [],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "date_ah": 100,
+            "region": "North India / Varanasi",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "1450Narahari.Rajanighantu",
+            "date_ah": 1450,
+            "region": "Kashmir / Deccan",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "passage_key": "0100Susruta.Susrutasamhita:500",
+            "surface_form": "atichattrakā",
+            "ocr_suspect": false,
+            "snippet": "ava. eka pattra mahat vīrya bhinnāñjana sama prabhā. chattrā 【atichattrakā】 vid rakṣas ghna kanda sambhava. jarā mṛtyu nivārin śvetakāpo"
+          },
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "passage_key": "0100Susruta.Susrutasamhita:502",
+            "surface_form": "atichattrakā",
+            "ocr_suspect": false,
+            "snippet": "as divya nāman kṣudrakamānasa. kareṇu tatra kanyā ca chattrā 【atichattrakā】 tathā. golomī ca ajalomī ca mahatī śrāvaṇā tathā. vasanta kṛ"
+          },
+          {
+            "doc_id": "1450Narahari.Rajanighantu",
+            "passage_key": "1450Narahari.Rajanighantu:115",
+            "surface_form": "atichattraka",
+            "ocr_suspect": false,
+            "snippet": "ṇa bhūti bhūtika atha kuṭumbaka. mālātṛṇa sumālin ca chattra 【atichattraka】 tathā. guhyabīja sugandha ca gulāla puṃstvavigraha. badhira"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Atichattrakā — a medicinal plant/root (likely a species of Piper or similar aromatic rhizomatous plant)",
+        "category": "plant",
+        "is_mystery": false,
+        "confidence": "medium",
+        "summary": "Atichattrakā is a botanical substance identified in early Ayurvedic texts as having potent medicinal properties, specifically related to its root (kanda). It is described as having qualities similar to *bhinnāñjana* and is associated with longevity and the prevention of decay, while later Nighaṇṭu entries emphasize its aromatic, pungent, and bitter qualities used for strength and purification.",
+        "etymology_and_variants": "Sanskrit origin; the prefix 'ati-' (excess/extra) combined with 'chattraka' (likely referring to a canopy-like leaf structure or a specific botanical shape). Variants include 'atichattrakā' and 'atichattraka'."
+      }
+    },
+    {
+      "cluster_id": 749881,
+      "stream": "unrecorded_scribal_variant",
+      "rationale": "Exact spelling absent from official dictionaries with 2 orthographies across 2 manuscripts.",
+      "primary_evidence": {
+        "canonical_form": "śillaka",
+        "romanized": "śillaka",
+        "variant_key": "silaka",
+        "variant_forms": {
+          "śillaka": 1,
+          "sillaka": 1
+        },
+        "doc_count": 2,
+        "total_occurrences": 2,
+        "attestation_kind": "independent",
+        "dict_status": "unrecorded_variant",
+        "earliest_date_ah": 1000,
+        "regions": [
+          "Other / Unspecified"
+        ],
+        "core_co_ingredients": [],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "1000Dhanvantari.Dhanvantarinighantu",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "1150Hemacandra.Nighantusesa",
+            "date_ah": 1150,
+            "region": "Gujarat",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "1000Dhanvantari.Dhanvantarinighantu",
+            "passage_key": "1000Dhanvantari.Dhanvantarinighantu:10",
+            "surface_form": "śillaka",
+            "ocr_suspect": false,
+            "snippet": "ṭa. tad pravac pṛthuśimba ca ṭuṇṭuka dīrghavṛntaka. bhallūka 【śillaka】 phalguvṛntāka jambuka man. ṭuṇṭuka śiśira tikta vasti roga h"
+          },
+          {
+            "doc_id": "1150Hemacandra.Nighantusesa",
+            "passage_key": "1150Hemacandra.Nighantusesa:7",
+            "surface_form": "sillaka",
+            "ocr_suspect": false,
+            "snippet": "va dhanvana phala. svāduphala mṛtyuphala sāravṛkṣa sutejana. 【sillaka】 tu siddhavṛkṣa kolipattra tu joraṇa. mahāpattra as viṣaśaṅku"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Śillaka — a medicinal tree/plant species",
+        "category": "plant",
+        "is_mystery": false,
+        "confidence": "medium",
+        "summary": "A botanical term appearing in Nighaṇṭu (lexicon) traditions, identified here as a tree species with various synonyms. In the Dhanvantari context, it is grouped with other medicinal plants, while the Hemacandra text provides a list of synonyms and attributes such as 'mahabala' (great strength) and 'mahavṛkṣa' (great tree), suggesting it is a significant timber or medicinal plant.",
+        "etymology_and_variants": "Sanskrit origin; observed variants include the standard śillaka and the Prakrit-influenced sillaka."
+      }
+    },
+    {
+      "cluster_id": 739096,
+      "stream": "cross_dataset_bridge",
+      "rationale": "Bridges 4 distinct datasets (dcs_ayurveda, dcs_nighantu, dcs_rasasastra, dcs_technical) across 29 witnesses.",
+      "primary_evidence": {
+        "canonical_form": "rakta",
+        "romanized": "rakta",
+        "variant_key": "rakta",
+        "variant_forms": {
+          "rakta": 1521,
+          "raktā": 21
+        },
+        "doc_count": 29,
+        "total_occurrences": 1542,
+        "attestation_kind": "independent",
+        "dict_status": "in_classical_dict",
+        "earliest_date_ah": 100,
+        "regions": [
+          "Egypt & Genizah",
+          "Other / Unspecified"
+        ],
+        "core_co_ingredients": [
+          "arśas",
+          "kṛmi",
+          "madhura",
+          "puṣpa",
+          "kuṣṭha",
+          "kāsa"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "date_ah": 100,
+            "region": "North India / Kashmir",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "date_ah": 100,
+            "region": "North India / Varanasi",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0200Kautilya.Arthasastra",
+            "date_ah": 200,
+            "region": "North India / Magadha",
+            "occurrences": 21
+          },
+          {
+            "doc_id": "0400Amarasimha.Amarakosa",
+            "date_ah": 400,
+            "region": "North India",
+            "occurrences": 5
+          },
+          {
+            "doc_id": "0600Agastya.Agastiyaratnapariksa",
+            "date_ah": 600,
+            "region": "India",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangahrdayasamhita",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangasamgraha",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0800Vahata.Astanganighantu",
+            "date_ah": 800,
+            "region": "India",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0900Parasara.Krsiparasara",
+            "date_ah": 900,
+            "region": "Bengal / Eastern India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "1000Dhanvantari.Dhanvantarinighantu",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 25
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:12",
+            "surface_form": "rakta",
+            "ocr_suspect": false,
+            "snippet": "tisārin. payas ardha udaka chāga hrīvera utpala nāgara. peyā 【rakta】 atisāra ghna pṛśniparṇī ca sādhay. dā sa ativiṣā peyā sa āma"
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:15",
+            "surface_form": "rakta",
+            "ocr_suspect": false,
+            "snippet": "aśeruka ca. ghṛta vidārī ca sitopalā ca kṛ pradeha pavana sa 【rakta】 ."
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:16",
+            "surface_form": "rakta",
+            "ocr_suspect": false,
+            "snippet": "sa jīvaka sa ṛṣabhaka payas ca. ghṛta ca sidh madhuśeṣa yuj 【rakta】 anila ārti praṇud pradeha. vāta sa rakta sa ghṛta pradeha go"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Rakta — red (color) or blood (bodily fluid)",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A polysemous term appearing across medical, gemological, and linguistic contexts. In Ayurveda, it refers to both the color 'red' and the vital bodily fluid 'blood' (often associated with *pitta*); in gemology and botany, it denotes red-colored stones or pigments; and in lexicography, it serves as a color descriptor.",
+        "etymology_and_variants": "Sanskrit origin. Observed variants include 'rakta' (standard) and 'raktā' (feminine form, often used for plants or gems)."
+      }
+    },
+    {
+      "cluster_id": 739097,
+      "stream": "cross_dataset_bridge",
+      "rationale": "Bridges 4 distinct datasets (dcs_ayurveda, dcs_nighantu, dcs_rasasastra, dcs_technical) across 29 witnesses.",
+      "primary_evidence": {
+        "canonical_form": "amla",
+        "romanized": "amla",
+        "variant_key": "amla",
+        "variant_forms": {
+          "amla": 1239,
+          "amlā": 5,
+          "āmla": 2
+        },
+        "doc_count": 29,
+        "total_occurrences": 1246,
+        "attestation_kind": "independent",
+        "dict_status": "in_classical_dict",
+        "earliest_date_ah": 100,
+        "regions": [
+          "Egypt & Genizah",
+          "Other / Unspecified"
+        ],
+        "core_co_ingredients": [
+          "kuṣṭha",
+          "sveda",
+          "sneha",
+          "āmalaka",
+          "tṛṣṇā",
+          "rakta"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "date_ah": 100,
+            "region": "North India / Kashmir",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "date_ah": 100,
+            "region": "North India / Varanasi",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0200Kautilya.Arthasastra",
+            "date_ah": 200,
+            "region": "North India / Magadha",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0400Amarasimha.Amarakosa",
+            "date_ah": 400,
+            "region": "North India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0600Agastya.Agastiyaratnapariksa",
+            "date_ah": 600,
+            "region": "India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangahrdayasamhita",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangasamgraha",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 3
+          },
+          {
+            "doc_id": "0800Vahata.Astanganighantu",
+            "date_ah": 800,
+            "region": "India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "1000Dhanvantari.Dhanvantarinighantu",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 7
+          },
+          {
+            "doc_id": "1000Govinda.Rasahrdayatantra",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 18
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:4",
+            "surface_form": "amla",
+            "ocr_suspect": false,
+            "snippet": "guṇa dravya māruta saṃpraśam. sa sneha uṣṇa tīkṣṇa ca drava 【amla】 sara kaṭu. viparīta guṇa pitta dravya āśu praśam. guru śīta"
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:5",
+            "surface_form": "amla",
+            "ocr_suspect": false,
+            "snippet": "iti tathā. nirvṛtti ca viśeṣa ca pratyaya kha ādi tri. svādu 【amla】 atha lavaṇa kaṭuka tikta eva ca. kaṣāya ca iti ṣaṭka idam ra"
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:5",
+            "surface_form": "amla",
+            "ocr_suspect": false,
+            "snippet": "ta eva ca. kaṣāya ca iti ṣaṭka idam rasa saṃgraha smṛ. svādu 【amla】 lavaṇa vāyu kaṣāya svādu tiktaka. ji pitta śleṣman kaṣāya ka"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Amla — sour (taste/property)",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "Amla refers to the 'sour' taste (rasa) or the sour quality (guṇa) in Ayurvedic pharmacology. It is one of the six fundamental tastes used to classify substances and their effects on the doshas (Vāta, Pitta, Kapha), typically acting to pacify Vāta and Kapha while potentially increasing Pitta.",
+        "etymology_and_variants": "Sanskrit origin; variants include amlā (long vowel) and āmla (long initial vowel) observed in different manuscript traditions."
+      }
+    },
+    {
+      "cluster_id": 739098,
+      "stream": "cross_dataset_bridge",
+      "rationale": "Bridges 4 distinct datasets (dcs_ayurveda, dcs_nighantu, dcs_rasasastra, dcs_technical) across 26 witnesses.",
+      "primary_evidence": {
+        "canonical_form": "madhura",
+        "romanized": "madhura",
+        "variant_key": "madhura",
+        "variant_forms": {
+          "madhura": 1234,
+          "madhurā": 19,
+          "mādhura": 1
+        },
+        "doc_count": 26,
+        "total_occurrences": 1254,
+        "attestation_kind": "independent",
+        "dict_status": "in_classical_dict",
+        "earliest_date_ah": 100,
+        "regions": [
+          "Egypt & Genizah",
+          "Other / Unspecified"
+        ],
+        "core_co_ingredients": [
+          "kuṣṭha",
+          "śopha",
+          "srotas",
+          "pāka",
+          "dāha",
+          "kāsa"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "date_ah": 100,
+            "region": "North India / Kashmir",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "date_ah": 100,
+            "region": "North India / Varanasi",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0200Kautilya.Arthasastra",
+            "date_ah": 200,
+            "region": "North India / Magadha",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0400Amarasimha.Amarakosa",
+            "date_ah": 400,
+            "region": "North India",
+            "occurrences": 4
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangahrdayasamhita",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangasamgraha",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 8
+          },
+          {
+            "doc_id": "0800Vahata.Astanganighantu",
+            "date_ah": 800,
+            "region": "India",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "1000Dhanvantari.Dhanvantarinighantu",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "1000Govinda.Rasahrdayatantra",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "1100Anon.Rasarnava",
+            "date_ah": 1100,
+            "region": "India",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:4",
+            "surface_form": "madhura",
+            "ocr_suspect": false,
+            "snippet": "iparīta guṇa pitta dravya āśu praśam. guru śīta mṛdu snigdha 【madhura】 sthira picchila. śleṣman praśama yā viparīta guṇa guṇa."
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:8",
+            "surface_form": "madhura",
+            "ocr_suspect": false,
+            "snippet": "avi mūtra sa tikta as snigdha pitta avirodhin ca. āja kaṣāya 【madhura】 pathya doṣa nihan ca. gavya sa madhura kaścit doṣa ghna krim"
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:8",
+            "surface_form": "madhura",
+            "ocr_suspect": false,
+            "snippet": "rodhin ca. āja kaṣāya madhura pathya doṣa nihan ca. gavya sa 【madhura】 kaścit doṣa ghna krimi kuṣṭha nud. kaṇḍū ca śamay pā samyak"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Madhura — sweet (taste)",
+        "category": "other",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "A fundamental Ayurvedic taste (rasa) classification used to describe the sensory quality of substances. In medical contexts, the sweet taste is characterized by qualities like heavy (guru), oily (snigdha), and cooling (śīta), and is primarily used to pacify the vāta and pitta doshas while nourishing kapha.",
+        "etymology_and_variants": "Sanskrit origin. Observed variants include 'madhurā' (feminine form) and 'mādhura' (long vowel variant often found in Prakrit-influenced or specific regional orthographies)."
+      }
+    },
+    {
+      "cluster_id": 739099,
+      "stream": "cross_dataset_bridge",
+      "rationale": "Bridges 4 distinct datasets (dcs_ayurveda, dcs_nighantu, dcs_rasasastra, dcs_technical) across 26 witnesses.",
+      "primary_evidence": {
+        "canonical_form": "puṣpa",
+        "romanized": "puṣpa",
+        "variant_key": "puspa",
+        "variant_forms": {
+          "puṣpa": 449
+        },
+        "doc_count": 26,
+        "total_occurrences": 449,
+        "attestation_kind": "independent",
+        "dict_status": "in_classical_dict",
+        "earliest_date_ah": 100,
+        "regions": [
+          "Egypt & Genizah",
+          "Other / Unspecified"
+        ],
+        "core_co_ingredients": [
+          "rakta",
+          "kuṣṭha",
+          "pāka",
+          "citraka",
+          "haridrā",
+          "śigru"
+        ],
+        "syriac_cognates": [],
+        "witnesses": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "date_ah": 100,
+            "region": "North India / Kashmir",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0100Susruta.Susrutasamhita",
+            "date_ah": 100,
+            "region": "North India / Varanasi",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0200Kautilya.Arthasastra",
+            "date_ah": 200,
+            "region": "North India / Magadha",
+            "occurrences": 15
+          },
+          {
+            "doc_id": "0400Amarasimha.Amarakosa",
+            "date_ah": 400,
+            "region": "North India",
+            "occurrences": 13
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangahrdayasamhita",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 25
+          },
+          {
+            "doc_id": "0600Vagbhata.Astangasamgraha",
+            "date_ah": 600,
+            "region": "Sindh / Western India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "0800Vahata.Astanganighantu",
+            "date_ah": 800,
+            "region": "India",
+            "occurrences": 2
+          },
+          {
+            "doc_id": "0900Parasara.Krsiparasara",
+            "date_ah": 900,
+            "region": "Bengal / Eastern India",
+            "occurrences": 7
+          },
+          {
+            "doc_id": "1000Dhanvantari.Dhanvantarinighantu",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 1
+          },
+          {
+            "doc_id": "1000Govinda.Rasahrdayatantra",
+            "date_ah": 1000,
+            "region": "India",
+            "occurrences": 1
+          }
+        ],
+        "sample_attestations": [
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:5",
+            "surface_form": "puṣpa",
+            "ocr_suspect": false,
+            "snippet": "aspati tathā vīrudh vānaspatya tathā oṣadhi. phala vanaspati 【puṣpa】 vānaspatya phala api."
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:6",
+            "surface_form": "puṣpa",
+            "ocr_suspect": false,
+            "snippet": "la tvac sāra niryāsa nāla svarasa pallava. kṣāra kṣīra phala 【puṣpa】 bhasman taila kaṇṭaka. pattra śuṅga kanda ca praroha ca audb"
+          },
+          {
+            "doc_id": "0100Caraka.Carakasamhita",
+            "passage_key": "0100Caraka.Carakasamhita:17",
+            "surface_form": "puṣpa",
+            "ocr_suspect": false,
+            "snippet": "irecana śata. ṣaṣ virecana āśraya iti kṣīra mūla tvac pattra 【puṣpa】 phala iti. pañcan kaṣāya yoni iti madhura kaṣāya amla kaṣāya"
+          }
+        ]
+      },
+      "ai_hypothesis": {
+        "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "human_verified": false,
+        "english_gloss": "Puṣpa — flower (botanical reproductive organ)",
+        "category": "plant",
+        "is_mystery": false,
+        "confidence": "high",
+        "summary": "In the context of Ayurveda and botanical classification, puṣpa refers to the flower. It is used both as a morphological marker to distinguish between plant types (e.g., flowering vs. non-flowering) and as a specific medicinal part (part of the 'four-fold' botanical division) used in various formulations.",
+        "etymology_and_variants": "Sanskrit origin; variants include the Prakrit forms often found in later medical texts, though the classical Sanskrit 'puṣpa' remains the standard in the provided manuscripts."
+      }
+    }
+  ]
+}

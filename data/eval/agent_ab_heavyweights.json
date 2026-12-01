@@ -1,0 +1,46 @@
+[
+  {
+    "model": "Qwen3.6-27B-MTP-GGUF",
+    "run_id": "agent_20261126_105631",
+    "elapsed_s": 702.8,
+    "steps_taken": 6,
+    "tools_used": [
+      "find_corpus_gaps",
+      "inspect_cluster",
+      "inspect_cluster",
+      "inspect_cluster",
+      "inspect_cluster",
+      ""
+    ],
+    "called_inspect_cluster": true,
+    "title": "Partial Agentic Investigation: Use find_corpus_gaps and query_external_catalogs to identify missing 4th-8th c. ",
+    "scientist_verdict": "open_investigation",
+    "executive_summary": "Agent reached step budget before calling finish_report; inspect tool trace below.",
+    "primary_evidence_count": 0,
+    "skeptic_verdict": "debunked",
+    "skeptic_summary": "The Scientist Agent failed to produce any substantive output, returning an empty draft with no hypotheses or evidence. Furthermore, the raw tool observations contain trivial philological errors (e.g., 'qlqnd' is simply 'qalqand'/rock candy; 'abīdhīmīā' is the standard Arabic transliteration of the Hippocratic 'Epidemics') that the agent should have resolved rather than flagging as 'gaps'. The report is vacuous and philologically naive.",
+    "hypothesis_status": "refuted",
+    "md_path": "data\\research_reports\\agent_20261126_105631.md"
+  },
+  {
+    "model": "Gemma-4-31B-it-MTP-GGUF",
+    "run_id": "agent_20261126_110814",
+    "elapsed_s": 532.3,
+    "steps_taken": 4,
+    "tools_used": [
+      "find_corpus_gaps",
+      "inspect_cluster",
+      "query_external_catalogs",
+      "finish_report"
+    ],
+    "called_inspect_cluster": true,
+    "title": "Bridging the Late Antique Pharmacological Gap (4th-8th c. CE)",
+    "scientist_verdict": "corpus_gap_plan",
+    "executive_summary": "Investigation revealed that several 'unattested' terms in the Arabic corpus, such as 'qlqnd', are actually standard pharmacological terms (green vitriol) misidentified due to dictionary gaps. To resolve the 4th-8th c. temporal bridge, the project must ingest Byzantine medical encyclopedias, Greco-Egyptian papyri, and Syriac pharmacological corpora to trace the transmission of materia medica into early Arabic practice.",
+    "primary_evidence_count": 2,
+    "skeptic_verdict": "downgraded",
+    "skeptic_summary": "The Scientist makes an overconfident leap by identifying 'qlqnd' as 'green vitriol' without any evidence in the tool trace. While the plan to ingest bridge corpora is sound and supported by the tool observations, the specific pharmacological identification of the term is a hallucination.",
+    "hypothesis_status": "open",
+    "md_path": "data\\research_reports\\agent_20261126_110814.md"
+  }
+]

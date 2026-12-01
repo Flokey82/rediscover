@@ -615,7 +615,7 @@ def build_author_citation_network(
 ) -> dict[str, Any]:
     """Build (and cache) the Author Index, Explicit Citation Graph & Vocabulary Affinity Graph."""
     cache_key = f"author_citations_v1:{domain}"
-    sig = store.cluster_signature()
+    sig = store.corpus_signature(domain)
     if not force:
         cached = store.get_cached(cache_key, sig)
         if cached is not None:

@@ -307,7 +307,7 @@ async function renderAuthorsCitationsTab(slot) {
       : authors;
 
     slot.innerHTML = `
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:0.5rem;margin-bottom:0.7rem">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:0.5rem;margin-bottom:0.7rem">
         <div class="occ-card" style="margin:0"><div style="font-size:0.69rem;color:var(--muted);text-transform:uppercase">Authors in Corpus</div><div style="font-size:1.2rem;font-weight:700;color:#58a6ff">${net.in_corpus_authors || 0}</div></div>
         <div class="occ-card" style="margin:0"><div style="font-size:0.69rem;color:var(--muted);text-transform:uppercase">Cited Authorities</div><div style="font-size:1.2rem;font-weight:700;color:#ffd866">${net.cited_external_authorities || 0} <span style="font-size:0.72rem;color:var(--muted);font-weight:400">external</span></div></div>
         <div class="occ-card" style="margin:0"><div style="font-size:0.69rem;color:var(--muted);text-transform:uppercase">Explicit Citations Mined</div><div style="font-size:1.2rem;font-weight:700;color:#f0883e">${Number(net.total_citations_mined || 0).toLocaleString()}</div></div>
@@ -571,7 +571,7 @@ async function renderSingleAuthorProfile(slot, authorId) {
         </div>
       ` : ""}
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem">
+      <div class="grid-2-auto" style="gap:0.8rem">
         <div>
           <div class="section-title">↗ Authorities Cited by ${escapeHtml(a.name)} (${(prof.cites || []).length})</div>
           ${renderCiteList(prof.cites || [], "out")}

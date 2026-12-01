@@ -1,0 +1,52 @@
+{
+  "arabic": {
+    "pack": "gold20_arabic_regional",
+    "primary": "arabic_documentary_ft",
+    "secondary": "arabic_tarima",
+    "weight": 0.35,
+    "solo": {
+      "tri_f1": 0.4355,
+      "cer": 0.5738,
+      "skel_cer": 0.5568,
+      "word_prec": 0.2068,
+      "word_rec": 0.1961,
+      "gt_word_hits": 761
+    },
+    "ensemble": {
+      "tri_f1": 0.4459,
+      "cer": 0.5331,
+      "skel_cer": 0.5281,
+      "word_prec": 0.2423,
+      "word_rec": 0.2255,
+      "gt_word_hits": 868
+    },
+    "wins": 10,
+    "losses": 9,
+    "sec": 278.6
+  },
+  "hebrew": {
+    "pack": "gold20_genizah_hebrew",
+    "primary": "hebrew_genizah_ft",
+    "secondary": "hebrew_sephardi",
+    "weight": 0.25,
+    "solo": {
+      "tri_f1": 0.4587,
+      "cer": 0.5611,
+      "skel_cer": 0.5587,
+      "word_prec": 0.4066,
+      "word_rec": 0.3346,
+      "gt_word_hits": 1277
+    },
+    "ensemble": {
+      "tri_f1": 0.4442,
+      "cer": 0.5621,
+      "skel_cer": 0.5599,
+      "word_prec": 0.409,
+      "word_rec": 0.3226,
+      "gt_word_hits": 1227
+    },
+    "wins": 7,
+    "losses": 13,
+    "sec": 291.5
+  }
+}

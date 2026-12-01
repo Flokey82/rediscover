@@ -1,8 +1,12 @@
 // Recipe, Method & Technical Process Sifter + Variant Family Evolution Tracker
 // Hosted inside the unified "Processes & Uses" hub (3 subtabs: Variant Families, Sifter, Matrix)
 
-let procHubTab = "families"; // families | sifter | matrix
+let procHubTab = "families"; // families | sifter | extractor | matrix
 let procActiveFamilyId = null;
+
+// LLM Extractor library filter state
+let procExtCategory = "";
+let procExtSearch = "";
 
 // Families filter state
 let procFamCategory = "";
@@ -41,8 +45,77 @@ const PROC_VERDICT_META = {
   verified_recipe: { label: "✓ Verified Recipe", color: "#3fb950" },
   key_variant: { label: "⭐ Key Variant", color: "#e3b341" },
   cross_craft_gem: { label: "✦ Cross-Craft Gem", color: "#bc8cff" },
+  unrelated_lump: { label: "⚠️ Unrelated / Lumped", color: "#f85149" },
   false_positive: { label: "✗ Not a Recipe", color: "#8b949e" },
 };
+
+function renderStructuredProcedureCard(p, meta = {}) {
+  const conf = String(p.confidence || "medium").toLowerCase();
+  const confStyle = conf === "high"
+    ? "background:#143322;color:#7ee787;border:1px solid #3fb95066"
+    : (conf === "low" ? "background:#4b1d1d;color:#ff8b85;border:1px solid #f8514966" : "background:#3b2c0c;color:#ffd866;border:1px solid #d2992266");
+  const ings = Array.isArray(p.ingredients) ? p.ingredients : [];
+  const steps = Array.isArray(p.method_steps) ? p.method_steps : [];
+  const tools = Array.isArray(p.apparatus_and_tools) ? p.apparatus_and_tools : [];
+  const ops = Array.isArray(p.operations) ? p.operations : [];
+  const inds = Array.isArray(p.indications_or_purpose) ? p.indications_or_purpose : [];
+  const model = meta.model_used || p.model_used || "";
+  const shortModel = model ? String(model).replace(/-GGUF$/i, "") : "";
+
+  const ingRows = ings.length
+    ? `<table style="width:100%;border-collapse:collapse;font-size:0.75rem;margin:0.4rem 0">
+        <thead>
+          <tr style="border-bottom:1px solid var(--border);color:var(--muted);text-align:left">
+            <th style="padding:0.2rem 0.35rem">Ingredient / Material</th>
+            <th style="padding:0.2rem 0.35rem">Original Term</th>
+            <th style="padding:0.2rem 0.35rem">Qty / Unit</th>
+            <th style="padding:0.2rem 0.35rem">Role &amp; Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ings.map(g => `
+            <tr style="border-bottom:1px solid #21262d">
+              <td style="padding:0.22rem 0.35rem;color:#fff;font-weight:600">${escapeHtml(g.name || "")}</td>
+              <td style="padding:0.22rem 0.35rem;color:#8bd5ff">${escapeHtml(g.original_term || "—")}</td>
+              <td style="padding:0.22rem 0.35rem;color:#ffd866">${escapeHtml([g.quantity, g.unit].filter(Boolean).join(" ") || "unspecified")}</td>
+              <td style="padding:0.22rem 0.35rem;color:var(--muted)">${g.role ? `<span class="badge independent" style="margin-right:0.25rem">${escapeHtml(g.role)}</span>` : ""}${escapeHtml(g.preparation_note || "")}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`
+    : "";
+
+  return `
+    <div style="background:#101925;border:1px solid #39c5cf55;border-radius:8px;padding:0.65rem 0.75rem;margin:0.4rem 0">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.45rem;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+          <b style="color:#fff;font-size:0.9rem">🧪 ${escapeHtml(p.title || "Historical Procedure")}</b>
+          ${p.original_name ? `<span style="color:#8bd5ff;font-size:0.8rem">(${escapeHtml(p.original_name)})</span>` : ""}
+          ${renderProcCatBadge(p.category)}
+          ${p.preparation_type ? `<span class="badge independent">${escapeHtml(p.preparation_type)}</span>` : ""}
+          <span class="badge" style="${confStyle}">● ${escapeHtml(conf)}</span>
+          ${shortModel ? `<span class="badge" style="background:#162233;color:#8bd5ff;border:1px solid #58a6ff44;font-family:monospace;font-size:0.65rem" title="${escapeHtml(model)}">🤖 ${escapeHtml(shortModel)}</span>` : ""}
+        </div>
+        ${meta.actionsHtml || ""}
+      </div>
+      ${inds.length ? `<div class="chips" style="margin:0.35rem 0">${inds.map(x => `<span class="chip" style="border-color:#3fb95066;color:#7ee787">🎯 ${escapeHtml(x)}</span>`).join("")}</div>` : ""}
+      ${ingRows}
+      ${(tools.length || ops.length) ? `
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;font-size:0.74rem;color:var(--muted);margin:0.3rem 0">
+          ${tools.length ? `<span>🛠 <b>Apparatus:</b> ${escapeHtml(tools.join(", "))}</span>` : ""}
+          ${ops.length ? `<span>⚙️ <b>Ops:</b> <b style="color:#c9d6e8">${escapeHtml(ops.join(" → "))}</b></span>` : ""}
+        </div>` : ""}
+      ${steps.length ? `
+        <ol style="margin:0.35rem 0 0.35rem 1.2rem;padding:0;font-size:0.79rem;color:#dce6f5;line-height:1.45">
+          ${steps.map(st => `<li style="margin-bottom:0.15rem">${escapeHtml(st)}</li>`).join("")}
+        </ol>` : ""}
+      <div style="display:flex;flex-wrap:wrap;gap:0.6rem;font-size:0.74rem;margin-top:0.35rem;color:var(--muted)">
+        ${p.application_or_dosage ? `<span>💊 <b style="color:#c9d6e8">Use / Dosage:</b> ${escapeHtml(p.application_or_dosage)}</span>` : ""}
+        ${p.authority_cited ? `<span>📚 <b style="color:#d2b4ff">Cited:</b> ${escapeHtml(p.authority_cited)}</span>` : ""}
+        ${p.cautions_and_tests && p.cautions_and_tests.toLowerCase() !== "none" ? `<span style="color:#ffa657">⚠️ <b>Cautions / Tests:</b> ${escapeHtml(p.cautions_and_tests)}</span>` : ""}
+      </div>
+    </div>
+  `;
+}
 
 function renderProcCatBadge(cat) {
   const m = PROC_CAT_META[cat] || { icon: "📜", short: cat || "Procedure", color: "#8b949e" };
@@ -82,6 +155,7 @@ function renderProcessesHubHeader() {
       <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
         <button class="btn ${procHubTab === "families" ? "primary" : ""}" data-prochub="families">🧬 Variant Families &amp; Evolution</button>
         <button class="btn ${procHubTab === "sifter" ? "primary" : ""}" data-prochub="sifter">🃏 Procedure Sifter</button>
+        <button class="btn ${procHubTab === "extractor" ? "primary" : ""}" data-prochub="extractor">🧪 LLM Extractor &amp; Library</button>
         <button class="btn ${procHubTab === "matrix" ? "primary" : ""}" data-prochub="matrix">📊 Process × Target Matrix</button>
       </div>
     </div>
@@ -110,6 +184,10 @@ async function renderProcessesHub() {
   }
   if (procHubTab === "sifter") {
     await renderProcedureSifter(slot);
+    return;
+  }
+  if (procHubTab === "extractor") {
+    await renderLLMProcedureExtractor(slot);
     return;
   }
   if (procActiveFamilyId != null) {
@@ -283,7 +361,7 @@ async function renderProcedureFamilyDetail(slot, familyId) {
     const matsChips = (v.material_labels || []).slice(0, 8).map(m => `<span class="chip">${escapeHtml(m)}</span>`).join("");
 
     return `
-      <div class="occ-card" style="border-left:3px solid ${v.is_base ? "var(--green)" : (v.substitutions && v.substitutions.length ? "#e3b341" : "var(--accent)")};padding-left:0.85rem">
+      <div class="occ-card" id="famVarCard_${idx}" data-proc-id="${escapeHtml(v.proc_id)}" style="border-left:3px solid ${v.is_base ? "var(--green)" : (v.substitutions && v.substitutions.length ? "#e3b341" : "var(--accent)")};padding-left:0.85rem">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;flex-wrap:wrap">
           <div>
             <b style="color:#fff;font-size:0.92rem">${idx + 1}. ${escapeHtml(v.doc_title || v.doc_id)}</b>
@@ -294,13 +372,16 @@ async function renderProcedureFamilyDetail(slot, familyId) {
             <span id="famCurBadge_${idx}" style="margin-left:0.2rem">${renderProcVerdictBadge(v.curation)}</span>
           </div>
           <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+            <button class="btn" data-fam-extract="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem;border-color:#39c5cf88;color:#56d4dd">🧪 Extract Card (LLM)</button>
             <button class="btn" data-fam-trans="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem">Translate</button>
             <button class="btn" data-fam-open="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem;border-color:var(--accent);color:var(--accent)">📖 Open Passage</button>
           </div>
         </div>
+        <div id="famSkepticWarn_${idx}"></div>
         <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin:0.45rem 0">${diffBits.join("")}</div>
         ${opsChain}
         <div class="chips" style="margin-bottom:0.4rem">${matsChips}</div>
+        <div id="famExtractSlot_${idx}"></div>
         <div id="famTransSlot_${idx}"></div>
         <div class="occ-text ${isRtl ? "ar" : ""}" style="font-size:${isRtl ? "1rem" : "0.84rem"}">${escapeHtml(v.snippet)}</div>
         <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-top:0.5rem;align-items:center">
@@ -308,6 +389,7 @@ async function renderProcedureFamilyDetail(slot, familyId) {
           <button class="btn" data-fam-cur="${idx}" data-verdict="verified_recipe" style="padding:0.12rem 0.45rem;font-size:0.7rem">✓ Verified</button>
           <button class="btn" data-fam-cur="${idx}" data-verdict="key_variant" style="padding:0.12rem 0.45rem;font-size:0.7rem">⭐ Key Variant</button>
           <button class="btn" data-fam-cur="${idx}" data-verdict="cross_craft_gem" style="padding:0.12rem 0.45rem;font-size:0.7rem">✦ Cross-Craft Gem</button>
+          <button class="btn" data-fam-cur="${idx}" data-verdict="unrelated_lump" style="padding:0.12rem 0.45rem;font-size:0.7rem;border-color:#f8514966;color:#ff8b85">⚠️ Unrelated / Split</button>
           <button class="btn" data-fam-cur="${idx}" data-verdict="false_positive" style="padding:0.12rem 0.45rem;font-size:0.7rem">✗ Not a Recipe</button>
         </div>
       </div>
@@ -322,7 +404,13 @@ async function renderProcedureFamilyDetail(slot, familyId) {
         ${renderProcCatBadge(f.category)}
         ${renderProcTierBadge(f.match_tier, f.avg_similarity)}
       </div>
-      <button class="btn primary" id="analyzeEvolutionBtn">🧠 Summarize Evolution w/ Lemonade</button>
+      <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:0.25rem;font-size:0.73rem;color:#ffd866;cursor:pointer" title="Automatically run adversarial Skeptic audit alongside Evolution Synthesis">
+          <input type="checkbox" id="famIncludeSkepticCb" style="width:auto" checked /> 🧐 Skeptic Audit
+        </label>
+        <button class="btn" id="runSkepticOnlyBtn" style="border-color:#f0883e88;color:#ffa657">🧐 Audit Unrelated Lumps</button>
+        <button class="btn primary" id="analyzeEvolutionBtn">🧠 Summarize Evolution w/ Lemonade</button>
+      </div>
     </div>
     <div class="chips" style="margin-bottom:0.75rem">
       <span class="chip">🕰️ Span: <b>${escapeHtml(spanTxt)}</b></span>
@@ -330,29 +418,173 @@ async function renderProcedureFamilyDetail(slot, familyId) {
       <span class="chip">Variants: <b>${f.variant_count}</b></span>
       ${(f.core_materials || []).map(m => `<span class="chip" style="border-color:var(--accent)">Core: ${escapeHtml(m)}</span>`).join("")}
     </div>
+    <div id="famSkepticSlot" style="margin-bottom:0.7rem"></div>
     <div id="famEvolutionAiSlot" style="margin-bottom:0.8rem"></div>
     <div class="section-title">Chronological Variant Lineage &amp; Mutation Diffs (${(f.variants || []).length} witnesses)</div>
     <div style="display:flex;flex-direction:column;gap:0.6rem">${variantsHtml}</div>
   `;
+
+  function renderSkepticAuditResult(sk) {
+    const skSlot = document.getElementById("famSkepticSlot");
+    if (!skSlot || !sk) return;
+    const verdictMeta = {
+      coherent: ["✓ Coherent Family", "#3fb950", "#132a1d"],
+      mostly_coherent: ["⚠️ Mostly Coherent (Minor Outliers)", "#58a6ff", "#122136"],
+      mixed_family: ["🚨 Mixed Family — Unrelated Recipes Lumped!", "#f0883e", "#2b1b0c"],
+      spurious_lump: ["💥 Spurious Lump — Unrelated Passages!", "#f85149", "#2e1215"],
+    };
+    const [vLbl, vCol, vBg] = verdictMeta[sk.coherence_verdict] || [sk.coherence_verdict || "Audited", "#d29922", "#261f0e"];
+    const pct = sk.coherence_score != null ? ` · ${Math.round(Number(sk.coherence_score) * 100)}% coherent` : "";
+    const outliers = Array.isArray(sk.flagged_outliers) ? sk.flagged_outliers : [];
+    const subs = Array.isArray(sk.suggested_subgroups) ? sk.suggested_subgroups : [];
+
+    // Reset previous inline witness warnings and highlight newly flagged cards
+    (f.variants || []).forEach((_, idx) => {
+      const wEl = document.getElementById(`famSkepticWarn_${idx}`);
+      if (wEl) wEl.innerHTML = "";
+    });
+    const outByPid = {};
+    outliers.forEach(o => { outByPid[o.proc_id] = o; });
+    (f.variants || []).forEach((v, idx) => {
+      const flag = outByPid[v.proc_id];
+      const card = document.getElementById(`famVarCard_${idx}`);
+      const wEl = document.getElementById(`famSkepticWarn_${idx}`);
+      if (flag && wEl) {
+        if (card) card.style.borderLeft = "3px solid #f85149";
+        wEl.innerHTML = `
+          <div style="margin:0.4rem 0;padding:0.4rem 0.55rem;background:#2e1215;border:1px solid #f8514977;border-radius:6px;font-size:0.75rem;color:#ffb4a2">
+            <b>🚨 Skeptic Flag (${escapeHtml(flag.flag_type)} · ${escapeHtml(flag.severity)}):</b> ${escapeHtml(flag.reason)}
+          </div>`;
+      }
+    });
+
+    const outlierRows = outliers.length
+      ? `<div style="margin-top:0.5rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.35rem">
+            <b style="color:#ff8b85;font-size:0.8rem">Flagged Unrelated / Outlier Witnesses (${outliers.length}):</b>
+            <button class="btn" id="flagAllOutliersBtn" style="font-size:0.72rem;padding:0.15rem 0.5rem;border-color:#f8514999;color:#ff8b85">✂️ Flag All ${outliers.length} Outliers in Vault</button>
+          </div>
+          ${outliers.map((o, oi) => `
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;flex-wrap:wrap;padding:0.35rem 0.45rem;margin-bottom:0.25rem;background:#1f1215;border:1px solid #f8514944;border-radius:6px;font-size:0.76rem">
+              <div style="flex:1;min-width:200px">
+                <b style="color:#fff">${escapeHtml(o.witness || o.proc_id)}</b>
+                <span class="badge" style="margin:0 0.25rem;background:#4b1d1d;color:#ff8b85">${escapeHtml(o.flag_type)} · ${escapeHtml(o.severity)}</span>
+                <div style="color:#d6b8b8;margin-top:0.15rem">${escapeHtml(o.reason)}</div>
+              </div>
+              <button class="btn" data-sk-flag="${oi}" style="font-size:0.7rem;padding:0.14rem 0.45rem;border-color:#f8514988;color:#ff8b85">
+                ${o.suggested_verdict === "false_positive" ? "✗ Mark Not a Recipe" : "⚠️ Mark Unrelated"}
+              </button>
+            </div>`).join("")}
+        </div>`
+      : `<div style="font-size:0.77rem;color:#7ee787;margin-top:0.35rem">✓ No unrelated lumped witnesses detected by Skeptic.</div>`;
+
+    const subHtml = subs.length
+      ? `<div style="margin-top:0.45rem;font-size:0.76rem">
+          <b style="color:#ffd866">Suggested Distinct Subgroups:</b>
+          <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.25rem">
+            ${subs.map(sg => `<span class="chip" style="border-color:#d2992288"><b>${escapeHtml(sg.label)}</b> (${sg.proc_ids.length}): ${escapeHtml(sg.purpose || "")}</span>`).join("")}
+          </div>
+        </div>`
+      : "";
+
+    skSlot.innerHTML = `
+      <div class="occ-card" style="border-color:${vCol};background:${vBg}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem">
+          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+            <b style="color:#fff;font-size:0.93rem">🧐 Recipe Evolution Skeptic Audit</b>
+            <span class="badge" style="background:${vCol}28;color:${vCol};border:1px solid ${vCol}88;font-weight:700">${escapeHtml(vLbl)}${pct}</span>
+          </div>
+          ${sk.model_used ? `<span style="font-size:0.71rem;color:var(--muted)">Model: ${escapeHtml(sk.model_used)}</span>` : ""}
+        </div>
+        ${sk.summary ? `<div style="font-size:0.81rem;color:#e6edf3;line-height:1.45">${escapeHtml(sk.summary)}</div>` : ""}
+        ${sk.evolution_critique ? `<div style="font-size:0.76rem;color:#ffd866;margin-top:0.3rem"><b>Evolution Check:</b> ${escapeHtml(sk.evolution_critique)}</div>` : ""}
+        ${outlierRows}
+        ${subHtml}
+      </div>
+    `;
+
+    async function curateOutlier(o, btnEl) {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Saving..."; }
+      const out = await fetchJSON("/api/procedures/curate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: activeDomain,
+          proc_id: o.proc_id,
+          doc_id: o.doc_id || "",
+          seq_idx: o.seq_idx || 0,
+          verdict: o.suggested_verdict || "unrelated_lump",
+          title: o.title || "",
+          note: `Skeptic (${o.flag_type}): ${o.reason}`.slice(0, 260),
+        }),
+      });
+      const vIdx = (f.variants || []).findIndex(v => v.proc_id === o.proc_id);
+      if (vIdx >= 0) {
+        const b = document.getElementById(`famCurBadge_${vIdx}`);
+        if (b) b.innerHTML = renderProcVerdictBadge(out.saved);
+      }
+      if (btnEl) btnEl.textContent = "✓ Flagged";
+    }
+
+    skSlot.querySelectorAll("[data-sk-flag]").forEach(b => {
+      b.addEventListener("click", () => curateOutlier(outliers[Number(b.dataset.skFlag)], b));
+    });
+    const allBtn = document.getElementById("flagAllOutliersBtn");
+    if (allBtn) {
+      allBtn.addEventListener("click", async () => {
+        allBtn.disabled = true;
+        allBtn.textContent = "Flagging all...";
+        for (const o of outliers) {
+          await curateOutlier(o, null);
+        }
+        allBtn.textContent = `✓ Flagged ${outliers.length} in Vault`;
+      });
+    }
+  }
 
   document.getElementById("backToFamiliesBtn").addEventListener("click", () => {
     procActiveFamilyId = null;
     renderProcedureFamiliesList(slot);
   });
 
+  document.getElementById("runSkepticOnlyBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("runSkepticOnlyBtn");
+    const skSlot = document.getElementById("famSkepticSlot");
+    btn.disabled = true;
+    btn.textContent = "🧐 Auditing...";
+    skSlot.innerHTML = `<div class="occ-card" style="border-color:#f0883e88">Running adversarial Skeptic check across all ${(f.variants || []).length} witnesses for unrelated lumped recipes...</div>`;
+    try {
+      const model = document.getElementById("modelSelect").value || null;
+      const sk = await fetchJSON(`/api/procedures/family/${familyId}/skeptic`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain: activeDomain, model }),
+      });
+      renderSkepticAuditResult(sk);
+      btn.disabled = false;
+      btn.textContent = "🧐 Re-run Skeptic Audit";
+    } catch (err) {
+      skSlot.innerHTML = `<div class="occ-card" style="border-color:var(--red);color:#ff8b85">Skeptic audit failed: ${escapeHtml(err.message)}</div>`;
+      btn.disabled = false;
+      btn.textContent = "🧐 Retry Skeptic Audit";
+    }
+  });
+
   document.getElementById("analyzeEvolutionBtn").addEventListener("click", async () => {
     const btn = document.getElementById("analyzeEvolutionBtn");
     const aiSlot = document.getElementById("famEvolutionAiSlot");
+    const incSk = Boolean(document.getElementById("famIncludeSkepticCb") && document.getElementById("famIncludeSkepticCb").checked);
     btn.disabled = true;
-    btn.textContent = "🧠 Analyzing evolution...";
-    aiSlot.innerHTML = `<div class="occ-card" style="border-color:#bc8cff88">Running chronological recipe/process evolution synthesis on Lemonade...</div>`;
+    btn.textContent = incSk ? "🧠 Analyzing + Skeptic..." : "🧠 Analyzing evolution...";
+    aiSlot.innerHTML = `<div class="occ-card" style="border-color:#bc8cff88">Running chronological recipe/process evolution synthesis${incSk ? " + adversarial Skeptic audit" : ""} on Lemonade...</div>`;
     try {
       const model = document.getElementById("modelSelect").value || null;
       const out = await fetchJSON(`/api/procedures/family/${familyId}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ domain: activeDomain, model }),
+        body: JSON.stringify({ domain: activeDomain, model, include_skeptic: incSk }),
       });
+      if (out.skeptic) renderSkepticAuditResult(out.skeptic);
       const ev = out.evolution || {};
       const mods = (ev.key_modifications || []).map(m => `
         <div style="padding:0.35rem 0;border-bottom:1px solid var(--border);font-size:0.8rem">
@@ -381,6 +613,45 @@ async function renderProcedureFamilyDetail(slot, familyId) {
       btn.disabled = false;
       btn.textContent = "🧠 Retry Evolution Analysis";
     }
+  });
+
+  slot.querySelectorAll("[data-fam-extract]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.famExtract);
+      const v = f.variants[idx];
+      if (!v) return;
+      const target = document.getElementById(`famExtractSlot_${idx}`);
+      btn.disabled = true;
+      btn.textContent = "🧪 Extracting...";
+      if (target) target.innerHTML = `<div style="font-size:0.74rem;color:var(--muted);margin:0.25rem 0">Extracting structured recipe/treatment card(s) on Lemonade...</div>`;
+      try {
+        const model = document.getElementById("modelSelect").value || null;
+        const out = await fetchJSON("/api/procedures/extract-llm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain: activeDomain,
+            passage_id: v.passage_id,
+            doc_id: v.doc_id,
+            doc_title: v.doc_title || v.doc_id,
+            seq_idx: v.seq_idx,
+            model,
+            persist: true,
+          }),
+        });
+        if (target) {
+          target.innerHTML = out.procedures && out.procedures.length
+            ? out.procedures.map(p => renderStructuredProcedureCard(p, { model_used: out.model_used })).join("")
+            : `<div style="font-size:0.76rem;color:#ffa657;padding:0.35rem 0.5rem;background:#261b0c;border:1px solid #f0883e55;border-radius:6px">LLM classified this passage as <b>${escapeHtml(out.passage_kind)}</b> (no actionable procedure found). ${escapeHtml(out.notes || "")}</div>`;
+        }
+        btn.disabled = false;
+        btn.textContent = "🧪 Re-extract";
+      } catch (err) {
+        if (target) target.innerHTML = `<div style="font-size:0.75rem;color:var(--red)">Extraction failed: ${escapeHtml(err.message)}</div>`;
+        btn.disabled = false;
+        btn.textContent = "🧪 Retry Extract";
+      }
+    });
   });
 
   slot.querySelectorAll("[data-fam-open]").forEach(btn => {
@@ -494,6 +765,7 @@ async function renderProcedureSifter(slot) {
               </div>
               <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
                 ${p.family_id ? `<button class="btn" data-sift-fam="${p.family_id}" style="padding:0.15rem 0.5rem;font-size:0.72rem;border-color:#bc8cff88;color:#d2b4ff">🧬 Family #${p.family_id}</button>` : ""}
+                <button class="btn" data-sift-extract="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem;border-color:#39c5cf88;color:#56d4dd">🧪 Extract Card (LLM)</button>
                 <button class="btn" data-sift-trans="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem">Translate</button>
                 <button class="btn" data-sift-open="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem;border-color:var(--accent);color:var(--accent)">📖 Open Passage</button>
               </div>
@@ -504,6 +776,7 @@ async function renderProcedureSifter(slot) {
             <div class="chips" style="margin-bottom:0.4rem">
               ${(p.material_labels || []).slice(0, 8).map(m => `<span class="chip">${escapeHtml(m)}</span>`).join("")}
             </div>
+            <div id="siftExtractSlot_${idx}"></div>
             <div id="siftTransSlot_${idx}"></div>
             <div class="occ-text ${isRtl ? "ar" : ""}" style="font-size:${isRtl ? "1rem" : "0.84rem"}">${escapeHtml(p.snippet)}</div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:0.55rem;align-items:center">
@@ -544,6 +817,7 @@ async function renderProcedureSifter(slot) {
         <option value="verified_recipe" ${procSiftVerdict === "verified_recipe" ? "selected" : ""}>✓ Verified Recipes</option>
         <option value="key_variant" ${procSiftVerdict === "key_variant" ? "selected" : ""}>⭐ Key Variants</option>
         <option value="cross_craft_gem" ${procSiftVerdict === "cross_craft_gem" ? "selected" : ""}>✦ Cross-Craft Gems</option>
+        <option value="unrelated_lump" ${procSiftVerdict === "unrelated_lump" ? "selected" : ""}>⚠️ Unrelated / Lumped</option>
         <option value="false_positive" ${procSiftVerdict === "false_positive" ? "selected" : ""}>✗ Not a Recipe</option>
       </select>
       <label class="tb-check"><input type="checkbox" id="psUnrevCb" ${procSiftUnreviewed ? "checked" : ""} /> Unreviewed Only</label>
@@ -616,6 +890,45 @@ async function renderProcedureSifter(slot) {
     });
   });
 
+  slot.querySelectorAll("[data-sift-extract]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.siftExtract);
+      const p = items[idx];
+      if (!p) return;
+      const target = document.getElementById(`siftExtractSlot_${idx}`);
+      btn.disabled = true;
+      btn.textContent = "🧪 Extracting...";
+      if (target) target.innerHTML = `<div style="font-size:0.74rem;color:var(--muted);margin:0.25rem 0">Extracting structured recipe/treatment card(s) on Lemonade...</div>`;
+      try {
+        const model = document.getElementById("modelSelect").value || null;
+        const out = await fetchJSON("/api/procedures/extract-llm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain: activeDomain,
+            passage_id: p.passage_id,
+            doc_id: p.doc_id,
+            doc_title: p.doc_title || p.doc_id,
+            seq_idx: p.seq_idx,
+            model,
+            persist: true,
+          }),
+        });
+        if (target) {
+          target.innerHTML = out.procedures && out.procedures.length
+            ? out.procedures.map(card => renderStructuredProcedureCard(card, { model_used: out.model_used })).join("")
+            : `<div style="font-size:0.76rem;color:#ffa657;padding:0.35rem 0.5rem;background:#261b0c;border:1px solid #f0883e55;border-radius:6px">LLM classified this passage as <b>${escapeHtml(out.passage_kind)}</b> (no actionable procedure found). ${escapeHtml(out.notes || "")}</div>`;
+        }
+        btn.disabled = false;
+        btn.textContent = "🧪 Re-extract";
+      } catch (err) {
+        if (target) target.innerHTML = `<div style="font-size:0.75rem;color:var(--red)">Extraction failed: ${escapeHtml(err.message)}</div>`;
+        btn.disabled = false;
+        btn.textContent = "🧪 Retry Extract";
+      }
+    });
+  });
+
   slot.querySelectorAll("[data-sift-cur]").forEach(btn => {
     btn.addEventListener("click", async () => {
       const idx = Number(btn.dataset.siftCur);
@@ -646,6 +959,181 @@ async function renderProcedureSifter(slot) {
       } catch (err) {
         alert("Failed to save curation: " + err.message);
       }
+    });
+  });
+}
+
+async function renderLLMProcedureExtractor(slot) {
+  slot.innerHTML = `<div class="empty-state">Loading LLM Procedure, Recipe &amp; Treatment Extractor for ${escapeHtml(activeDomain)}...</div>`;
+  const qs = new URLSearchParams({ domain: activeDomain, limit: "80" });
+  if (procExtCategory) qs.set("category", procExtCategory);
+  if (procExtSearch.trim()) qs.set("q", procExtSearch.trim());
+
+  let libData = { total: 0, category_counts: {}, items: [] };
+  let docs = [];
+  try {
+    const [libRes, catRes] = await Promise.all([
+      fetchJSON(`/api/procedures/extracted?${qs}`),
+      fetchJSON(`/api/manuscripts/catalog?domain=${encodeURIComponent(activeDomain)}`).catch(() => ({ manuscripts: [] })),
+    ]);
+    libData = libRes || libData;
+    docs = (catRes && (catRes.manuscripts || catRes.items)) || [];
+  } catch (err) {
+    slot.innerHTML = `<div class="empty-state" style="color:var(--red)">LLM Extractor API will be available after the server restarts (${escapeHtml(err.message)}).</div>`;
+    return;
+  }
+
+  const topVal = (document.getElementById("modelSelect") && document.getElementById("modelSelect").value) || "";
+  const models = (typeof availableLlmModels !== "undefined" && availableLlmModels.length) ? availableLlmModels : (topVal ? [topVal] : []);
+  const modelOpts = [`<option value="">Use top-bar model (${escapeHtml(topVal || "default")})</option>`]
+    .concat(models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`))
+    .join("");
+
+  const catCounts = libData.category_counts || {};
+  const catPills = [
+    `<button class="preset-pill ${!procExtCategory ? "active" : ""}" data-pe-cat="">All Saved (${libData.total || 0})</button>`,
+    ...Object.entries(PROC_CAT_META).map(([k, m]) => {
+      const cnt = catCounts[k] || 0;
+      return `<button class="preset-pill ${procExtCategory === k ? "active" : ""}" data-pe-cat="${k}" style="${procExtCategory === k ? `border-color:${m.color};color:${m.color}` : ""}">${m.icon} ${escapeHtml(m.short)} (${cnt})</button>`;
+    }),
+  ].join("");
+
+  const items = libData.items || [];
+  const cardsHtml = items.length
+    ? items.map((row, idx) => {
+        const yr = formatProcYear(row);
+        const actionsHtml = `
+          <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap">
+            <span style="font-size:0.71rem;color:var(--muted)">${escapeHtml(row.doc_title || row.doc_id)} §${row.seq_idx} (${escapeHtml(yr)})</span>
+            <button class="btn" data-pe-open="${idx}" style="padding:0.12rem 0.45rem;font-size:0.7rem;border-color:var(--accent);color:var(--accent)">📖 Passage</button>
+            <button class="btn" data-pe-del="${idx}" style="padding:0.12rem 0.35rem;font-size:0.7rem;color:var(--muted)" title="Delete extracted card">🗑</button>
+          </div>`;
+        return renderStructuredProcedureCard(row.data || {}, { model_used: row.model_used, actionsHtml });
+      }).join("")
+    : `<div class="empty-state">No LLM-extracted procedure cards saved yet for <b>${escapeHtml(activeDomain)}</b>. Queue a manuscript batch above, paste a passage below, or click <b>🧪 Extract Card (LLM)</b> on any Variant Family / Sifter passage!</div>`;
+
+  slot.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:0.7rem;margin-bottom:0.9rem">
+      <div class="occ-card" style="border-color:#39c5cf66">
+        <b style="color:#56d4dd;font-size:0.9rem">🚀 Batch LLM Procedure Extractor (Background Queue)</b>
+        <div style="font-size:0.74rem;color:var(--muted);margin:0.25rem 0 0.5rem">
+          Deeply extracts structured recipes, medical/surgical treatments, Rasaśāstra/alchemical formulas, apparatus, dosages &amp; cautions across Arabic, Greek, Latin &amp; Sanskrit — rejecting non-recipes automatically.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.4rem">
+          <select id="peDocSel" style="font-size:0.75rem;padding:0.22rem 0.35rem">
+            <option value="">✨ Auto-pick top candidate passages in ${escapeHtml(activeDomain)}</option>
+            ${docs.map(d => `<option value="${escapeHtml(d.doc_id)}">${escapeHtml(d.title || d.doc_id)} (${d.passages || d.passage_count || "?"} passages)</option>`).join("")}
+          </select>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+            <label style="font-size:0.73rem;color:var(--muted)">Max passages:
+              <select id="peMaxSel" style="width:auto;font-size:0.74rem;padding:0.15rem 0.3rem">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="0">ALL in manuscript</option>
+              </select>
+            </label>
+            <select id="peModelSel" style="flex:1;min-width:150px;font-size:0.74rem;padding:0.15rem 0.3rem">${modelOpts}</select>
+          </div>
+          <label style="display:flex;align-items:center;gap:0.3rem;font-size:0.73rem;color:var(--muted);cursor:pointer">
+            <input type="checkbox" id="peSkipExtCb" style="width:auto" checked /> Skip passages already extracted (resumable)
+          </label>
+          <button class="btn primary" id="peQueueBatchBtn" style="font-weight:700">🚀 Queue LLM Extraction Job</button>
+        </div>
+      </div>
+
+      <div class="occ-card" style="border-color:#bc8cff55">
+        <b style="color:#d2b4ff;font-size:0.9rem">🧪 Instant Passage Extractor (Any Arabic / Greek / Latin / Sanskrit Text)</b>
+        <div style="font-size:0.74rem;color:var(--muted);margin:0.25rem 0 0.45rem">
+          Paste any historical passage to immediately extract all recipes, treatments, ingredients, quantities, apparatus &amp; cautions.
+        </div>
+        <textarea id="peCustomText" rows="4" placeholder="Paste any recipe, medical treatment, surgical note, or alchemical/craft passage..." style="width:100%;font-size:0.78rem;margin-bottom:0.4rem;resize:vertical"></textarea>
+        <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+          <button class="btn primary" id="peRunInstantBtn">🧪 Extract Now on Lemonade</button>
+          <span id="peInstantStatus" style="font-size:0.73rem;color:var(--muted)"></span>
+        </div>
+        <div id="peInstantResult" style="margin-top:0.45rem"></div>
+      </div>
+    </div>
+
+    <div class="section-title">Saved LLM-Extracted Recipe, Treatment &amp; Procedure Library (${libData.total || 0} structured cards)</div>
+    <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.55rem">${catPills}</div>
+    <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;margin-bottom:0.7rem">
+      <input id="peSearchInput" value="${escapeHtml(procExtSearch)}" placeholder="Search title, ingredient, apparatus, ailment, authority..." style="max-width:300px" />
+      <button class="btn" id="peRefreshBtn" style="font-size:0.74rem">↻ Refresh Library</button>
+    </div>
+    <div>${cardsHtml}</div>
+  `;
+
+  document.getElementById("peQueueBatchBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("peQueueBatchBtn");
+    const docId = document.getElementById("peDocSel").value || "";
+    const maxP = Number(document.getElementById("peMaxSel").value || 25);
+    const model = document.getElementById("peModelSel").value || (document.getElementById("modelSelect").value || null);
+    const skipExt = Boolean(document.getElementById("peSkipExtCb").checked);
+    btn.disabled = true;
+    btn.textContent = "Queued in Mission Control ✓";
+    await fetchJSON("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        domain: activeDomain,
+        job_type: "extract_procedures_llm",
+        title: `LLM Procedure Extraction: ${docId || activeDomain} (${maxP === 0 ? "ALL" : maxP} passages)`,
+        payload: { domain: activeDomain, doc_id: docId, max_passages: maxP, skip_existing: skipExt, model },
+      }),
+    });
+    setTimeout(() => { btn.disabled = false; btn.textContent = "🚀 Queue LLM Extraction Job"; }, 1400);
+  });
+
+  document.getElementById("peRunInstantBtn").addEventListener("click", async () => {
+    const txt = (document.getElementById("peCustomText").value || "").trim();
+    if (!txt) return alert("Paste a passage first!");
+    const btn = document.getElementById("peRunInstantBtn");
+    const st = document.getElementById("peInstantStatus");
+    const resSlot = document.getElementById("peInstantResult");
+    btn.disabled = true;
+    st.textContent = "Extracting structured procedures on Lemonade...";
+    resSlot.innerHTML = "";
+    try {
+      const model = document.getElementById("modelSelect").value || null;
+      const out = await fetchJSON("/api/procedures/extract-llm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain: activeDomain, text: txt, model, persist: false }),
+      });
+      st.textContent = `${out.procedure_count} procedure(s) · ${out.passage_kind}`;
+      resSlot.innerHTML = (out.procedures || []).length
+        ? out.procedures.map(p => renderStructuredProcedureCard(p, { model_used: out.model_used })).join("")
+        : `<div style="font-size:0.76rem;color:#ffa657;padding:0.4rem;background:#261b0c;border-radius:6px">Classified as <b>${escapeHtml(out.passage_kind)}</b> — no actionable procedure found. ${escapeHtml(out.notes || "")}</div>`;
+    } catch (err) {
+      st.innerHTML = `<span style="color:var(--red)">${escapeHtml(err.message)}</span>`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  slot.querySelectorAll("[data-pe-cat]").forEach(b => {
+    b.addEventListener("click", () => { procExtCategory = b.dataset.peCat; renderLLMProcedureExtractor(slot); });
+  });
+  const peIn = document.getElementById("peSearchInput");
+  peIn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { procExtSearch = peIn.value; renderLLMProcedureExtractor(slot); }
+  });
+  document.getElementById("peRefreshBtn").addEventListener("click", () => { procExtSearch = peIn.value; renderLLMProcedureExtractor(slot); });
+  slot.querySelectorAll("[data-pe-open]").forEach(b => {
+    b.addEventListener("click", () => {
+      const row = items[Number(b.dataset.peOpen)];
+      if (row) openManuscriptAtPassage(row.doc_id, row.seq_idx);
+    });
+  });
+  slot.querySelectorAll("[data-pe-del]").forEach(b => {
+    b.addEventListener("click", async () => {
+      const row = items[Number(b.dataset.peDel)];
+      if (!row) return;
+      await fetchJSON(`/api/procedures/extracted?domain=${encodeURIComponent(row.domain)}&doc_id=${encodeURIComponent(row.doc_id)}&seq_idx=${row.seq_idx}&proc_idx=${row.proc_idx}`, { method: "DELETE" });
+      renderLLMProcedureExtractor(slot);
     });
   });
 }

@@ -104,6 +104,178 @@ HEBREW_TO_ARABIC_APPROX: dict[str, str] = {
 
 HEBREW_PROCLITICS_DEFINITE: tuple[str, ...] = ("ואל", "באל", "לאל", "פאל", "כאל", "לל", "אל")
 
+# Hebrew grammatical prefixes (for detecting pure Hebrew/Aramaic code-switching in Genizah texts)
+HEBREW_GRAMMATICAL_PREFIXES: tuple[str, ...] = (
+    "וה", "וב", "ול", "וכ", "ומ", "וש", "בה", "לה", "מה", "שה",
+    "ה", "ו", "ב", "ל", "כ", "מ", "ש",
+)
+
+# Common Medieval Hebrew epistolary / rabbinic / community terms frequent in Cairo Genizah letters
+# (code-switched Hebrew inside Judaeo-Arabic documents — NOT unattested Arabic medical vocabulary)
+GENIZAH_HEBREW_COMMON: frozenset[str] = frozenset(
+    {
+        "ישראל", "הכהן", "כהן", "הלוי", "לוי", "רבינו", "רבי", "רבנו", "שלום", "השלום",
+        "אריכות", "דרישות", "הנכבד", "הרופא", "רופא", "שטרות", "שטר", "שלומו", "שלומך",
+        "שלומם", "גדולתך", "הזקן", "הנבון", "התלמידים", "תלמידים", "הבוטח", "הותיק",
+        "נהוראי", "אברהם", "יצחק", "יעקב", "משה", "אהרן", "דוד", "שלמה", "יוסף", "שמואל",
+        "יהודה", "חיים", "מבורך", "סעדיה", "שמריה", "ישועה", "נחמיה", "ברוך", "אפרים",
+        "התמורה", "הגיעו", "עכשיו", "ביקשתי", "שלחתי", "שולח", "לעשות", "עזרתו",
+        "אדוני", "אדוננו", "מרי", "מרנא", "רבנא", "ישמרהו", "ישמרם", "זכרונו", "לברכה",
+        "שמחת", "חג", "פסח", "שבת", "תורה", "תלמוד", "תהלים", "קהל", "הקהל", "בית",
+        "דין", "הדיין", "דיין", "פרנס", "הפרנס", "חבר", "החבר", "ישיבה", "הישיבה",
+        "מכתב", "איגרת", "שאלה", "תשובה", "כתובה", "גט", "עדים", "נאמן", "שליח",
+        "ממון", "דינרים", "דינר", "זהובים", "כסף", "שבועה", "נדבה", "צדקה", "הקדש",
+        "בשמך", "רחמנא", "ירושלים", "מצרים", "אלכסנדריה", "דמשק", "פוסטאט",
+        # Standard Cairo Genizah Aramaic & Hebrew legal deed / epistolary formulas
+        "מעכשיו", "דכתיב", "מרנו", "מרינו", "דכרו", "דזכואתא", "דזכוותא", "המובהק",
+        "יקצק", "יאמולאי", "קנין", "קניין", "שריר", "וקיים", "דנן", "קדם", "בידנא",
+        "מילתא", "אית", "לית", "האי", "דלא", "לעלם", "בכל", "דמי", "זכותא",
+    }
+)
+
+# Modern Israeli Hebrew scholarly translation cues (used by Moshe Gil / Goitein / Friedman translations in PGP)
+_MODERN_HEBREW_TRANSLATION_CUES: tuple[str, ...] = (
+    "אני כותב לך", "כבר פירטתי", "אקווה ש", "בבקשה", "שהשאיר", "את החשבון",
+    "אדוני ורבי הנכבד", "ייתן לך אלוהים", "הגיעו אלי", "עכשיו ", "ביקשתי מ",
+    "שלחתי לך", "לאחר ש", "מפני ש", "כאשר ", "אשר ", "של ה", "את ה",
+)
+
+_EDITORIAL_ASCII_WORDS: frozenset[str] = frozenset(
+    {
+        "recto", "verso", "margin", "right", "left", "top", "bottom", "folio", "page",
+        "line", "lines", "col", "column", "end", "note", "notes", "arabic", "hebrew",
+        "judaeo", "judeo", "aramaic", "ms", "ts", "pgp", "pgpid", "ena", "bodl", "cul",
+        "add", "or", "per", "dk", "aiu", "moss", "halper", "verso", "recto", "address",
+    }
+)
+
+_SIMPLEMMA_HE_DICT: set[str] | None = None
+_HEBREW_ARABIC_APPROX_KNOWN: set[str] | None = None
+
+
+def _get_hebrew_lexicon() -> tuple[set[str], set[str]]:
+    """Lazy-load official Hebrew lexicon via `simplemma` (105k+ forms) + Genizah rabbinic common terms.
+
+    Returns (hebrew_script_known, arabic_approx_transliterated_known).
+    """
+    global _SIMPLEMMA_HE_DICT, _HEBREW_ARABIC_APPROX_KNOWN
+    if _SIMPLEMMA_HE_DICT is not None and _HEBREW_ARABIC_APPROX_KNOWN is not None:
+        return _SIMPLEMMA_HE_DICT, _HEBREW_ARABIC_APPROX_KNOWN
+
+    heb_known: set[str] = set(GENIZAH_HEBREW_COMMON)
+    try:
+        from simplemma.strategies.dictionaries.dictionary_factory import DefaultDictionaryFactory
+
+        raw_dict = DefaultDictionaryFactory().get_dictionary("he")
+        for form, lemma in raw_dict.items():
+            nf = normalize_judeo_arabic(form)
+            if len(nf) >= 2:
+                heb_known.add(nf)
+            nl = normalize_judeo_arabic(lemma)
+            if len(nl) >= 2:
+                heb_known.add(nl)
+    except Exception:
+        pass
+
+    # Precompute Arabic-approx equivalents ONLY for Hebrew words that don't start with Arabic definite אל
+    # (so real Judaeo-Arabic loanwords written in Hebrew never collide, while pure Hebrew code-switches match)
+    approx_known: set[str] = set()
+    for hw in heb_known:
+        if len(hw) >= 3 and not hw.startswith("אל"):
+            ap = judeo_arabic_to_arabic_approx(hw)
+            if len(ap) >= 3:
+                approx_known.add(ap)
+                # Also add common Hebrew definite-article ה- prefixed form (e.g. כהן -> הכהן -> هكهن)
+                if not hw.startswith("ה"):
+                    approx_known.add("ه" + ap)
+
+    _SIMPLEMMA_HE_DICT = heb_known
+    _HEBREW_ARABIC_APPROX_KNOWN = approx_known
+    return heb_known, approx_known
+
+
+def is_known_hebrew_word(token: str) -> bool:
+    """Return True if a Hebrew-script token is ordinary Hebrew/Aramaic (not an unattested Arabic term)."""
+    if not token or not is_hebrew_script(token):
+        return False
+    cleaned = normalize_judeo_arabic(token)
+    if len(cleaned) < 2:
+        return True
+    # Judaeo-Arabic definite article אל- is strongly Arabic, not Hebrew (except Hebrew words like אללה/אלכסנדריה)
+    if cleaned.startswith(("ואל", "באל", "לאל", "פאל", "כאל", "אל")) and cleaned not in GENIZAH_HEBREW_COMMON:
+        return False
+    heb_known, _ = _get_hebrew_lexicon()
+    if cleaned in heb_known:
+        return True
+    for pref in HEBREW_GRAMMATICAL_PREFIXES:
+        if cleaned.startswith(pref) and len(cleaned) - len(pref) >= 3:
+            stem = cleaned[len(pref) :]
+            if stem in heb_known:
+                return True
+    try:
+        import simplemma
+
+        lem = normalize_judeo_arabic(simplemma.lemmatize(cleaned, lang="he"))
+        if lem and lem != cleaned and lem in heb_known:
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def is_known_hebrew_transliterated(arabic_approx_token: str) -> bool:
+    """Check whether an Arabic-approx normalized token matches an ordinary Hebrew/Genizah epistolary word."""
+    if not arabic_approx_token or len(arabic_approx_token) < 3:
+        return False
+    _, approx_known = _get_hebrew_lexicon()
+    return arabic_approx_token in approx_known
+
+
+def is_likely_translation_text(text: str) -> bool:
+    """Detect English, French, German, or Modern Israeli Hebrew scholarly translations inside PGP dumps.
+
+    Prevents modern scholarly translations from being ingested as medieval primary-source witnesses.
+    """
+    if not text or len(text.strip()) < 20:
+        return True
+    sample = text[:4000]
+    heb_ar_chars = len(re.findall(r"[\u0590-\u05FF\u0600-\u06FF]", sample))
+    ascii_words = [
+        w.lower()
+        for w in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}", sample)
+        if w.lower() not in _EDITORIAL_ASCII_WORDS
+    ]
+    # 1. English / French / German translation (lots of Latin words, very little Hebrew/Arabic script)
+    if len(ascii_words) >= 12 and (heb_ar_chars < 40 or len(ascii_words) * 4 > heb_ar_chars):
+        return True
+
+    # 2. Modern Israeli Hebrew scholarly translation vs. genuine Medieval Judaeo-Arabic transcription:
+    # Genuine Judaeo-Arabic has high density of Arabic definite article אל- and Arabic particles (פי, מן, עלי, אן, קד, הו).
+    # Modern Hebrew translations have modern Hebrew syntax (של, את ה-, אני כותב לך, אדוני, כבר, אקווה) and near-zero אל-.
+    heb_words = HEBREW_WORD_RE.findall(sample)
+    if len(heb_words) >= 12:
+        ja_article_hits = sum(
+            1 for w in heb_words if normalize_judeo_arabic(w).startswith(("אל", "ואל", "באל", "לאל", "פאל"))
+        )
+        ja_particle_hits = sum(
+            1 for w in heb_words if normalize_judeo_arabic(w) in {"פי", "מן", "עלי", "אן", "קד", "הו", "הי", "אלי", "מא", "לאן", "וקד", "פאן", "אלדי", "אלתי"}
+        )
+        mod_cue_hits = sum(1 for cue in _MODERN_HEBREW_TRANSLATION_CUES if cue in sample)
+        # Modern Hebrew uses commas/periods heavily with modern syntax and lacks Judaeo-Arabic אל-/פי/עלי
+        punct_density = (sample.count(",") + sample.count(".")) / max(1, len(heb_words))
+        if mod_cue_hits >= 2 and (ja_article_hits + ja_particle_hits) <= 2:
+            return True
+        if mod_cue_hits >= 1 and punct_density >= 0.08 and (ja_article_hits + ja_particle_hits) == 0:
+            return True
+        # Check for high rate of Modern Hebrew function words (את, של, הוא, היא, זה, לא, עם, כדי, כי) with 0 Judaeo-Arabic cues
+        mod_func = sum(
+            1 for w in heb_words if normalize_judeo_arabic(w) in {"את", "של", "שלי", "שלך", "שלו", "שלהם", "הזה", "הזאת", "אשר", "כאשר", "אבל", "כדי", "עכשיו", "כבר", "בבקשה", "אדוני"}
+        )
+        if mod_func >= 4 and (mod_func / len(heb_words)) >= 0.07 and (ja_article_hits + ja_particle_hits) <= 1:
+            return True
+
+    return False
+
 
 def is_hebrew_script(token: str) -> bool:
     return any("\u05d0" <= ch <= "\u05ea" for ch in token)
@@ -203,11 +375,12 @@ def fetch_pgp_genizah_medical(
     out_dir: Path,
     max_docs: int = 250,
     force: bool = False,
+    clean_stale: bool = True,
 ) -> dict[str, Any]:
     """Download official Princeton Geniza Project metadata + transcriptions and extract medical/spice docs.
 
-    Writes OpenITI-compatible .mARkdown files tagged with `SourceType :: genizah_pgp` directly
-    into `out_dir` so Judaeo-Arabic & Arabic Genizah prescriptions cross-link into the rasm network.
+    Strictly filters to PRIMARY TRANSCRIPTIONS (`*transcription*.txt`), rejecting scholarly English,
+    French, and Modern Hebrew translations so only authentic medieval witnesses enter the corpus.
     """
     cache_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -246,11 +419,15 @@ def fetch_pgp_genizah_medical(
             if pgpid:
                 selected[pgpid] = row
 
-    # Extract matching .txt transcriptions directly from the zip archive
+    # Extract ONLY primary .txt transcriptions (NEVER scholarly translations!) from the zip archive
     texts_by_pgpid: dict[str, str] = {}
+    skipped_translations = 0
     with zipfile.ZipFile(text_zip, "r") as zf:
         for name in zf.namelist():
-            if not name.endswith(".txt"):
+            low_name = name.lower()
+            if not low_name.endswith(".txt"):
+                continue
+            if "translation" in low_name or "transcription" not in low_name:
                 continue
             # Format: pgp-text-main/00000/444/PGPID444_..._transcription.txt
             parts = name.split("/")
@@ -262,9 +439,22 @@ def fetch_pgp_genizah_medical(
             txt = zf.read(name).decode("utf-8", errors="replace").strip()
             if len(txt) < 35:
                 continue
-            # Keep longest transcription if multiple editions exist for the same PGPID
+            if is_likely_translation_text(txt):
+                skipped_translations += 1
+                continue
+            # Keep longest genuine primary transcription if multiple editions exist for the same PGPID
             if pid not in texts_by_pgpid or len(txt) > len(texts_by_pgpid[pid]):
                 texts_by_pgpid[pid] = txt
+
+    # Remove previously leaked PGP files (e.g. translations from earlier buggy runs) before writing clean set
+    removed_stale = 0
+    if clean_stale:
+        for old_pf in out_dir.glob("PGP*.mARkdown"):
+            try:
+                old_pf.unlink()
+                removed_stale += 1
+            except OSError:
+                pass
 
     written: list[Path] = []
     # Sort by length descending so richest prescriptions & spice-trade lists come first
@@ -300,6 +490,8 @@ def fetch_pgp_genizah_medical(
     return {
         "metadata_matches": len(selected),
         "transcriptions_found": len(texts_by_pgpid),
+        "skipped_translations": skipped_translations,
+        "removed_stale": removed_stale,
         "exported_docs": len(written),
         "out_dir": str(out_dir),
     }

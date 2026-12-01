@@ -18,8 +18,51 @@ from xml.dom import minidom
 
 from rediscover.core.quality import audit_corpus_ocr_quality
 from rediscover.core.store import RediscoverStore
+from rediscover.core.synonyms import list_explicit_synonyms
 from rediscover.domains.arabic_premodern.dictionaries import OfficialDictionaryIndex
 from rediscover.domains.syriac.corpus import SyriacEtymonIndex
+
+# Canonical Wikidata QIDs for major historical materia medica substances (Linked Open Data grounding)
+WIKIDATA_MATERIA_MEDICA_QIDS: dict[str, tuple[str, str]] = {
+    "افسنتين": ("Q25686", "Artemisia absinthium (wormwood)"),
+    "سقمونيا": ("Q1426630", "Convolvulus scammonia (scammony)"),
+    "غاريقون": ("Q1539398", "Laricifomes officinalis (agaric)"),
+    "فرفيون": ("Q161175", "Euphorbia resinifera (euphorbium)"),
+    "اهليلج": ("Q2724852", "Terminalia chebula (myrobalan)"),
+    "هليلج": ("Q2724852", "Terminalia chebula (myrobalan)"),
+    "افتيمون": ("Q158980", "Cuscuta epithymum (dodder)"),
+    "بابونج": ("Q28437", "Matricaria chamomilla (chamomile)"),
+    "زعفران": ("Q161171", "Crocus sativus (saffron)"),
+    "كافور": ("Q181559", "Camphor"),
+    "قسط": ("Q1341443", "Dolomiaea costus (costus)"),
+    "صبر": ("Q127134", "Aloe (medicinal aloes)"),
+    "مر": ("Q203635", "Myrrh"),
+    "كندر": ("Q173486", "Frankincense"),
+    "مصطكي": ("Q146519", "Mastic (Pistacia lentiscus)"),
+    "حلتيت": ("Q156898", "Asafoetida (Ferula assa-foetida)"),
+    "سكبينج": ("Q2211216", "Sagapenum"),
+    "اشق": ("Q1095367", "Gum ammoniac (Dorema ammoniacum)"),
+    "جندبيدستر": ("Q221275", "Castoreum"),
+    "افيون": ("Q46452", "Opium"),
+    "حنظل": ("Q244720", "Citrullus colocynthis (colocynth)"),
+    "زنجبيل": ("Q35625", "Zingiber officinale (ginger)"),
+    "فلفل": ("Q43084", "Piper nigrum (pepper)"),
+    "دارصيني": ("Q28165", "Cinnamomum (cinnamon)"),
+    "شونيز": ("Q160575", "Nigella sativa (black seed)"),
+    "سنبل": ("Q2723640", "Nardostachys jatamansi (spikenard)"),
+    "زاج": ("Q187792", "Vitriol / iron-copper sulfate"),
+    "زنجار": ("Q211867", "Verdigris"),
+    "زنجفر": ("Q104614", "Cinnabar"),
+    "زرنيخ": ("Q105456", "Orpiment / arsenic sulfide"),
+    "لازورد": ("Q216798", "Lapis lazuli"),
+    "اثمد": ("Q106204", "Stibnite / kohl"),
+    "نوشادر": ("Q190024", "Sal ammoniac"),
+    "بورق": ("Q185006", "Borax / natron"),
+    "absinthium": ("Q25686", "Artemisia absinthium (wormwood)"),
+    "scammonia": ("Q1426630", "Convolvulus scammonia (scammony)"),
+    "αψινθιον": ("Q25686", "Artemisia absinthium (wormwood)"),
+    "σκαμμωνια": ("Q1426630", "Convolvulus scammonia (scammony)"),
+}
 
 
 def _pretty_xml(elem: ET.Element) -> str:
@@ -165,6 +208,39 @@ def export_fair_release(
         for sr in syriac_rows:
             w.writerow(sr)
 
+    # 3b. Tabular CSV: explicit_synonyms.csv (Primary-Witness Multilingual Synonym Concordance!)
+    syn_items = list_explicit_synonyms(store, domain=domain, limit=10_000)
+    syn_csv = out_dir / "explicit_synonyms.csv"
+    with open(syn_csv, "w", encoding="utf-8", newline="") as fh:
+        sw = csv.DictWriter(
+            fh,
+            fieldnames=[
+                "syn_id", "domain", "doc_id", "doc_title", "date_ah", "date_ce",
+                "passage_heading", "anchor_cluster_id", "anchor_form", "anchor_romanized",
+                "target_language", "foreign_form", "foreign_romanized", "verbatim_context",
+            ],
+        )
+        sw.writeheader()
+        for it in syn_items:
+            sw.writerow(
+                {
+                    "syn_id": it.get("syn_id", ""),
+                    "domain": it.get("domain", domain),
+                    "doc_id": it.get("doc_id", ""),
+                    "doc_title": it.get("doc_title") or "",
+                    "date_ah": it.get("date_ah") or "",
+                    "date_ce": it.get("date_ce") or "",
+                    "passage_heading": it.get("passage_heading") or "",
+                    "anchor_cluster_id": it.get("cluster_id") or "",
+                    "anchor_form": it.get("anchor_canonical") or it.get("anchor_form") or "",
+                    "anchor_romanized": it.get("anchor_romanized") or "",
+                    "target_language": it.get("language", ""),
+                    "foreign_form": it.get("foreign_form", ""),
+                    "foreign_romanized": it.get("foreign_romanized") or "",
+                    "verbatim_context": it.get("context", ""),
+                }
+            )
+
     # 4. Tabular CSV: attestations_sample.csv (primary witness provenance for top/analyzed/unattested clusters)
     # Prioritize unattested, unrecorded_variant, analyzed dossiers, and top clusters
     priority_clusters = sorted(
@@ -302,8 +378,14 @@ def export_fair_release(
             entry_obj["ontolex:sense"] = {
                 "@type": "ontolex:LexicalSense",
                 "skos:definition": {"@value": c["english_gloss"], "@language": "en"},
-                "rediscover:epistemicLayer": "ai_hypothesis",
-                "rediscover:humanVerified": False,
+                "rediscover:epistemicLayer": "human_verified" if c.get("human_verified") else "ai_hypothesis",
+                "rediscover:humanVerified": bool(c.get("human_verified")),
+            }
+        wd_hit = WIKIDATA_MATERIA_MEDICA_QIDS.get(c["canonical_form"])
+        if wd_hit:
+            entry_obj["skos:exactMatch"] = {
+                "@id": f"http://www.wikidata.org/entity/{wd_hit[0]}",
+                "rdfs:label": wd_hit[1],
             }
         ontolex_entries.append(entry_obj)
 
@@ -313,6 +395,7 @@ def export_fair_release(
             "lime": "http://www.w3.org/ns/lemon/lime#",
             "frac": "http://www.w3.org/ns/lemon/frac#",
             "skos": "http://www.w3.org/2004/02/skos/core#",
+            "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
             "prov": "http://www.w3.org/ns/prov#",
             "rediscover": "https://rediscover-project.org/ns#",
         },
@@ -371,6 +454,7 @@ def export_fair_release(
             {"name": "documents", "path": "documents.csv", "format": "csv", "mediatype": "text/csv"},
             {"name": "attestations", "path": "attestations.csv", "format": "csv", "mediatype": "text/csv"},
             {"name": "syriac_cognates", "path": "syriac_cognates.csv", "format": "csv", "mediatype": "text/csv"},
+            {"name": "explicit_synonyms", "path": "explicit_synonyms.csv", "format": "csv", "mediatype": "text/csv"},
             {"name": "tei_lex0", "path": "lexicon.tei.xml", "format": "xml", "mediatype": "application/xml"},
             {"name": "ontolex_lemon", "path": "lexicon.ontolex.jsonld", "format": "json", "mediatype": "application/ld+json"},
             {"name": "corpus_lock", "path": "corpus_lock.json", "format": "json", "mediatype": "application/json"},
@@ -394,19 +478,21 @@ def export_fair_release(
 - **Cross-Script Syriac Cognate Links Exported:** {len(syriac_rows):,}
 - **AI Working Dossiers Included:** {stats['dossiers']:,} *(strictly tagged `human_verified: false`)*
 
-## 2. Epistemic Provenance Policy
+## 2. Epistemic Provenance Policy & Methodological Caveats
 Every exported record maintains a strict 3-layer firewall:
-1. **Primary Witness Evidence:** Verbatim source forms, OpenITI URIs, Princeton Geniza Project IDs, and IIIF/Kraken pixel bounding boxes (`attestations.csv`, `<cit>` in TEI Lex-0).
-2. **Deterministic Computation:** Positional dotless *rasm* keys, IDF/PMI weights, Leiden communities, official dictionary lookup results, and automated upstream OCR-noise scores (`corpus_lock.json`).
-3. **AI Working Hypotheses:** All `ai_*` columns (`ai_english_gloss`, `ai_category`, `ai_confidence`) and `<sense resp="#ai_hypothesis">` elements represent model-assisted working hypotheses awaiting human philological verification.
+1. **Primary Witness Evidence:** Verbatim source forms, OpenITI URIs, Princeton Geniza Project IDs (strictly primary transcriptions, excluding modern translations), explicit authorial synonym statements (`explicit_synonyms.csv`), and IIIF/Kraken pixel bounding boxes (`attestations.csv`, `<cit>` in TEI Lex-0).
+2. **Deterministic Computation:** Positional dotless *rasm* keys, IDF/PMI weights, Leiden communities, official dictionary + morphological lemmatizer lookup (`dict_status='unattested'` denotes *dictionary-unmatched candidates* awaiting human audit, not proof of non-existence in the historical language), and automated upstream OCR-noise scores (`corpus_lock.json`).
+3. **AI Working Hypotheses:** All `ai_*` columns (`ai_english_gloss`, `ai_category`, `ai_confidence`) and `<sense resp="#ai_hypothesis">` elements represent model-assisted working hypotheses awaiting human philological verification unless `human_verified=true`.
+4. **Chronological Caveat:** Document dates (`date_ah` / `date_ce`) generally reflect the **author's floruit or death date** (OpenITI / classical convention), *not* the physical copy date of surviving manuscripts; scribal *taṣḥīf* variants may originate in later copyist strata. Modern Linnaean binomials in glosses are conventional scholarly proposals, not invariant historical taxa.
 
 ## 3. Files Included
 - `clusters.csv` — Full clean variant-cluster table (canonical form, Latin romanization, *rasm* key, variants, official dictionary status, Syriac cognates, AI hypotheses)
 - `documents.csv` — Full document catalog with URIs, Hijri dates, canonical regions, and source datasets
 - `attestations.csv` — Primary witness concordance contexts & pixel bboxes for priority clusters
 - `syriac_cognates.csv` — Cross-Semitic Syriac consonant-skeleton cognate links
+- `explicit_synonyms.csv` — {len(syn_items):,} verbatim primary-witness multilingual synonym statements ("called in Persian / Berber / Greek / Syriac / Romance...") anchored to chapter headings & passages
 - `lexicon.tei.xml` — TEI Lex-0 XML export of top {len(priority_clusters)} priority/unattested clusters
-- `lexicon.ontolex.jsonld` — OntoLex-Lemon Linked Open Data JSON-LD export
+- `lexicon.ontolex.jsonld` — OntoLex-Lemon Linked Open Data JSON-LD export (with Wikidata `skos:exactMatch` QIDs for canonical substances)
 - `corpus_lock.json` — Immutable reproducibility & upstream OCR audit manifest
 - `datapackage.json` — Frictionless Data Package descriptor
 - `CITATION.cff` — Machine-readable citation metadata for Zenodo / GitHub DOI archiving
@@ -443,6 +529,7 @@ keywords:
             "documents.csv",
             "attestations.csv",
             "syriac_cognates.csv",
+            "explicit_synonyms.csv",
             "lexicon.tei.xml",
             "lexicon.ontolex.jsonld",
             "corpus_lock.json",

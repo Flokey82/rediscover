@@ -172,12 +172,12 @@ def compute_cluster_staleness(
 def compute_batch_staleness(
     store: RediscoverStore,
     domain: str | None = None,
-    limit: int = 100,
+    limit: int | None = 100,
 ) -> dict[str, Any]:
     """Fast batch staleness report across all analyzed dossiers."""
     where = ["d.english_gloss IS NOT NULL AND d.english_gloss != ''"]
     params: list[Any] = []
-    if domain:
+    if domain and domain not in ("all", "__all__"):
         where.append("c.domain = ?")
         params.append(domain)
 
@@ -185,9 +185,10 @@ def compute_batch_staleness(
         f"""
         SELECT
             c.cluster_id, c.domain, c.variant_key, c.canonical_form,
-            c.doc_count, c.total_occurrences, c.dict_status,
-            d.english_gloss, d.transliteration, d.category, d.is_mystery,
-            d.model_used, d.human_verified, d.created_at, d.updated_at, d.evidence_json
+            c.doc_count, c.total_occurrences, c.dict_status, c.attestation_kind,
+            d.english_gloss, d.transliteration, d.category, d.confidence,
+            d.is_mystery, d.homograph_flag, d.model_used, d.human_verified,
+            d.created_at, d.updated_at, d.evidence_json
         FROM dossiers d
         JOIN clusters c ON c.cluster_id = d.cluster_id
         WHERE {' AND '.join(where)}
@@ -262,8 +263,12 @@ def compute_batch_staleness(
                 "romanized": rom,
                 "english_gloss": r["english_gloss"],
                 "category": r["category"],
+                "confidence": r["confidence"],
                 "is_mystery": bool(r["is_mystery"]),
+                "homograph_flag": bool(r["homograph_flag"]),
                 "human_verified": bool(r["human_verified"]),
+                "dict_status": str(r["dict_status"] or "unchecked"),
+                "attestation_kind": str(r["attestation_kind"] or ""),
                 "model_used": r["model_used"],
                 "analyzed_at": r["updated_at"] or r["created_at"],
                 "staleness_score": score,
@@ -275,10 +280,12 @@ def compute_batch_staleness(
         )
 
     items.sort(key=lambda x: (-x["staleness_score"], -x["current_evidence"]["doc_count"]))
+    sliced = items if (limit is None or int(limit) <= 0) else items[: int(limit)]
+    store._enrich_with_curation_tags(sliced)
     return {
         "total_dossiers": len(rows),
         "stale_count": len(items),
-        "items": items[:limit],
+        "items": sliced,
     }
 
 

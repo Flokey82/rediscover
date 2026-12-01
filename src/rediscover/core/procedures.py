@@ -35,14 +35,18 @@ PROC_CAT_MAP: dict[str, dict[str, str]] = {c["id"]: c for c in PROCEDURE_CATEGOR
 # Domain-specific procedural opener / imperative & dosage cues
 _OPENER_RE: dict[str, re.Pattern[str]] = {
     "arabic_premodern": re.compile(
-        r"(?:يؤخذ|يوخذ|خذ\s|صفة\s|صنعة\s|عمل\s|باب\s+في\s+عمل|باب\s+عمل|تركيب\s|نسخة\s|دواء\s+ينفع|طلاء\s+لل|معجون\s|شراب\s|كحل\s|مرهم\s|مداد\s|حبر\s|صباغ\s)"
+        r"(?:يؤخذ|يوخذ|خذ\s|صفة\s|صنعة\s|عمل\s|باب\s+في\s+عمل|باب\s+عمل|تركيب\s|نسخة\s|دواء\s+ينفع|طلاء\s+لل|معجون\s|شراب\s|كحل\s|مرهم\s|مداد\s|حبر\s|صباغ\s|إرسال\s+العلق|ارسال\s+العلق|يرسل\s+العلق|يطرح\s+العلق|بالعلق|بالحجامة|بالفصد)"
     ),
     "greek_ancient": re.compile(
-        r"(?:λαβ[εέὼώ]|σκευασ|σύνθεσι|συντίθ|μίξον|τρίψας|ἑψήσας|ἔμπλαστρ|κολλύρι|ἀντίδοτ|κατάπλασμ)",
+        r"(?:\bλαβ[εέὼώ]|\bσκευασ|\bσύνθεσι|\bσυντίθ|\bμίξον|\bτρίψας|\bἑψήσας|\bἔμπλαστρ|\bκολλύρι|\bἀντίδοτ|\bκατάπλασμ|\bφλεβοτομ|\bσικύ[αη]|\bβδέλλ(?:α|αι|η|ῃ|ας|αν|ων)\b)",
         re.I,
     ),
     "latin_medieval": re.compile(
-        r"\b(?:recipe|accipe|accipies|compositio|confectio|modus|sic\s+fac|teres|misce|coques|decoque|tempera|unguentum|emplastrum|conditum|liquamen)\b",
+        r"\b(?:recipe|accipe|accipies|compositio|confectio|modus|sic\s+fac|teres|misce|coques|decoque|tempera|unguentum|emplastrum|conditum|liquamen|phlebotom\w*|cucurbitul\w*|hirud(?:o|in\w*)|sanguisug\w*)\b",
+        re.I,
+    ),
+    "sanskrit_ayurveda": re.compile(
+        r"\b(?:kvātha|kaṣāya|cūrṇa|ghṛta|taila|lepa|kalka|bhasma|piṣṭi|guṭikā|vaṭī|avaleha|āsava|ariṣṭa|añjana|marday\w*|bhāvay\w*|sveday\w*|pācay\w*|puṭa\w*|yantra\w*|raktamokṣa\w*|jalauk\w*)\b",
         re.I,
     ),
     "historical_technical": re.compile(
@@ -56,135 +60,413 @@ _MEASURE_RE: dict[str, re.Pattern[str]] = {
         r"(?:درهم|دراهم|مثقال|مثاقيل|أوقية|اوقية|أواق|رطل|أرطال|جزء|أجزاء|اجزاء|نصف|ربع|ثلث|دانق|دوانيق|قيراط|كف|قبضة|أصابع)"
     ),
     "greek_ancient": re.compile(
-        r"(?:δραχμ|οὐγκί|οὐγγί|λίτρ|κοτύλ|μέρος|μέρη|ἥμισυ|ὀβολ|ξέστ)",
+        r"(?:\bδραχμ|\bοὐγκί|\bοὐγγί|\bλίτρ|\bκοτύλ|\bμέρος|\bμέρη|\bἥμισυ|\bὀβολ|\bξέστ)",
         re.I,
     ),
     "latin_medieval": re.compile(
         r"\b(?:unci\w*|libr\w*|drachm\w*|denari\w*|partes|pars|sextari\w*|cyath\w*|pond\w*|manipul\w*|modiu\w*)\b",
         re.I,
     ),
+    "sanskrit_ayurveda": re.compile(
+        r"\b(?:pala\w*|karṣa\w*|tolaka\w*|māṣa\w*|bhāga\w*|prastha\w*|kuḍava\w*|droṇa\w*|āḍhaka\w*|guñjā\w*|sama\w*bhāga\w*|ardha\w*)\b",
+        re.I,
+    ),
     "historical_technical": re.compile(r"\b(?:ounce|pound|dram|part|parts|grain|grains|measure)\b", re.I),
 }
 
-# Universal ordered operation primitives (shared across Arabic, Greek, Latin & English!)
+# Universal ordered operation primitives (shared across Arabic, Greek, Latin, Sanskrit & English!)
 OPERATION_RULES: tuple[tuple[str, dict[str, re.Pattern[str]]], ...] = (
     ("GRIND", {
         "arabic_premodern": re.compile(r"(?:يدق|يسحق|يطحن|ينخل|سحقا|دقا|مسحوق)"),
-        "greek_ancient": re.compile(r"(?:τρίβ|τρίψ|λειώ|κόψ|κοπ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bτρίβ|\bτρίψ|\bλειώ|\bλεαίν|\bκόψ|\bκοπτ)", re.I),
         "latin_medieval": re.compile(r"\b(?:ter\w+|contund\w*|pist\w*|pulver\w*|mol\w+)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:marday\w*|peṣay\w*|cūrṇay\w*|cūrṇa\w*|kalka\w*|khalva\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:grind|pound|pulveriz\w*|crush)\b", re.I),
     }),
     ("DISSOLVE_STEEP", {
         "arabic_premodern": re.compile(r"(?:ينقع|يذاب|يحل|يبل|يغمر|يخمر)"),
-        "greek_ancient": re.compile(r"(?:βρέξ|διαλύ|τήκ|ἐμβρέχ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bβρέξ|\bδιαλύ|\bτήκ|\bἐμβρέχ)", re.I),
         "latin_medieval": re.compile(r"\b(?:macer\w*|infund\w*|dissolv\w*|moll\w+)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:bhāvay\w*|bhāvanā\w*|plāvay\w*|kṣālay\w*|sicya\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:dissolve|steep|soak|macerate)\b", re.I),
     }),
     ("MIX", {
         "arabic_premodern": re.compile(r"(?:يخلط|يعجن|يمزج|يداف|يضرب|يلت)"),
-        "greek_ancient": re.compile(r"(?:μίγ|μίξ|ἀναμί|φύρ|δεύ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bμίγ|\bμίξ|\bἀναμί|\bφύρ|\bδεύ)", re.I),
         "latin_medieval": re.compile(r"\b(?:misc\w*|commisc\w*|temper\w*|subig\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:miśray\w*|yojay\w*|saṃyoj\w*|ekīkṛ\w*|aloḍy\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:mix|blend|knead|combine)\b", re.I),
     }),
     ("BOIL_HEAT", {
         "arabic_premodern": re.compile(r"(?:يطبخ|يغلي|يفور|ينضج|على نار|بنار|يسخن|يوقد)"),
-        "greek_ancient": re.compile(r"(?:ἕψ|ἑψ|ζέσ|θερμ|πυρ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bἕψ|\bἑψ|\bζέσ|\bθερμαίν|\bπυρ[οόώ])", re.I),
         "latin_medieval": re.compile(r"\b(?:coqu\w*|decoqu\w*|ferve\w*|bulli\w*|ign\w+)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:pac\w*|pācay\w*|kvath\w*|kvāth\w*|sveday\w*|tāpay\w*|mandāgni\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:boil|simmer|heat|cook|fire)\b", re.I),
     }),
     ("CALCINE_ROAST", {
         "arabic_premodern": re.compile(r"(?:يكلس|يحرق|يقلى|يشوى|محرق|مكلس|تشميع)"),
-        "greek_ancient": re.compile(r"(?:καύ|καί|φρύγ|ὀπτ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bκαύσ|\bκεκαυ|\bφρύγ|\bὀπτή|\bὀπτῶ)", re.I),
         "latin_medieval": re.compile(r"\b(?:ur\w+|combur\w*|torre\w*|ass\w+|calcin\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:puṭa\w*|bhasm\w*|māraṇa\w*|jāraṇa\w*|dah\w*|bharjay\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:calcine|roast|burn|char)\b", re.I),
     }),
     ("DISTILL_SUBLIME", {
         "arabic_premodern": re.compile(r"(?:يقطر|تقطير|يصعد|تصعيد|أنبيق|انبيق|قرعة|أثال)"),
-        "greek_ancient": re.compile(r"(?:ἄμβιξ|σταλάζ|ἀποστάζ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bἄμβιξ|\bσταλάζ|\bἀποστάζ)", re.I),
         "latin_medieval": re.compile(r"\b(?:destill\w*|distill\w*|sublim\w*|alembic\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:pātana\w*|ūrdhvapāt\w*|adhaḥpāt\w*|tiryakpāt\w*|yantra\w*|mūṣā\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:distill\w*|sublim\w*|alembic|retort)\b", re.I),
     }),
     ("MELT_SMELT", {
         "arabic_premodern": re.compile(r"(?:يسبك|سبك|بواتق|بوتقة|كور|يصهر|إذابة)"),
-        "greek_ancient": re.compile(r"(?:χωνεύ|τήκ|χώνη|κάμιν)", re.I),
+        "greek_ancient": re.compile(r"(?:\bχωνεύ|\bτήκ|\bχώνη|\bκάμιν)", re.I),
         "latin_medieval": re.compile(r"\b(?:fund\w*|liquefac\w*|confl\w*|fornac\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:drāvay\w*|dhmā\w*|mūṣā\w*|koṣṭhī\w*|galay\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:smelt|melt|cupel|crucible|furnace|fuse)\b", re.I),
     }),
     ("STRAIN_FILTER", {
         "arabic_premodern": re.compile(r"(?:يصفى|يصفي|يعصر|يروق|خرقة|مصفاة)"),
-        "greek_ancient": re.compile(r"(?:διηθ|ἐκθλίβ|πιέζ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bδιηθ|\bἐκθλίβ|\bπιέζ)", re.I),
         "latin_medieval": re.compile(r"\b(?:col\w+|percol\w*|exprim\w*|cribr\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:vastrapūt\w*|pūt\w*|galit\w*|niṣpīḍ\w*|svarasa\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:strain|filter|press|sieve)\b", re.I),
     }),
     ("DYE_COAT", {
         "arabic_premodern": re.compile(r"(?:يصبغ|صباغ|يطلي|طلاء|تذهيب|يلون|يكتب به|مداد)"),
-        "greek_ancient": re.compile(r"(?:βάπτ|χρώζ|χρί|ἀλείφ)", re.I),
+        "greek_ancient": re.compile(r"(?:\bβάπτ|\bχρώζ|\bχρί[εσ]|\bἀλείφ)", re.I),
         "latin_medieval": re.compile(r"\b(?:ting\w*|tinct\w*|color\w*|inlin\w*|oblin\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:lepay\w*|pralep\w*|rañjay\w*|vedh\w*|abhyaṅg\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:dye|tint|gild|coat|paint|stain)\b", re.I),
     }),
     ("DRY_COOL", {
         "arabic_premodern": re.compile(r"(?:يجفف|يبرد|في الظل|في الشمس|يترك|يجمد)"),
-        "greek_ancient": re.compile(r"(?:ξηραίν|ψύχ|ἡλι)", re.I),
+        "greek_ancient": re.compile(r"(?:\bξηραίν|\bψύχ|\bἡλι[οόώ])", re.I),
         "latin_medieval": re.compile(r"\b(?:sicc\w*|refriger\w*|sole|umbr\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:śoṣay\w*|śīt\w*|ātapa\w*|chāyā\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:dry|cool|cure|solidify)\b", re.I),
     }),
     ("APPLY_ADMINISTER", {
         "arabic_premodern": re.compile(r"(?:يشرب|يكتحل|يضمد|يحتمل|يتغرغر|يسعط|يدهن|يأكل|يؤكل)"),
-        "greek_ancient": re.compile(r"(?:πίν|ἐπιχρί|καταπλάσσ|ἐνστάζ|δίδου)", re.I),
+        "greek_ancient": re.compile(r"(?:\bπίν|\bἐπιχρί|\bκαταπλάσσ|\bἐνστάζ|\bδίδου)", re.I),
         "latin_medieval": re.compile(r"\b(?:bib\w+|inung\w*|impon\w*|fove\w*|ed\w+|sum\w+)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:pāyay\w*|pib\w*|bhakṣay\w*|nasya\w*|basti\w*|añjan\w*|lihy\w*)\b", re.I),
         "historical_technical": re.compile(r"\b(?:apply|drink|ingest|anoint|pour)\b", re.I),
+    }),
+    ("BLOODLET_LEECH", {
+        "arabic_premodern": re.compile(
+            r"(?:يفصد|بفصد|بالفصد|الفصد|فصد\s|فصادة|الحجامة|بالحجامة|حجامة|يحجم|إرسال\s+العلق|ارسال\s+العلق|يرسل\s+العلق|يطرح\s+العلق|طرح\s+العلق|وضع\s+العلق|يوضع\s+العلق|تعليق\s+العلق|استعمال\s+العلق|يمص\s+العلق|بالعلق(?=\s|[،.,؛:]|$)|إخراج\s+الدم)"
+        ),
+        "greek_ancient": re.compile(
+            r"(?:\bφλεβοτομ|\bσικύ[αη]|\bσικυ[αά]ζ|\bβδέλλ(?:α|αι|η|ῃ|ας|αν|ων)\b)",
+            re.I,
+        ),
+        "latin_medieval": re.compile(
+            r"\b(?:phlebotom\w*|venae?\s*sect\w*|sanguin\w*\s+(?:mitt|detrah|minu)\w*|cucurbitul\w*|hirud(?:o|in\w*)|sanguisug\w*)\b",
+            re.I,
+        ),
+        "sanskrit_ayurveda": re.compile(
+            r"\b(?:raktamokṣa\w*|sirāvyadh\w*|jalauk\w*|alābu\w*|śṛṅg\w*rakt\w*)\b",
+            re.I,
+        ),
+        "historical_technical": re.compile(
+            r"\b(?:bloodlet\w*|phlebotom\w*|venesect\w*|leech\w*|cupping)\b",
+            re.I,
+        ),
     }),
 )
 
-# Canonical multilingual base materials (tracks common ingredients & historic substitutions!)
+# Canonical multilingual base materials (strict word boundaries to prevent substring false positives!)
+_AB = r"(?<![\u0621-\u064A])"
 BASE_MATERIALS: tuple[tuple[str, str, dict[str, re.Pattern[str]]], ...] = (
-    ("honey", "Honey", {"arabic_premodern": re.compile(r"(?:عسل|العسل)"), "greek_ancient": re.compile(r"μέλιτ?|μελιτ", re.I), "latin_medieval": re.compile(r"\bmell?\w*\b", re.I)}),
-    ("sugar", "Cane Sugar", {"arabic_premodern": re.compile(r"(?:سكر|السكر|طبرزد|فانيذ)"), "greek_ancient": re.compile(r"σάκχαρ", re.I), "latin_medieval": re.compile(r"\bsacchar\w*|zuccar\w*\b", re.I)}),
-    ("vinegar", "Vinegar", {"arabic_premodern": re.compile(r"(?:خل\s|الخل|خل خمر)"), "greek_ancient": re.compile(r"ὄξο|ὄξει|ὀξ", re.I), "latin_medieval": re.compile(r"\bacet\w*\b", re.I)}),
-    ("wine", "Wine", {"arabic_premodern": re.compile(r"(?:خمر|الخمر|نبيذ|شراب عتيق)"), "greek_ancient": re.compile(r"οἶν|οἴν", re.I), "latin_medieval": re.compile(r"\bvin(?:um|i|o|is)\b", re.I)}),
-    ("olive_oil", "Olive Oil", {"arabic_premodern": re.compile(r"(?:زيت|الزيت|زيتون)"), "greek_ancient": re.compile(r"ἔλαι|ἐλαί", re.I), "latin_medieval": re.compile(r"\bole(?:um|i|o)\b", re.I)}),
-    ("sesame_oil", "Sesame Oil", {"arabic_premodern": re.compile(r"(?:شيرج|الشيرج|دهن الحل|سمسم)"), "greek_ancient": re.compile(r"σήσαμ", re.I), "latin_medieval": re.compile(r"\bsesam\w*\b", re.I)}),
-    ("rosewater", "Rosewater / Rose", {"arabic_premodern": re.compile(r"(?:ماء ورد|ماء الورد|دهن الورد|ورد أحمر|جوري)"), "greek_ancient": re.compile(r"ῥόδ|ῥοδίν", re.I), "latin_medieval": re.compile(r"\bros(?:a|ae|arum|ace\w*)\b", re.I)}),
-    ("salt", "Salt", {"arabic_premodern": re.compile(r"(?:ملح|الملح|اندراني)"), "greek_ancient": re.compile(r"ἅλ(?:ς|ὸς|ὶ|α)", re.I), "latin_medieval": re.compile(r"\bsal(?:is|e|em)?\b", re.I)}),
-    ("wax", "Beeswax", {"arabic_premodern": re.compile(r"(?:شمع|الشمع|موم)"), "greek_ancient": re.compile(r"κηρ[οόώ]", re.I), "latin_medieval": re.compile(r"\bcer(?:a|ae|am)\b", re.I)}),
-    ("gum_arabic", "Gum Arabic", {"arabic_premodern": re.compile(r"(?:صمغ|الصمغ|صمغ عربي)"), "greek_ancient": re.compile(r"κόμμ", re.I), "latin_medieval": re.compile(r"\bgumm\w*\b", re.I)}),
-    ("alum", "Alum", {"arabic_premodern": re.compile(r"(?:شب|الشب|شب يماني)"), "greek_ancient": re.compile(r"στυπτηρί", re.I), "latin_medieval": re.compile(r"\balum(?:en|in\w*)\b", re.I)}),
-    ("vitriol", "Vitriol / Copperas", {"arabic_premodern": re.compile(r"(?:زاج|الزاج|قلقنت|قلقطار|قلفطار)"), "greek_ancient": re.compile(r"χάλκανθ|χαλκίτ|μίσυ", re.I), "latin_medieval": re.compile(r"\b(?:chalcanth\w*|atrament\w*|vitriol\w*)\b", re.I)}),
-    ("gallnut", "Oak Gallnut", {"arabic_premodern": re.compile(r"(?:عفص|العفص)"), "greek_ancient": re.compile(r"κηκί[δσ]", re.I), "latin_medieval": re.compile(r"\bgall(?:a|ae|am|is)\b", re.I)}),
-    ("sulfur", "Sulfur", {"arabic_premodern": re.compile(r"(?:كبريت|الكبريت)"), "greek_ancient": re.compile(r"θεῖον|θείου", re.I), "latin_medieval": re.compile(r"\bsulphur\w*|sulfur\w*\b", re.I)}),
-    ("mercury", "Mercury / Quicksilver", {"arabic_premodern": re.compile(r"(?:زئبق|الزئبق|زيبق)"), "greek_ancient": re.compile(r"ὑδράργυρ", re.I), "latin_medieval": re.compile(r"\b(?:argentum\s+vivum|hydrargyr\w*|mercuri\w*)\b", re.I)}),
-    ("borax", "Borax / Natron", {"arabic_premodern": re.compile(r"(?:بورق|البورق|تنكار|نطرون)"), "greek_ancient": re.compile(r"νίτρ|λίτρ", re.I), "latin_medieval": re.compile(r"\bnitr(?:um|i|o)\b|\bborac\w*\b", re.I)}),
-    ("sal_ammoniac", "Sal Ammoniac", {"arabic_premodern": re.compile(r"(?:نوشادر|النوشادر|نشادر)"), "greek_ancient": re.compile(r"ἀμμωνιακ", re.I), "latin_medieval": re.compile(r"\bammoniac\w*\b", re.I)}),
-    ("cinnabar", "Cinnabar / Vermilion", {"arabic_premodern": re.compile(r"(?:زنجفر|الزنجفر|سنجفر)"), "greek_ancient": re.compile(r"κιννάβαρ", re.I), "latin_medieval": re.compile(r"\b(?:cinnabar\w*|minium|minii)\b", re.I)}),
-    ("verdigris", "Verdigris", {"arabic_premodern": re.compile(r"(?:زنجار|الزنجار)"), "greek_ancient": re.compile(r"ἰὸς\s+χαλκ|ἰοῦ", re.I), "latin_medieval": re.compile(r"\baerug\w*\b", re.I)}),
-    ("arsenic_orpiment", "Orpiment / Realgar", {"arabic_premodern": re.compile(r"(?:زرنيخ|الزرنيخ)"), "greek_ancient": re.compile(r"ἀρσενικ|σανδαράχ", re.I), "latin_medieval": re.compile(r"\b(?:auripigment\w*|sandarac\w*|arsenic\w*)\b", re.I)}),
-    ("indigo", "Indigo", {"arabic_premodern": re.compile(r"(?:نيلج|النيلج|نيلة|الوسمة)"), "greek_ancient": re.compile(r"ἰνδικόν|ἰνδικοῦ", re.I), "latin_medieval": re.compile(r"\bindic(?:um|i|o)\b", re.I)}),
-    ("lapis_lazuli", "Lapis Lazuli", {"arabic_premodern": re.compile(r"(?:لازورد|اللازورد)"), "greek_ancient": re.compile(r"κυαν|σάπφειρ", re.I), "latin_medieval": re.compile(r"\b(?:caerule\w*|lazul\w*)\b", re.I)}),
-    ("saffron", "Saffron", {"arabic_premodern": re.compile(r"(?:زعفران|الزعفران)"), "greek_ancient": re.compile(r"κρόκ[οου]", re.I), "latin_medieval": re.compile(r"\bcroc(?:um|i|o|us)\b", re.I)}),
-    ("camphor", "Camphor", {"arabic_premodern": re.compile(r"(?:كافور|الكافور)"), "greek_ancient": re.compile(r"καφουρ", re.I), "latin_medieval": re.compile(r"\bcamphor\w*\b", re.I)}),
-    ("musk", "Musk", {"arabic_premodern": re.compile(r"(?:مسك|المسك)"), "greek_ancient": re.compile(r"μόσχ", re.I), "latin_medieval": re.compile(r"\bmusc(?:us|i|o)\b", re.I)}),
-    ("myrrh", "Myrrh", {"arabic_premodern": re.compile(r"(?:مر\s+صافي|المر\s|مر\s+بطارخ|مر\s+أحمر)"), "greek_ancient": re.compile(r"σμύρν", re.I), "latin_medieval": re.compile(r"\bmyrrh\w*|murr\w*\b", re.I)}),
-    ("frankincense", "Frankincense", {"arabic_premodern": re.compile(r"(?:كندر|الكندر|لبان)"), "greek_ancient": re.compile(r"λίβαν|λιβανωτ", re.I), "latin_medieval": re.compile(r"\b(?:thus|turis|ture|olib\w*)\b", re.I)}),
-    ("aloes", "Aloes / Aloeswood", {"arabic_premodern": re.compile(r"(?:صبر|الصبر|سقطري|عود هندي)"), "greek_ancient": re.compile(r"ἀλόη|ἀλόης", re.I), "latin_medieval": re.compile(r"\balo(?:e|es|en)\b", re.I)}),
-    ("pepper", "Pepper", {"arabic_premodern": re.compile(r"(?:فلفل|الفلفل|دارفلفل)"), "greek_ancient": re.compile(r"πέπερ|πεπέρ", re.I), "latin_medieval": re.compile(r"\bpiper\w*\b", re.I)}),
-    ("ginger", "Ginger", {"arabic_premodern": re.compile(r"(?:زنجبيل|الزنجبيل)"), "greek_ancient": re.compile(r"ζιγγίβερ", re.I), "latin_medieval": re.compile(r"\bzingiber\w*\b", re.I)}),
-    ("cinnamon", "Cinnamon / Cassia", {"arabic_premodern": re.compile(r"(?:دارصيني|قرفة|سليخة)"), "greek_ancient": re.compile(r"κιννάμωμ|κασία", re.I), "latin_medieval": re.compile(r"\b(?:cinnam\w*|casi\w*)\b", re.I)}),
-    ("myrobalan", "Myrobalan", {"arabic_premodern": re.compile(r"(?:إهليلج|اهليلج|هليلج|بليلج|أملج)"), "greek_ancient": re.compile(r"μυροβάλαν", re.I), "latin_medieval": re.compile(r"\bmyrobalan\w*\b", re.I)}),
-    ("scammony", "Scammony", {"arabic_premodern": re.compile(r"(?:سقمونيا|السقمونيا|محمودة)"), "greek_ancient": re.compile(r"σκαμμωνί", re.I), "latin_medieval": re.compile(r"\bscammon\w*\b", re.I)}),
-    ("colocynth", "Colocynth", {"arabic_premodern": re.compile(r"(?:حنظل|الحنظل|شحم الحنظل)"), "greek_ancient": re.compile(r"κολοκυνθ", re.I), "latin_medieval": re.compile(r"\bcolocynth\w*\b", re.I)}),
-    ("opium_poppy", "Opium / Poppy", {"arabic_premodern": re.compile(r"(?:أفيون|افيون|خشخاش)"), "greek_ancient": re.compile(r"ὄπι|μήκων", re.I), "latin_medieval": re.compile(r"\b(?:opi\w*|papaver\w*)\b", re.I)}),
-    ("wormwood", "Wormwood", {"arabic_premodern": re.compile(r"(?:أفسنتين|افسنتين|شيح)"), "greek_ancient": re.compile(r"ἀψίνθ", re.I), "latin_medieval": re.compile(r"\babsinth\w*\b", re.I)}),
-    ("gold", "Gold", {"arabic_premodern": re.compile(r"(?:ذهب|الذهب|تبر|إبريز)"), "greek_ancient": re.compile(r"χρυσ[οόώ]", re.I), "latin_medieval": re.compile(r"\baur(?:um|i|o|ea)\b", re.I)}),
-    ("silver", "Silver", {"arabic_premodern": re.compile(r"(?:فضة|الفضة|لجين)"), "greek_ancient": re.compile(r"ἄργυρ|ἀργύρ", re.I), "latin_medieval": re.compile(r"\bargent(?:um|i|o)\b", re.I)}),
-    ("copper", "Copper / Brass", {"arabic_premodern": re.compile(r"(?:نحاس|النحاس|صفر|إقليميا|توبال)"), "greek_ancient": re.compile(r"χαλκ[οόώ]", re.I), "latin_medieval": re.compile(r"\b(?:aeris|aere|cupr\w*|orichalc\w*)\b", re.I)}),
-    ("iron_steel", "Iron / Steel", {"arabic_premodern": re.compile(r"(?:حديد|الحديد|فولاذ|الفولاذ|خبث الحديد)"), "greek_ancient": re.compile(r"σίδηρ|σιδήρ", re.I), "latin_medieval": re.compile(r"\bferr(?:um|i|o)\b", re.I)}),
-    ("lead", "Lead / Litharge", {"arabic_premodern": re.compile(r"(?:رصاص|الرصاص|أسرب|مرتك|مرداسنج|إسفيداج)"), "greek_ancient": re.compile(r"μόλυβδ|λιθάργυρ|ψιμύθι", re.I), "latin_medieval": re.compile(r"\b(?:plumb\w*|lithargyr\w*|ceruss\w*)\b", re.I)}),
-    ("lime_mortar", "Lime / Chalk", {"arabic_premodern": re.compile(r"(?:نورة|النورة|كلس|الكلس|جير|جبس)"), "greek_ancient": re.compile(r"ἄσβεστ|γύψ|τίταν", re.I), "latin_medieval": re.compile(r"\b(?:calc(?:is|em|e)|gyps\w*|haren\w*)\b", re.I)}),
-    ("egg", "Egg / Albumen", {"arabic_premodern": re.compile(r"(?:بيض|البيض|صفار|بياض البيض)"), "greek_ancient": re.compile(r"ᾠ[οόώ]|ὠ[οόώ]", re.I), "latin_medieval": re.compile(r"\bov(?:um|i|o|a|orum)\b", re.I)}),
-    ("milk_butter", "Milk / Ghee / Butter", {"arabic_premodern": re.compile(r"(?:لبن|اللبن|سمن|السمن|زبد)"), "greek_ancient": re.compile(r"γάλα|βούτυρ", re.I), "latin_medieval": re.compile(r"\b(?:lac|lactis|butyr\w*)\b", re.I)}),
-    ("pitch_resin", "Pitch / Pine Resin", {"arabic_premodern": re.compile(r"(?:زفت|الزفت|قطران|راتينج|قلفونيا|مصطكي)"), "greek_ancient": re.compile(r"πίσσ|ῥητίν|μαστίχ", re.I), "latin_medieval": re.compile(r"\b(?:pic(?:is|em|e)|resin\w*|mastic\w*)\b", re.I)}),
-    ("lac_kermes", "Lac / Kermes Red", {"arabic_premodern": re.compile(r"(?:لك\s|اللك|قرمز|القرمز|بقم|فوة)"), "greek_ancient": re.compile(r"κόκκ|ἐρυθρόδαν", re.I), "latin_medieval": re.compile(r"\b(?:cocc\w*|rubia|purpur\w*)\b", re.I)}),
-    ("antimony_kohl", "Antimony / Stibium", {"arabic_premodern": re.compile(r"(?:إثمد|اثمد|كحل أصفهاني|توتياء)"), "greek_ancient": re.compile(r"στίμμ|καδμεί", re.I), "latin_medieval": re.compile(r"\b(?:stibi\w*|cadmi\w*)\b", re.I)}),
+    ("honey", "Honey", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:عسل|العسل|بعسل|وعسل)"),
+        "greek_ancient": re.compile(r"\bμέλι(?:τος|τι|τα)?\b|\bμελιτ", re.I),
+        "latin_medieval": re.compile(r"\bmel(?:lis|le|li|la)?\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:madhu\w*|kṣaudra\w*|mākṣika\w*)\b", re.I),
+    }),
+    ("sugar", "Cane Sugar", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:سكر|السكر|وسكر|طبرزد|فانيذ)"),
+        "greek_ancient": re.compile(r"\bσάκχαρ", re.I),
+        "latin_medieval": re.compile(r"\b(?:sacchar\w*|zuccar\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:śarkarā\w*|sitā\w*|guḍa\w*|khaṇḍa\w*)\b", re.I),
+    }),
+    ("vinegar", "Vinegar", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:الخل|بخل|وخل|خل\s+خمر|خل\s+ثقيف|خل\s+حاذق|خل)(?=\s|[،.,؛:]|$)"),
+        "greek_ancient": re.compile(r"\bὄξ(?:ος|ους|ει|η|ύμελι)\b", re.I),
+        "latin_medieval": re.compile(r"\bacet\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:kāñjika\w*|śukta\w*|cukra\w*|āranāla\w*)\b", re.I),
+    }),
+    ("wine", "Wine", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:خمر|الخمر|بخمر|نبيذ|شراب\s+عتيق)"),
+        "greek_ancient": re.compile(r"\bοἶν\w*|\bοἴν\w*", re.I),
+        "latin_medieval": re.compile(r"\bvin(?:um|i|o|is)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:surā\w*|madya\w*|āsava\w*|ariṣṭa\w*|sīdhu\w*)\b", re.I),
+    }),
+    ("olive_oil", "Olive Oil", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زيت|الزيت|بزيت|وزيت|زيتون)"),
+        "greek_ancient": re.compile(r"\bἔλαι\w*|\bἐλαί\w*", re.I),
+        "latin_medieval": re.compile(r"\bole(?:um|i|o)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:eraṇḍataila\w*|taila\w*)\b", re.I),
+    }),
+    ("sesame_oil", "Sesame Oil", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:شيرج|الشيرج|دهن\s+الحل|سمسم|السمسم)"),
+        "greek_ancient": re.compile(r"\bσήσαμ\w*|\bσησαμ\w*", re.I),
+        "latin_medieval": re.compile(r"\bsesam\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:tilataila\w*|tila\w*)\b", re.I),
+    }),
+    ("rosewater", "Rosewater / Rose", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:ماء\s+ورد|ماء\s+الورد|دهن\s+الورد|ورد\s+أحمر|الورد\s+الأحمر|جوري)"),
+        "greek_ancient": re.compile(r"\bῥόδ(?:ον|ου|ων|α|ινον|ίνου)|\bῥοδίν\w*", re.I),
+        "latin_medieval": re.compile(r"\bros(?:a|ae|arum|ace\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:śatapatrī\w*|taruṇī\w*)\b", re.I),
+    }),
+    ("salt", "Salt", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:ملح|الملح|بملح|وملح|اندراني|أندراني)"),
+        "greek_ancient": re.compile(r"\bἅλ(?:ς|ὸς|ὶ|α|ῶν|ας|ασί)\b|\bἁλ(?:ὸς|ὶ|ῶν|ασί)\b", re.I),
+        "latin_medieval": re.compile(r"\bsal(?:is|e|em)?\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:saindhava\w*|lavaṇa\w*|sauvarcala\w*|viḍa\w*)\b", re.I),
+    }),
+    ("wax", "Beeswax", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:شمع|الشمع|بشمع|وشمع|موم)"),
+        "greek_ancient": re.compile(r"\bκηρ(?:ὸς|οῦ|ῷ|ὸν|ωτ)\w*", re.I),
+        "latin_medieval": re.compile(r"\bcer(?:a|ae|am)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:madhūcchiṣṭa\w*|siktha\w*)\b", re.I),
+    }),
+    ("gum_arabic", "Gum Arabic", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:صمغ|الصمغ|بصمغ|وصمغ)"),
+        "greek_ancient": re.compile(r"\bκόμμ\w*", re.I),
+        "latin_medieval": re.compile(r"\bgumm\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:babbūla\w*|niryāsa\w*)\b", re.I),
+    }),
+    ("alum", "Alum", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:الشب|بشب|وشب|شب\s+يماني|شب\s+أبيض|شب\s+مدور|شب\s+رطب)"),
+        "greek_ancient": re.compile(r"\bστυπτηρί\w*", re.I),
+        "latin_medieval": re.compile(r"\balum(?:en|in\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:sphaṭikā\w*|tuvarī\w*|saurāṣṭrī\w*)\b", re.I),
+    }),
+    ("vitriol", "Vitriol / Copperas", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زاج|الزاج|وزاج|بزاج|قلقنت|قلقطار|قلفطار)"),
+        "greek_ancient": re.compile(r"\bχάλκανθ\w*|\bχαλκίτ\w*|\bμίσυ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:chalcanth\w*|atrament\w*|vitriol\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:kāsīsa\w*|tuttha\w*|sasyaka\w*)\b", re.I),
+    }),
+    ("gallnut", "Oak Gallnut", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:عفص|العفص|وعفص|بعفص)"),
+        "greek_ancient": re.compile(r"\bκηκί[δσ]\w*", re.I),
+        "latin_medieval": re.compile(r"\bgall(?:a|ae|am|is)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:māyāphala\w*|mājūphala\w*)\b", re.I),
+    }),
+    ("sulfur", "Sulfur", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:كبريت|الكبريت|وكبريت|بكبريت)"),
+        "greek_ancient": re.compile(r"\bθεί(?:ου|ῳ|ον)\s+(?:ἀπύρ|ἄπυρ)|\bθεῖον\s+ἄπυρον", re.I),
+        "latin_medieval": re.compile(r"\b(?:sulphur\w*|sulfur\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:gandhaka\w*|bali\w*)\b", re.I),
+    }),
+    ("mercury", "Mercury / Quicksilver", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زئبق|الزئبق|زيبق|الزيبق)"),
+        "greek_ancient": re.compile(r"\bὑδράργυρ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:argentum\s+vivum|hydrargyr\w*|mercuri\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:pārada\w*|sūta\w*|rasendra\w*|rasarāja\w*)\b", re.I),
+    }),
+    ("borax", "Borax / Natron", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:بورق|البورق|وبورق|تنكار|نطرون|النطرون)"),
+        "greek_ancient": re.compile(r"\bνίτρ\w*|\bλίτρ(?:ου|ον|ῳ)\b", re.I),
+        "latin_medieval": re.compile(r"\b(?:nitr(?:um|i|o)|borac\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:ṭaṅkaṇa\w*|saubhāgya\w*|kṣāra\w*)\b", re.I),
+    }),
+    ("sal_ammoniac", "Sal Ammoniac", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:نوشادر|النوشادر|نشادر|النشادر)"),
+        "greek_ancient": re.compile(r"\bἀμμωνιακ\w*", re.I),
+        "latin_medieval": re.compile(r"\bammoniac\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:navasāra\w*|narāsāra\w*|cūlikālavaṇa\w*)\b", re.I),
+    }),
+    ("cinnabar", "Cinnabar / Vermilion", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زنجفر|الزنجفر|سنجفر|السنجفر)"),
+        "greek_ancient": re.compile(r"\bκιννάβαρ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:cinnabar\w*|minium|minii)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:hiṅgula\w*|darada\w*|mleccha\w*)\b", re.I),
+    }),
+    ("verdigris", "Verdigris", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زنجار|الزنجار|وزنجار|بزنجار)"),
+        "greek_ancient": re.compile(r"\bἰ(?:ὸς|οῦ|ῷ|ὸν)\s+χαλκ|\bξυστ\w*\s+ἰ(?:ὸς|οῦ|ὸν)\b|\bἰὸς\s+ξυστός\b", re.I),
+        "latin_medieval": re.compile(r"\baerug\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:tāmramala\w*|pittala\w*)\b", re.I),
+    }),
+    ("arsenic_orpiment", "Orpiment / Realgar", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زرنيخ|الزرنيخ|وزرنيخ|بزرنيخ)"),
+        "greek_ancient": re.compile(r"\bἀρσενικ\w*|\bσανδαράχ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:auripigment\w*|sandarac\w*|arsenic\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:haritāla\w*|tāla\w*|manaḥśilā\w*|śilā\w*)\b", re.I),
+    }),
+    ("indigo", "Indigo", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:نيلج|النيلج|نيلة|النيلة|الوسمة)"),
+        "greek_ancient": re.compile(r"\bἰνδικ(?:ὸν|οῦ|ῷ)\b", re.I),
+        "latin_medieval": re.compile(r"\bindic(?:um|i|o)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:nīlī\w*|nīlinī\w*)\b", re.I),
+    }),
+    ("lapis_lazuli", "Lapis Lazuli", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:لازورد|اللازورد)"),
+        "greek_ancient": re.compile(r"\bκυαν\w*|\bσάπφειρ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:caerule\w*|lazul\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:rājāvarta\w*|vaidūrya\w*)\b", re.I),
+    }),
+    ("saffron", "Saffron", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زعفران|الزعفران|وزعفران|بزعفران)"),
+        "greek_ancient": re.compile(r"\bκρόκ(?:ος|ου|ῳ|ον|ινον|ίνου)\b", re.I),
+        "latin_medieval": re.compile(r"\bcroc(?:um|i|o|us)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:kuṅkuma\w*|kāśmīra\w*)\b", re.I),
+    }),
+    ("camphor", "Camphor", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:كافور|الكافور|وكافور|بكافور)"),
+        "greek_ancient": re.compile(r"\bκαφουρ\w*", re.I),
+        "latin_medieval": re.compile(r"\bcamphor\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:karpūra\w*|ghanasāra\w*)\b", re.I),
+    }),
+    ("musk", "Musk", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:مسك|المسك|ومسك|بمسك)"),
+        "greek_ancient": re.compile(r"\bμόσχ(?:ος|ου|ῳ|ον)\b", re.I),
+        "latin_medieval": re.compile(r"\bmusc(?:us|i|o)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:kastūrī\w*|mṛganābhi\w*)\b", re.I),
+    }),
+    ("myrrh", "Myrrh", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:مر\s+صافي|المر(?=\s)|مر\s+بطارخ|مر\s+أحمر|مر\s+مكي)"),
+        "greek_ancient": re.compile(r"\bσμύρν\w*|\bζμύρν\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:myrrh\w*|murr\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:bola\w*|rasagandha\w*|guggulu\w*)\b", re.I),
+    }),
+    ("frankincense", "Frankincense", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:كندر|الكندر|وكندر|لبان|اللبان)"),
+        "greek_ancient": re.compile(r"\bλίβαν\w*|\bλιβανωτ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:thus|turis|ture|olib\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:kunduru\w*|śallakī\w*)\b", re.I),
+    }),
+    ("aloes", "Aloes / Aloeswood", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:صبر|الصبر|سقطري|عود\s+هندي)"),
+        "greek_ancient": re.compile(r"\bἀλό(?:η|ης|ῃ|ην)\b", re.I),
+        "latin_medieval": re.compile(r"\balo(?:e|es|en)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:kumārī\w*|aguru\w*|kṛṣṇāguru\w*)\b", re.I),
+    }),
+    ("pepper", "Pepper", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:فلفل|الفلفل|وفلفل|بفلفل|دارفلفل)"),
+        "greek_ancient": re.compile(r"\bπέπερ\w*|\bπεπέρ\w*", re.I),
+        "latin_medieval": re.compile(r"\bpiper\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:marica\w*|pippalī\w*|trikaṭu\w*)\b", re.I),
+    }),
+    ("ginger", "Ginger", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زنجبيل|الزنجبيل|وزنجبيل)"),
+        "greek_ancient": re.compile(r"\bζιγγίβερ\w*", re.I),
+        "latin_medieval": re.compile(r"\bzingiber\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:śuṇṭhī\w*|nāgara\w*|ārdraka\w*|viśvabheṣaja\w*)\b", re.I),
+    }),
+    ("cinnamon", "Cinnamon / Cassia", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:دارصيني|الدارصيني|قرفة|القرفة|سليخة|السليخة)"),
+        "greek_ancient": re.compile(r"\bκιννάμωμ\w*|\bκασί(?:α|ας|ᾳ|αν)\b", re.I),
+        "latin_medieval": re.compile(r"\b(?:cinnam\w*|casi\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:tvak\w*|dārusitā\w*|patraka\w*)\b", re.I),
+    }),
+    ("myrobalan", "Myrobalan", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:إهليلج|اهليلج|هليلج|الهليلج|بليلج|أملج|الأملج)"),
+        "greek_ancient": re.compile(r"\bμυροβάλαν\w*", re.I),
+        "latin_medieval": re.compile(r"\bmyrobalan\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:harītakī\w*|triphalā\w*|āmalakī\w*|bibhītaka\w*|vibhītaka\w*|abhayā\w*)\b", re.I),
+    }),
+    ("scammony", "Scammony", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:سقمونيا|السقمونيا|محمودة|المحموده)"),
+        "greek_ancient": re.compile(r"\bσκαμμωνί\w*", re.I),
+        "latin_medieval": re.compile(r"\bscammon\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:trivṛt\w*|nikumbha\w*)\b", re.I),
+    }),
+    ("colocynth", "Colocynth", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:حنظل|الحنظل|شحم\s+الحنظل)"),
+        "greek_ancient": re.compile(r"\bκολοκυνθ\w*", re.I),
+        "latin_medieval": re.compile(r"\bcolocynth\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:indravāruṇī\w*|viśālā\w*)\b", re.I),
+    }),
+    ("opium_poppy", "Opium / Poppy", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:أفيون|افيون|الأفيون|خشخاش|الخشخاش)"),
+        "greek_ancient": re.compile(r"\bὄπι(?:ον|ου|ῳ)\b|\bμήκων\w*|\bμηκών\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:opi(?:um|i|o)|papaver\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:ahiphena\w*|khasakhasa\w*)\b", re.I),
+    }),
+    ("wormwood", "Wormwood", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:أفسنتين|افسنتين|الأفسنتين|شيح|الشيح)"),
+        "greek_ancient": re.compile(r"\bἀψίνθ\w*", re.I),
+        "latin_medieval": re.compile(r"\babsinth\w*\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:damanaka\w*|chauhara\w*)\b", re.I),
+    }),
+    ("gold", "Gold", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:الذهب|تبر|التبر|إبريز|برادة\s+الذهب|ورق\s+الذهب|ذهب\s+مصفى|ذهب\s+إبريز)"),
+        "greek_ancient": re.compile(r"\bχρυσ(?:ὸς|οῦ|ῷ|ὸν|ίον|ίου)\b", re.I),
+        "latin_medieval": re.compile(r"\baur(?:um|i|o|ea)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:suvarṇa\w*|svarṇa\w*|kanaka\w*|hema\w*)\b", re.I),
+    }),
+    ("silver", "Silver", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:فضة|الفضة|لجين|اللجين)"),
+        "greek_ancient": re.compile(r"\bἄργυρ\w*|\bἀργύρ\w*", re.I),
+        "latin_medieval": re.compile(r"\bargent(?:um|i|o)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:rajata\w*|tāra\w*|rūpya\w*)\b", re.I),
+    }),
+    ("copper", "Copper / Brass", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:نحاس|النحاس|ونحاس|إقليميا|توبال\s+النحاس)"),
+        "greek_ancient": re.compile(r"\bχαλκ(?:ὸς|οῦ|ῷ|ὸν|οῦς|άνθ)\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:aeris|aere|cupr\w*|orichalc\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:tāmra\w*|śulba\w*|śulva\w*)\b", re.I),
+    }),
+    ("iron_steel", "Iron / Steel", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:حديد|الحديد|فولاذ|الفولاذ|خبث\s+الحديد)"),
+        "greek_ancient": re.compile(r"\bσίδηρ\w*|\bσιδήρ\w*", re.I),
+        "latin_medieval": re.compile(r"\bferr(?:um|i|o)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:loha\w*|lauha\w*|maṇḍūra\w*|kāntaloha\w*)\b", re.I),
+    }),
+    ("lead", "Lead / Litharge", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:رصاص|الرصاص|أسرب|الأسرب|مرتك|المرتك|مرداسنج|إسفيداج|اسفيداج)"),
+        "greek_ancient": re.compile(r"\bμόλυβδ\w*|\bλιθάργυρ\w*|\bψιμύθι\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:plumb\w*|lithargyr\w*|ceruss\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:nāga\w*bhasma|sīsaka\w*|vaṅga\w*|sindūra\w*)\b", re.I),
+    }),
+    ("lime_mortar", "Lime / Chalk", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:نورة|النورة|كلس|الكلس|جير|الجير|جبس|الجبس)"),
+        "greek_ancient": re.compile(r"\bἄσβεστ\w*|\bγύψ\w*|\bτίταν\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:calc(?:is|em|e)|gyps\w*|haren\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:sudhā\w*|cūrṇa\w*śaṅkha|śaṅkha\w*bhasma)\b", re.I),
+    }),
+    ("egg", "Egg / Albumen", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:بيض\s|البيض|صفار|بياض\s+البيض|بيضة)"),
+        "greek_ancient": re.compile(r"\bᾠ(?:ὸν|οῦ|ῷ|ὰ|ῶν|οῖς)\b|\bὠ(?:ὸν|οῦ|ῷ|ὰ|ῶν|οῖς)\b", re.I),
+        "latin_medieval": re.compile(r"\bov(?:um|i|o|a|orum)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:aṇḍa\w*)\b", re.I),
+    }),
+    ("milk_butter", "Milk / Ghee / Butter", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:لبن|اللبن|بلبن|سمن|السمن|بسمن|زبد|الزبد)"),
+        "greek_ancient": re.compile(r"\bγάλα\w*|\bβούτυρ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:lac|lactis|butyr\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:ghṛta\w*|sarpi\w*|kṣīra\w*|dugdha\w*|takra\w*|dadhi\w*)\b", re.I),
+    }),
+    ("pitch_resin", "Pitch / Pine Resin", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:زفت|الزفت|قطران|القطران|راتينج|الراتينج|قلفونيا|مصطكي|المصطكي)"),
+        "greek_ancient": re.compile(r"\bπίσσ\w*|\bπίττ\w*|\bῥητίν\w*|\bμαστίχ\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:pic(?:is|em|e)|resin\w*|mastic\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:sarjarasa\w*|rāla\w*|devadāru\w*)\b", re.I),
+    }),
+    ("lac_kermes", "Lac / Kermes Red", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:اللك|لك\s+مغسول|لك\s+أحمر|قرمز|القرمز|بقم|البقم|فوة|الفوة)"),
+        "greek_ancient": re.compile(r"\bκόκκ(?:ος|ου|ῳ|ον)\b|\bἐρυθρόδαν\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:cocc\w*|rubia|purpur\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:lākṣā\w*|mañjiṣṭhā\w*)\b", re.I),
+    }),
+    ("antimony_kohl", "Antimony / Stibium", {
+        "arabic_premodern": re.compile(rf"{_AB}(?:إثمد|اثمد|الإثمد|كحل\s+أصفهاني|توتياء|التوتياء)"),
+        "greek_ancient": re.compile(r"\bστίμμ\w*|\bκαδμεί\w*|\bκαδμί\w*", re.I),
+        "latin_medieval": re.compile(r"\b(?:stibi\w*|cadmi\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:añjana\w*|sauvīrāñjana\w*|rasāñjana\w*|srotoñjana\w*)\b", re.I),
+    }),
+    ("leeches", "Leeches (Hirudo / ʿAlaq)", {
+        "arabic_premodern": re.compile(r"(?:بالعلق(?=\s|[،.,؛:]|$)|إرسال\s+العلق|ارسال\s+العلق|يرسل\s+العلق|يطرح\s+العلق|طرح\s+العلق|وضع\s+العلق|يوضع\s+العلق|تعليق\s+العلق|استعمال\s+العلق|يمص\s+العلق|علق\s+الماء|ابتلاع\s+العلق)"),
+        "greek_ancient": re.compile(r"\bβδέλλ(?:α|αι|η|ῃ|ας|αν|ων)\b", re.I),
+        "latin_medieval": re.compile(r"\b(?:hirud(?:o|in\w*)|sanguisug\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:jalauk\w*)\b", re.I),
+    }),
 )
 BASE_MAT_LABEL: dict[str, str] = {m[0]: m[1] for m in BASE_MATERIALS}
 
@@ -270,8 +552,8 @@ def build_procedure_index(
     max_procedures: int = 1200,
 ) -> dict[str, Any]:
     """Extract procedural records, cluster similar variants into families & compute evolution diffs (cached)."""
-    cache_key = f"procedures_index_v1:{domain}"
-    sig = store.cluster_signature()
+    cache_key = f"procedures_index_v3:{domain}"
+    sig = store.corpus_signature(domain)
     if not force:
         cached = store.get_cached(cache_key, sig)
         if cached is not None:
@@ -287,22 +569,26 @@ def build_procedure_index(
         op_pats = [(op_name, re.compile(_strip_diacritics(p.pattern), re.I)) for op_name, p in op_pats]
         mat_pats = [(mid, re.compile(_strip_diacritics(p.pattern), re.I)) for mid, p in mat_pats]
 
-    # Pre-fetch rare clusters per passage (only clean clusters appearing in >= 2 docs)
-    # Build passage_id -> list of (cluster_key, display_label, idf)
-    cluster_info: dict[int, tuple[str, str, float]] = {}
+    # Pre-fetch rare clusters per passage (prefer substance/material dossiers; skip linguistic/person/place noise)
+    cluster_info: dict[int, tuple[str, str, float, bool]] = {}
+    _NOISE_CATS = {"linguistic_or_ocr_noise", "person_source", "place", "measurement", "disease_symptom", "anatomy"}
     for cr in store.conn.execute(
         """
-        SELECT c.cluster_id, c.canonical_form, c.idf_score, d.english_gloss, d.transliteration
+        SELECT c.cluster_id, c.canonical_form, c.idf_score, d.english_gloss, d.transliteration, d.category
         FROM clusters c
         LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
         WHERE c.domain = ? AND c.near_known_flag = 0 AND c.doc_count >= 2
         """,
         (domain,),
     ).fetchall():
+        cat = str(cr["category"] or "").strip().lower()
+        if cat in _NOISE_CATS:
+            continue
         cid = int(cr["cluster_id"])
         rom = cr["transliteration"] or store._romanize_for_domain(domain, cr["canonical_form"])
         lbl = f"{cr['english_gloss']} ({rom})" if cr["english_gloss"] else rom
-        cluster_info[cid] = (f"cl:{cid}", lbl, max(1.2, float(cr["idf_score"] or 2.0)))
+        has_gloss = bool(cr["english_gloss"])
+        cluster_info[cid] = (f"cl:{cid}", lbl, max(1.2, float(cr["idf_score"] or 2.0)), has_gloss)
 
     # Scan candidate passages (limit raw scan efficiently, prioritizing procedural passages)
     prows = store.conn.execute(
@@ -398,18 +684,19 @@ def build_procedure_index(
                 cid = int(row["cluster_id"])
                 info = cluster_info.get(cid)
                 if info:
-                    ckey, clbl, cidf = info
+                    ckey, clbl, cidf, has_gloss = info
                     pid_to_rare[int(row["passage_id"])].add(ckey)
                     mat_labels[ckey] = clbl
-                    mat_idf[ckey] = cidf
+                    mat_idf[ckey] = cidf if has_gloss else min(cidf, 2.2)
 
     # Finalize material sets + compute empirical IDF for base materials
-    # Keep all detected base materials + top-8 highest-IDF rare clusters per passage so long Greek/Latin
-    # passages with dozens of non-recipe rare words do not dilute recipe similarity.
+    # Keep all detected base materials + up to 4 highest-IDF rare clusters (preferring glossed substances)
+    # so random inflected verbs/adverbs never drown out genuine shared recipe ingredients.
     mat_df: Counter[str] = Counter()
     for c in selected:
         bm_keys = {f"bm:{m}" for m in c["base_mats"]}
-        rare_sorted = sorted(pid_to_rare.get(c["passage_id"], set()), key=lambda k: -mat_idf.get(k, 1.0))[:8]
+        rare_cap = 3 if len(bm_keys) >= 3 else 5
+        rare_sorted = sorted(pid_to_rare.get(c["passage_id"], set()), key=lambda k: -mat_idf.get(k, 1.0))[:rare_cap]
         all_mats = bm_keys | set(rare_sorted)
         c["materials"] = sorted(all_mats)
         c["material_labels"] = [mat_labels.get(m, m) for m in sorted(all_mats)[:12]]
@@ -419,17 +706,18 @@ def build_procedure_index(
             mat_df[m] += 1
 
     n_procs = max(1, len(selected))
+    ubiq_cut = max(15, int(n_procs * 0.45))
+    ubiq_mats = {m for m, df in mat_df.items() if df > ubiq_cut}
     for m, df in mat_df.items():
         if m not in mat_idf:
             mat_idf[m] = round(math.log((n_procs + 1) / (df + 1)) + 1.0, 3)
 
-    # Build inverted index for fast cross-manuscript similarity matching
+    # Build inverted index for fast cross-manuscript similarity matching (excluding ubiquitous stop-materials)
     inv: dict[str, list[int]] = defaultdict(list)
     for idx, c in enumerate(selected):
-        for m in c["materials"]:
-            # Skip ultra-ubiquitous materials (> 45% of all procedures) from candidate seeding
-            if mat_df[m] <= max(10, int(n_procs * 0.45)):
-                inv[m].append(idx)
+        c["match_materials"] = [m for m in c["materials"] if m not in ubiq_mats] or c["materials"]
+        for m in c["match_materials"]:
+            inv[m].append(idx)
 
     # Pairwise cross-manuscript similarity edges (only link distinct manuscripts!)
     pair_shared: Counter[tuple[int, int]] = Counter()
@@ -453,7 +741,7 @@ def build_procedure_index(
         if sh < 2:
             continue
         pa, pb = selected[a], selected[b]
-        ma, mb = set(pa["materials"]), set(pb["materials"])
+        ma, mb = set(pa["match_materials"]), set(pb["match_materials"])
         if len(ma) < 2 or len(mb) < 2:
             continue
         wj = _weighted_jaccard(ma, mb, mat_idf)
@@ -671,9 +959,9 @@ def build_procedure_index(
 
 
 EVOLUTION_SYNTHESIS_PROMPT = """You are a historian of premodern science, medicine, cookery, alchemy, and craft technology.
-You are given multiple dated historical manuscript variants of a SIMILAR recipe, medical treatment, alchemical procedure, ink/dye formula, or craft method — sorted chronologically from earliest to latest.
+You are given multiple dated historical manuscript passages grouped into a candidate variant family of a recipe, medical treatment, alchemical procedure, ink/dye formula, or craft method — sorted chronologically from earliest to latest.
 
-Analyze how this procedure evolved across manuscripts, centuries, and regions. Never invent details not grounded in the snippets.
+Analyze how this procedure evolved across manuscripts, centuries, and regions. Never invent details not grounded in the snippets, and note honestly if any witness looks unrelated or from a different formula.
 Return ONLY a valid JSON object:
 {
   "family_title": "Clear English name for this shared formula, treatment, or process",
@@ -681,10 +969,200 @@ Return ONLY a valid JSON object:
   "core_backbone": ["list of essential shared materials or steps present across versions"],
   "evolution_narrative": "2-4 sentence plain-English explanation of how the recipe/process changed over time, region, or discipline.",
   "key_modifications": [
-    {"witness": "doc_id (year)", "change_type": "addition | omission | substitution | ratio_shift | purpose_drift | near_copy", "detail": "Concise 1-sentence description of what changed in this version"}
+    {"witness": "doc_id (year)", "proc_id": "exact proc_id", "change_type": "addition | omission | substitution | ratio_shift | purpose_drift | near_copy | possible_outlier", "detail": "Concise 1-sentence description of what changed in this version"}
   ],
   "historical_drivers": "Brief note on why these modifications likely happened (e.g., trade availability of sugar/camphor, regional substitutes, or adaptation from craft to medicine)."
 }"""
+
+
+RECIPE_EVOLUTION_SKEPTIC_PROMPT = """You are an adversarial Skeptic Historian of Premodern Medicine, Alchemy, Cookery & Technology auditing an automatically clustered Recipe / Procedure Variant Family.
+
+Your job is to catch FALSE LUMPING — where automated keyword/ingredient clustering accidentally merged unrelated recipes, treatments, or non-recipe passages into one family.
+
+Audit every witness carefully against these 5 failure checks:
+1. DIFFERENT PURPOSE OR PRODUCT: e.g. a culinary dish lumped with an eye salve or dye merely because both share honey, vinegar, salt, or boiling.
+2. DIFFERENT CORE ACTIVE MATERIAL OR HOMOGRAPH TRAP: e.g. lead-based ointment lumped with copper pigment, or homographs (colocynth vs leeches, bdellium resin vs leeches, etc.).
+3. INCOMPATIBLE PROCESS / APPARATUS: e.g. cold maceration/poultice vs dry sublimation/cupellation.
+4. FALSE EVOLUTIONARY LINEAGE: two standard independent formulas in the same genre treated as a chronological "mutation" of one another without shared signature ingredients or unique structure.
+5. NOT A PROCEDURE: theoretical commentary, symptom list, or lexical entry misclassified as a recipe/treatment.
+
+Be rigorous and specific. Only flag a witness as an outlier if the passage text actually supports the objection. Use the EXACT `proc_id` strings provided in the input.
+
+Return ONLY a valid JSON object:
+{
+  "coherence_verdict": "coherent | mostly_coherent | mixed_family | spurious_lump",
+  "coherence_score": 0.0,
+  "summary": "2-3 sentence blunt critical assessment of whether these passages truly belong to one recipe/procedure family.",
+  "true_core_proc_ids": ["exact proc_id of passages that genuinely belong to the main recipe family"],
+  "flagged_outliers": [
+    {
+      "proc_id": "exact proc_id from input",
+      "witness": "doc_title (year)",
+      "flag_type": "unrelated_recipe | different_purpose | different_base_material | homograph_trap | not_a_procedure",
+      "severity": "high | medium | low",
+      "reason": "Specific 1-2 sentence explanation grounded in the passage text explaining why it does not belong with the others.",
+      "suggested_verdict": "unrelated_lump | false_positive"
+    }
+  ],
+  "suggested_subgroups": [
+    {"label": "Short name for distinct subgroup if mixed", "proc_ids": ["exact proc_id"], "purpose": "What this subgroup actually makes or treats"}
+  ],
+  "evolution_critique": "1-2 sentence audit of whether any claimed historical evolution or substitutions are genuinely supported or overstated."
+}"""
+
+
+def _format_family_variants_for_prompt(fam: dict[str, Any], max_variants: int = 10) -> str:
+    variants = (fam.get("variants") or [])[:max_variants]
+    blocks: list[str] = []
+    for i, v in enumerate(variants, 1):
+        yr = f"{v['date_ce']} CE" if v.get("date_ce") is not None else "undated"
+        diff_bits = []
+        if v.get("added_materials"):
+            diff_bits.append(f"+added: {', '.join(v['added_materials'][:5])}")
+        if v.get("dropped_materials"):
+            diff_bits.append(f"-dropped: {', '.join(v['dropped_materials'][:5])}")
+        if v.get("substitutions"):
+            diff_bits.append(f"swaps: {'; '.join(v['substitutions'][:2])}")
+        if v.get("category_drift"):
+            diff_bits.append(f"drift: {v['category_drift']}")
+        blocks.append(
+            f"[Variant {i} | proc_id={v['proc_id']}] {v['doc_id']} ({v['doc_title']}, {yr}, "
+            f"{v['region'] or 'unknown region'}, discipline={v['discipline']}, category={v['category']}, "
+            f"sim_to_base={int(round(v['similarity_to_base']*100))}%)\n"
+            f"  Materials: {', '.join((v.get('material_labels') or [])[:8]) or '—'}\n"
+            f"  Ops: {' -> '.join(v['ops']) or '—'} | Diff: {' | '.join(diff_bits) or 'earliest base witness'}\n"
+            f"  Text: {v['snippet']}"
+        )
+    return "\n\n".join(blocks)
+
+
+def critique_procedure_family_evolution(
+    store: RediscoverStore,
+    router: Any,
+    domain: str,
+    family_id: int,
+    evolution: dict[str, Any] | None = None,
+    model: str | None = None,
+) -> dict[str, Any]:
+    """Run an adversarial Skeptic audit on a procedure family to flag unrelated lumped recipes."""
+    idx = build_procedure_index(store, domain=domain)
+    fam = next((f for f in idx["families"] if f["family_id"] == family_id), None)
+    if not fam:
+        raise ValueError(f"Procedure family #{family_id} not found in '{domain}'")
+
+    valid_variants = {str(v["proc_id"]): v for v in (fam.get("variants") or [])[:10]}
+    blocks_txt = _format_family_variants_for_prompt(fam, max_variants=10)
+    ev_block = ""
+    if evolution:
+        ev_block = (
+            f"\nClaimed Evolution Synthesis to audit:\n"
+            f"- Title: {evolution.get('family_title', '')}\n"
+            f"- Purpose: {evolution.get('archetype_purpose', '')}\n"
+            f"- Narrative: {evolution.get('evolution_narrative', '')}\n"
+        )
+
+    user_prompt = (
+        f"Domain: {domain}\n"
+        f"Procedure Family #{family_id} ({fam['label']}) — {fam['variant_count']} variants across {fam['manuscript_count']} manuscripts\n"
+        f"Core shared materials: {', '.join(fam['core_materials'])}\n"
+        f"{ev_block}\n"
+        f"Witness passages in this family:\n\n{blocks_txt}"
+    )
+    parsed, model_used = router.chat_json(
+        system_prompt=RECIPE_EVOLUTION_SKEPTIC_PROMPT,
+        user_prompt=user_prompt,
+        model=model,
+        role="dossier",
+        temperature=0.15,
+    )
+
+    # Normalize & validate proc_ids strictly against the family's real witnesses
+    verdict = str(parsed.get("coherence_verdict") or "mostly_coherent").strip().lower()
+    if verdict not in {"coherent", "mostly_coherent", "mixed_family", "spurious_lump"}:
+        verdict = "mostly_coherent"
+    try:
+        coh_score = round(max(0.0, min(1.0, float(parsed.get("coherence_score", 0.5)))), 2)
+    except Exception:
+        coh_score = 0.5
+
+    raw_outliers = parsed.get("flagged_outliers") if isinstance(parsed.get("flagged_outliers"), list) else []
+    outliers: list[dict[str, Any]] = []
+    seen_out: set[str] = set()
+    for item in raw_outliers:
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get("proc_id") or "").strip()
+        if pid not in valid_variants:
+            # Fuzzy fallback: match by doc_id substring if LLM slightly formatted proc_id
+            w_hint = str(item.get("witness") or pid).lower()
+            matched = next(
+                (k for k, v in valid_variants.items() if k not in seen_out and (v["doc_id"].lower() in w_hint or (v.get("doc_title") or "").lower() in w_hint)),
+                None,
+            )
+            if not matched:
+                continue
+            pid = matched
+        if pid in seen_out:
+            continue
+        seen_out.add(pid)
+        v_obj = valid_variants[pid]
+        sug = str(item.get("suggested_verdict") or "unrelated_lump").strip().lower()
+        if sug not in {"unrelated_lump", "false_positive"}:
+            sug = "unrelated_lump"
+        sev = str(item.get("severity") or "high").strip().lower()
+        if sev not in {"high", "medium", "low"}:
+            sev = "medium"
+        outliers.append(
+            {
+                "proc_id": pid,
+                "doc_id": v_obj["doc_id"],
+                "seq_idx": v_obj["seq_idx"],
+                "title": v_obj.get("title") or "",
+                "witness": str(item.get("witness") or f"{v_obj.get('doc_title') or v_obj['doc_id']}").strip(),
+                "flag_type": str(item.get("flag_type") or "unrelated_recipe").strip(),
+                "severity": sev,
+                "reason": str(item.get("reason") or "Flagged as unrelated to the core procedure family.").strip(),
+                "suggested_verdict": sug,
+            }
+        )
+
+    raw_core = parsed.get("true_core_proc_ids") if isinstance(parsed.get("true_core_proc_ids"), list) else []
+    core_ids = [str(x).strip() for x in raw_core if str(x).strip() in valid_variants and str(x).strip() not in seen_out]
+    if not core_ids:
+        core_ids = [k for k in valid_variants if k not in seen_out]
+
+    raw_subs = parsed.get("suggested_subgroups") if isinstance(parsed.get("suggested_subgroups"), list) else []
+    subgroups: list[dict[str, Any]] = []
+    for sg in raw_subs:
+        if not isinstance(sg, dict):
+            continue
+        sg_pids = [str(x).strip() for x in (sg.get("proc_ids") or []) if str(x).strip() in valid_variants]
+        if sg_pids:
+            subgroups.append(
+                {
+                    "label": str(sg.get("label") or "Subgroup").strip(),
+                    "proc_ids": sg_pids,
+                    "purpose": str(sg.get("purpose") or "").strip(),
+                }
+            )
+
+    # Hard consistency guard: if >= 1 high-severity outlier is flagged, verdict cannot claim pure 'coherent'
+    if any(o["severity"] == "high" for o in outliers) and verdict == "coherent":
+        verdict = "mixed_family"
+
+    return {
+        "family_id": family_id,
+        "domain": domain,
+        "model_used": model_used,
+        "coherence_verdict": verdict,
+        "coherence_score": coh_score,
+        "summary": str(parsed.get("summary") or "").strip(),
+        "true_core_proc_ids": core_ids,
+        "flagged_outliers": outliers,
+        "outlier_count": len(outliers),
+        "suggested_subgroups": subgroups,
+        "evolution_critique": str(parsed.get("evolution_critique") or "").strip(),
+    }
 
 
 def analyze_procedure_family_evolution(
@@ -693,38 +1171,20 @@ def analyze_procedure_family_evolution(
     domain: str,
     family_id: int,
     model: str | None = None,
+    include_skeptic: bool = True,
 ) -> dict[str, Any]:
-    """Use Lemonade LLM to produce a plain-English evolutionary synthesis of a procedure variant family."""
+    """Use Lemonade LLM to produce an evolutionary synthesis + optional adversarial Skeptic audit."""
     idx = build_procedure_index(store, domain=domain)
     fam = next((f for f in idx["families"] if f["family_id"] == family_id), None)
     if not fam:
         raise ValueError(f"Procedure family #{family_id} not found in '{domain}'")
 
-    variants = fam["variants"][:5]
-    blocks: list[str] = []
-    for i, v in enumerate(variants, 1):
-        yr = f"{v['date_ce']} CE" if v.get("date_ce") is not None else "undated"
-        diff_bits = []
-        if v.get("added_materials"):
-            diff_bits.append(f"+added: {', '.join(v['added_materials'][:4])}")
-        if v.get("dropped_materials"):
-            diff_bits.append(f"-dropped: {', '.join(v['dropped_materials'][:4])}")
-        if v.get("substitutions"):
-            diff_bits.append(f"swaps: {'; '.join(v['substitutions'][:2])}")
-        if v.get("category_drift"):
-            diff_bits.append(f"drift: {v['category_drift']}")
-        blocks.append(
-            f"[Variant {i}] {v['doc_id']} ({v['doc_title']}, {yr}, {v['region'] or 'unknown region'}, "
-            f"discipline={v['discipline']}, sim_to_base={int(round(v['similarity_to_base']*100))}%)\n"
-            f"  Ops: {' -> '.join(v['ops']) or '—'} | Diff: {' | '.join(diff_bits) or 'earliest base witness'}\n"
-            f"  Text: {v['snippet']}"
-        )
-
+    blocks_txt = _format_family_variants_for_prompt(fam, max_variants=10)
     user_prompt = (
         f"Domain: {domain}\n"
         f"Procedure Family #{family_id} ({fam['label']}) — {fam['variant_count']} variants across {fam['manuscript_count']} manuscripts\n"
         f"Core shared materials: {', '.join(fam['core_materials'])}\n\n"
-        + "\n\n".join(blocks)
+        + blocks_txt
     )
     parsed, model_used = router.chat_json(
         system_prompt=EVOLUTION_SYNTHESIS_PROMPT,
@@ -733,9 +1193,175 @@ def analyze_procedure_family_evolution(
         role="dossier",
         temperature=0.2,
     )
+    skeptic: dict[str, Any] | None = None
+    if include_skeptic:
+        try:
+            skeptic = critique_procedure_family_evolution(
+                store=store,
+                router=router,
+                domain=domain,
+                family_id=family_id,
+                evolution=parsed,
+                model=model,
+            )
+        except Exception as exc:
+            skeptic = {
+                "coherence_verdict": "error",
+                "summary": f"Skeptic audit failed: {exc}",
+                "flagged_outliers": [],
+                "outlier_count": 0,
+                "suggested_subgroups": [],
+            }
     return {
         "family_id": family_id,
         "domain": domain,
         "model_used": model_used,
         "evolution": parsed,
+        "skeptic": skeptic,
+    }
+
+
+def get_structured_procedure_extraction_prompt(domain: str = "arabic_premodern") -> str:
+    lang_map = {
+        "arabic_premodern": "premodern Classical Arabic / Judaeo-Arabic (medicine, pharmacology, cookery, alchemy, inks/dyes, metallurgy, perfumery, agronomy)",
+        "greek_ancient": "Ancient / Late Antique / Byzantine Greek (medicine, pharmacology, papyri, alchemy, dietetics, stones, technical crafts)",
+        "latin_medieval": "Classical Roman / Medieval Latin (medicine, monastic herbals, cookery, pigments, metallurgy, architecture, agronomy)",
+        "sanskrit_ayurveda": "Classical / Medieval Sanskrit (Ayurveda medical canons, Nighaṇṭu materia medica, Rasaśāstra alchemy/mercury/yantra apparatus, gemology, agronomy)",
+        "historical_technical": "Early Modern technical English/Latin (assaying, metallurgy, pigments, chemistry, craft recipes)",
+    }
+    lang_desc = lang_map.get(domain, lang_map["arabic_premodern"])
+    return f"""You are an expert historian and structured information extractor for {lang_desc}.
+
+Read the provided historical passage carefully and extract EVERY actionable recipe, medical/clinical/surgical treatment, alchemical process, craft/ink/dye/metallurgy formula, perfume method, or agronomy procedure described in it.
+
+CRITICAL RULES:
+1. If the passage is purely theoretical discussion, biography, symptom description, or glossary definitions WITHOUT an actionable recipe, treatment, or procedure, set `"has_procedure": false` and `"procedures": []`. NEVER hallucinate a recipe where none exists!
+2. If a passage contains 2 or more distinct recipes/treatments, extract EACH as a separate object in `"procedures"`.
+3. Keep rare or technical material, drug, plant, mineral, or apparatus names transliterated alongside their English meaning in `original_term`.
+4. Capture concrete quantities/units, apparatus/tools (e.g. alembic, crucible, cupping glass, garbhayantra, mortar), canonical operations, administration/application route, indications/purpose, cited authorities (e.g. Galen, Hippocrates, Ibn Sina, Caraka), and cautions/completion tests.
+
+Return ONLY a valid JSON object matching this exact schema:
+{{
+  "has_procedure": true,
+  "passage_kind": "recipe | medical_treatment | surgical_clinical | alchemical_process | craft_formula | agronomy | theoretical_non_recipe | glossary_only",
+  "procedures": [
+    {{
+      "title": "Concise descriptive English title",
+      "original_name": "Original-script or transliterated historical formula name if explicitly named, else ''",
+      "category": "medical_treatment | culinary_recipe | alchemical_procedure | ink_dye_pigment | metallurgy_craft | perfume_oil | agronomy_method",
+      "preparation_type": "e.g. electuary, decoction, eye_salve, poultice, bloodletting_cupping, bhasma_calcination, sublimation, iron_gall_ink, dish, beverage, ointment, pill, powder, distillation, alloy, other",
+      "ingredients": [
+        {{"name": "English name", "original_term": "transliteration/source term", "quantity": "amount or 'unspecified'", "unit": "drachm/part/ounce/handful/etc or ''", "role": "active | base | solvent | binder | seasoning | catalyst | reagent | other", "preparation_note": "e.g. roasted, finely sifted, fresh"}}
+      ],
+      "apparatus_and_tools": ["e.g. earthenware pot, mortar, alembic, cupping glass, linen cloth"],
+      "operations": ["GRIND", "DISSOLVE_STEEP", "MIX", "BOIL_HEAT", "CALCINE_ROAST", "DISTILL_SUBLIME", "STRAIN_FILTER", "FERMENT_AGE", "APPLY_POULTICE", "BLOODLET_LEECH", "DRINK_INGEST", "DRY_SUN", "MOLD_COAT"],
+      "method_steps": ["Step 1...", "Step 2..."],
+      "application_or_dosage": "Route, dose, timing, or workshop usage instructions",
+      "indications_or_purpose": ["Ailment treated, culinary role, or technical/craft goal"],
+      "authority_cited": "Ancient/medieval authority named in passage (e.g. Galen, Caraka) or ''",
+      "cautions_and_tests": "Contraindications, heat/timing cues, adulteration/completion tests, or ''",
+      "confidence": "high | medium | low"
+    }}
+  ],
+  "notes": "Brief 1-sentence note if passage was rejected as non-procedural or partially damaged."
+}}"""
+
+
+def extract_structured_procedures(
+    router: Any,
+    text: str,
+    domain: str = "arabic_premodern",
+    doc_id: str = "",
+    doc_title: str = "",
+    seq_idx: int = 0,
+    passage_id: int | None = None,
+    model: str | None = None,
+    store: RediscoverStore | None = None,
+    persist: bool = True,
+) -> dict[str, Any]:
+    """Deep LLM-based multi-procedure / recipe / treatment extractor across Arabic, Greek, Latin & Sanskrit."""
+    snippet = (text or "").strip()
+    if not snippet:
+        raise ValueError("Passage text is empty")
+    meta_hdr = f"Source: {doc_title or doc_id or 'custom passage'} (domain={domain}, seq={seq_idx})\n\n"
+    parsed, model_used = router.chat_json(
+        system_prompt=get_structured_procedure_extraction_prompt(domain),
+        user_prompt=f"{meta_hdr}Historical passage:\n{snippet[:4500]}",
+        model=model,
+        role="dossier",
+        temperature=0.1,
+    )
+    has_proc = bool(parsed.get("has_procedure", False))
+    raw_procs = parsed.get("procedures") if isinstance(parsed.get("procedures"), list) else []
+    valid_cats = set(PROC_CAT_MAP.keys())
+    clean_procs: list[dict[str, Any]] = []
+    for p in raw_procs:
+        if not isinstance(p, dict):
+            continue
+        title = str(p.get("title") or "").strip()
+        if not title and not p.get("method_steps") and not p.get("ingredients"):
+            continue
+        cat = str(p.get("category") or "medical_treatment").strip().lower()
+        if cat not in valid_cats:
+            cat = "medical_treatment"
+        conf = str(p.get("confidence") or "medium").strip().lower()
+        if conf not in {"high", "medium", "low"}:
+            conf = "medium"
+        ings_clean = []
+        for ing in (p.get("ingredients") if isinstance(p.get("ingredients"), list) else []):
+            if isinstance(ing, dict) and (ing.get("name") or ing.get("original_term")):
+                ings_clean.append(
+                    {
+                        "name": str(ing.get("name") or ing.get("original_term") or "").strip(),
+                        "original_term": str(ing.get("original_term") or "").strip(),
+                        "quantity": str(ing.get("quantity") or "").strip(),
+                        "unit": str(ing.get("unit") or "").strip(),
+                        "role": str(ing.get("role") or "").strip(),
+                        "preparation_note": str(ing.get("preparation_note") or "").strip(),
+                    }
+                )
+            elif isinstance(ing, str) and ing.strip():
+                ings_clean.append({"name": ing.strip(), "original_term": "", "quantity": "", "unit": "", "role": "", "preparation_note": ""})
+        clean_procs.append(
+            {
+                "title": title or "Historical Procedure",
+                "original_name": str(p.get("original_name") or "").strip(),
+                "category": cat,
+                "preparation_type": str(p.get("preparation_type") or "other").strip(),
+                "ingredients": ings_clean,
+                "apparatus_and_tools": [str(x).strip() for x in (p.get("apparatus_and_tools") or []) if str(x).strip()],
+                "operations": [str(x).strip() for x in (p.get("operations") or []) if str(x).strip()],
+                "method_steps": [str(x).strip() for x in (p.get("method_steps") or []) if str(x).strip()],
+                "application_or_dosage": str(p.get("application_or_dosage") or "").strip(),
+                "indications_or_purpose": [str(x).strip() for x in (p.get("indications_or_purpose") or []) if str(x).strip()],
+                "authority_cited": str(p.get("authority_cited") or "").strip(),
+                "cautions_and_tests": str(p.get("cautions_and_tests") or "").strip(),
+                "confidence": conf,
+            }
+        )
+    if not clean_procs:
+        has_proc = False
+
+    saved_rows: list[dict[str, Any]] = []
+    if persist and store is not None and doc_id and clean_procs:
+        saved_rows = store.save_extracted_procedures(
+            domain=domain,
+            doc_id=doc_id,
+            seq_idx=seq_idx,
+            passage_id=passage_id,
+            model_used=model_used,
+            procedures=clean_procs,
+        )
+    return {
+        "domain": domain,
+        "doc_id": doc_id,
+        "seq_idx": seq_idx,
+        "passage_id": passage_id,
+        "has_procedure": has_proc,
+        "passage_kind": str(parsed.get("passage_kind") or ("recipe" if has_proc else "theoretical_non_recipe")),
+        "procedure_count": len(clean_procs),
+        "procedures": clean_procs,
+        "notes": str(parsed.get("notes") or "").strip(),
+        "model_used": model_used,
+        "saved_count": len(saved_rows),
     }

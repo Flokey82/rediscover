@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -10,28 +11,53 @@ from typing import Any
 
 from rediscover.ocr.schema import OcrLine, OcrPage, OcrWord
 
+# Configurable WSL2 / Linux Kraken paths (override via env vars; zero hardcoded local usernames!)
+KRAKEN_MODELS_DIR: str = os.environ.get("REDISCOVER_KRAKEN_MODELS_DIR", "~/kraken-models").rstrip("/")
+KRAKEN_WSL_PYTHON: str = os.environ.get("REDISCOVER_KRAKEN_PYTHON", "~/kraken-venv/bin/python")
+
+
+def _mpath(filename: str) -> str:
+    return f"{KRAKEN_MODELS_DIR}/{filename}"
+
+
 # Pre-installed WSL2 Kraken HTR model presets
 KRAKEN_MODELS: dict[str, dict[str, Any]] = {
     "arabic_muharaf": {
         "id": "arabic_muharaf",
         "label": "Arabic Naskh (Muharaf HTR)",
-        "path": "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel",
+        "path": _mpath("muharaf_rec_best.mlmodel"),
         "script": "arabic",
         "rtl": True,
         "description": "Best general model for premodern Arabic manuscripts (Naskh/Ruq'ah).",
     },
+    "arabic_documentary_ft": {
+        "id": "arabic_documentary_ft",
+        "label": "Arabic Documentary & Genizah Petitions (Muharaf Fine-Tuned)",
+        "path": _mpath("arabic_documentary_ft.mlmodel"),
+        "script": "arabic",
+        "rtl": True,
+        "description": "Muharaf fine-tuned on rasm-aligned PGP Egyptian documentary Arabic petitions & letters.",
+    },
     "hebrew_biblia": {
         "id": "hebrew_biblia",
         "label": "Medieval Hebrew / Judaeo-Arabic (BiblIA General)",
-        "path": "/home/frohrweck/kraken-models/hebrew_biblia.mlmodel",
+        "path": _mpath("hebrew_biblia.mlmodel"),
         "script": "hebrew",
         "rtl": True,
         "description": "All-hand medieval Hebrew & Judaeo-Arabic HTR (82% conf on MS Hebrew A16).",
     },
+    "hebrew_genizah_ft": {
+        "id": "hebrew_genizah_ft",
+        "label": "Cairo Genizah Hebrew / Judaeo-Arabic (BiblIA PGP Fine-Tuned)",
+        "path": _mpath("hebrew_genizah_ft.mlmodel"),
+        "script": "hebrew",
+        "rtl": True,
+        "description": "BiblIA fine-tuned on aligned PGP Genizah lines (~2x exact GT word matches on held-out Genizah letters/contracts).",
+    },
     "hebrew_sephardi": {
         "id": "hebrew_sephardi",
         "label": "Medieval Hebrew / Genizah (Sephardi Bookhand)",
-        "path": "/home/frohrweck/kraken-models/hebrew_sephardi.mlmodel",
+        "path": _mpath("hebrew_sephardi.mlmodel"),
         "script": "hebrew",
         "rtl": True,
         "description": "Sephardi & Maghrebi bookhand model (tailored for Cairo Genizah hands).",
@@ -39,12 +65,139 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
     "arabic_tarima": {
         "id": "arabic_tarima",
         "label": "Arabic Classical (TariMa HTR)",
-        "path": "/home/frohrweck/kraken-models/tarima_manuscript_best.mlmodel",
+        "path": _mpath("tarima_manuscript_best.mlmodel"),
         "script": "arabic",
         "rtl": True,
         "description": "Alternative premodern Arabic manuscript model (TariMa).",
     },
+    "latin_catmus": {
+        "id": "latin_catmus",
+        "label": "Medieval Latin & Romance (CATMuS-Medieval 1.6)",
+        "path": _mpath("catmus-medieval-1.6.0.mlmodel"),
+        "script": "latin",
+        "rtl": False,
+        "description": "Graphematic medieval Latin/French/Italian/Spanish HTR covering Gothic, Carolingian, Humanist & MUFI abbreviations.",
+    },
+    "european_mccatmus": {
+        "id": "european_mccatmus",
+        "label": "Early Modern European 16th-21st c. (McCATMuS V1)",
+        "path": _mpath("McCATMuS_nfd_nofix_V1.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "description": "Diachronic 16th-21st c. handwritten & printed European correspondence model (118k lines, French/Latin/English).",
+    },
+    "german_kanzlei_ft": {
+        "id": "german_kanzlei_ft",
+        "label": "Historic German Kanzleischrift 15th-17th c. (CATMuS Fine-Tuned)",
+        "path": _mpath("german_kanzlei_ft.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "description": "CATMuS fine-tuned on Early New High German Kanzleischrift charters (Königsfelden post-1500).",
+    },
+    "german_kurrent_ft": {
+        "id": "german_kurrent_ft",
+        "label": "Historic German Kurrent 18th-20th c. (McCATMuS Fine-Tuned)",
+        "path": _mpath("german_kurrent_ft.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "description": "McCATMuS fine-tuned on 19th-c. Basel Historisches Grundbuch German Kurrent script.",
+    },
+    "western_early_modern_ft": {
+        "id": "western_early_modern_ft",
+        "label": "Early Modern Western European 16th-18th c. (McCATMuS Fine-Tuned)",
+        "path": _mpath("western_early_modern_ft.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "description": "McCATMuS fine-tuned on 16th-18th c. Western European Humanist & correspondence hands (Gwalther + CATMuS/modern).",
+    },
+    "greek_minuscule": {
+        "id": "greek_minuscule",
+        "label": "Byzantine & Ancient Greek Minuscule (PTA 9th-12th c.)",
+        "path": _mpath("greek_minuscule_s9-12_NFC.mlmodel"),
+        "script": "greek",
+        "rtl": False,
+        "description": "Patristic Text Archive NFC-normalized Greek minuscule HTR model (base for Greek codices & papyrus fine-tuning).",
+    },
+    "greek_byz_ren_ft": {
+        "id": "greek_byz_ren_ft",
+        "label": "Byzantine & Renaissance Greek 14th-16th c. (PTA Fine-Tuned)",
+        "path": _mpath("greek_byz_ren_ft.mlmodel"),
+        "script": "greek",
+        "rtl": False,
+        "description": "PTA Greek minuscule fine-tuned on 14th-16th c. Byzantine & Renaissance codices (EPARCHOS + Stavronikita + Barocci).",
+    },
+    "greek_papyrus_ft": {
+        "id": "greek_papyrus_ft",
+        "label": "Ancient Greek Papyri (Ptolemaic Zenon Fine-Tuned)",
+        "path": _mpath("greek_papyrus_ft.mlmodel"),
+        "script": "greek",
+        "rtl": False,
+        "description": "Greek minuscule model fine-tuned on 3rd-c. BCE Ptolemaic Zenon Greek papyri (PAGE-XML).",
+    },
+    "syriac_codex_ft": {
+        "id": "syriac_codex_ft",
+        "label": "Classical Syriac Manuscripts (Serto / Estrangelo Fine-Tuned)",
+        "path": _mpath("syriac_codex_ft.mlmodel"),
+        "script": "syriac",
+        "rtl": True,
+        "description": "Classical Syriac HTR model trained on gold PAGE-XML codices (ÖNB Cod. Syr. 1, 1545 CE).",
+    },
 }
+
+
+_WSL_MODEL_EXISTS_CACHE: dict[str, bool] = {}
+
+
+def is_wsl_kraken_model_installed(preset: str, distro: str | None = None) -> bool:
+    """Cached check whether a KRAKEN_MODELS preset file exists inside WSL2."""
+    info = KRAKEN_MODELS.get(preset)
+    if not info:
+        return False
+    key = f"{distro or ''}:{preset}"
+    if key in _WSL_MODEL_EXISTS_CACHE:
+        return _WSL_MODEL_EXISTS_CACHE[key]
+    try:
+        res = subprocess.run(
+            ["wsl.exe"]
+            + (["-d", distro] if distro else [])
+            + ["--", "bash", "-lc", 'p="$1"; test -f "${p/#\\~/$HOME}"', "_", info["path"]],
+            capture_output=True,
+            timeout=10,
+        )
+        ok = res.returncode == 0
+    except Exception:
+        ok = False
+    _WSL_MODEL_EXISTS_CACHE[key] = ok
+    return ok
+
+
+def default_hebrew_kraken_preset(distro: str | None = None) -> str:
+    """Return `hebrew_genizah_ft` if installed in WSL2, otherwise fall back to `hebrew_biblia`."""
+    return "hebrew_genizah_ft" if is_wsl_kraken_model_installed("hebrew_genizah_ft", distro=distro) else "hebrew_biblia"
+
+
+def default_kraken_preset_for_script(script: str, distro: str | None = None) -> str:
+    """Return the best installed Kraken preset for any supported script."""
+    sc = (script or "hebrew").strip().lower()
+    if sc == "hebrew":
+        return default_hebrew_kraken_preset(distro=distro)
+    if sc in {"arabic", "persian", "ottoman"}:
+        if is_wsl_kraken_model_installed("arabic_documentary_ft", distro=distro):
+            return "arabic_documentary_ft"
+        return "arabic_muharaf" if is_wsl_kraken_model_installed("arabic_muharaf", distro=distro) else "arabic_tarima"
+    if sc == "latin":
+        return "latin_catmus"
+    if sc in {"european", "english", "french", "dutch", "german"}:
+        if is_wsl_kraken_model_installed("western_early_modern_ft", distro=distro):
+            return "western_early_modern_ft"
+        return "european_mccatmus"
+    if sc == "greek":
+        if is_wsl_kraken_model_installed("greek_byz_ren_ft", distro=distro):
+            return "greek_byz_ren_ft"
+        return "greek_minuscule"
+    if sc == "syriac":
+        return "syriac_codex_ft"
+    return default_hebrew_kraken_preset(distro=distro)
 
 
 def list_kraken_models() -> list[dict[str, Any]]:
@@ -214,8 +367,13 @@ def transcribe_page_kraken_wsl(
     distro: str | None = None,
     kraken_bin: str = "kraken",
     rtl: bool = True,
+    legacy_segment: bool = False,
 ) -> OcrPage:
-    """Invoke Kraken inside WSL2 on a manuscript image and return bbox-aligned OcrPage."""
+    """Invoke Kraken inside WSL2 on a manuscript image and return bbox-aligned OcrPage.
+
+    When `legacy_segment=True`, uses Kraken's classical `binarize + segment` projection segmenter
+    instead of neural `blla` (`segment -bl`), rescuing close-up macro scraps where `blla` drops lines.
+    """
     wsl_img = windows_to_wsl_path(image_path)
     resolved_bin = resolve_wsl_kraken_bin(distro=distro, kraken_bin=kraken_bin)
     resolved_model = model_path
@@ -229,6 +387,11 @@ def transcribe_page_kraken_wsl(
         home = hres.stdout.strip().splitlines()[-1] if hres.stdout.strip() else ""
         if home:
             resolved_model = f"{home}/{model_path[2:]}"
+    seg_args = (
+        ["binarize", "segment", "-d", "horizontal-rl" if rtl else "horizontal-lr"]
+        if legacy_segment
+        else ["segment", "-bl", "-d", "horizontal-rl" if rtl else "horizontal-lr"]
+    )
     with tempfile.TemporaryDirectory() as td:
         out_xml = Path(td) / "page.alto.xml"
         wsl_out = windows_to_wsl_path(out_xml)
@@ -244,10 +407,7 @@ def transcribe_page_kraken_wsl(
                 "-i",
                 wsl_img,
                 wsl_out,
-                "segment",
-                "-bl",
-                "-d",
-                "horizontal-rl" if rtl else "horizontal-lr",
+                *seg_args,
                 "ocr",
                 "-m",
                 resolved_model,

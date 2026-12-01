@@ -8,7 +8,7 @@ import queue as _queue
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -53,6 +53,8 @@ from rediscover.core.procedures import (
     PROCEDURE_CATEGORIES,
     analyze_procedure_family_evolution,
     build_procedure_index,
+    critique_procedure_family_evolution,
+    extract_structured_procedures,
 )
 from rediscover.core.quality import audit_corpus_ocr_quality
 from rediscover.core.recipes import (
@@ -190,6 +192,49 @@ class VisionOcrPreviewRequest(BaseModel):
     local_path: str = ""
     model: str | None = None
     language_hint: str = "premodern Arabic or Judaeo-Arabic manuscript"
+    auto_rotate: bool = True
+    dual_view: bool = True
+    hail_mary: bool = True
+    force_rotation_deg: int | None = None
+    metadata_hint: dict[str, Any] = {}
+
+
+class LacunaRestoreRequest(BaseModel):
+    text: str = ""
+    left_context: str = ""
+    visible_prefix: str = ""
+    visible_suffix: str = ""
+    right_context: str = ""
+    verso_text: str = ""
+    script: str = "auto"
+    region: str = ""
+    date_ce: int | None = None
+    genre: str = ""
+    min_missing_chars: int = 1
+    max_missing_chars: int = 10
+    top_k: int = 4
+
+
+class FragmentClusterRequest(BaseModel):
+    local_paths: list[str] = []
+    pool_filter: str = "all"  # all | medical_recipes | known_joins | same_box | unclassified
+    similarity_threshold: float = 0.72
+    top_joins: int = 25
+
+
+class FragmentBatchFetchRequest(BaseModel):
+    preset: str = "medical_recipes"  # medical_recipes | known_joins | same_box | unclassified
+    box_prefix: str = "T-S Ar.39"
+    count: int = 20
+    max_pages_per_frag: int = 1
+
+
+class BaseTextMatchRequest(BaseModel):
+    text: str = ""
+    fragments: dict[str, str] = {}
+    domain: str = "arabic_premodern"
+    top_k: int = 5
+    max_seq_gap: int = 1
 
 
 class TranslateDocPassageRequest(BaseModel):
@@ -218,12 +263,15 @@ class ScanClassifyRequest(BaseModel):
 class ScanAiTagRequest(BaseModel):
     image_url: str
     model: str | None = None
+    auto_rotate: bool = True
+    dual_view: bool = True
+    metadata_hint: dict[str, Any] = {}
 
 
 class ProcedureCurateRequest(BaseModel):
     domain: str = "arabic_premodern"
     proc_id: str
-    verdict: str  # verified_recipe | key_variant | cross_craft_gem | false_positive
+    verdict: str  # verified_recipe | key_variant | cross_craft_gem | unrelated_lump | false_positive
     doc_id: str = ""
     seq_idx: int = 0
     custom_category: str = ""
@@ -234,6 +282,39 @@ class ProcedureCurateRequest(BaseModel):
 class ProcedureFamilyAnalyzeRequest(BaseModel):
     domain: str = "arabic_premodern"
     model: str | None = None
+    include_skeptic: bool = True
+
+
+class ProcedureExtractLLMRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    text: str = ""
+    doc_id: str = ""
+    doc_title: str = ""
+    seq_idx: int = 0
+    passage_id: int | None = None
+    model: str | None = None
+    persist: bool = True
+
+
+class AgentRunRequest(BaseModel):
+    domain: str = "arabic_premodern"
+    goal: str = (
+        "Investigate top clean dictionary-unmatched medical/botanical terms, check corpus gaps, "
+        "rule out false positives, and identify corroborating external manuscripts."
+    )
+    max_steps: int = 8
+    allow_fetch: bool = False
+    enable_skeptic: bool = True
+    min_free_gb: float = 20.0
+    max_scan_cache_gb: float = 10.0
+    max_fetches: int = 3
+    model: str | None = None
+
+
+class HypothesisStatusRequest(BaseModel):
+    status: str  # open | supported | refuted | needs_expert
+    note: str = ""
+    human_verified: bool = True
 
 
 def create_app(
@@ -247,15 +328,29 @@ def create_app(
     router = LLMRouter(lemonade_url=lemonade_url)
     syriac_index = SyriacEtymonIndex(data_root / "vocabs" / "syriac_etymons.json")
     dict_index = OfficialDictionaryIndex(data_root / "vocabs" / "official_dictionaries.json")
+    audit_db_path = data_root / "vocabs" / "lexicon_audit.sqlite"
     reports_dir = data_root / "research_reports"
     exports_dir = data_root / "exports"
 
+    _dict_index_cache: dict[str, Any] = {"arabic_premodern": dict_index}
+
     def _dict_index_for(dom: str) -> Any:
+        cached = _dict_index_cache.get(dom)
+        if cached is not None:
+            return cached
         if dom in {"greek_ancient", "latin_medieval"}:
             from rediscover.domains.classical_dictionaries import ClassicalDictionaryIndex
 
             fname = "official_dict_greek.json" if dom == "greek_ancient" else "official_dict_latin.json"
-            return ClassicalDictionaryIndex(data_root / "vocabs" / fname, domain=dom)
+            idx = ClassicalDictionaryIndex(data_root / "vocabs" / fname, domain=dom)
+            _dict_index_cache[dom] = idx
+            return idx
+        if dom == "sanskrit_ayurveda":
+            from rediscover.domains.sanskrit_ayurveda.dictionaries import SanskritDictionaryIndex
+
+            idx = SanskritDictionaryIndex(data_root / "vocabs" / "official_dict_sanskrit.json")
+            _dict_index_cache[dom] = idx
+            return idx
         return dict_index
 
     def _job_dict_sync(payload: dict[str, Any], report) -> dict[str, Any]:
@@ -277,25 +372,60 @@ def create_app(
         cids = [int(x) for x in (payload.get("cluster_ids") or [])]
         model = payload.get("model") or None
         s_local = RediscoverStore(db_p)
+        targets_meta: dict[int, tuple[str, str]] = {}
         try:
             if not cids:
-                # Auto-pick top unanalyzed unattested / mystery / bridge clusters
-                limit = int(payload.get("limit", 8))
+                # Auto-pick unanalyzed clusters (limit <= 0 or None => ALL remaining!)
+                raw_limit = payload.get("limit", 8)
+                limit = None if raw_limit in (None, "", 0, "0", "all") else int(raw_limit)
                 dstat = payload.get("dict_status") or None
-                rows = s_local.top_clusters(domain=dom, limit=limit * 3, exclude_near_known=True, dict_status=dstat)
-                cids = [int(r["cluster_id"]) for r in rows if not r.get("english_gloss")][:limit]
+                rows = s_local.select_clusters_for_auto_batch(
+                    mode="unanalyzed",
+                    domain=dom,
+                    dict_status=dstat,
+                    exclude_near_known=True,
+                    limit=limit,
+                )
+                cids = [int(r["cluster_id"]) for r in rows]
+                targets_meta = {int(r["cluster_id"]): (str(r["romanized"]), str(r["domain"])) for r in rows}
             done = 0
+            errors = 0
+            consec_errors = 0
+            total = len(cids)
+            model_tag = f" on {model}" if model else " on Lemonade"
             for idx, cid in enumerate(cids, 1):
-                report((idx - 1) / max(1, len(cids)), f"[{idx}/{len(cids)}] Analyzing cluster #{cid} on Lemonade...")
-                analyze_cluster(store=s_local, router=router, cluster_id=cid, model=model, include_embeddings=False)
-                done += 1
+                rom, cdom = targets_meta.get(cid, (f"#{cid}", str(dom)))
+                err_txt = f" · {errors} err" if errors else ""
+                report((idx - 1) / max(1, total), f"[{idx}/{total}{err_txt}] Analyzing {rom} ({cdom}){model_tag}...")
+                try:
+                    analyze_cluster(store=s_local, router=router, cluster_id=cid, model=model, include_embeddings=False)
+                    done += 1
+                    consec_errors = 0
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    errors += 1
+                    consec_errors += 1
+                    report((idx - 1) / max(1, total), f"[{idx}/{total}] Skipped {rom} (#{cid}): {str(exc)[:120]}")
+                    if consec_errors >= 5:
+                        raise RuntimeError(f"Aborted after {consec_errors} consecutive errors (last: {exc})") from exc
         finally:
             s_local.close()
-        return {"analyzed": done, "summary": f"Analyzed {done} clusters on Lemonade"}
+        if total == 0:
+            label = f" {payload.get('dict_status')}" if payload.get("dict_status") else ""
+            return {"analyzed": 0, "errors": 0, "summary": f"No remaining unanalyzed{label} clusters in {dom}"}
+        err_suffix = f" ({errors} skipped on error)" if errors else ""
+        return {
+            "analyzed": done,
+            "errors": errors,
+            "total": total,
+            "summary": f"Analyzed {done}/{total} clusters in {dom}{model_tag}{err_suffix}",
+        }
 
     def _job_reanalyze_stale(payload: dict[str, Any], report) -> dict[str, Any]:
         dom = payload.get("domain") or None
-        limit = int(payload.get("limit", 5))
+        raw_limit = payload.get("limit", 5)
+        limit = None if raw_limit in (None, "", 0, "0", "all") else int(raw_limit)
         model = payload.get("model") or None
         s_local = RediscoverStore(db_p)
         try:
@@ -303,23 +433,286 @@ def create_app(
             targets = stale.get("items") or []
             evolved = 0
             unchanged = 0
+            errors = 0
+            consec_errors = 0
+            total = len(targets)
             for idx, item in enumerate(targets, 1):
                 cid = int(item["cluster_id"])
-                report((idx - 1) / max(1, len(targets)), f"[{idx}/{len(targets)}] Re-analyzing {item['romanized']} ({', '.join(item['reasons'][:2])})...")
-                res = analyze_cluster(store=s_local, router=router, cluster_id=cid, model=model, include_embeddings=False, judge_evolution=True)
-                ev = res.get("evolution") or {}
-                if ev.get("archived_old"):
-                    evolved += 1
-                else:
-                    unchanged += 1
+                err_txt = f" · {errors} err" if errors else ""
+                report(
+                    (idx - 1) / max(1, total),
+                    f"[{idx}/{total}{err_txt}] Re-analyzing {item['romanized']} ({', '.join(item['reasons'][:2])})...",
+                )
+                try:
+                    res = analyze_cluster(
+                        store=s_local,
+                        router=router,
+                        cluster_id=cid,
+                        model=model,
+                        include_embeddings=False,
+                        judge_evolution=True,
+                    )
+                    ev = res.get("evolution") or {}
+                    if ev.get("archived_old"):
+                        evolved += 1
+                    else:
+                        unchanged += 1
+                    consec_errors = 0
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    errors += 1
+                    consec_errors += 1
+                    report((idx - 1) / max(1, total), f"[{idx}/{total}] Skipped {item['romanized']}: {str(exc)[:120]}")
+                    if consec_errors >= 5:
+                        raise RuntimeError(f"Aborted after {consec_errors} consecutive errors (last: {exc})") from exc
         finally:
             s_local.close()
+        if total == 0:
+            return {
+                "reanalyzed": 0,
+                "evolved": 0,
+                "rephrasing_discarded": 0,
+                "errors": 0,
+                "summary": f"No stale dossiers with new evidence in {dom or 'all domains'}",
+            }
+        err_suffix = f", {errors} errors" if errors else ""
         return {
-            "reanalyzed": len(targets),
+            "reanalyzed": evolved + unchanged,
             "evolved": evolved,
             "rephrasing_discarded": unchanged,
-            "summary": f"Re-analyzed {len(targets)} stale dossiers: {evolved} evolved (old kept), {unchanged} unchanged phrasing (old discarded)",
+            "errors": errors,
+            "summary": f"Re-analyzed {evolved + unchanged}/{total} stale dossiers: {evolved} evolved (old kept), {unchanged} unchanged phrasing{err_suffix}",
         }
+
+    def _job_reanalyze_cohort(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Full-auto re-research of an analyzed cohort (mysteries, unattested, low confidence, etc.) with a chosen model."""
+        dom = payload.get("domain") or None
+        scope = str(payload.get("scope") or "mysteries")
+        model = payload.get("model") or None
+        only_diff = bool(payload.get("only_different_model", True))
+        skip_verified = bool(payload.get("skip_human_verified", True))
+        raw_limit = payload.get("limit", 0)
+        limit = None if raw_limit in (None, "", 0, "0", "all") else int(raw_limit)
+        s_local = RediscoverStore(db_p)
+        try:
+            targets = s_local.select_clusters_for_auto_batch(
+                mode="reanalyze_cohort",
+                domain=dom,
+                scope=scope,
+                target_model=model,
+                only_different_model=only_diff,
+                skip_human_verified=skip_verified,
+                exclude_near_known=True,
+                limit=limit,
+            )
+            evolved = 0
+            unchanged = 0
+            errors = 0
+            consec_errors = 0
+            total = len(targets)
+            model_tag = model or "default Lemonade model"
+            for idx, item in enumerate(targets, 1):
+                cid = int(item["cluster_id"])
+                prev_m = item.get("model_used") or "unknown"
+                err_txt = f" · {errors} err" if errors else ""
+                report(
+                    (idx - 1) / max(1, total),
+                    f"[{idx}/{total}{err_txt}] Re-researching {item['romanized']} ({item['domain']} · {prev_m} → {model_tag})...",
+                )
+                try:
+                    res = analyze_cluster(
+                        store=s_local,
+                        router=router,
+                        cluster_id=cid,
+                        model=model,
+                        include_embeddings=False,
+                        judge_evolution=True,
+                    )
+                    ev = res.get("evolution") or {}
+                    if ev.get("archived_old"):
+                        evolved += 1
+                    else:
+                        unchanged += 1
+                    consec_errors = 0
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    errors += 1
+                    consec_errors += 1
+                    report((idx - 1) / max(1, total), f"[{idx}/{total}] Skipped {item['romanized']}: {str(exc)[:120]}")
+                    if consec_errors >= 5:
+                        raise RuntimeError(f"Aborted after {consec_errors} consecutive errors (last: {exc})") from exc
+        finally:
+            s_local.close()
+        if total == 0:
+            return {
+                "reanalyzed": 0,
+                "evolved": 0,
+                "rephrasing_discarded": 0,
+                "errors": 0,
+                "summary": f"No matching '{scope}' dossiers to re-research in {dom or 'all domains'} (already on {model_tag} or none exist)",
+            }
+        err_suffix = f", {errors} errors" if errors else ""
+        return {
+            "reanalyzed": evolved + unchanged,
+            "evolved": evolved,
+            "rephrasing_discarded": unchanged,
+            "errors": errors,
+            "scope": scope,
+            "model": model_tag,
+            "summary": f"Re-researched {evolved + unchanged}/{total} '{scope}' dossiers with {model_tag}: {evolved} evolved, {unchanged} unchanged{err_suffix}",
+        }
+
+    def _job_lexicon_audit(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Run resumable multi-tier lexicon audit & sense-shift comparison in the live SSE queue."""
+        from rediscover.core.lexicon_audit import (
+            ALL_DOMAINS,
+            generate_lexicon_audit_report,
+            run_tier0_local_recheck,
+            run_tier1_embedding_prefilter,
+            run_tier2_batched_llm_audit,
+            run_tier3_web_lookup,
+        )
+
+        raw_dom = str(payload.get("domain") or "all").strip()
+        doms = ALL_DOMAINS if raw_dom in ("", "all", "__all__") else (raw_dom,)
+        run_t0 = bool(payload.get("run_tier0", not audit_db_path.exists()))
+        run_t1 = bool(payload.get("run_tier1_embed", False))
+        run_t2 = bool(payload.get("run_tier2_llm", True))
+        run_t3 = bool(payload.get("run_tier3_web", False))
+        batch_size = max(2, min(16, int(payload.get("batch_size", 6) or 6)))
+        max_items = max(1, int(payload.get("max_items_per_domain", 60) or 60))
+        model = payload.get("model") or None
+        provider = str(payload.get("provider") or "lemonade")
+
+        res_all: dict[str, Any] = {}
+        if run_t0:
+            report(0.05, f"Tier 0: Local multi-sense recheck ({', '.join(doms)})...")
+            res_all["tier0"] = run_tier0_local_recheck(
+                db_p, audit_db_path, vocabs_dir=data_root / "vocabs", domains=doms
+            )
+        if run_t3:
+            report(0.15, f"Tier 3: Batched Wiktionary lookup ({', '.join(doms)})...")
+            res_all["tier3"] = run_tier3_web_lookup(
+                audit_db_path, domains=doms, limit_per_domain=int(payload.get("max_web_per_domain", 200) or 200)
+            )
+        if run_t1:
+            report(0.25, f"Tier 1: Local embedding similarity pre-filter ({', '.join(doms)})...")
+            res_all["tier1"] = run_tier1_embedding_prefilter(audit_db_path, router=router, domains=doms)
+        if run_t2:
+            def _t2_prog(frac: float, msg: str) -> None:
+                report(0.3 + 0.65 * max(0.0, min(1.0, frac)), msg)
+
+            res_all["tier2"] = run_tier2_batched_llm_audit(
+                audit_db_path,
+                router=router,
+                domains=doms,
+                batch_size=batch_size,
+                max_items_per_domain=max_items,
+                provider=provider,
+                model=model,
+                progress_cb=_t2_prog,
+            )
+
+        rep = generate_lexicon_audit_report(audit_db_path, output_md_path=reports_dir / "lexicon_audit_report.md")
+        res_all["report_path"] = rep["report_path"]
+
+        # Build concise human-readable summary
+        t2_doms = (res_all.get("tier2") or {}).get("domains") or {}
+        tot_v: dict[str, int] = {}
+        for d_info in t2_doms.values():
+            for k, v in (d_info.get("verdicts") or {}).items():
+                tot_v[k] = tot_v.get(k, 0) + int(v)
+        parts = [f"{k}={v}" for k, v in sorted(tot_v.items())]
+        res_all["summary"] = (
+            f"Lexicon audit complete ({raw_dom} · {model or 'default'}): "
+            + (", ".join(parts) if parts else "Tier 0/report refreshed")
+        )
+        return res_all
+
+    def _job_reanalyze_dossier_errors(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Re-analyze dossiers flagged as `known_dossier_error` in lexicon_audit.sqlite."""
+        from rediscover.core.lexicon_audit import list_cluster_ids_by_audit_verdict, open_audit_db
+
+        raw_dom = str(payload.get("domain") or "all").strip()
+        dom_arg = None if raw_dom in ("", "all", "__all__") else raw_dom
+        model = payload.get("model") or None
+        limit = int(payload.get("limit", 100) or 100)
+        cids = list_cluster_ids_by_audit_verdict(audit_db_path, verdict="known_dossier_error", domain=dom_arg, limit=limit)
+        if not cids:
+            return {"reanalyzed": 0, "summary": f"No flagged dossier errors to refresh in {raw_dom}"}
+
+        s_local = RediscoverStore(db_p)
+        evolved = 0
+        unchanged = 0
+        errors = 0
+        refreshed_ids: list[int] = []
+        try:
+            total = len(cids)
+            for idx, cid in enumerate(cids, 1):
+                detail = s_local.cluster_detail(cid)
+                label = detail["romanized"] if detail else f"#{cid}"
+                report((idx - 1) / max(1, total), f"[{idx}/{total}] Refreshing flagged dossier {label} with updated dictionary context...")
+                try:
+                    res = analyze_cluster(
+                        store=s_local,
+                        router=router,
+                        cluster_id=cid,
+                        model=model,
+                        include_embeddings=False,
+                        judge_evolution=True,
+                    )
+                    ev = res.get("evolution") or {}
+                    if ev.get("archived_old"):
+                        evolved += 1
+                    else:
+                        unchanged += 1
+                    refreshed_ids.append(cid)
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    errors += 1
+                    report((idx - 1) / max(1, total), f"[{idx}/{total}] Skipped {label}: {str(exc)[:100]}")
+        finally:
+            s_local.close()
+
+        # Reset refreshed cluster audit rows to pending so they can be re-verified after correction
+        if refreshed_ids:
+            aud = open_audit_db(audit_db_path)
+            try:
+                with aud:
+                    aud.executemany(
+                        "UPDATE lexicon_audits SET semantic_verdict = 'pending', audit_tier = 'refreshed_needs_recheck', updated_at = datetime('now') WHERE cluster_id = ?",
+                        [(cid,) for cid in refreshed_ids],
+                    )
+            finally:
+                aud.close()
+        return {
+            "reanalyzed": len(refreshed_ids),
+            "evolved": evolved,
+            "unchanged": unchanged,
+            "errors": errors,
+            "summary": f"Refreshed {len(refreshed_ids)}/{len(cids)} flagged dossier errors ({evolved} evolved, {unchanged} unchanged, {errors} errors)",
+        }
+
+    def _job_online_dict_batch(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Batch-check locally unmatched clusters against free online dictionaries (cached, zero GPU)."""
+        from rediscover.core.lexicon_audit import ALL_DOMAINS, run_batch_online_lookup
+
+        raw_dom = str(payload.get("domain") or "all").strip()
+        doms = ALL_DOMAINS if raw_dom in ("", "all", "__all__") else (raw_dom,)
+        limit_per = max(1, min(1000, int(payload.get("limit_per_domain", 50) or 50)))
+        only_unchecked = bool(payload.get("only_unchecked", True))
+        return run_batch_online_lookup(
+            rediscover_db_path=db_p,
+            audit_db_path=audit_db_path,
+            domains=doms,
+            limit_per_domain=limit_per,
+            only_unchecked=only_unchecked,
+            delay_s=0.15,
+            progress_cb=report,
+        )
 
     def _job_translate_manuscript(payload: dict[str, Any], report) -> dict[str, Any]:
         """Translate a manuscript in chunks (or in full) and persist every passage to the Curation Vault."""
@@ -412,7 +805,7 @@ def create_app(
         doc_id = str(payload.get("doc_id") or images_dir.name)
         title = str(payload.get("title") or doc_id)
         region = str(payload.get("region") or "")
-        kmodel = str(payload.get("kraken_model") or "/home/frohrweck/kraken-models/muharaf_rec_best.mlmodel")
+        kmodel = str(payload.get("kraken_model") or "~/kraken-models/muharaf_rec_best.mlmodel")
         out_json = data_root / "corpora" / "openiti" / "target" / f"{doc_id}.ocr.json"
         report(0.1, f"Running WSL2 Kraken HTR on {images_dir}...")
         ocr_rt = HybridOcrRouter(
@@ -479,8 +872,8 @@ def create_app(
         if manifest_url and not payload.get("skip_download"):
             start_p = int(payload.get("start_page", 1))
             max_p = int(payload.get("max_pages", 3))
-            width = int(payload.get("width", 1600))
-            report(0.08, f"Downloading {max_p} folio(s) from IIIF -> {images_dir.name}...")
+            width = int(payload.get("width", 2600))
+            report(0.08, f"Downloading {max_p} high-res folio(s) ({width}px) from IIIF -> {images_dir.name}...")
             info = fetch_iiif_folios(
                 manifest_url=manifest_url, out_dir=images_dir, start_page=start_p, max_pages=max_p, width=width
             )
@@ -499,6 +892,7 @@ def create_app(
             explicit_path=explicit_kmodel,
         )
         kmodel = kinfo["path"]
+        preprocess_mode = str(payload.get("preprocess_mode") or "auto").strip()
         lang_hint = (
             "Medieval Hebrew or Judaeo-Arabic manuscript"
             if kinfo.get("script") == "hebrew"
@@ -511,7 +905,7 @@ def create_app(
             else (
                 f"Kraken [{kinfo['label']}] + Lemonade Vision ({lemonade_model})"
                 if engine == "kraken_vlm_hybrid"
-                else f"WSL2 Kraken HTR [{kinfo['label']}]"
+                else f"WSL2 Kraken HTR [{kinfo['label']}, preprocess={preprocess_mode}]"
             )
         )
         report(0.28, f"Running {eng_label} on {images_dir.name}" + (" (+ Gemini escalation)..." if allow_gemini else "..."))
@@ -524,6 +918,8 @@ def create_app(
             lemonade_model=lemonade_model,
             kraken_model=kmodel,
             allow_gemini_escalation=allow_gemini,
+            preprocess_mode=preprocess_mode,
+            script_hint=str(kinfo.get("script") or "arabic"),
         )
         ocr_doc = ocr_rt.process_folder(
             images_dir=images_dir,
@@ -550,6 +946,7 @@ def create_app(
                 "arabic_premodern": data_root / "vocabs" / "arabic_layer0_general.json",
                 "greek_ancient": data_root / "vocabs" / "greek_layer0_general.json",
                 "latin_medieval": data_root / "vocabs" / "layer0_latin_general.json",
+                "sanskrit_ayurveda": data_root / "vocabs" / "layer0_sanskrit_general.json",
             }
             vocab_path = vocab_files.get(dom)
             if vocab_path is not None:
@@ -683,6 +1080,36 @@ def create_app(
         finally:
             s_local.close()
 
+    def _job_agentic_research(payload: dict[str, Any], report) -> dict[str, Any]:
+        from rediscover.core.agentic_researcher import AgenticResearcher
+
+        dom = str(payload.get("domain") or domain)
+        goal = str(payload.get("goal") or "Investigate top clean dictionary-unmatched terms and corpus gaps.").strip()
+        s_local = RediscoverStore(db_p)
+        try:
+            agent = AgenticResearcher(
+                store=s_local,
+                router=router,
+                data_root=data_root,
+                syriac_index=syriac_index,
+                allow_fetch=bool(payload.get("allow_fetch", False)),
+                model=payload.get("model") or None,
+                min_free_gb=float(payload.get("min_free_gb", 20.0)),
+                max_scan_cache_gb=float(payload.get("max_scan_cache_gb", 10.0)),
+                max_fetches_per_run=int(payload.get("max_fetches", 3)),
+                enable_skeptic=bool(payload.get("enable_skeptic", True)),
+                auto_save_hypothesis=True,
+            )
+            return agent.run(
+                goal=goal,
+                domain=dom,
+                max_steps=max(2, min(16, int(payload.get("max_steps", 8)))),
+                reports_dir=reports_dir,
+                on_progress=report,
+            )
+        finally:
+            s_local.close()
+
     def _job_fair_export(payload: dict[str, Any], report) -> dict[str, Any]:
         dom = payload.get("domain", domain)
         ver = str(payload.get("version") or "0.1.0")
@@ -720,21 +1147,174 @@ def create_app(
         finally:
             s_local.close()
 
+    def _job_extract_procedures_llm(payload: dict[str, Any], report) -> dict[str, Any]:
+        """Batch LLM extraction of structured recipes, treatments & technical procedures."""
+        dom = str(payload.get("domain") or domain)
+        doc_id = str(payload.get("doc_id") or "").strip()
+        start_seq = int(payload.get("start_seq", 0))
+        max_passages = int(payload.get("max_passages", 15))
+        skip_existing = bool(payload.get("skip_existing", True))
+        model = payload.get("model") or None
+
+        s_local = RediscoverStore(db_p)
+        try:
+            existing_keys: set[tuple[str, int]] = set()
+            if skip_existing:
+                for r in s_local.conn.execute(
+                    "SELECT DISTINCT doc_id, seq_idx FROM extracted_procedures WHERE domain = ?",
+                    (dom,),
+                ).fetchall():
+                    existing_keys.add((str(r["doc_id"]), int(r["seq_idx"])))
+
+            targets: list[dict[str, Any]] = []
+            if doc_id:
+                drow = s_local.conn.execute(
+                    "SELECT doc_id, title FROM documents WHERE doc_id = ?", (doc_id,)
+                ).fetchone()
+                dtitle = str(drow["title"]) if drow else doc_id
+                prows = s_local.conn.execute(
+                    "SELECT passage_id, seq_idx, raw_text FROM passages WHERE doc_id = ? AND seq_idx >= ? ORDER BY seq_idx ASC",
+                    (doc_id, start_seq),
+                ).fetchall()
+                for pr in prows:
+                    txt = str(pr["raw_text"] or "").strip()
+                    if len(txt) < 60:
+                        continue
+                    if skip_existing and (doc_id, int(pr["seq_idx"])) in existing_keys:
+                        continue
+                    targets.append(
+                        {
+                            "doc_id": doc_id,
+                            "doc_title": dtitle,
+                            "seq_idx": int(pr["seq_idx"]),
+                            "passage_id": int(pr["passage_id"]),
+                            "text": txt,
+                        }
+                    )
+                    if max_passages > 0 and len(targets) >= max_passages:
+                        break
+            else:
+                idx = build_procedure_index(s_local, domain=dom)
+                for p in idx.get("procedures") or []:
+                    did = str(p["doc_id"])
+                    sq = int(p["seq_idx"])
+                    if skip_existing and (did, sq) in existing_keys:
+                        continue
+                    prow = s_local.conn.execute(
+                        "SELECT raw_text FROM passages WHERE passage_id = ?", (p["passage_id"],)
+                    ).fetchone()
+                    txt = str(prow["raw_text"]) if prow else str(p.get("snippet") or "")
+                    targets.append(
+                        {
+                            "doc_id": did,
+                            "doc_title": str(p.get("doc_title") or did),
+                            "seq_idx": sq,
+                            "passage_id": int(p["passage_id"]),
+                            "text": txt,
+                        }
+                    )
+                    if max_passages > 0 and len(targets) >= max_passages:
+                        break
+                if not targets:
+                    prows = s_local.conn.execute(
+                        """
+                        SELECT p.passage_id, p.doc_id, p.seq_idx, p.raw_text, d.title AS doc_title
+                        FROM passages p JOIN documents d ON d.doc_id = p.doc_id
+                        WHERE d.domain = ? AND LENGTH(p.raw_text) >= 180
+                        ORDER BY LENGTH(p.raw_text) DESC
+                        LIMIT ?
+                        """,
+                        (dom, max(max_passages * 3, 40)),
+                    ).fetchall()
+                    for pr in prows:
+                        did = str(pr["doc_id"])
+                        sq = int(pr["seq_idx"])
+                        if skip_existing and (did, sq) in existing_keys:
+                            continue
+                        targets.append(
+                            {
+                                "doc_id": did,
+                                "doc_title": str(pr["doc_title"] or did),
+                                "seq_idx": sq,
+                                "passage_id": int(pr["passage_id"]),
+                                "text": str(pr["raw_text"] or ""),
+                            }
+                        )
+                        if max_passages > 0 and len(targets) >= max_passages:
+                            break
+
+            extracted_total = 0
+            passages_with_procs = 0
+            errors = 0
+            consec_errors = 0
+            total = len(targets)
+            for i, t in enumerate(targets, 1):
+                err_txt = f" · {errors} err" if errors else ""
+                report(
+                    (i - 1) / max(1, total),
+                    f"[{i}/{total}{err_txt}] Extracting procedures from {t['doc_title']} §{t['seq_idx']}...",
+                )
+                try:
+                    res = extract_structured_procedures(
+                        router=router,
+                        text=t["text"],
+                        domain=dom,
+                        doc_id=t["doc_id"],
+                        doc_title=t["doc_title"],
+                        seq_idx=t["seq_idx"],
+                        passage_id=t["passage_id"],
+                        model=model,
+                        store=s_local,
+                        persist=True,
+                    )
+                    if res["procedure_count"] > 0:
+                        passages_with_procs += 1
+                        extracted_total += int(res["procedure_count"])
+                    consec_errors = 0
+                except InterruptedError:
+                    raise
+                except Exception as exc:
+                    errors += 1
+                    consec_errors += 1
+                    report((i - 1) / max(1, total), f"[{i}/{total}] Skipped {t['doc_id']} §{t['seq_idx']}: {str(exc)[:110]}")
+                    if consec_errors >= 5:
+                        raise RuntimeError(f"Aborted after {consec_errors} consecutive errors (last: {exc})") from exc
+        finally:
+            s_local.close()
+        scope_lbl = doc_id or f"top candidates in {dom}"
+        return {
+            "passages_scanned": total,
+            "passages_with_procedures": passages_with_procs,
+            "extracted_procedures": extracted_total,
+            "errors": errors,
+            "summary": f"Extracted {extracted_total} structured procedure(s) from {passages_with_procs}/{total} passages ({scope_lbl})",
+        }
+
     job_manager = JobManager(
         db_p,
         handlers={
             "dict_sync": _job_dict_sync,
             "analyze_batch": _job_analyze_batch,
             "reanalyze_stale": _job_reanalyze_stale,
+            "reanalyze_cohort": _job_reanalyze_cohort,
             "translate_manuscript": _job_translate_manuscript,
             "fetch_iiif": _job_fetch_iiif,
             "ocr_kraken": _job_ocr_kraken,
             "iiif_ocr_ingest": _job_iiif_ocr_ingest,
             "research_plan": _job_research_plan,
+            "agentic_research": _job_agentic_research,
             "fair_export": _job_fair_export,
             "publish_site": _job_publish_site,
+            "extract_procedures_llm": _job_extract_procedures_llm,
+            "lexicon_audit": _job_lexicon_audit,
+            "reanalyze_dossier_errors": _job_reanalyze_dossier_errors,
+            "online_dict_batch": _job_online_dict_batch,
         },
     )
+
+    from rediscover.social.router import register_social_routes
+
+    social_store_box: list[Any] = []
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -743,10 +1323,20 @@ def create_app(
             yield
         finally:
             job_manager.stop()
+            for ss in social_store_box:
+                ss.close()
             store.close()
 
     app = FastAPI(title="Rediscover Explorer", version="0.5.0", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    s_store, _ = register_social_routes(
+        app,
+        social_db_path=data_root / "social.db",
+        router_llm=router,
+        job_manager=job_manager,
+        data_root=data_root,
+    )
+    social_store_box.append(s_store)
 
     @app.middleware("http")
     async def _no_stale_static_cache(request, call_next):
@@ -864,9 +1454,22 @@ def create_app(
         source_type: str | None = Query(None),
         discipline: str | None = Query(None),
         dict_status: str | None = Query(None),
+        audit_verdict: str | None = Query(None),
         hide_seen: bool = Query(False),
         stale_only: bool = Query(False),
     ) -> list[dict[str, Any]]:
+        from rediscover.core.lexicon_audit import (
+            get_audit_map_for_clusters,
+            list_cluster_ids_by_audit_verdict,
+        )
+
+        # Support sidebar dict_status="audit:<verdict>" shorthand or explicit audit_verdict param
+        eff_audit_verdict = (audit_verdict or "").strip()
+        eff_dict_status = dict_status or None
+        if eff_dict_status and eff_dict_status.startswith("audit:"):
+            eff_audit_verdict = eff_dict_status.split(":", 1)[1].strip()
+            eff_dict_status = None
+
         stale_map: dict[int, dict[str, Any]] = {}
         try:
             st = compute_batch_staleness(store, domain=active_domain, limit=500)
@@ -874,24 +1477,85 @@ def create_app(
                 stale_map[int(it["cluster_id"])] = it
         except Exception:
             pass
-        rows = store.top_clusters(
-            domain=active_domain,
-            limit=limit if not stale_only else min(500, max(limit * 4, 250)),
-            exclude_near_known=exclude_near_known,
-            attestation_kind=attestation_kind or None,
-            min_variants=min_variants,
-            min_docs=min_docs,
-            max_docs=max_docs,
-            search=q or None,
-            category=category or None,
-            mysteries_only=mysteries_only,
-            homographs_only=homographs_only,
-            analyzed_only=analyzed_only or stale_only,
-            source_type=source_type or None,
-            discipline=discipline or None,
-            dict_status=dict_status or None,
-            hide_seen=hide_seen,
-        )
+
+        if eff_audit_verdict:
+            audit_cids = list_cluster_ids_by_audit_verdict(
+                audit_db_path, verdict=eff_audit_verdict, domain=active_domain, limit=max(limit * 2, 200)
+            )
+            if not audit_cids:
+                return []
+            audit_cid_set = set(audit_cids)
+            rows = store.top_clusters(
+                domain=active_domain,
+                limit=500,
+                exclude_near_known=False,
+                attestation_kind=attestation_kind or None,
+                min_variants=1,
+                min_docs=1,
+                max_docs=None,
+                search=q or None,
+                category=category or None,
+                mysteries_only=mysteries_only,
+                homographs_only=homographs_only,
+                analyzed_only=analyzed_only or stale_only,
+                source_type=source_type or None,
+                discipline=discipline or None,
+                dict_status=None,
+                hide_seen=hide_seen,
+            )
+            # Also guarantee audited clusters outside top-500 are included directly
+            seen_ids = {int(r["cluster_id"]) for r in rows}
+            filtered_rows = [r for r in rows if int(r["cluster_id"]) in audit_cid_set]
+            for cid in audit_cids:
+                if cid in seen_ids or len(filtered_rows) >= limit:
+                    continue
+                det = store.cluster_detail(cid)
+                if not det or det.get("domain") != active_domain:
+                    continue
+                doss = det.get("dossier") or {}
+                filtered_rows.append(
+                    {
+                        "cluster_id": cid,
+                        "domain": det["domain"],
+                        "variant_key": det["variant_key"],
+                        "canonical_form": det["canonical_form"],
+                        "romanized": det.get("romanized") or det["canonical_form"],
+                        "variant_forms": det.get("variant_forms") or {},
+                        "doc_count": det["doc_count"],
+                        "total_occurrences": det["total_occurrences"],
+                        "idf_score": det.get("idf_score", 0.0),
+                        "attestation_kind": det.get("attestation_kind", "independent"),
+                        "dict_status": det.get("dict_status", "unchecked"),
+                        "dict_meta": det.get("dict_meta") or {},
+                        "english_gloss": doss.get("english_gloss", ""),
+                        "category": doss.get("category", ""),
+                        "is_mystery": bool(doss.get("is_mystery")),
+                        "homograph_flag": bool(doss.get("homograph_flag")),
+                        "user_note": "",
+                        "last_seen_at": "",
+                    }
+                )
+            rows = filtered_rows
+        else:
+            rows = store.top_clusters(
+                domain=active_domain,
+                limit=limit if not stale_only else min(500, max(limit * 4, 250)),
+                exclude_near_known=exclude_near_known,
+                attestation_kind=attestation_kind or None,
+                min_variants=min_variants,
+                min_docs=min_docs,
+                max_docs=max_docs,
+                search=q or None,
+                category=category or None,
+                mysteries_only=mysteries_only,
+                homographs_only=homographs_only,
+                analyzed_only=analyzed_only or stale_only,
+                source_type=source_type or None,
+                discipline=discipline or None,
+                dict_status=eff_dict_status,
+                hide_seen=hide_seen,
+            )
+
         out = []
         for r in rows:
             s_info = stale_map.get(int(r["cluster_id"]))
@@ -902,9 +1566,21 @@ def create_app(
             out.append(r)
             if len(out) >= limit:
                 break
+        audit_map = get_audit_map_for_clusters(audit_db_path, [int(r["cluster_id"]) for r in out])
+        for r in out:
+            ainfo = audit_map.get(int(r["cluster_id"]))
+            if ainfo:
+                r["audit_verdict"] = ainfo["semantic_verdict"]
+                r["audit_reason"] = ainfo["audit_reason"]
+                r["external_found_source"] = ainfo.get("external_found_source", "")
+                r["external_found_url"] = ainfo.get("external_found_url", "")
+                r["llm_model_checked"] = ainfo.get("llm_model_checked", "")
+                r["llm_knows_word"] = ainfo.get("llm_knows_word")
         return out
 
     def _enrich_cluster_detail(detail: dict[str, Any]) -> dict[str, Any]:
+        from rediscover.core.lexicon_audit import build_external_portal_links, get_cluster_audit
+
         cid = int(detail["cluster_id"])
         if detail.get("domain") == "arabic_premodern":
             forms = [detail["canonical_form"]] + list((detail.get("variant_forms") or {}).keys())[:4]
@@ -924,6 +1600,10 @@ def create_app(
         detail["user_note_updated_at"] = note_row["updated_at"] if note_row else ""
         detail["revisions"] = store.list_dossier_revisions(domain=detail["domain"], variant_key=detail["variant_key"], limit=20)
         detail["staleness"] = compute_cluster_staleness(store, cid)
+        detail["lexicon_audit"] = get_cluster_audit(audit_db_path, cid)
+        detail["external_portal_links"] = build_external_portal_links(
+            detail["domain"], detail["canonical_form"], romanized=detail.get("romanized", "")
+        )
         return detail
 
     @app.get("/api/clusters/{cluster_id}")
@@ -1470,7 +2150,10 @@ def create_app(
         """'Hail Mary' live single-folio diplomatic OCR using a vision-capable Lemonade multimodal model."""
         import tempfile
         import httpx as _httpx
-        from rediscover.ocr.adapters.lemonade_vision import transcribe_page_lemonade
+        from rediscover.ocr.adapters.lemonade_vision import (
+            rescue_transcribe_page_lemonade,
+            transcribe_page_lemonade,
+        )
 
         try:
             dl_models = router.list_downloaded_models()
@@ -1528,13 +2211,38 @@ def create_app(
             else:
                 raise HTTPException(status_code=400, detail="Provide either local_path or image_url")
 
-            page = transcribe_page_lemonade(
-                image_path=img_path,
-                page_num=1,
-                router=router,
-                model=chosen,
-                language_hint=req.language_hint or "premodern Arabic or Judaeo-Arabic manuscript",
-            )
+            if req.hail_mary:
+                page, rescue_meta = rescue_transcribe_page_lemonade(
+                    image_path=img_path,
+                    page_num=1,
+                    router=router,
+                    model=chosen,
+                    language_hint=req.language_hint or "premodern Arabic or Judaeo-Arabic manuscript",
+                    metadata_hint=req.metadata_hint or None,
+                    auto_rotate=req.auto_rotate,
+                    force_rotation_deg=req.force_rotation_deg,
+                    dual_view=req.dual_view,
+                    allow_tiled_escalation=True,
+                )
+            else:
+                page = transcribe_page_lemonade(
+                    image_path=img_path,
+                    page_num=1,
+                    router=router,
+                    model=chosen,
+                    language_hint=req.language_hint or "premodern Arabic or Judaeo-Arabic manuscript",
+                    preprocess_recipe="bg_div_red_clahe" if req.dual_view else "raw",
+                    dual_view=req.dual_view,
+                    auto_rotate=req.auto_rotate,
+                    force_rotation_deg=req.force_rotation_deg,
+                    metadata_hint=req.metadata_hint or None,
+                )
+                rescue_meta = {
+                    "selected_stage": "single_pass",
+                    "rotation_deg": int(req.force_rotation_deg or 0) % 360,
+                    "dual_view": req.dual_view,
+                    "used_metadata_hint": bool(req.metadata_hint),
+                }
             return {
                 "model_used": page.model_used or chosen,
                 "confidence": page.confidence,
@@ -1543,6 +2251,7 @@ def create_app(
                 "lines": [ln.text for ln in page.lines],
                 "full_text": page.text,
                 "translation": page.translation,
+                "rescue_meta": rescue_meta,
             }
         except HTTPException:
             raise
@@ -1554,6 +2263,167 @@ def create_app(
                     tmp_path.unlink()
                 except OSError:
                     pass
+
+    @app.post("/api/ocr/restore-lacuna")
+    def api_ocr_restore_lacuna(req: LacunaRestoreRequest) -> dict[str, Any]:
+        """Ground-truth constrained torn-edge lacuna restoration (human-transcribed corpora ONLY)."""
+        from rediscover.core.lacuna import get_ground_truth_lacuna_index
+
+        idx = get_ground_truth_lacuna_index(data_root)
+        if req.text.strip():
+            return idx.restore_text_lacunae(
+                req.text,
+                script=req.script,
+                region=req.region,
+                date_ce=req.date_ce,
+                genre=req.genre,
+                verso_text=req.verso_text,
+                top_k=req.top_k,
+            )
+        return idx.restore_lacuna(
+            left_context=req.left_context,
+            visible_prefix=req.visible_prefix,
+            visible_suffix=req.visible_suffix,
+            right_context=req.right_context,
+            script=req.script,
+            region=req.region,
+            date_ce=req.date_ce,
+            genre=req.genre,
+            verso_text=req.verso_text,
+            min_missing_chars=req.min_missing_chars,
+            max_missing_chars=req.max_missing_chars,
+            top_k=req.top_k,
+        )
+
+    @app.post("/api/scans/fetch-batch")
+    def api_scans_fetch_batch(req: FragmentBatchFetchRequest) -> dict[str, Any]:
+        """Download a batch of real Cairo Genizah open IIIF fragments into `data/scans/`."""
+        from rediscover.core.joins import fetch_pgp_fragment_batch
+
+        return fetch_pgp_fragment_batch(
+            data_root=data_root,
+            preset=req.preset,
+            box_prefix=req.box_prefix,
+            count=req.count,
+            max_pages_per_frag=req.max_pages_per_frag,
+        )
+
+    @app.post("/api/scans/cluster-joins")
+    def api_scans_cluster_joins(req: FragmentClusterRequest) -> dict[str, Any]:
+        """Cluster manuscript fragments by scribal hand, parchment chemistry, scroll state, and torn edges."""
+        import json as _json
+        from rediscover.core.joins import cluster_fragments, extract_fragment_fingerprint_cached
+
+        scans_root = (data_root / "scans").resolve()
+        pf = (req.pool_filter or "all").strip().lower()
+        targets: list[tuple[str, str, Path, dict[str, Any]]] = []
+
+        def _load_meta(folder: Path) -> dict[str, Any]:
+            mp = folder / "fragment_meta.json"
+            if mp.exists():
+                try:
+                    return _json.loads(mp.read_text(encoding="utf-8"))
+                except Exception:
+                    return {}
+            return {}
+
+        if req.local_paths:
+            for rel in req.local_paths:
+                p = (scans_root / rel).resolve()
+                try:
+                    p.relative_to(scans_root)
+                except ValueError:
+                    continue
+                if p.exists() and p.is_file():
+                    targets.append((rel, p.parent.name, p, _load_meta(p.parent)))
+        elif scans_root.exists():
+            for sub in sorted(scans_root.iterdir()):
+                if not sub.is_dir():
+                    continue
+                meta = _load_meta(sub)
+                sub_preset = str(meta.get("preset") or "").lower()
+                if pf != "all":
+                    if pf == "known_joins" and not (sub.name.startswith("join_") or sub_preset == "known_joins"):
+                        continue
+                    elif pf == "medical_recipes" and not (sub.name.startswith("med_") or sub_preset == "medical_recipes"):
+                        continue
+                    elif pf == "same_box" and not (sub.name.startswith("box_") or sub_preset == "same_box"):
+                        continue
+                    elif pf == "unclassified" and not (sub.name.startswith("unclass_") or sub_preset == "unclassified"):
+                        continue
+                for img in sorted(sub.glob("*")):
+                    if img.suffix.lower() in {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}:
+                        rel = f"{sub.name}/{img.name}"
+                        targets.append((rel, sub.name, img, meta))
+
+        fps = []
+        url_map: dict[str, str] = {}
+        meta_map: dict[str, dict[str, Any]] = {}
+        for rel, label, p, meta in targets[:500]:
+            try:
+                fp = extract_fragment_fingerprint_cached(p, frag_id=rel, label=label)
+                fps.append(fp)
+                url_map[rel] = f"/api/scans/image?path={rel}"
+                meta_map[rel] = meta
+            except Exception:
+                continue
+
+        res = cluster_fragments(
+            fps,
+            similarity_threshold=float(req.similarity_threshold),
+            top_joins=int(req.top_joins),
+        )
+        for c in res.get("clusters", []):
+            for m in c.get("members", []):
+                mm = meta_map.get(m["frag_id"], {})
+                m["image_url"] = url_map.get(m["frag_id"], "")
+                m["shelfmark"] = mm.get("shelfmark") or m["frag_id"]
+                m["join_group_id"] = mm.get("join_group_id") or ""
+                m["pgpid"] = mm.get("pgpid") or ""
+        for jc in res.get("join_candidates", []):
+            ma = meta_map.get(jc["frag_a"], {})
+            mb = meta_map.get(jc["frag_b"], {})
+            jc["image_url_a"] = url_map.get(jc["frag_a"], "")
+            jc["image_url_b"] = url_map.get(jc["frag_b"], "")
+            jc["shelfmark_a"] = ma.get("shelfmark") or jc["frag_a"]
+            jc["shelfmark_b"] = mb.get("shelfmark") or jc["frag_b"]
+            ga, gb = ma.get("join_group_id") or "", mb.get("join_group_id") or ""
+            jc["known_join_verified"] = bool(ga and gb and ga == gb)
+        return res
+
+    _base_text_matchers: dict[str, Any] = {}
+
+    @app.post("/api/scans/match-base-text")
+    def api_scans_match_base_text(req: BaseTextMatchRequest) -> dict[str, Any]:
+        """Match partial/noisy fragment text against primary treatises to identify base texts & link corners."""
+        from rediscover.core.joins import BaseTextMatcher
+
+        dom = req.domain or "arabic_premodern"
+        matcher = _base_text_matchers.get(dom)
+        if matcher is None:
+            matcher = BaseTextMatcher(shingle_k=5)
+            matcher.load_from_rediscover_db(data_root / "rediscover.db", domain=dom, max_passages=6000)
+            _base_text_matchers[dom] = matcher
+
+        out: dict[str, Any] = {
+            "domain": dom,
+            "indexed_passages": len(matcher.passages),
+            "matches": [],
+            "fragment_links": [],
+        }
+        if req.text.strip():
+            out["matches"] = matcher.match_fragment(req.text, top_k=req.top_k)
+        if req.fragments:
+            out["per_fragment"] = {
+                fid: matcher.match_fragment(txt, top_k=3)
+                for fid, txt in req.fragments.items()
+                if (txt or "").strip()
+            }
+            out["fragment_links"] = matcher.find_base_text_joins(
+                req.fragments,
+                max_seq_gap=req.max_seq_gap,
+            )
+        return out
 
     @app.post("/api/translate")
     def api_translate(req: TranslateRequest) -> dict[str, Any]:
@@ -1600,7 +2470,7 @@ def create_app(
                 (active_domain,),
             ).fetchall()
         }
-        if active_domain in {"greek_ancient", "latin_medieval"}:
+        if active_domain in {"greek_ancient", "latin_medieval", "sanskrit_ayurveda"}:
             return {**_dict_index_for(active_domain).stats(), "cluster_status_counts": counts}
         return {**dict_index.stats(), "cluster_status_counts": counts}
 
@@ -1611,6 +2481,115 @@ def create_app(
             f"Sync official dictionaries ({active_domain})",
             {"domain": active_domain},
             domain=active_domain,
+        )
+
+    @app.get("/api/lexicon/audit/status")
+    def api_lexicon_audit_status(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        from rediscover.core.lexicon_audit import get_audit_summary
+
+        dom_arg = None if active_domain in ("", "all", "__all__") else active_domain
+        return get_audit_summary(audit_db_path, domain=dom_arg)
+
+    @app.post("/api/lexicon/audit/run")
+    def api_lexicon_audit_run(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
+        dom = str(payload.get("domain") or domain).strip() or "all"
+        model = payload.get("model") or None
+        max_items = int(payload.get("max_items_per_domain", 60) or 60)
+        batch_size = int(payload.get("batch_size", 6) or 6)
+        return job_manager.enqueue(
+            "lexicon_audit",
+            f"Lexicon Audit & Sense-Shift Check ({dom} · {model or 'default'})",
+            {
+                "domain": dom,
+                "model": model,
+                "batch_size": batch_size,
+                "max_items_per_domain": max_items,
+                "run_tier0": bool(payload.get("run_tier0", False)),
+                "run_tier1_embed": bool(payload.get("run_tier1_embed", False)),
+                "run_tier2_llm": bool(payload.get("run_tier2_llm", True)),
+                "run_tier3_web": bool(payload.get("run_tier3_web", False)),
+            },
+            domain=dom if dom != "all" else domain,
+        )
+
+    @app.post("/api/lexicon/audit/refresh-errors")
+    def api_lexicon_audit_refresh_errors(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
+        dom = str(payload.get("domain") or domain).strip() or "all"
+        model = payload.get("model") or None
+        limit = int(payload.get("limit", 100) or 100)
+        return job_manager.enqueue(
+            "reanalyze_dossier_errors",
+            f"Re-Research Flagged Dossier Errors ({dom} · {model or 'default'})",
+            {"domain": dom, "model": model, "limit": limit},
+            domain=dom if dom != "all" else domain,
+        )
+
+    @app.post("/api/lexicon/online/batch")
+    def api_lexicon_online_batch(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:
+        dom = str(payload.get("domain") or domain).strip() or "all"
+        limit_per = int(payload.get("limit_per_domain", 50) or 50)
+        only_unchecked = bool(payload.get("only_unchecked", True))
+        return job_manager.enqueue(
+            "online_dict_batch",
+            f"Online Dictionary Batch Check ({dom} · up to {limit_per}/domain)",
+            {"domain": dom, "limit_per_domain": limit_per, "only_unchecked": only_unchecked},
+            domain=dom if dom != "all" else domain,
+        )
+
+    @app.post("/api/clusters/{cluster_id}/online-lookup")
+    def api_cluster_online_lookup(
+        cluster_id: int,
+        payload: dict[str, Any] = Body(default_factory=dict),
+    ) -> dict[str, Any]:
+        from rediscover.core.lexicon_audit import lookup_word_online
+
+        detail = store.cluster_detail(cluster_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="Cluster not found")
+        raw_surfs = [str(o.get("surface_form") or "") for o in (detail.get("occurrences") or [])[:10] if o.get("surface_form")]
+        return lookup_word_online(
+            audit_db_path=audit_db_path,
+            domain=detail["domain"],
+            canonical_form=detail["canonical_form"],
+            cluster_id=cluster_id,
+            romanized=detail.get("romanized", ""),
+            raw_surface_forms=raw_surfs,
+            force_refresh=bool(payload.get("force_refresh", False)),
+            rediscover_db_path=db_p,
+        )
+
+    @app.post("/api/clusters/{cluster_id}/mark-external")
+    def api_cluster_mark_external(
+        cluster_id: int,
+        payload: dict[str, Any] = Body(default_factory=dict),
+    ) -> dict[str, Any]:
+        from rediscover.core.lexicon_audit import mark_cluster_found_externally
+
+        src_name = str(payload.get("source_name") or "").strip()
+        if not src_name:
+            raise HTTPException(status_code=400, detail="source_name is required")
+        try:
+            return mark_cluster_found_externally(
+                audit_db_path=audit_db_path,
+                rediscover_db_path=db_p,
+                cluster_id=cluster_id,
+                source_name=src_name,
+                url=str(payload.get("url") or ""),
+                note=str(payload.get("note") or ""),
+                meaning_relation=str(payload.get("meaning_relation") or "same_meaning"),
+                sync_cluster_status=bool(payload.get("sync_cluster_status", True)),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.delete("/api/clusters/{cluster_id}/mark-external")
+    def api_cluster_unmark_external(cluster_id: int) -> dict[str, Any]:
+        from rediscover.core.lexicon_audit import unmark_cluster_found_externally
+
+        return unmark_cluster_found_externally(
+            audit_db_path=audit_db_path,
+            rediscover_db_path=db_p,
+            cluster_id=cluster_id,
         )
 
     @app.get("/api/jobs")
@@ -1628,6 +2607,88 @@ def create_app(
             payload={"domain": req.domain, **req.payload},
             domain=req.domain,
         )
+
+    @app.get("/api/batch/preview")
+    def api_batch_preview(
+        mode: str = Query("unanalyzed"),
+        active_domain: str = Query(domain, alias="domain"),
+        dict_status: str | None = Query("unattested"),
+        scope: str = Query("mysteries"),
+        target_model: str | None = Query(None),
+        only_different_model: bool = Query(True),
+        skip_human_verified: bool = Query(True),
+    ) -> dict[str, Any]:
+        """Preview exact target counts before queuing a full-auto research or re-research run."""
+        dom_arg = None if active_domain in ("", "all", "__all__") else active_domain
+        if mode == "stale":
+            stale = compute_batch_staleness(store, domain=dom_arg, limit=None)
+            items = stale.get("items") or []
+            return {
+                "mode": "stale",
+                "domain": active_domain,
+                "count": len(items),
+                "total_dossiers": stale.get("total_dossiers", 0),
+                "sample": [
+                    {
+                        "cluster_id": it["cluster_id"],
+                        "romanized": it["romanized"],
+                        "domain": it["domain"],
+                        "model_used": it.get("model_used") or "",
+                        "reasons": it.get("reasons") or [],
+                    }
+                    for it in items[:6]
+                ],
+            }
+        try:
+            rows = store.select_clusters_for_auto_batch(
+                mode=mode,
+                domain=dom_arg,
+                dict_status=dict_status or None,
+                scope=scope,
+                target_model=target_model or None,
+                only_different_model=only_different_model,
+                skip_human_verified=skip_human_verified,
+                exclude_near_known=True,
+                limit=None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        models_seen: dict[str, int] = {}
+        for r in rows:
+            m = str(r.get("model_used") or "")
+            if m:
+                models_seen[m] = models_seen.get(m, 0) + 1
+        return {
+            "mode": mode,
+            "domain": active_domain,
+            "scope": scope if mode == "reanalyze_cohort" else (dict_status or "all"),
+            "count": len(rows),
+            "models_breakdown": models_seen,
+            "sample": [
+                {
+                    "cluster_id": r["cluster_id"],
+                    "romanized": r["romanized"],
+                    "domain": r["domain"],
+                    "model_used": r.get("model_used") or "",
+                    "doc_count": r["doc_count"],
+                }
+                for r in rows[:6]
+            ],
+        }
+
+    @app.post("/api/jobs/{job_id}/pause")
+    def api_pause_job(job_id: int) -> dict[str, Any]:
+        job = job_manager.pause(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @app.post("/api/jobs/{job_id}/resume")
+    def api_resume_job(job_id: int) -> dict[str, Any]:
+        job = job_manager.resume(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
 
     @app.post("/api/jobs/{job_id}/cancel")
     def api_cancel_job(job_id: int) -> dict[str, Any]:
@@ -1872,7 +2933,14 @@ def create_app(
     @app.post("/api/sifter/ai-tag")
     def api_sifter_ai_tag(req: ScanAiTagRequest) -> dict[str, Any]:
         try:
-            return classify_scan_with_vision(image_url=req.image_url, router=router, model=req.model or None)
+            return classify_scan_with_vision(
+                image_url=req.image_url,
+                router=router,
+                model=req.model or None,
+                metadata_hint=req.metadata_hint or None,
+                auto_rotate=req.auto_rotate,
+                dual_view=req.dual_view,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
@@ -1961,11 +3029,100 @@ def create_app(
                 domain=req.domain,
                 family_id=family_id,
                 model=req.model,
+                include_skeptic=req.include_skeptic,
             )
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Evolution analysis failed: {exc}") from exc
+
+    @app.post("/api/procedures/family/{family_id}/skeptic")
+    def api_procedure_family_skeptic(
+        family_id: int,
+        req: ProcedureFamilyAnalyzeRequest,
+    ) -> dict[str, Any]:
+        try:
+            return critique_procedure_family_evolution(
+                store=store,
+                router=router,
+                domain=req.domain,
+                family_id=family_id,
+                model=req.model,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Skeptic audit failed: {exc}") from exc
+
+    @app.post("/api/procedures/extract-llm")
+    def api_procedures_extract_llm(req: ProcedureExtractLLMRequest) -> dict[str, Any]:
+        txt = (req.text or "").strip()
+        did = (req.doc_id or "").strip()
+        dtitle = (req.doc_title or "").strip()
+        sq = int(req.seq_idx or 0)
+        pid = req.passage_id
+        if not txt and pid is not None:
+            prow = store.conn.execute(
+                "SELECT p.raw_text, p.doc_id, p.seq_idx, d.title AS doc_title FROM passages p LEFT JOIN documents d ON d.doc_id = p.doc_id WHERE p.passage_id = ?",
+                (int(pid),),
+            ).fetchone()
+            if prow:
+                txt = str(prow["raw_text"] or "")
+                did = did or str(prow["doc_id"] or "")
+                dtitle = dtitle or str(prow["doc_title"] or did)
+                sq = int(prow["seq_idx"])
+        elif not txt and did:
+            prow = store.conn.execute(
+                "SELECT p.passage_id, p.raw_text, d.title AS doc_title FROM passages p LEFT JOIN documents d ON d.doc_id = p.doc_id WHERE p.doc_id = ? AND p.seq_idx = ?",
+                (did, sq),
+            ).fetchone()
+            if prow:
+                txt = str(prow["raw_text"] or "")
+                pid = int(prow["passage_id"])
+                dtitle = dtitle or str(prow["doc_title"] or did)
+        if not txt:
+            raise HTTPException(status_code=400, detail="Provide passage text, passage_id, or doc_id + seq_idx")
+        try:
+            return extract_structured_procedures(
+                router=router,
+                text=txt,
+                domain=req.domain,
+                doc_id=did,
+                doc_title=dtitle,
+                seq_idx=sq,
+                passage_id=pid,
+                model=req.model,
+                store=store,
+                persist=req.persist,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"LLM procedure extraction failed: {exc}") from exc
+
+    @app.get("/api/procedures/extracted")
+    def api_procedures_extracted_list(
+        active_domain: str = Query(domain, alias="domain"),
+        doc_id: str | None = Query(None),
+        category: str | None = Query(None),
+        q: str = Query(""),
+        limit: int = Query(80, ge=5, le=250),
+    ) -> dict[str, Any]:
+        return store.list_extracted_procedures(
+            domain=active_domain,
+            doc_id=doc_id or None,
+            category=category or None,
+            q=q,
+            limit=limit,
+        )
+
+    @app.delete("/api/procedures/extracted")
+    def api_procedures_extracted_delete(
+        active_domain: str = Query(domain, alias="domain"),
+        doc_id: str = Query(...),
+        seq_idx: int = Query(...),
+        proc_idx: int = Query(0),
+    ) -> dict[str, Any]:
+        ok = store.delete_extracted_procedure(active_domain, doc_id, seq_idx, proc_idx)
+        return {"deleted": ok}
 
     @app.get("/api/procedures/sifter")
     def api_procedure_sifter(
@@ -2026,7 +3183,7 @@ def create_app(
 
     @app.post("/api/procedures/curate")
     def api_procedure_curate(req: ProcedureCurateRequest) -> dict[str, Any]:
-        allowed = {"verified_recipe", "key_variant", "cross_craft_gem", "false_positive"}
+        allowed = {"verified_recipe", "key_variant", "cross_craft_gem", "unrelated_lump", "false_positive"}
         if req.verdict not in allowed:
             raise HTTPException(status_code=400, detail=f"Invalid verdict: {req.verdict}")
         row = store.save_procedure_curation(
@@ -2128,6 +3285,84 @@ def create_app(
         data = json.loads(jp.read_text(encoding="utf-8"))
         data["markdown"] = mp.read_text(encoding="utf-8") if mp.exists() else ""
         return data
+
+    @app.get("/api/agent/disk")
+    def api_agent_disk(
+        min_free_gb: float = Query(20.0, ge=1.0),
+        max_scan_cache_gb: float = Query(10.0, ge=0.5),
+    ) -> dict[str, Any]:
+        from rediscover.core.agentic_researcher import AgenticResearcher
+
+        probe = AgenticResearcher(
+            store=store,
+            router=router,
+            data_root=data_root,
+            min_free_gb=min_free_gb,
+            max_scan_cache_gb=max_scan_cache_gb,
+        )
+        return probe.check_disk_budget()
+
+    @app.get("/api/agent/corpus-gaps")
+    def api_agent_corpus_gaps(
+        active_domain: str = Query(domain, alias="domain"),
+        limit: int = Query(12, ge=2, le=30),
+    ) -> dict[str, Any]:
+        from rediscover.core.agentic_researcher import find_corpus_gaps
+
+        return find_corpus_gaps(store, syriac_index=syriac_index, domain=active_domain, limit=limit)
+
+    @app.post("/api/agent/run")
+    def api_agent_run(req: AgentRunRequest) -> dict[str, Any]:
+        sk_tag = " + Skeptic" if req.enable_skeptic else ""
+        fetch_tag = " [IIIF fetch ON]" if req.allow_fetch else ""
+        short_goal = req.goal.strip()[:48]
+        return job_manager.enqueue(
+            job_type="agentic_research",
+            title=f"🤖 Agentic Researcher{sk_tag}{fetch_tag}: {short_goal}",
+            payload={
+                "domain": req.domain,
+                "goal": req.goal,
+                "max_steps": req.max_steps,
+                "allow_fetch": req.allow_fetch,
+                "enable_skeptic": req.enable_skeptic,
+                "min_free_gb": req.min_free_gb,
+                "max_scan_cache_gb": req.max_scan_cache_gb,
+                "max_fetches": req.max_fetches,
+                "model": req.model,
+            },
+            domain=req.domain,
+        )
+
+    @app.get("/api/hypotheses")
+    def api_list_hypotheses(
+        active_domain: str | None = Query(None, alias="domain"),
+        status: str | None = Query(None),
+        limit: int = Query(60, ge=1, le=200),
+    ) -> dict[str, Any]:
+        return {
+            "stats": store.hypothesis_stats(domain=active_domain or None),
+            "items": store.list_hypotheses(domain=active_domain or None, status=status or None, limit=limit),
+        }
+
+    @app.post("/api/hypotheses/{hyp_id}/status")
+    def api_update_hypothesis(hyp_id: str, req: HypothesisStatusRequest) -> dict[str, Any]:
+        try:
+            updated = store.update_hypothesis_status(
+                hyp_id=hyp_id,
+                status=req.status,
+                note=req.note,
+                human_verified=req.human_verified,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        if not updated:
+            raise HTTPException(status_code=404, detail="Hypothesis not found")
+        return {"hypothesis": updated, "stats": store.hypothesis_stats()}
+
+    @app.delete("/api/hypotheses/{hyp_id}")
+    def api_delete_hypothesis(hyp_id: str) -> dict[str, Any]:
+        removed = store.delete_hypothesis(hyp_id)
+        return {"removed": removed, "stats": store.hypothesis_stats()}
 
     @app.post("/api/export/fair")
     def api_export_fair(req: FairExportRequest) -> dict[str, Any]:

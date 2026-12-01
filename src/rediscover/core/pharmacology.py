@@ -17,6 +17,7 @@ DOSAGE_FORMS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     ("Pill / Pastille (Ḥabb / Qurṣ)", "حب", re.compile(r"(?:حبوب|اقراص|قرص|بندقة|بنادق|حب\s)")),
     ("Powder / Snuff (Safūf / Saʿūṭ)", "سفوف", re.compile(r"(?:سفوف|سفوفات|سعوط|عطوس|عطوسات|نشوق|سنون)")),
     ("Medicated Oil (Duhn)", "دهن", re.compile(r"(?:دهن|ادهان|ادهن|زيت)")),
+    ("Bloodletting, Cupping & Leeching (Faṣd / Ḥijāma / ʿAlaq)", "فصد", re.compile(r"(?:الفصد|بالفصد|بفصد|يفصد|فصد\s|فصادة|الحجامة|بالحجامة|حجامة|يحجم|إرسال\s+العلق|ارسال\s+العلق|يرسل\s+العلق|يطرح\s+العلق|وضع\s+العلق|بالعلق(?=\s|[،.,؛:]|$))")),
     ("Culinary Dish / Broth (Ṭabīkh / Maraq)", "طبيخ", re.compile(r"(?:طبيخ|مرق|مرقة|شواء|حساء|ثريد|سكباج|زيرباج|هريسة|فالوذج|خبيص)")),
     ("Distillation / Calcination (Taqṭīr / Taklīs)", "تقطير", re.compile(r"(?:تقطير|يقطر|انبيق|قرعة|تكليس|يكلس|تصعيد|يصعد|تشميع|حل|عقد|اكسير)")),
     ("Ink, Dye, Pigment & Alloy (Ṣibāgh / Midād / Sabk)", "صباغ", re.compile(r"(?:مداد|حبر|صباغ|يصبغ|ليقة|سبك|يسبك|فولاذ|زجاج|مينا|طلاء الذهب|تذهيب|ورق|كاغد)")),

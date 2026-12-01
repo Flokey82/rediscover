@@ -180,6 +180,9 @@ class RediscoverStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode = WAL;")
+        self.conn.execute("PRAGMA busy_timeout = 15000;")
+        self.conn.execute("PRAGMA synchronous = NORMAL;")
         self.conn.executescript(SCHEMA_SQL)
         self._ensure_columns()
         self.vault = None
@@ -222,11 +225,27 @@ class RediscoverStore:
         except sqlite3.Error:
             pass
 
-    def _after_curation_write(self) -> None:
+    def _after_curation_write(
+        self,
+        *,
+        dossier_cluster_id: int | None = None,
+        table: str | None = None,
+        activity_row: tuple[str, str, str, str, str, str, str] | None = None,
+        revision_key: tuple[str, str, int] | None = None,
+    ) -> None:
         if self.vault is None:
             return
         try:
-            self.vault.sync_from_store(self.conn)
+            if dossier_cluster_id is not None:
+                self.vault.sync_single_dossier(self.conn, dossier_cluster_id)
+            elif activity_row is not None:
+                self.vault.append_single_activity(*activity_row)
+            elif revision_key is not None:
+                self.vault.append_single_revision(self.conn, *revision_key)
+            elif table is not None:
+                self.vault.sync_single_table(self.conn, table)
+            else:
+                self.vault.sync_from_store(self.conn, write_json=False)
         except sqlite3.Error:
             pass
 
@@ -441,21 +460,85 @@ class RediscoverStore:
                 )
                 """
             )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS extracted_procedures (
+                    domain TEXT NOT NULL,
+                    doc_id TEXT NOT NULL,
+                    seq_idx INTEGER NOT NULL DEFAULT 0,
+                    proc_idx INTEGER NOT NULL DEFAULT 0,
+                    passage_id INTEGER,
+                    title TEXT NOT NULL DEFAULT '',
+                    original_name TEXT NOT NULL DEFAULT '',
+                    category TEXT NOT NULL DEFAULT 'medical_treatment',
+                    preparation_type TEXT NOT NULL DEFAULT 'other',
+                    confidence TEXT NOT NULL DEFAULT 'medium',
+                    model_used TEXT NOT NULL DEFAULT '',
+                    payload_json TEXT NOT NULL DEFAULT '{}',
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY (domain, doc_id, seq_idx, proc_idx)
+                )
+                """
+            )
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ext_proc_dom_cat ON extracted_procedures(domain, category, updated_at DESC)"
+            )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS research_hypotheses (
+                    hyp_id TEXT PRIMARY KEY,
+                    domain TEXT NOT NULL DEFAULT 'arabic_premodern',
+                    variant_key TEXT NOT NULL DEFAULT '',
+                    canonical_form TEXT NOT NULL DEFAULT '',
+                    romanized TEXT NOT NULL DEFAULT '',
+                    title TEXT NOT NULL DEFAULT '',
+                    claim TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'open',
+                    skeptic_verdict TEXT NOT NULL DEFAULT 'unreviewed',
+                    skeptic_notes TEXT NOT NULL DEFAULT '',
+                    evidence_json TEXT NOT NULL DEFAULT '[]',
+                    sources_json TEXT NOT NULL DEFAULT '[]',
+                    human_verified INTEGER NOT NULL DEFAULT 0,
+                    model_used TEXT NOT NULL DEFAULT '',
+                    run_id TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+                """
+            )
+            self.conn.execute("CREATE INDEX IF NOT EXISTS idx_hyp_status ON research_hypotheses(domain, status, updated_at DESC)")
 
     # ------------------------------------------------------------- computed cache
-    def cluster_signature(self) -> str:
-        """Cheap fingerprint of all cluster + dossier + dict state; changes whenever a rebuild/sync happens."""
+    def corpus_signature(self, domain: str | None = None) -> str:
+        """Corpus-only fingerprint (documents, clusters, dict statuses) — unaffected by dossier writes!"""
+        if domain:
+            r = self.conn.execute(
+                "SELECT COUNT(*), COALESCE(MAX(cluster_id), 0) FROM clusters WHERE domain = ?",
+                (domain,),
+            ).fetchone()
+            doc_cnt = self.conn.execute(
+                "SELECT COUNT(*) FROM documents WHERE domain = ?", (domain,)
+            ).fetchone()[0]
+            ds = self.conn.execute(
+                "SELECT COUNT(*) FROM clusters WHERE domain = ? AND dict_status NOT IN ('unchecked', 'in_classical_dict')",
+                (domain,),
+            ).fetchone()[0]
+            return f"{domain}:docs={doc_cnt}:cl={r[0]}:{r[1]}:dict={ds}"
         parts = [
             f"{r[0]}:{r[1]}:{r[2]}"
             for r in self.conn.execute(
                 "SELECT domain, COUNT(*), COALESCE(MAX(cluster_id), 0) FROM clusters GROUP BY domain ORDER BY domain"
             ).fetchall()
         ]
-        d = self.conn.execute("SELECT COUNT(*), COALESCE(MAX(created_at), '') FROM dossiers").fetchone()
         ds = self.conn.execute(
             "SELECT COUNT(*) FROM clusters WHERE dict_status NOT IN ('unchecked', 'in_classical_dict')"
-        ).fetchone()
-        return "|".join(parts) + f"|dos:{d[0]}:{d[1]}|dict:{ds[0]}"
+        ).fetchone()[0]
+        return "|".join(parts) + f"|dict:{ds}"
+
+    def cluster_signature(self) -> str:
+        """Full fingerprint including dossier state (use `corpus_signature` when dossiers shouldn't bust cache)."""
+        d = self.conn.execute("SELECT COUNT(*), COALESCE(MAX(created_at), '') FROM dossiers").fetchone()
+        return self.corpus_signature() + f"|dos:{d[0]}:{d[1]}"
 
     def get_cached(self, key: str, signature: str) -> Any | None:
         row = self.conn.execute(
@@ -474,6 +557,11 @@ class RediscoverStore:
             )
 
     def close(self) -> None:
+        if self.vault is not None:
+            try:
+                self.vault.close()
+            except Exception:
+                pass
         self.conn.close()
 
     def upsert_ocr_flag(
@@ -551,11 +639,33 @@ class RediscoverStore:
         counts: dict[str, int] = {}
         updates: list[tuple[str, str, int]] = []
         for r in rows:
+            cid = int(r["cluster_id"])
             vforms = json.loads(r["variant_forms_json"])
             res = dict_index.check_cluster(r["canonical_form"], r["variant_key"], vforms)
             status = res["dict_status"]
+            # If initial lookup missed, also check raw unstripped surface forms from occurrences
+            # (recovers loanwords whose initial ب/ك/ف/و was stripped during clustering, e.g. البرباريس -> برباريس)
+            if status in {"unattested", "unrecorded_variant"}:
+                surf_rows = self.conn.execute(
+                    "SELECT surface_form FROM occurrences WHERE cluster_id = ? GROUP BY surface_form ORDER BY COUNT(*) DESC LIMIT 10",
+                    (cid,),
+                ).fetchall()
+                raw_surfs = [str(sr["surface_form"]) for sr in surf_rows if sr["surface_form"]]
+                if raw_surfs:
+                    try:
+                        res2 = dict_index.check_cluster(
+                            r["canonical_form"],
+                            r["variant_key"],
+                            vforms,
+                            raw_surface_forms=raw_surfs,
+                        )
+                        if res2.get("dict_status") not in {status, "unchecked"}:
+                            res = res2
+                            status = res["dict_status"]
+                    except TypeError:
+                        pass
             counts[status] = counts.get(status, 0) + 1
-            updates.append((status, json.dumps(res, ensure_ascii=False), int(r["cluster_id"])))
+            updates.append((status, json.dumps(res, ensure_ascii=False), cid))
         with self.conn:
             self.conn.executemany(
                 "UPDATE clusters SET dict_status = ?, dict_meta_json = ? WHERE cluster_id = ?",
@@ -744,16 +854,87 @@ class RediscoverStore:
                         "UPDATE activity_log SET created_at = datetime('now'), detail = CASE WHEN ? != '' THEN ? ELSE detail END WHERE event_id = ?",
                         (detail, detail, int(recent["event_id"])),
                     )
-                    self._after_curation_write()
+                    ts_row = self.conn.execute(
+                        "SELECT created_at, detail FROM activity_log WHERE event_id = ?", (int(recent["event_id"]),)
+                    ).fetchone()
+                    self._after_curation_write(
+                        activity_row=(
+                            domain,
+                            variant_key,
+                            canonical_form,
+                            romanized,
+                            event_type,
+                            str(ts_row["detail"] if ts_row else detail)[:400],
+                            str(ts_row["created_at"] if ts_row else ""),
+                        )
+                    )
                     return
-            self.conn.execute(
+            cur = self.conn.execute(
                 """
                 INSERT INTO activity_log (domain, variant_key, canonical_form, romanized, event_type, detail, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
                 """,
                 (domain, variant_key, canonical_form, romanized, event_type, detail[:400]),
             )
-        self._after_curation_write()
+            ts_row = self.conn.execute(
+                "SELECT created_at FROM activity_log WHERE event_id = ?", (int(cur.lastrowid),)
+            ).fetchone()
+        self._after_curation_write(
+            activity_row=(
+                domain,
+                variant_key,
+                canonical_form,
+                romanized,
+                event_type,
+                detail[:400],
+                str(ts_row["created_at"] if ts_row else ""),
+            )
+        )
+
+    def _enrich_with_curation_tags(self, items: list[dict[str, Any]]) -> None:
+        """Attach saved collection names, latest triage verdict, and note flag in batch."""
+        if not items:
+            return
+        keys = sorted({str(it.get("variant_key") or "") for it in items if it.get("variant_key")})
+        if not keys:
+            for it in items:
+                it.setdefault("collections", [])
+                it.setdefault("triage_verdict", None)
+                it.setdefault("has_note", False)
+            return
+
+        coll_map: dict[tuple[str, str], list[str]] = {}
+        triage_map: dict[tuple[str, str], str] = {}
+        note_set: set[tuple[str, str]] = set()
+        # Chunk IN clauses safely for SQLite parameter limits
+        for i in range(0, len(keys), 400):
+            chunk = keys[i : i + 400]
+            ph = ",".join("?" for _ in chunk)
+            for r in self.conn.execute(
+                f"SELECT domain, variant_key, collection_name FROM collections WHERE variant_key IN ({ph})",
+                chunk,
+            ).fetchall():
+                pair = (str(r["domain"]), str(r["variant_key"]))
+                lst = coll_map.setdefault(pair, [])
+                cname = str(r["collection_name"])
+                if cname not in lst:
+                    lst.append(cname)
+            for r in self.conn.execute(
+                f"SELECT domain, variant_key, verdict FROM triage_reviews WHERE variant_key IN ({ph})",
+                chunk,
+            ).fetchall():
+                triage_map[(str(r["domain"]), str(r["variant_key"]))] = str(r["verdict"])
+            for r in self.conn.execute(
+                f"SELECT domain, variant_key FROM cluster_notes WHERE variant_key IN ({ph}) AND note != ''",
+                chunk,
+            ).fetchall():
+                note_set.add((str(r["domain"]), str(r["variant_key"])))
+
+        for it in items:
+            pair = (str(it.get("domain") or ""), str(it.get("variant_key") or ""))
+            it["collections"] = sorted(coll_map.get(pair, []))
+            it["triage_verdict"] = triage_map.get(pair)
+            it["has_note"] = pair in note_set
 
     def list_activity(
         self,
@@ -774,8 +955,9 @@ class RediscoverStore:
             f"""
             SELECT a.event_id, a.domain, a.variant_key, a.canonical_form, a.romanized,
                    a.event_type, a.detail, a.created_at,
-                   c.cluster_id, c.doc_count, c.dict_status,
-                   d.english_gloss, d.human_verified
+                   c.cluster_id, c.doc_count, c.total_occurrences, c.dict_status, c.attestation_kind,
+                   d.english_gloss, d.human_verified, d.confidence, d.is_mystery,
+                   d.category, d.model_used, d.homograph_flag, d.updated_at AS dossier_updated_at
             FROM activity_log a
             LEFT JOIN clusters c ON c.domain = a.domain AND c.variant_key = a.variant_key
             LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
@@ -789,7 +971,10 @@ class RediscoverStore:
         for r in rows:
             item = dict(r)
             item["human_verified"] = bool(item.get("human_verified"))
+            item["is_mystery"] = bool(item.get("is_mystery"))
+            item["homograph_flag"] = bool(item.get("homograph_flag"))
             out.append(item)
+        self._enrich_with_curation_tags(out)
         return out
 
     def get_seen_map(self, domain: str) -> dict[str, str]:
@@ -900,7 +1085,7 @@ class RediscoverStore:
                     str(old_dossier.get("updated_at") or old_dossier.get("created_at") or ""),
                 ),
             )
-        self._after_curation_write()
+        self._after_curation_write(revision_key=(domain, variant_key, next_ver))
         return next_ver
 
     def list_dossier_revisions(
@@ -920,9 +1105,12 @@ class RediscoverStore:
         params.append(limit)
         rows = self.conn.execute(
             f"""
-            SELECT r.*, c.cluster_id, c.canonical_form,
+            SELECT r.*, c.cluster_id, c.canonical_form, c.dict_status, c.attestation_kind,
                    d.english_gloss AS current_gloss, d.category AS current_category,
-                   d.summary AS current_summary, d.updated_at AS current_updated_at
+                   d.summary AS current_summary, d.updated_at AS current_updated_at,
+                   d.confidence AS current_confidence, d.is_mystery AS current_is_mystery,
+                   d.model_used AS current_model_used, d.human_verified AS current_human_verified,
+                   d.homograph_flag AS current_homograph_flag
             FROM dossier_revisions r
             LEFT JOIN clusters c ON c.domain = r.domain AND c.variant_key = r.variant_key
             LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
@@ -936,11 +1124,15 @@ class RediscoverStore:
         for r in rows:
             item = dict(r)
             item["is_mystery"] = bool(item.get("is_mystery"))
+            item["current_is_mystery"] = bool(item.get("current_is_mystery"))
+            item["current_human_verified"] = bool(item.get("current_human_verified"))
+            item["current_homograph_flag"] = bool(item.get("current_homograph_flag"))
             try:
                 item["evidence_snapshot"] = json.loads(item.get("evidence_json") or "{}")
             except Exception:
                 item["evidence_snapshot"] = {}
             out.append(item)
+        self._enrich_with_curation_tags(out)
         return out
 
     def get_last_session_snapshot(self) -> dict[str, Any] | None:
@@ -953,7 +1145,95 @@ class RediscoverStore:
             payload = json.loads(row["payload_json"])
         except Exception:
             payload = {}
-        return {"snapshot_id": int(row["snapshot_id"]), "payload": payload, "created_at": str(row["created_at"])}
+        return {
+            "snapshot_id": int(row["snapshot_id"]),
+            "payload": payload,
+            "created_at": str(row["created_at"]),
+        }
+
+    def select_clusters_for_auto_batch(
+        self,
+        mode: str = "unanalyzed",
+        domain: str | None = "arabic_premodern",
+        dict_status: str | None = "unattested",
+        scope: str = "mysteries",
+        target_model: str | None = None,
+        only_different_model: bool = True,
+        skip_human_verified: bool = True,
+        exclude_near_known: bool = True,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Select clusters for full-auto research or cross-model cohort re-research."""
+        where = ["1=1"]
+        params: list[Any] = []
+        if domain and domain not in ("all", "__all__"):
+            where.append("c.domain = ?")
+            params.append(domain)
+        if exclude_near_known:
+            where.append("c.near_known_flag = 0")
+
+        if mode == "unanalyzed":
+            where.append("(d.english_gloss IS NULL OR d.english_gloss = '')")
+            if dict_status == "not_in_dicts":
+                where.append("c.dict_status IN ('unattested', 'unrecorded_variant')")
+            elif dict_status:
+                where.append("c.dict_status = ?")
+                params.append(dict_status)
+        elif mode == "reanalyze_cohort":
+            where.append("d.english_gloss IS NOT NULL AND d.english_gloss != ''")
+            if scope == "mysteries":
+                where.append("d.is_mystery = 1")
+            elif scope == "unattested":
+                where.append("c.dict_status = 'unattested'")
+            elif scope == "unrecorded_variant":
+                where.append("c.dict_status = 'unrecorded_variant'")
+            elif scope == "not_in_dicts":
+                where.append("c.dict_status IN ('unattested', 'unrecorded_variant')")
+            elif scope == "low_confidence":
+                where.append("LOWER(COALESCE(d.confidence, '')) IN ('low', 'medium')")
+            elif scope == "strict_low_confidence":
+                where.append("LOWER(COALESCE(d.confidence, '')) = 'low'")
+            elif scope == "unverified":
+                where.append("COALESCE(d.human_verified, 0) = 0")
+            elif scope == "all_analyzed":
+                pass
+            else:
+                raise ValueError(f"Unknown reanalyze scope: {scope}")
+            if only_different_model and target_model:
+                where.append("COALESCE(d.model_used, '') != ?")
+                params.append(target_model)
+            if skip_human_verified:
+                where.append("COALESCE(d.human_verified, 0) = 0")
+        else:
+            raise ValueError(f"Unknown auto batch mode: {mode}")
+
+        limit_sql = ""
+        if limit is not None and int(limit) > 0:
+            limit_sql = "LIMIT ?"
+            params.append(int(limit))
+
+        rows = self.conn.execute(
+            f"""
+            SELECT c.cluster_id, c.domain, c.canonical_form, c.variant_key,
+                   c.doc_count, c.total_occurrences, c.dict_status,
+                   d.model_used, d.confidence, d.is_mystery, d.transliteration, d.english_gloss
+            FROM clusters c
+            LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id
+            WHERE {' AND '.join(where)}
+            ORDER BY c.doc_count DESC, c.total_occurrences DESC, c.cluster_id ASC
+            {limit_sql}
+            """,
+            params,
+        ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["is_mystery"] = bool(item.get("is_mystery"))
+            item["romanized"] = item.get("transliteration") or self._romanize_for_domain(
+                str(item["domain"]), str(item["canonical_form"])
+            )
+            out.append(item)
+        return out
 
     def save_session_snapshot(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self.conn:
@@ -1215,6 +1495,143 @@ class RediscoverStore:
         counts = {str(r["verdict"]): int(r["n"]) for r in rows}
         counts["total"] = sum(counts.values())
         return counts
+
+    def save_extracted_procedures(
+        self,
+        *,
+        domain: str,
+        doc_id: str,
+        seq_idx: int,
+        passage_id: int | None,
+        model_used: str,
+        procedures: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Persist LLM-extracted structured recipes/procedures/treatments for a passage."""
+        with self.conn:
+            self.conn.execute(
+                "DELETE FROM extracted_procedures WHERE domain = ? AND doc_id = ? AND seq_idx = ?",
+                (domain, doc_id, int(seq_idx)),
+            )
+            for idx, proc in enumerate(procedures):
+                self.conn.execute(
+                    """
+                    INSERT INTO extracted_procedures (
+                        domain, doc_id, seq_idx, proc_idx, passage_id,
+                        title, original_name, category, preparation_type,
+                        confidence, model_used, payload_json, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                    """,
+                    (
+                        domain,
+                        doc_id,
+                        int(seq_idx),
+                        idx,
+                        int(passage_id) if passage_id is not None else None,
+                        str(proc.get("title") or "Historical Procedure").strip(),
+                        str(proc.get("original_name") or "").strip(),
+                        str(proc.get("category") or "medical_treatment").strip(),
+                        str(proc.get("preparation_type") or "other").strip(),
+                        str(proc.get("confidence") or "medium").strip().lower(),
+                        str(model_used or ""),
+                        json.dumps(proc, ensure_ascii=False),
+                    ),
+                )
+        self._after_curation_write(table="extracted_procedures")
+        return self.get_extracted_procedures_for_passage(domain=domain, doc_id=doc_id, seq_idx=seq_idx)
+
+    def get_extracted_procedures_for_passage(
+        self, domain: str, doc_id: str, seq_idx: int
+    ) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            """
+            SELECT ep.*, d.title AS doc_title, d.date_ah, d.date_ce, d.region, d.discipline
+            FROM extracted_procedures ep
+            LEFT JOIN documents d ON d.doc_id = ep.doc_id
+            WHERE ep.domain = ? AND ep.doc_id = ? AND ep.seq_idx = ?
+            ORDER BY ep.proc_idx ASC
+            """,
+            (domain, doc_id, int(seq_idx)),
+        ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            try:
+                item["data"] = json.loads(item.pop("payload_json", "{}"))
+            except Exception:
+                item["data"] = {}
+            out.append(item)
+        return out
+
+    def list_extracted_procedures(
+        self,
+        domain: str | None = None,
+        doc_id: str | None = None,
+        category: str | None = None,
+        q: str = "",
+        limit: int = 80,
+    ) -> dict[str, Any]:
+        where = ["1=1"]
+        params: list[Any] = []
+        if domain and domain not in ("all", "__all__"):
+            where.append("ep.domain = ?")
+            params.append(domain)
+        if doc_id:
+            where.append("ep.doc_id = ?")
+            params.append(doc_id)
+        if category:
+            where.append("ep.category = ?")
+            params.append(category)
+        ql = q.strip()
+        if ql:
+            where.append(
+                "(ep.title LIKE ? OR ep.original_name LIKE ? OR ep.payload_json LIKE ? OR ep.doc_id LIKE ?)"
+            )
+            like = f"%{ql}%"
+            params.extend([like, like, like, like])
+
+        cat_rows = self.conn.execute(
+            f"SELECT ep.category, COUNT(*) AS n FROM extracted_procedures ep WHERE {' AND '.join(where[:1] + ([where[1]] if (domain and domain not in ('all', '__all__')) else []))} GROUP BY ep.category",
+            params[:1] if (domain and domain not in ("all", "__all__")) else [],
+        ).fetchall()
+        cat_counts = {str(r["category"]): int(r["n"]) for r in cat_rows}
+        total = int(
+            self.conn.execute(
+                f"SELECT COUNT(*) FROM extracted_procedures ep WHERE {' AND '.join(where)}",
+                params,
+            ).fetchone()[0]
+        )
+        rows = self.conn.execute(
+            f"""
+            SELECT ep.*, d.title AS doc_title, d.date_ah, d.date_ce, d.region, d.discipline
+            FROM extracted_procedures ep
+            LEFT JOIN documents d ON d.doc_id = ep.doc_id
+            WHERE {' AND '.join(where)}
+            ORDER BY ep.updated_at DESC, ep.doc_id ASC, ep.seq_idx ASC, ep.proc_idx ASC
+            LIMIT ?
+            """,
+            [*params, limit],
+        ).fetchall()
+        items = []
+        for r in rows:
+            item = dict(r)
+            try:
+                item["data"] = json.loads(item.pop("payload_json", "{}"))
+            except Exception:
+                item["data"] = {}
+            items.append(item)
+        return {
+            "total": total,
+            "category_counts": cat_counts,
+            "items": items,
+        }
+
+    def delete_extracted_procedure(self, domain: str, doc_id: str, seq_idx: int, proc_idx: int) -> bool:
+        with self.conn:
+            cur = self.conn.execute(
+                "DELETE FROM extracted_procedures WHERE domain = ? AND doc_id = ? AND seq_idx = ? AND proc_idx = ?",
+                (domain, doc_id, int(seq_idx), int(proc_idx)),
+            )
+        return cur.rowcount > 0
 
     def get_triage_metrics(self, domain: str = "arabic_premodern") -> dict[str, Any]:
         rows = self.conn.execute(
@@ -1674,7 +2091,7 @@ class RediscoverStore:
                     """,
                     (int(cluster_id), pt_json),
                 )
-        self._after_curation_write()
+        self._after_curation_write(dossier_cluster_id=int(cluster_id))
         return merged_list
 
     def upsert_dossier(self, dossier: dict[str, Any]) -> None:
@@ -1729,7 +2146,7 @@ class RediscoverStore:
                     ev_raw,
                 ),
             )
-        self._after_curation_write()
+        self._after_curation_write(dossier_cluster_id=int(dossier["cluster_id"]))
 
     def update_cluster_semantics(
         self,
@@ -1795,6 +2212,7 @@ class RediscoverStore:
         mysteries_only: bool = False,
         homographs_only: bool = False,
         analyzed_only: bool = False,
+        unanalyzed_only: bool = False,
         source_type: str | None = None,
         discipline: str | None = None,
         dict_status: str | None = None,
@@ -1822,6 +2240,8 @@ class RediscoverStore:
             where.append("d.homograph_flag = 1")
         if analyzed_only:
             where.append("d.english_gloss IS NOT NULL AND d.english_gloss != ''")
+        if unanalyzed_only:
+            where.append("(d.english_gloss IS NULL OR d.english_gloss = '')")
         if dict_status:
             if dict_status == "not_in_dicts":
                 where.append("c.dict_status IN ('unattested', 'unrecorded_variant')")
@@ -2535,3 +2955,144 @@ class RediscoverStore:
             (f'"{cleaned}"', domain, limit),
         ).fetchall()
         return [dict(r) for r in rows]
+
+    # ---------------------------------------------------- Research Hypotheses Memory
+    def upsert_hypothesis(
+        self,
+        hyp_id: str,
+        title: str,
+        claim: str,
+        domain: str = "arabic_premodern",
+        variant_key: str = "",
+        canonical_form: str = "",
+        romanized: str = "",
+        status: str = "open",
+        skeptic_verdict: str = "unreviewed",
+        skeptic_notes: str = "",
+        evidence: list[Any] | None = None,
+        sources: list[Any] | None = None,
+        human_verified: bool = False,
+        model_used: str = "",
+        run_id: str = "",
+    ) -> dict[str, Any]:
+        allowed_status = {"open", "supported", "refuted", "needs_expert"}
+        st = status if status in allowed_status else "open"
+        allowed_sk = {"survived", "downgraded", "debunked", "unreviewed"}
+        sk = skeptic_verdict if skeptic_verdict in allowed_sk else "unreviewed"
+        ev_json = json.dumps(evidence or [], ensure_ascii=False)
+        src_json = json.dumps(sources or [], ensure_ascii=False)
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO research_hypotheses (
+                    hyp_id, domain, variant_key, canonical_form, romanized, title, claim,
+                    status, skeptic_verdict, skeptic_notes, evidence_json, sources_json,
+                    human_verified, model_used, run_id, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+                ON CONFLICT(hyp_id) DO UPDATE SET
+                    title = CASE WHEN excluded.title != '' THEN excluded.title ELSE research_hypotheses.title END,
+                    claim = CASE WHEN excluded.claim != '' THEN excluded.claim ELSE research_hypotheses.claim END,
+                    status = excluded.status,
+                    skeptic_verdict = CASE WHEN excluded.skeptic_verdict != 'unreviewed' THEN excluded.skeptic_verdict ELSE research_hypotheses.skeptic_verdict END,
+                    skeptic_notes = CASE WHEN excluded.skeptic_notes != '' THEN excluded.skeptic_notes ELSE research_hypotheses.skeptic_notes END,
+                    evidence_json = CASE WHEN excluded.evidence_json != '[]' THEN excluded.evidence_json ELSE research_hypotheses.evidence_json END,
+                    sources_json = CASE WHEN excluded.sources_json != '[]' THEN excluded.sources_json ELSE research_hypotheses.sources_json END,
+                    human_verified = MAX(research_hypotheses.human_verified, excluded.human_verified),
+                    model_used = CASE WHEN excluded.model_used != '' THEN excluded.model_used ELSE research_hypotheses.model_used END,
+                    run_id = CASE WHEN excluded.run_id != '' THEN excluded.run_id ELSE research_hypotheses.run_id END,
+                    updated_at = datetime('now')
+                """,
+                (
+                    hyp_id, domain, variant_key, canonical_form, romanized, title, claim,
+                    st, sk, skeptic_notes, ev_json, src_json, int(bool(human_verified)),
+                    model_used, run_id,
+                ),
+            )
+        self.sync_curation()
+        row = self.conn.execute("SELECT * FROM research_hypotheses WHERE hyp_id = ?", (hyp_id,)).fetchone()
+        return self._hydrate_hypothesis(row)  # type: ignore[arg-type]
+
+    @staticmethod
+    def _hydrate_hypothesis(row: Any) -> dict[str, Any]:
+        d = dict(row)
+        try:
+            d["evidence"] = json.loads(d.pop("evidence_json", "[]") or "[]")
+        except Exception:
+            d["evidence"] = []
+        try:
+            d["sources"] = json.loads(d.pop("sources_json", "[]") or "[]")
+        except Exception:
+            d["sources"] = []
+        d["human_verified"] = bool(d.get("human_verified"))
+        return d
+
+    def list_hypotheses(
+        self,
+        domain: str | None = None,
+        status: str | None = None,
+        limit: int = 60,
+    ) -> list[dict[str, Any]]:
+        where, params = ["1=1"], []
+        if domain:
+            where.append("domain = ?")
+            params.append(domain)
+        if status:
+            where.append("status = ?")
+            params.append(status)
+        rows = self.conn.execute(
+            f"SELECT * FROM research_hypotheses WHERE {' AND '.join(where)} ORDER BY updated_at DESC LIMIT ?",
+            [*params, limit],
+        ).fetchall()
+        return [self._hydrate_hypothesis(r) for r in rows]
+
+    def update_hypothesis_status(
+        self,
+        hyp_id: str,
+        status: str,
+        note: str = "",
+        human_verified: bool | None = None,
+    ) -> dict[str, Any] | None:
+        allowed_status = {"open", "supported", "refuted", "needs_expert"}
+        if status not in allowed_status:
+            raise ValueError(f"Invalid hypothesis status: {status}")
+        row = self.conn.execute("SELECT * FROM research_hypotheses WHERE hyp_id = ?", (hyp_id,)).fetchone()
+        if not row:
+            return None
+        prev_notes = str(row["skeptic_notes"] or "")
+        new_notes = (f"{prev_notes}\n[Update] {note}".strip() if note else prev_notes)
+        hv = int(row["human_verified"]) if human_verified is None else int(bool(human_verified))
+        with self.conn:
+            self.conn.execute(
+                "UPDATE research_hypotheses SET status = ?, skeptic_notes = ?, human_verified = ?, updated_at = datetime('now') WHERE hyp_id = ?",
+                (status, new_notes, hv, hyp_id),
+            )
+        self.sync_curation()
+        fresh = self.conn.execute("SELECT * FROM research_hypotheses WHERE hyp_id = ?", (hyp_id,)).fetchone()
+        return self._hydrate_hypothesis(fresh) if fresh else None
+
+    def delete_hypothesis(self, hyp_id: str) -> bool:
+        with self.conn:
+            cur = self.conn.execute("DELETE FROM research_hypotheses WHERE hyp_id = ?", (hyp_id,))
+        if cur.rowcount > 0:
+            self.sync_curation()
+            return True
+        return False
+
+    def hypothesis_stats(self, domain: str | None = None) -> dict[str, int]:
+        if domain:
+            rows = self.conn.execute(
+                "SELECT status, COUNT(*) n FROM research_hypotheses WHERE domain = ? GROUP BY status", (domain,)
+            ).fetchall()
+        else:
+            rows = self.conn.execute(
+                "SELECT status, COUNT(*) n FROM research_hypotheses GROUP BY status"
+            ).fetchall()
+        out = {"open": 0, "supported": 0, "refuted": 0, "needs_expert": 0, "total": 0}
+        for r in rows:
+            st = str(r["status"])
+            cnt = int(r["n"])
+            if st in out:
+                out[st] = cnt
+            out["total"] += cnt
+        return out

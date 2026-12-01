@@ -1,0 +1,430 @@
+{
+  "lines": [
+    {
+      "ms_id": "kurrent_koenigsfelden_brugg_17c",
+      "shelfmark": "Königsfelden Charter (Brugg 0014)",
+      "century": 17,
+      "region": "Aargau / Switzerland (Brugg)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_koenigsfelden_brugg_17c\\line_00.png",
+      "gt_line": "Der ander brieff ✳ wyst ✳ wie mine wirdigen fròwen̄ ✳"
+    },
+    {
+      "ms_id": "kurrent_koenigsfelden_brugg_17c",
+      "shelfmark": "Königsfelden Charter (Brugg 0014)",
+      "century": 17,
+      "region": "Aargau / Switzerland (Brugg)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_koenigsfelden_brugg_17c\\line_01.png",
+      "gt_line": "oder hiernach kuͦnnd ich Heinrich Vinszler schulthesz zü"
+    },
+    {
+      "ms_id": "kurrent_koenigsfelden_brugg_17c",
+      "shelfmark": "Königsfelden Charter (Brugg 0014)",
+      "century": 17,
+      "region": "Aargau / Switzerland (Brugg)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_koenigsfelden_brugg_17c\\line_02.png",
+      "gt_line": "der ✳ dritt ✳ brieff ✳ wie mine wirdigen frowen̄ von Wittken̄"
+    },
+    {
+      "ms_id": "kurrent_koenigsfelden_brugg_17c",
+      "shelfmark": "Königsfelden Charter (Brugg 0014)",
+      "century": 17,
+      "region": "Aargau / Switzerland (Brugg)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_koenigsfelden_brugg_17c\\line_03.png",
+      "gt_line": "tag ꝫcꝭ ✳ zuͦ Brugg offenlich zü gericht sassz ✳ was domalsz minerˀ"
+    },
+    {
+      "ms_id": "kurrent_basel_grundbuch4_19c",
+      "shelfmark": "Basel Historisches Grundbuch (HGB 1.001.4)",
+      "century": 19,
+      "region": "Basel / Switzerland (19th c.)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_basel_grundbuch4_19c\\line_00.png",
+      "gt_line": "1475, Sept. 15."
+    },
+    {
+      "ms_id": "kurrent_basel_grundbuch4_19c",
+      "shelfmark": "Basel Historisches Grundbuch (HGB 1.001.4)",
+      "century": 19,
+      "region": "Basel / Switzerland (19th c.)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_basel_grundbuch4_19c\\line_01.png",
+      "gt_line": "Verenbarung zwischen der Gesellschaft zum Rupf"
+    },
+    {
+      "ms_id": "kurrent_basel_grundbuch4_19c",
+      "shelfmark": "Basel Historisches Grundbuch (HGB 1.001.4)",
+      "century": 19,
+      "region": "Basel / Switzerland (19th c.)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_basel_grundbuch4_19c\\line_02.png",
+      "gt_line": "und den Bewohnern der Aeschenvorstadt."
+    },
+    {
+      "ms_id": "kurrent_basel_grundbuch4_19c",
+      "shelfmark": "Basel Historisches Grundbuch (HGB 1.001.4)",
+      "century": 19,
+      "region": "Basel / Switzerland (19th c.)",
+      "crop_path": "data\\script_atlas\\samples\\kurrent_basel_grundbuch4_19c\\line_03.png",
+      "gt_line": "Die Vorstadt Eschamerthor reicht bis an den"
+    }
+  ],
+  "results": {
+    "LightOnOCR-3-1B-German-Kurrent": [
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "Der ander brieff ✳ wyst ✳ wie mine wirdigen fròwen̄ ✳",
+        "pred": "I get a letter from a man named I am very sorry for not being able to meet you on Monday. I am very sorry for not being able to meet you on Monday. I am very sorry for not being able to meet you on Monday.",
+        "err": "",
+        "sec": 2.943,
+        "tri_f1": 0.0209,
+        "cer": 2.0,
+        "gt_hits": 0
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "oder hiernach kuͦnnd ich Heinrich Vinszler schulthesz zü",
+        "pred": "oder hiernach freund sch, beehrich wüstler schultseh zu",
+        "err": "",
+        "sec": 0.952,
+        "tri_f1": 0.4176,
+        "cer": 0.2679,
+        "gt_hits": 2
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "der ✳ dritt ✳ brieff ✳ wie mine wirdigen frowen̄ von Wittken̄",
+        "pred": "er dritt brief. Die neue wichtigen Frauen von Zwitterin",
+        "err": "",
+        "sec": 0.894,
+        "tri_f1": 0.4598,
+        "cer": 0.283,
+        "gt_hits": 2
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "tag ꝫcꝭ ✳ zuͦ Brugg offenlich zü gericht sassz ✳ was domalsz minerˀ",
+        "pred": "19. 11. 1911. 11. 11",
+        "err": "",
+        "sec": 2.844,
+        "tri_f1": 0.0,
+        "cer": 1.0,
+        "gt_hits": 0
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "1475, Sept. 15.",
+        "pred": "1475, Sept. 15.",
+        "err": "",
+        "sec": 0.961,
+        "tri_f1": 1.0,
+        "cer": 0.0,
+        "gt_hits": 1
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Verenbarung zwischen der Gesellschaft zum Rupf",
+        "pred": "Vereinbarung zwischen der Gesellschaft zum Rupf",
+        "err": "",
+        "sec": 1.549,
+        "tri_f1": 0.9367,
+        "cer": 0.0217,
+        "gt_hits": 5
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "und den Bewohnern der Aeschenvorstadt.",
+        "pred": "und den Bewohnern der Aeschenvorstadt.",
+        "err": "",
+        "sec": 1.222,
+        "tri_f1": 1.0,
+        "cer": 0.0,
+        "gt_hits": 5
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Die Vorstadt Eschamerthor reicht bis an den",
+        "pred": "Die Vorstadt Eschamerthor reicht bis an den",
+        "err": "",
+        "sec": 1.157,
+        "tri_f1": 1.0,
+        "cer": 0.0,
+        "gt_hits": 6
+      }
+    ],
+    "LightOnOCR-3-4B": [
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "Der ander brieff ✳ wyst ✳ wie mine wirdigen fròwen̄ ✳",
+        "pred": "Sex anderbrieft dyft vrie mine vriedigen frond",
+        "err": "",
+        "sec": 1.94,
+        "tri_f1": 0.48,
+        "cer": 0.3043,
+        "gt_hits": 1
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "oder hiernach kuͦnnd ich Heinrich Vinszler schulthesz zü",
+        "pred": "oder gnernach thumnd ich schmeich müßler Gschuldeg zu",
+        "err": "",
+        "sec": 2.124,
+        "tri_f1": 0.3111,
+        "cer": 0.375,
+        "gt_hits": 2
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "der ✳ dritt ✳ brieff ✳ wie mine wirdigen frowen̄ von Wittken̄",
+        "pred": "Se dritt brieff. Soie mine vriedigen feurwerd von wirtten",
+        "err": "",
+        "sec": 2.249,
+        "tri_f1": 0.4944,
+        "cer": 0.2642,
+        "gt_hits": 4
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "tag ꝫcꝭ ✳ zuͦ Brugg offenlich zü gericht sassz ✳ was domalsz minerˀ",
+        "pred": "tagte / zu Brugg Offenlies zugerichtet fass / Aus demal immo",
+        "err": "",
+        "sec": 2.291,
+        "tri_f1": 0.4731,
+        "cer": 0.3051,
+        "gt_hits": 1
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "1475, Sept. 15.",
+        "pred": "1475, Sept. 15.",
+        "err": "",
+        "sec": 1.586,
+        "tri_f1": 1.0,
+        "cer": 0.0,
+        "gt_hits": 1
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Verenbarung zwischen der Gesellschaft zum Rupf",
+        "pred": "Vereinbarung zwischen der Gesellschaft zum Ruf",
+        "err": "",
+        "sec": 2.012,
+        "tri_f1": 0.8974,
+        "cer": 0.0435,
+        "gt_hits": 4
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "und den Bewohnern der Aeschenvorstadt.",
+        "pred": "und den Bewohnern der Aeschenvorstadt.",
+        "err": "",
+        "sec": 2.122,
+        "tri_f1": 1.0,
+        "cer": 0.0,
+        "gt_hits": 5
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Die Vorstadt Eschamerthor reicht bis an den",
+        "pred": "Die Vorstadt Eschmerthor reicht bis an den",
+        "err": "",
+        "sec": 2.178,
+        "tri_f1": 0.9275,
+        "cer": 0.0233,
+        "gt_hits": 5
+      }
+    ],
+    "Medusa0.1Line-9B": [
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "Der ander brieff ✳ wyst ✳ wie mine wirdigen fròwen̄ ✳",
+        "pred": "Der ander brief / Wyst wie mine wirdigen froͧwen",
+        "err": "",
+        "sec": 2.792,
+        "tri_f1": 0.9589,
+        "cer": 0.0435,
+        "gt_hits": 6
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "oder hiernach kuͦnnd ich Heinrich Vinszler schulthesz zü",
+        "pred": "oder hiernach kumme ich / Henirich Vinsler schulthes zuͦ",
+        "err": "",
+        "sec": 3.12,
+        "tri_f1": 0.7111,
+        "cer": 0.1429,
+        "gt_hits": 3
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "der ✳ dritt ✳ brieff ✳ wie mine wirdigen frowen̄ von Wittken̄",
+        "pred": "Der dritt brieff wie mine wirdigen frowen von Wittlen",
+        "err": "",
+        "sec": 2.733,
+        "tri_f1": 0.9302,
+        "cer": 0.0189,
+        "gt_hits": 8
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "tag ꝫcꝭ ✳ zuͦ Brugg offenlich zü gericht sassz ✳ was domalsz minerˀ",
+        "pred": "tag etc zuͦ Brugg offenlich zuͦ gericht sassz / was domalis miner",
+        "err": "",
+        "sec": 3.399,
+        "tri_f1": 0.8542,
+        "cer": 0.0678,
+        "gt_hits": 7
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "1475, Sept. 15.",
+        "pred": "1475. Sept. 15.",
+        "err": "",
+        "sec": 2.239,
+        "tri_f1": 1.0,
+        "cer": 0.0,
+        "gt_hits": 1
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Verenbarung zwischen der Gesellschaft zum Rupf",
+        "pred": "",
+        "err": "",
+        "sec": 2.222,
+        "tri_f1": 0.0,
+        "cer": 1.0,
+        "gt_hits": 0
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "und den Bewohnern der Aeschenvorstadt.",
+        "pred": "und den bewohnern der Cleiben varstadt",
+        "err": "",
+        "sec": 2.811,
+        "tri_f1": 0.6774,
+        "cer": 0.1892,
+        "gt_hits": 4
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Die Vorstadt Eschamerthor reicht bis an den",
+        "pred": "die fürstadt Eschamerthor reicht bis an den",
+        "err": "",
+        "sec": 2.777,
+        "tri_f1": 0.8857,
+        "cer": 0.0465,
+        "gt_hits": 5
+      }
+    ],
+    "Qwen3.6-27B-MTP-GGUF": [
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "Der ander brieff ✳ wyst ✳ wie mine wirdigen fròwen̄ ✳",
+        "pred": "Der ander brief so ist von mine vnxigin kronn",
+        "err": "",
+        "sec": 10.552,
+        "tri_f1": 0.3611,
+        "cer": 0.3478,
+        "gt_hits": 3
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "oder hiernach kuͦnnd ich Heinrich Vinszler schulthesz zü",
+        "pred": "oder gewonach thund sich / schweiz unfler Obrigkeit zu",
+        "err": "",
+        "sec": 8.794,
+        "tri_f1": 0.1573,
+        "cer": 0.5179,
+        "gt_hits": 1
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "der ✳ dritt ✳ brieff ✳ wie mine wirdigen frowen̄ von Wittken̄",
+        "pred": "Der dritt brief von mme zwichigen feurmbn von zwickin",
+        "err": "",
+        "sec": 10.654,
+        "tri_f1": 0.3721,
+        "cer": 0.3396,
+        "gt_hits": 3
+      },
+      {
+        "ms_id": "kurrent_koenigsfelden_brugg_17c",
+        "century": 17,
+        "gt": "tag ꝫcꝭ ✳ zuͦ Brugg offenlich zü gericht sassz ✳ was domalsz minerˀ",
+        "pred": "tag / zu Brugg Offenlos zugericht fuß / was domals mme",
+        "err": "",
+        "sec": 9.538,
+        "tri_f1": 0.5977,
+        "cer": 0.2542,
+        "gt_hits": 3
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "1475, Sept. 15.",
+        "pred": "1475, Berl. 15.",
+        "err": "",
+        "sec": 5.827,
+        "tri_f1": 0.0,
+        "cer": 0.75,
+        "gt_hits": 0
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Verenbarung zwischen der Gesellschaft zum Rupf",
+        "pred": "Vereinbarung zwischen der Gesellschaft zum Recuf",
+        "err": "",
+        "sec": 7.514,
+        "tri_f1": 0.85,
+        "cer": 0.087,
+        "gt_hits": 4
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "und den Bewohnern der Aeschenvorstadt.",
+        "pred": "mit den Verabreden der Gesellenvorstadt.",
+        "err": "",
+        "sec": 8.526,
+        "tri_f1": 0.375,
+        "cer": 0.3784,
+        "gt_hits": 2
+      },
+      {
+        "ms_id": "kurrent_basel_grundbuch4_19c",
+        "century": 19,
+        "gt": "Die Vorstadt Eschamerthor reicht bis an den",
+        "pred": "Die Vorstadt Eschenwerthor reicht bis an den",
+        "err": "",
+        "sec": 6.544,
+        "tri_f1": 0.8732,
+        "cer": 0.0698,
+        "gt_hits": 5
+      }
+    ]
+  }
+}

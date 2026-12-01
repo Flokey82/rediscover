@@ -229,20 +229,46 @@ def _gloss_head_tokens(text: str, n: int = 3) -> list[str]:
     return out[:n]
 
 
-# Head nouns too generic to pivot a translation on ("basilic VEIN" -> vena, "cinnamon BARK" -> cortex)
+# Head nouns too generic or botanically ambiguous to pivot a non-cognate translation on
+# ("basilic VEIN" -> vena, "black CUMIN" [Nigella] != true cumin [Cuminum], "horned POPPY" [Glaucium] != Papaver,
+# "pine TAR/pitch" [pissa] != pine nut/tree [pineis], "rock PARSLEY" [petroselinon] != celery [apium])
 PIVOT_GENERIC_HEADS = {
     "vein", "veins", "bark", "swelling", "stone", "stones", "water", "wine", "honey", "milk", "salt",
     "bone", "bones", "blood", "flesh", "skin", "fruit", "flower", "flowers", "body", "head", "disease",
     "pain", "fever", "food", "meat", "earth", "fire", "metal", "gum", "pitch", "sap", "wood", "grain",
+    "pine", "poppy", "cumin", "parsley", "celery", "mint", "reed", "moss", "lily", "rose", "plum", "pear",
 }
+
+# Botanically distinct taxa/substances (matched by prefix) that share a loose English word
+# and must NEVER be conflated
+_BOTANICAL_VETO_PREFIX_PAIRS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("nigell", "melanthi"), ("cumin", "cymin")),
+    (("glauci", "horned"), ("papaver", "opium", "somnifer")),
+    (("pitch", "tar", "piss", "bitumen"), ("pine", "strobil", "cone")),
+    (("petroselin",), ("apiu", "apio", "apium", "celer", "smallag")),
+)
+
+
+def _has_any_prefix(words: set[str], prefixes: tuple[str, ...]) -> bool:
+    return any(w.startswith(p) for w in words for p in prefixes)
 
 
 def gloss_compatible(meaning_a: str, meaning_b: str) -> bool:
-    """Semantic sanity check between two English glosses (True when either side is unknown).
+    """Semantic & botanical sanity check between two English glosses (True when either side is unknown).
 
     Prevents phonetic look-alikes with incompatible dictionary meanings (e.g. Greek `kardamomon`
-    'cardamom' vs. Latin `certaminibus` 'contests') from being reported as cross-lingual links.
+    'cardamom' vs. Latin `certaminibus` 'contests') AND botanically distinct taxa sharing a loose
+    English word (e.g. Nigella 'black cumin' vs. true Cuminum, Glaucium vs. Papaver) from linking.
     """
+    low_a = (meaning_a or "").lower()
+    low_b = (meaning_b or "").lower()
+    words_a = set(re.findall(r"[a-z]{3,}", low_a))
+    words_b = set(re.findall(r"[a-z]{3,}", low_b))
+    for group_x, group_y in _BOTANICAL_VETO_PREFIX_PAIRS:
+        if (_has_any_prefix(words_a, group_x) and _has_any_prefix(words_b, group_y)) or (
+            _has_any_prefix(words_b, group_x) and _has_any_prefix(words_a, group_y)
+        ):
+            return False
     ta, tb = _gloss_tokens(meaning_a), _gloss_tokens(meaning_b)
     if not ta or not tb:
         return True
@@ -403,7 +429,10 @@ def compute_cross_lingual_bridges(
             best, best_score = None, 0
             for t in mhead:
                 for cand in la_by_gloss_token.get(t, []):
-                    chead = _gloss_head_tokens(cand.get("dict_gloss", ""))
+                    cgloss = cand.get("dict_gloss", "")
+                    if not gloss_compatible(meaning, f"{cand.get('canonical_form', '')} {cgloss}"):
+                        continue
+                    chead = _gloss_head_tokens(cgloss)
                     if t not in chead:
                         continue
                     score = len(set(mhead) & set(chead)) * 10 + min(cand["doc_count"], 9)
@@ -517,7 +546,29 @@ def compute_cross_lingual_bridges(
 
         # Build unified chronological propagation chain (BCE -> CE)
         timeline: list[dict[str, Any]] = []
-        if gr_time["earliest"]:
+        added_greek_stop = False
+        for st_key, st_label in (
+            ("first1kgreek", "Ancient Greek"),
+            ("cookbook_dietetics", "Greek Dietetics / Regimen"),
+            ("greek_papyrus", "Greco-Egyptian Papyrus"),
+            ("byzantine_greek", "Late Antique / Byzantine Greek"),
+        ):
+            rec = gr_time["by_source"].get(st_key)
+            if rec:
+                added_greek_stop = True
+                timeline.append(
+                    {
+                        "culture": st_label,
+                        "language": "Greek",
+                        "form": gc["canonical_form"],
+                        "romanized": gc["romanized"],
+                        "year_ce": rec["year_ce"],
+                        "year_label": rec["year_label"],
+                        "witness": rec["doc_id"],
+                        "region": rec["region"] or ("Egypt" if st_key == "greek_papyrus" else "Eastern Mediterranean"),
+                    }
+                )
+        if not added_greek_stop and gr_time["earliest"]:
             ge = gr_time["earliest"]
             culture_lbl = "Greco-Egyptian Papyrus" if ge["source_type"] == "greek_papyrus" else "Ancient Greek"
             timeline.append(
@@ -571,7 +622,7 @@ def compute_cross_lingual_bridges(
             for st_key, st_label in (
                 ("latin_classical", "Classical Roman Medicine/Botany"),
                 ("cookbook_dietetics", "Roman/Frankish Cookery (Latin)"),
-                ("medieval_latin", "Early Medieval Latin (Isidore)"),
+                ("medieval_latin", "Late Antique / Medieval Latin"),
                 ("medieval_herbal", "Medieval Monastic Herbal (Latin)"),
             ):
                 rec = la_time["by_source"].get(st_key)

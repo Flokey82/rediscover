@@ -1,0 +1,243 @@
+{
+  "generated_at": "2026-12-01T15:08:55",
+  "elapsed_sec": 39.63,
+  "excluded_eval_stems": 437,
+  "lexicons": {
+    "syriac": {
+      "lexicon_path": "data\\corpora\\pgp\\_ocr_lexicon_syriac.json",
+      "bigrams_path": "data\\corpora\\pgp\\_ocr_bigrams_syriac.json",
+      "vocab_ge2": 69653,
+      "vocab_ge5": 33450,
+      "total_token_mass": 2026276,
+      "bigrams": 80000,
+      "sources": {
+        "digital_syriac_corpus": {
+          "files": 627,
+          "skipped_overlap": 5,
+          "skipped_names": [
+            "100.xml",
+            "119.xml",
+            "120.xml",
+            "121.xml",
+            "548.xml"
+          ],
+          "tokens": 2075857
+        },
+        "syriac_onb_syr1_train": {
+          "files": 128,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 20652
+        }
+      }
+    },
+    "greek": {
+      "lexicon_path": "data\\corpora\\pgp\\_ocr_lexicon_greek.json",
+      "bigrams_path": "data\\corpora\\pgp\\_ocr_bigrams_greek.json",
+      "vocab_ge2": 70907,
+      "vocab_ge5": 29119,
+      "total_token_mass": 2088507,
+      "bigrams": 80000,
+      "sources": {
+        "db_greek_ancient": {
+          "passages": 8108,
+          "skipped_overlap": 0,
+          "tokens": 1940353
+        },
+        "greek_eparchos_16c": {
+          "files": 120,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 37938
+        },
+        "greek_stavronikita_14c": {
+          "files": 54,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 11691
+        },
+        "greek_stavronikita_15c": {
+          "files": 44,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 11372
+        },
+        "greek_hpgtr_barocci": {
+          "files": 70,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 23020
+        },
+        "greek_vat2228_phil130": {
+          "files": 265,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 142629
+        }
+      }
+    },
+    "latin": {
+      "lexicon_path": "data\\corpora\\pgp\\_ocr_lexicon_latin.json",
+      "bigrams_path": "data\\corpora\\pgp\\_ocr_bigrams_latin.json",
+      "vocab_ge2": 56668,
+      "vocab_ge5": 25087,
+      "total_token_mass": 1037002,
+      "bigrams": 61061,
+      "sources": {
+        "db_latin_medieval": {
+          "passages": 4135,
+          "skipped_overlap": 0,
+          "tokens": 927632
+        },
+        "latin_onb_2160_9c_carol": {
+          "files": 57,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 28602
+        },
+        "latin_onb_3891_13c": {
+          "files": 28,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 21771
+        },
+        "latin_paris_bible_gothic": {
+          "files": 19,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 14446
+        },
+        "em_gwalther_16c_humanist": {
+          "files": 284,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 104503
+        }
+      }
+    },
+    "german": {
+      "lexicon_path": "data\\corpora\\pgp\\_ocr_lexicon_german.json",
+      "bigrams_path": "data\\corpora\\pgp\\_ocr_bigrams_german.json",
+      "vocab_ge2": 8827,
+      "vocab_ge5": 2445,
+      "total_token_mass": 912790,
+      "bigrams": 23838,
+      "sources": {
+        "ft_german_kanzlei_train": {
+          "files": 169,
+          "skipped_stem": 0,
+          "skipped_overlap": 56,
+          "tokens": 66820
+        },
+        "ft_german_kurrent_train": {
+          "files": 300,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 21215
+        },
+        "em_bullinger_de": {
+          "files": 63,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 828977
+        }
+      }
+    },
+    "european": {
+      "lexicon_path": "data\\corpora\\pgp\\_ocr_lexicon_european.json",
+      "bigrams_path": "data\\corpora\\pgp\\_ocr_bigrams_european.json",
+      "vocab_ge2": 27805,
+      "vocab_ge5": 18231,
+      "total_token_mass": 1337632,
+      "bigrams": 57808,
+      "sources": {
+        "early_modern_seed_words": 899,
+        "em_gwalther_16c_humanist": {
+          "files": 284,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 104482
+        },
+        "em_bullinger_lat_deu_16c": {
+          "files": 63,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 828977
+        },
+        "em_catmus_modern_multilang": {
+          "files": 6,
+          "rows": 371,
+          "tokens": 2347
+        },
+        "ft_german_kanzlei_train": {
+          "files": 169,
+          "skipped_stem": 0,
+          "skipped_overlap": 56,
+          "tokens": 66820
+        },
+        "ft_german_kurrent_train": {
+          "files": 300,
+          "skipped_stem": 0,
+          "skipped_overlap": 0,
+          "tokens": 21215
+        }
+      }
+    }
+  },
+  "heldout_calibration": {
+    "gold12_syriac_codex": {
+      "script": "syriac",
+      "n_items": 12,
+      "gt_lex3_ratio_mean": 0.9343,
+      "reversed_noise_lex3_ratio": 0.1687,
+      "signal_to_noise_ratio": 5.54,
+      "noise_degradation_spearman_rho": 0.9758,
+      "ctc_lm_word_hit_rate": 0.9679
+    },
+    "gold20_greek_byz_pap": {
+      "script": "greek",
+      "n_items": 4,
+      "gt_lex3_ratio_mean": 0.1968,
+      "reversed_noise_lex3_ratio": 0.0073,
+      "signal_to_noise_ratio": 26.78,
+      "noise_degradation_spearman_rho": 0.5448,
+      "ctc_lm_word_hit_rate": 0.2405
+    },
+    "gold20_medieval_latin": {
+      "script": "latin",
+      "n_items": 20,
+      "gt_lex3_ratio_mean": 0.5873,
+      "reversed_noise_lex3_ratio": 0.1024,
+      "signal_to_noise_ratio": 5.74,
+      "noise_degradation_spearman_rho": 0.9313,
+      "ctc_lm_word_hit_rate": 0.4768
+    },
+    "gold12_german_kanzlei": {
+      "script": "german",
+      "n_items": 12,
+      "gt_lex3_ratio_mean": 0.7063,
+      "reversed_noise_lex3_ratio": 0.0549,
+      "signal_to_noise_ratio": 12.87,
+      "noise_degradation_spearman_rho": 0.9786,
+      "ctc_lm_word_hit_rate": 0.6852
+    },
+    "gold12_german_kurrent": {
+      "script": "german",
+      "n_items": 12,
+      "gt_lex3_ratio_mean": 0.5557,
+      "reversed_noise_lex3_ratio": 0.0399,
+      "signal_to_noise_ratio": 13.92,
+      "noise_degradation_spearman_rho": 0.927,
+      "ctc_lm_word_hit_rate": 0.4901
+    },
+    "gold20_early_modern": {
+      "script": "european",
+      "n_items": 20,
+      "gt_lex3_ratio_mean": 0.5582,
+      "reversed_noise_lex3_ratio": 0.073,
+      "signal_to_noise_ratio": 7.65,
+      "noise_degradation_spearman_rho": 0.9631,
+      "ctc_lm_word_hit_rate": 0.5012
+    }
+  }
+}

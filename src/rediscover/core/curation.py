@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -109,6 +111,41 @@ CREATE TABLE IF NOT EXISTS procedure_curations (
     updated_at TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (domain, proc_id)
 );
+CREATE TABLE IF NOT EXISTS extracted_procedures (
+    domain TEXT NOT NULL,
+    doc_id TEXT NOT NULL,
+    seq_idx INTEGER NOT NULL DEFAULT 0,
+    proc_idx INTEGER NOT NULL DEFAULT 0,
+    passage_id INTEGER,
+    title TEXT NOT NULL DEFAULT '',
+    original_name TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'medical_treatment',
+    preparation_type TEXT NOT NULL DEFAULT 'other',
+    confidence TEXT NOT NULL DEFAULT 'medium',
+    model_used TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (domain, doc_id, seq_idx, proc_idx)
+);
+CREATE TABLE IF NOT EXISTS research_hypotheses (
+    hyp_id TEXT PRIMARY KEY,
+    domain TEXT NOT NULL DEFAULT 'arabic_premodern',
+    variant_key TEXT NOT NULL DEFAULT '',
+    canonical_form TEXT NOT NULL DEFAULT '',
+    romanized TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    claim TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    skeptic_verdict TEXT NOT NULL DEFAULT 'unreviewed',
+    skeptic_notes TEXT NOT NULL DEFAULT '',
+    evidence_json TEXT NOT NULL DEFAULT '[]',
+    sources_json TEXT NOT NULL DEFAULT '[]',
+    human_verified INTEGER NOT NULL DEFAULT 0,
+    model_used TEXT NOT NULL DEFAULT '',
+    run_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS dossier_revisions (
     domain TEXT NOT NULL,
     variant_key TEXT NOT NULL,
@@ -160,6 +197,15 @@ SIMPLE_TABLES: dict[str, tuple[str, ...]] = {
     "procedure_curations": (
         "domain", "proc_id", "doc_id", "seq_idx", "verdict", "custom_category", "title", "note", "updated_at",
     ),
+    "extracted_procedures": (
+        "domain", "doc_id", "seq_idx", "proc_idx", "passage_id", "title", "original_name",
+        "category", "preparation_type", "confidence", "model_used", "payload_json", "updated_at",
+    ),
+    "research_hypotheses": (
+        "hyp_id", "domain", "variant_key", "canonical_form", "romanized", "title", "claim",
+        "status", "skeptic_verdict", "skeptic_notes", "evidence_json", "sources_json",
+        "human_verified", "model_used", "run_id", "created_at", "updated_at",
+    ),
 }
 
 APPEND_TABLES: dict[str, tuple[str, ...]] = {
@@ -180,11 +226,18 @@ def _now() -> str:
 
 
 class CurationVault:
-    def __init__(self, vault_path: Path | str) -> None:
+    def __init__(self, vault_path: Path | str, json_export_interval: float = 60.0) -> None:
         self.path = Path(vault_path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._dirty_json = False
+        self._last_json_export = time.monotonic()
+        self.json_export_interval = float(json_export_interval)
         self.conn = sqlite3.connect(str(self.path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode = WAL;")
+        self.conn.execute("PRAGMA busy_timeout = 15000;")
+        self.conn.execute("PRAGMA synchronous = NORMAL;")
         self.conn.executescript(VAULT_SCHEMA)
         pt_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(passage_translations)").fetchall()}
         if "notes_json" not in pt_cols:
@@ -195,23 +248,43 @@ class CurationVault:
     def export_path(self) -> Path:
         return self.path.parent / "curation_export.json"
 
-    def close(self) -> None:
-        self.conn.close()
+    def _maybe_export_json(self, force: bool = False) -> None:
+        now_m = time.monotonic()
+        if force or (self._dirty_json and (now_m - self._last_json_export) >= self.json_export_interval):
+            try:
+                self.write_json_export()
+                self._dirty_json = False
+                self._last_json_export = now_m
+            except Exception:
+                pass
 
-    # ------------------------------------------------------------------ sync
-    def sync_from_store(self, store_conn: sqlite3.Connection, write_json: bool = True) -> dict[str, int]:
-        """Mirror all curation from the main DB into the vault (upsert; never deletes vault-only rows
-        except for collections/flags explicitly removed while their cluster still exists)."""
-        counts: dict[str, int] = {}
-        rows = store_conn.execute(
+    def flush_json_if_dirty(self) -> None:
+        with self._lock:
+            if self._dirty_json:
+                self._maybe_export_json(force=True)
+
+    def close(self) -> None:
+        with self._lock:
+            if self._dirty_json:
+                self._maybe_export_json(force=True)
+            self.conn.close()
+
+    # ------------------------------------------------------------------ O(1) incremental delta syncs
+    def sync_single_dossier(self, store_conn: sqlite3.Connection, cluster_id: int) -> bool:
+        """O(1) incremental sync of ONE dossier row into the vault (avoids full-table scan & JSON storm)."""
+        r = store_conn.execute(
             f"""
             SELECT c.domain, c.variant_key, c.canonical_form, {", ".join("d." + f for f in DOSSIER_FIELDS)}
             FROM dossiers d JOIN clusters c ON c.cluster_id = d.cluster_id
-            """
-        ).fetchall()
-        with self.conn:
-            for r in rows:
-                payload = {f: r[f] for f in DOSSIER_FIELDS}
+            WHERE d.cluster_id = ?
+            """,
+            (int(cluster_id),),
+        ).fetchone()
+        if not r:
+            return False
+        payload = {f: r[f] for f in DOSSIER_FIELDS}
+        with self._lock:
+            with self.conn:
                 self.conn.execute(
                     """
                     INSERT INTO dossiers (domain, variant_key, canonical_form, human_verified, payload_json, updated_at)
@@ -222,39 +295,150 @@ class CurationVault:
                         payload_json = excluded.payload_json,
                         updated_at = excluded.updated_at
                     """,
-                    (r["domain"], r["variant_key"], r["canonical_form"], int(r["human_verified"] or 0),
-                     json.dumps(payload, ensure_ascii=False), _now()),
+                    (
+                        r["domain"],
+                        r["variant_key"],
+                        r["canonical_form"],
+                        int(r["human_verified"] or 0),
+                        json.dumps(payload, ensure_ascii=False),
+                        _now(),
+                    ),
                 )
-            counts["dossiers"] = len(rows)
-            for table, cols in SIMPLE_TABLES.items():
-                srows = store_conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
-                # Main DB is authoritative for these small tables (they are never wiped by rebuilds)
+            self._dirty_json = True
+            self._maybe_export_json(force=False)
+        return True
+
+    def append_single_activity(
+        self,
+        domain: str,
+        variant_key: str,
+        canonical_form: str,
+        romanized: str,
+        event_type: str,
+        detail: str,
+        created_at: str,
+    ) -> None:
+        """O(1) incremental append of ONE activity_log event into the vault."""
+        with self._lock:
+            with self.conn:
+                self.conn.execute(
+                    """
+                    INSERT OR IGNORE INTO activity_log
+                        (domain, variant_key, canonical_form, romanized, event_type, detail, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (domain, variant_key, canonical_form, romanized, event_type, detail, created_at),
+                )
+            self._dirty_json = True
+            self._maybe_export_json(force=False)
+
+    def append_single_revision(
+        self, store_conn: sqlite3.Connection, domain: str, variant_key: str, version_num: int
+    ) -> bool:
+        """O(1) incremental append of ONE dossier_revision row into the vault."""
+        cols = APPEND_TABLES["dossier_revisions"]
+        r = store_conn.execute(
+            f"SELECT {', '.join(cols)} FROM dossier_revisions WHERE domain = ? AND variant_key = ? AND version_num = ?",
+            (domain, variant_key, int(version_num)),
+        ).fetchone()
+        if not r:
+            return False
+        with self._lock:
+            with self.conn:
+                self.conn.execute(
+                    f"INSERT OR IGNORE INTO dossier_revisions ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                    tuple(r[c] for c in cols),
+                )
+            self._dirty_json = True
+            self._maybe_export_json(force=False)
+        return True
+
+    def sync_single_table(self, store_conn: sqlite3.Connection, table: str) -> int:
+        """Sync ONE small curation table without touching dossiers or activity_log."""
+        if table not in SIMPLE_TABLES:
+            return 0
+        cols = SIMPLE_TABLES[table]
+        try:
+            srows = store_conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
+        except sqlite3.Error:
+            return 0
+        with self._lock:
+            with self.conn:
                 self.conn.execute(f"DELETE FROM {table}")
                 self.conn.executemany(
                     f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
                     [tuple(r[c] for c in cols) for r in srows],
                 )
-                counts[table] = len(srows)
-            for table, cols in APPEND_TABLES.items():
-                try:
-                    arows = store_conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
-                except sqlite3.Error:
-                    arows = []
-                self.conn.executemany(
-                    f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
-                    [tuple(r[c] for c in cols) for r in arows],
-                )
-                counts[table] = int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
-        if write_json:
-            self.write_json_export()
+            self._dirty_json = True
+            self._maybe_export_json(force=False)
+        return len(srows)
+
+    # ------------------------------------------------------------------ full sync
+    def sync_from_store(self, store_conn: sqlite3.Connection, write_json: bool = True) -> dict[str, int]:
+        """Mirror all curation from the main DB into the vault (upsert; never deletes vault-only rows
+        except for collections/flags explicitly removed while their cluster still exists)."""
+        counts: dict[str, int] = {}
+        rows = store_conn.execute(
+            f"""
+            SELECT c.domain, c.variant_key, c.canonical_form, {", ".join("d." + f for f in DOSSIER_FIELDS)}
+            FROM dossiers d JOIN clusters c ON c.cluster_id = d.cluster_id
+            """
+        ).fetchall()
+        with self._lock:
+            with self.conn:
+                for r in rows:
+                    payload = {f: r[f] for f in DOSSIER_FIELDS}
+                    self.conn.execute(
+                        """
+                        INSERT INTO dossiers (domain, variant_key, canonical_form, human_verified, payload_json, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(domain, variant_key) DO UPDATE SET
+                            canonical_form = excluded.canonical_form,
+                            human_verified = excluded.human_verified,
+                            payload_json = excluded.payload_json,
+                            updated_at = excluded.updated_at
+                        """,
+                        (r["domain"], r["variant_key"], r["canonical_form"], int(r["human_verified"] or 0),
+                         json.dumps(payload, ensure_ascii=False), _now()),
+                    )
+                counts["dossiers"] = len(rows)
+                for table, cols in SIMPLE_TABLES.items():
+                    try:
+                        srows = store_conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
+                    except sqlite3.Error:
+                        srows = []
+                    self.conn.execute(f"DELETE FROM {table}")
+                    self.conn.executemany(
+                        f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                        [tuple(r[c] for c in cols) for r in srows],
+                    )
+                    counts[table] = len(srows)
+                for table, cols in APPEND_TABLES.items():
+                    try:
+                        arows = store_conn.execute(f"SELECT {', '.join(cols)} FROM {table}").fetchall()
+                    except sqlite3.Error:
+                        arows = []
+                    self.conn.executemany(
+                        f"INSERT OR IGNORE INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                        [tuple(r[c] for c in cols) for r in arows],
+                    )
+                    counts[table] = int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+            if write_json:
+                self.write_json_export()
+                self._dirty_json = False
+                self._last_json_export = time.monotonic()
+            else:
+                self._dirty_json = True
+                self._maybe_export_json(force=False)
         return counts
 
     def restore_into_store(self, store_conn: sqlite3.Connection) -> dict[str, int]:
         """Re-attach vault curation to current cluster IDs (insert-missing; never overwrites newer rows)."""
-        restored = {
-            "dossiers": 0, "collections": 0, "triage_reviews": 0, "ocr_flags": 0,
-            "cluster_notes": 0, "passage_translations": 0, "scan_classifications": 0,
-            "procedure_curations": 0, "dossier_revisions": 0, "activity_log": 0, "orphaned_dossiers": 0,
+        restored: dict[str, int] = {
+            "dossiers": 0,
+            **{t: 0 for t in SIMPLE_TABLES},
+            **{t: 0 for t in APPEND_TABLES},
+            "orphaned_dossiers": 0,
         }
         key_to_cid: dict[tuple[str, str], int] = {
             (r[0], r[1]): int(r[2])

@@ -13,6 +13,7 @@ from rediscover.ocr.adapters.gemini_vision import transcribe_page_gemini
 from rediscover.ocr.adapters.kraken_wsl import transcribe_page_kraken_wsl
 from rediscover.ocr.adapters.lemonade_vision import (
     refine_kraken_page_with_lemonade,
+    rescue_transcribe_page_lemonade,
     transcribe_page_lemonade,
 )
 from rediscover.ocr.schema import OcrDocument, OcrPage
@@ -122,6 +123,8 @@ class HybridOcrRouter:
         confidence_threshold: float = 0.72,
         max_illegible_ratio: float = 0.05,
         allow_gemini_escalation: bool = True,
+        preprocess_mode: str = "auto",  # raw | auto | crop_deskew | bg_div_L_clahe | bg_div_red_clahe | bilateral_unsharp | sauvola_soft
+        script_hint: str = "arabic",
     ) -> None:
         self.local_engine = local_engine
         self.router = LLMRouter(lemonade_url=lemonade_url, gemini_api_key=gemini_api_key)
@@ -133,23 +136,88 @@ class HybridOcrRouter:
         self.confidence_threshold = confidence_threshold
         self.max_illegible_ratio = max_illegible_ratio
         self.allow_gemini_escalation = allow_gemini_escalation
+        self.preprocess_mode = preprocess_mode
+        self.script_hint = script_hint
 
     def process_page(
         self,
         image_path: Path,
         page_num: int,
         language_hint: str = "premodern Arabic manuscript",
+        metadata_hint: dict[str, Any] | None = None,
+        auto_rotate: bool = True,
     ) -> OcrPage:
-        # 1. Local first pass
+        # 1. Local first pass (with optional manuscript preprocessing / multi-variant best-pass selection)
         if self.local_engine in {"kraken_wsl", "kraken_vlm_hybrid"}:
             if not self.kraken_model:
                 raise ValueError("kraken_model path is required when using Kraken")
-            local_page = transcribe_page_kraken_wsl(
-                image_path=image_path,
-                page_num=page_num,
-                model_path=self.kraken_model,
-                distro=self.wsl_distro,
+            inferred_script = (
+                "hebrew"
+                if any(k in f"{language_hint} {self.kraken_model}".lower() for k in ("hebrew", "judaeo", "judeo", "biblia", "sephardi"))
+                else self.script_hint
             )
+            if self.preprocess_mode == "escalate":
+                from rediscover.ocr.escalation import escalate_ocr_page
+                from rediscover.ocr.schema import OcrLine
+
+                preset_id = None
+                from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS
+
+                for k_id, info in KRAKEN_MODELS.items():
+                    if info["path"] == self.kraken_model:
+                        preset_id = k_id
+                        break
+                esc = escalate_ocr_page(
+                    image_path=image_path,
+                    script=inferred_script,
+                    kraken_preset=preset_id,
+                    rtl=True,
+                )
+                plain_lines = [ln for b in esc["blocks"] for ln in (b.get("text") or "").splitlines() if ln.strip()]
+                local_page = OcrPage(
+                    page_num=page_num,
+                    image_path=str(image_path.resolve()),
+                    text="\n".join(plain_lines),
+                    engine=esc["engine"],
+                    model_used=esc["model_used"],
+                    confidence=esc["mean_confidence"],
+                    damaged_flag=bool(esc["needs_investigation"]),
+                    damage_notes=esc["yelp"] or f"[escalate:{esc['highest_stage']}, lex3={esc['total_lex3']}]",
+                    lines=[OcrLine(text=ln, confidence=esc["mean_confidence"]) for ln in plain_lines],
+                )
+            elif self.preprocess_mode == "auto":
+                from rediscover.ocr.preprocess import run_best_preprocessed_ocr
+
+                local_page, _meta = run_best_preprocessed_ocr(
+                    image_path=image_path,
+                    transcribe_fn=lambda p: transcribe_page_kraken_wsl(
+                        image_path=p,
+                        page_num=page_num,
+                        model_path=self.kraken_model,  # type: ignore[arg-type]
+                        distro=self.wsl_distro,
+                    ),
+                    script=inferred_script,
+                )
+            elif self.preprocess_mode and self.preprocess_mode != "raw":
+                import tempfile
+                from rediscover.ocr.preprocess import apply_preprocess_recipe, project_page_bboxes_to_original
+
+                with tempfile.TemporaryDirectory() as td:
+                    prep = apply_preprocess_recipe(image_path, Path(td) / "prep.png", recipe=self.preprocess_mode)
+                    local_page = transcribe_page_kraken_wsl(
+                        image_path=prep.image_path,
+                        page_num=page_num,
+                        model_path=self.kraken_model,
+                        distro=self.wsl_distro,
+                    )
+                    project_page_bboxes_to_original(local_page, prep, original_image_path=image_path)
+            else:
+                local_page = transcribe_page_kraken_wsl(
+                    image_path=image_path,
+                    page_num=page_num,
+                    model_path=self.kraken_model,
+                    distro=self.wsl_distro,
+                )
             if self.local_engine == "kraken_vlm_hybrid":
                 local_page = refine_kraken_page_with_lemonade(
                     kraken_page=local_page,
@@ -158,13 +226,30 @@ class HybridOcrRouter:
                     language_hint=language_hint,
                 )
         else:
-            local_page = transcribe_page_lemonade(
-                image_path=image_path,
-                page_num=page_num,
-                router=self.router,
-                model=self.lemonade_model,
-                language_hint=language_hint,
-            )
+            if self.preprocess_mode == "auto":
+                local_page, _rmeta = rescue_transcribe_page_lemonade(
+                    image_path=image_path,
+                    page_num=page_num,
+                    router=self.router,
+                    model=self.lemonade_model,
+                    language_hint=language_hint,
+                    metadata_hint=metadata_hint,
+                    auto_rotate=auto_rotate,
+                    dual_view=True,
+                    allow_tiled_escalation=True,
+                )
+            else:
+                local_page = transcribe_page_lemonade(
+                    image_path=image_path,
+                    page_num=page_num,
+                    router=self.router,
+                    model=self.lemonade_model,
+                    language_hint=language_hint,
+                    preprocess_recipe=self.preprocess_mode or "raw",
+                    dual_view=(self.preprocess_mode != "raw"),
+                    auto_rotate=auto_rotate and (self.preprocess_mode != "raw"),
+                    metadata_hint=metadata_hint,
+                )
 
         # 2. Objective damage & confidence gate
         needs_esc, _, reason = evaluate_page_damage(
