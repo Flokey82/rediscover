@@ -82,6 +82,7 @@ data/corpora/*_repo/
 # Environment & IDE
 .env
 .env.*
+!.env.example
 .vscode/
 .idea/
 .DS_Store

@@ -58,10 +58,10 @@ python -m venv .venv
 pip install -e ".[ocr,dev]"
 ```
 
-Verify your environment and check which optional components (WSL2 Kraken, ONNX models, lexicons) are installed:
+Verify your environment and download the pretrained lightweight ONNX models + zero-leakage historical lexicons (`~12 MB` bundle):
 
 ```bash
-python scripts/setup_reproduce.py --check
+python scripts/setup_reproduce.py --download-assets --check
 ```
 
 Run the core offline test suite (no GPU or WSL2 required):
@@ -70,12 +70,21 @@ Run the core offline test suite (no GPU or WSL2 required):
 pytest tests/test_script_router.py tests/test_ctc_beam.py tests/test_phase5_multilingual_hangman_glyphs.py tests/test_word_boundary.py -v
 ```
 
-### 2. Optional: Kraken HTR Environment (WSL2 on Windows or Native Linux)
+### 2. Optional: Kraken HTR Environment & Pretrained Models (WSL2 on Windows or Native Linux)
 
 Print (or run) the reproducible WSL2 Kraken + open base-model installation steps:
 
 ```bash
 python scripts/setup_reproduce.py --print-wsl-setup
+```
+
+Download Rediscover's fine-tuned Kraken specialist weights from Hugging Face:
+- **Commercial-compatible models (`Apache-2.0` / `CC-BY-4.0` / `CC-BY-SA-4.0`):** https://huggingface.co/frohrweck/rediscover-models
+- **Cairo Genizah Hebrew / Judaeo-Arabic (`CC-BY-NC-SA-4.0`, optional):** https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc
+
+```bash
+# Download fine-tuned Kraken specialists (add --include-nc for the CC-BY-NC-SA Hebrew Genizah model):
+python scripts/setup_reproduce.py --download-kraken-models --kraken-dest ~/kraken-models
 ```
 
 Base open-license Kraken checkpoints (downloaded directly from Zenodo into `~/kraken-models/`):
@@ -116,12 +125,16 @@ uvicorn rediscover.ocr_studio.app:app --host 127.0.0.1 --port 8090
 
 ## Configuration (Environment Variables)
 
+Copy [`.env.example`](.env.example) to `.env` and fill in any optional values you use:
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `REDISCOVER_KRAKEN_MODELS_DIR` | `~/kraken-models` | Directory inside WSL2/Linux containing Kraken `.mlmodel` weights |
 | `REDISCOVER_KRAKEN_PYTHON` | `~/kraken-venv/bin/python` | Python interpreter inside WSL2/Linux with `kraken` + `torch` |
-| `LEMONADE_URL` | `http://127.0.0.1:8000` | Optional local OpenAI-compatible VLM server for Stage 3e line rescue |
+| `LEMONADE_BASE_URL` | `http://127.0.0.1:8000/api/v1` | Optional local OpenAI-compatible VLM/LLM server for Stage 3e line rescue |
+| `LEMONADE_API_KEY` | *(unset)* | Optional API key for local OpenAI-compatible server |
 | `GEMINI_API_KEY` | *(unset)* | Optional Gemini API key (only used if explicitly enabled) |
+| `HF_TOKEN` | *(unset)* | Optional Hugging Face token (public model downloads work without one) |
 
 ---
 

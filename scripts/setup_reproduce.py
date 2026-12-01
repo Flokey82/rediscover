@@ -2,10 +2,14 @@
 
 Helps new contributors verify their Python environment, ONNX runtime, optional WSL2 Kraken
 toolchain, open HTR ground-truth corpora, historical lexicons, and local ONNX models — and
-can invoke each setup step reproducibly without any hardcoded machine paths.
+can download pretrained release assets or invoke each setup step reproducibly without any
+hardcoded machine paths.
 
 Usage:
   python scripts/setup_reproduce.py --check
+  python scripts/setup_reproduce.py --download-assets
+  python scripts/setup_reproduce.py --download-kraken-models --kraken-dest ./kraken-models
+  python scripts/setup_reproduce.py --download-kraken-models --include-nc --kraken-dest ./kraken-models
   python scripts/setup_reproduce.py --print-wsl-setup
   python scripts/setup_reproduce.py --fetch-corpora
   python scripts/setup_reproduce.py --build-lexicons
@@ -18,10 +22,39 @@ import importlib
 import os
 import subprocess
 import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "data"
+
+GITHUB_REPO = "Flokey82/rediscover"
+ASSETS_TAG = "v0.1.0-assets"
+ASSETS_ARCHIVE = "rediscover-onnx-and-lexicons-v1.tar.gz"
+HF_MODELS_REPO = "frohrweck/rediscover-models"
+HF_HEBREW_NC_REPO = "frohrweck/rediscover-hebrew-genizah-nc"
+
+ASSETS_URLS: tuple[str, ...] = (
+    f"https://github.com/{GITHUB_REPO}/releases/download/{ASSETS_TAG}/{ASSETS_ARCHIVE}",
+    f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/bundles/{ASSETS_ARCHIVE}",
+)
+
+KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
+    ("blla_archival_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_archival_ft.mlmodel"),
+    ("arabic_documentary_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_documentary_ft.mlmodel"),
+    ("german_kanzlei_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft.mlmodel"),
+    ("german_kurrent_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft.mlmodel"),
+    ("greek_byz_ren_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_byz_ren_ft.mlmodel"),
+    ("greek_papyrus_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_ft.mlmodel"),
+    ("syriac_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft.mlmodel"),
+)
+
+KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (
+    ("hebrew_genizah_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft.mlmodel"),
+)
 
 WSL_SETUP_SCRIPT = r"""# Run inside WSL2 (Ubuntu/Debian) or native Linux:
 set -e
@@ -33,11 +66,17 @@ python3 -m venv ~/kraken-venv
 mkdir -p ~/kraken-models
 cd ~/kraken-models
 
-# Fetch open-license base Kraken models (verify latest DOIs in OCR_ROADMAP.md Section 7.1):
+# 1) Fetch open-license base Kraken models (verify latest DOIs in OCR_ROADMAP.md Section 7.1):
 # - Arabic Muharaf (CC-BY-4.0):   ~/kraken-venv/bin/kraken get 10.5281/zenodo.14295489
 # - Hebrew BiblIA (CC-BY-NC-SA):  ~/kraken-venv/bin/kraken get 10.5281/zenodo.5167263
 # - Greek PTA (CC-BY-SA-4.0):     ~/kraken-venv/bin/kraken get 10.5281/zenodo.15838142
 # - Medieval Latin CATMuS 1.6 & Early Modern McCATMuS V1: download from Zenodo/HF into ~/kraken-models/
+
+# 2) Fetch Rediscover fine-tuned Kraken specialists from Hugging Face:
+#   https://huggingface.co/frohrweck/rediscover-models  (Apache-2.0 / CC-BY-4.0 / CC-BY-SA-4.0)
+#   https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc  (CC-BY-NC-SA-4.0, optional)
+# Or run:
+#   python scripts/setup_reproduce.py --download-kraken-models --kraken-dest ~/kraken-models
 """
 
 
@@ -48,6 +87,100 @@ def _check_import(mod: str) -> tuple[bool, str]:
         return True, str(ver)
     except Exception as exc:
         return False, str(exc)
+
+
+def _download_file(url: str, dest: Path) -> None:
+    req = urllib.request.Request(url, headers={"User-Agent": "Rediscover-Setup/1.0"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        total = int(resp.headers.get("Content-Length") or 0)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        written = 0
+        with open(dest, "wb") as fh:
+            while True:
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                fh.write(chunk)
+                written += len(chunk)
+        size_mb = written / 1e6
+        expected = f" / {total/1e6:.2f} MB" if total else ""
+        print(f"  [OK] Downloaded {dest.name} ({size_mb:.2f} MB{expected})")
+
+
+def _safe_extract_tar(archive_path: Path, target_root: Path) -> list[str]:
+    extracted: list[str] = []
+    root_resolved = target_root.resolve()
+    with tarfile.open(archive_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                continue
+            out_path = (target_root / member.name).resolve()
+            if not str(out_path).startswith(str(root_resolved) + os.sep):
+                raise RuntimeError(f"Refusing unsafe tar member outside repo root: {member.name}")
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            src = tf.extractfile(member)
+            if src is None:
+                continue
+            with open(out_path, "wb") as dst:
+                dst.write(src.read())
+            extracted.append(member.name)
+    return extracted
+
+
+def download_assets(custom_url: str | None = None) -> int:
+    """Download and extract the pretrained ONNX + historical lexicons release archive."""
+    urls = (custom_url,) if custom_url else ASSETS_URLS
+    print("=== Downloading Rediscover ONNX Models & Zero-Leakage Historical Lexicons ===")
+    with tempfile.TemporaryDirectory(prefix="rediscover_assets_") as tmpdir:
+        tar_path = Path(tmpdir) / ASSETS_ARCHIVE
+        last_err: Exception | None = None
+        for url in urls:
+            print(f"  Trying: {url}")
+            try:
+                _download_file(url, tar_path)
+                last_err = None
+                break
+            except Exception as exc:
+                print(f"  [skip] {exc}")
+                last_err = exc
+        if last_err is not None or not tar_path.exists():
+            print("[ERROR] Failed to download release bundle from all configured URLs.")
+            return 1
+        files = _safe_extract_tar(tar_path, ROOT)
+        print(f"  [OK] Extracted {len(files)} files into {ROOT}:")
+        for f in files[:8]:
+            print(f"       - {f}")
+        if len(files) > 8:
+            print(f"       ... and {len(files) - 8} more files")
+    return 0
+
+
+def download_kraken_models(dest_dir: Path, include_nc: bool = False) -> int:
+    """Download Rediscover fine-tuned Kraken `.mlmodel` weights from Hugging Face Hub."""
+    models = list(KRAKEN_COMMERCIAL_SAFE_MODELS)
+    if include_nc:
+        models.extend(KRAKEN_NC_MODELS)
+    print(f"=== Downloading {len(models)} Rediscover Fine-Tuned Kraken Model(s) -> {dest_dir} ===")
+    if not include_nc:
+        print("  (Skipping CC-BY-NC-SA Hebrew Genizah model; pass --include-nc to include it.)")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    failed = 0
+    for fname, url in models:
+        out = dest_dir / fname
+        if out.exists() and out.stat().st_size > 100_000:
+            print(f"  [skip] {fname} already exists ({out.stat().st_size/1e6:.2f} MB)")
+            continue
+        print(f"  Fetching {fname} ...")
+        try:
+            _download_file(url, out)
+        except Exception as exc:
+            print(f"  [WARN] Failed to fetch {fname}: {exc}")
+            failed += 1
+    if failed:
+        print(f"[!] Completed with {failed} download failure(s).")
+        return 1
+    print("[OK] All requested Kraken fine-tuned models downloaded!")
+    return 0
 
 
 def run_check() -> int:
@@ -77,17 +210,21 @@ def run_check() -> int:
         ("Stage 2 Text Sorter", DATA_ROOT / "models/script_router/text_sorter_v1.json"),
         ("Masked-Glyph CNN Encoder", DATA_ROOT / "models/partial_glyph/masked_glyph_cnn_v1.onnx"),
     ]
+    missing_assets = 0
     for label, fp in artifacts:
         if fp.exists():
             print(f"  OK   {label:26s} -> {fp.relative_to(ROOT)} ({fp.stat().st_size/1e6:.2f} MB)")
         else:
             print(f"  MISS {label:26s} -> {fp.relative_to(ROOT)}")
+            missing_assets += 1
 
     print("\n[4] Cached zero-leakage historical lexicons (`data/corpora/pgp/_ocr_lexicon_*.json`):")
     lex_dir = DATA_ROOT / "corpora" / "pgp"
     for sc in ("hebrew", "arabic", "syriac", "greek", "latin", "german", "european"):
         lf = lex_dir / f"_ocr_lexicon_{sc}.json"
         bf = lex_dir / f"_ocr_bigrams_{sc}.json"
+        if not lf.exists():
+            missing_assets += 1
         print(
             f"  {'OK  ' if lf.exists() else 'MISS'} {sc:10s} | "
             f"lex={'yes' if lf.exists() else 'no ':3s} | bigrams={'yes' if bf.exists() else 'no ':3s}"
@@ -101,6 +238,10 @@ def run_check() -> int:
     print(f"  REDISCOVER_KRAKEN_MODELS_DIR = {os.environ.get('REDISCOVER_KRAKEN_MODELS_DIR', '~/kraken-models (default)')}")
     print(f"  REDISCOVER_KRAKEN_PYTHON     = {os.environ.get('REDISCOVER_KRAKEN_PYTHON', '~/kraken-venv/bin/python (default)')}")
 
+    if missing_assets:
+        print("\n[TIP] Download pretrained ONNX models + historical lexicons in one command:")
+        print("      python scripts/setup_reproduce.py --download-assets")
+
     if missing_req:
         print(f"\n[!] Missing {missing_req} core package(s). Run: pip install -e \".[ocr,dev]\"")
         return 1
@@ -111,14 +252,34 @@ def run_check() -> int:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Check or bootstrap a reproducible Rediscover environment.")
     ap.add_argument("--check", action="store_true", help="Inspect Python deps, ONNX models, lexicons, and config")
+    ap.add_argument("--download-assets", action="store_true", help="Download pretrained ONNX models & historical lexicons bundle")
+    ap.add_argument("--assets-url", type=str, default=None, help="Optional override URL for the ONNX + lexicons tar.gz bundle")
+    ap.add_argument("--download-kraken-models", action="store_true", help="Download Rediscover fine-tuned Kraken .mlmodel weights from Hugging Face")
+    ap.add_argument("--kraken-dest", type=str, default=str(DATA_ROOT / "models" / "kraken"), help="Destination directory for downloaded Kraken .mlmodel files")
+    ap.add_argument("--include-nc", action="store_true", help="Also download the CC-BY-NC-SA-4.0 Hebrew Genizah Kraken model")
     ap.add_argument("--print-wsl-setup", action="store_true", help="Print reproducible WSL2/Linux Kraken setup commands")
     ap.add_argument("--fetch-corpora", action="store_true", help="Fetch open HTR corpora via scripts/fetch_diverse_htr_corpora.py")
     ap.add_argument("--build-lexicons", action="store_true", help="Build zero-leakage lexicons via scripts/build_historical_lexicons.py")
     args = ap.parse_args()
 
-    if not any((args.check, args.print_wsl_setup, args.fetch_corpora, args.build_lexicons)):
+    if not any((
+        args.check,
+        args.download_assets,
+        args.download_kraken_models,
+        args.print_wsl_setup,
+        args.fetch_corpora,
+        args.build_lexicons,
+    )):
         args.check = True
 
+    if args.download_assets:
+        rc = download_assets(custom_url=args.assets_url)
+        if rc != 0:
+            sys.exit(rc)
+    if args.download_kraken_models:
+        rc = download_kraken_models(Path(args.kraken_dest).expanduser(), include_nc=args.include_nc)
+        if rc != 0:
+            sys.exit(rc)
     if args.check:
         run_check()
     if args.print_wsl_setup:
