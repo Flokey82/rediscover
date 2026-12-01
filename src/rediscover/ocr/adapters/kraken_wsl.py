@@ -140,7 +140,15 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("syriac_codex_ft.mlmodel"),
         "script": "syriac",
         "rtl": True,
-        "description": "Classical Syriac HTR model trained on gold PAGE-XML codices (ÖNB Cod. Syr. 1, 1545 CE).",
+        "description": "Classical Syriac HTR model trained on gold PAGE-XML codices (Serto + Estrangelo).",
+    },
+    "syriac_sophro_mhiro": {
+        "id": "syriac_sophro_mhiro",
+        "label": "Classical Syriac Multi-Script (Beth Mardutho Sophro Mhiro, CC-BY-4.0)",
+        "path": _mpath("syriac_sophro_mhiro.mlmodel"),
+        "script": "syriac",
+        "rtl": True,
+        "description": "Beth Mardutho / Princeton 41-MS Syriac ATR model covering Serto, Estrangela & Eastern Syriac (Zenodo 17406773).",
     },
 }
 
@@ -160,7 +168,14 @@ def is_wsl_kraken_model_installed(preset: str, distro: str | None = None) -> boo
         res = subprocess.run(
             ["wsl.exe"]
             + (["-d", distro] if distro else [])
-            + ["--", "bash", "-lc", 'p="$1"; test -f "${p/#\\~/$HOME}"', "_", info["path"]],
+            + [
+                "-e",
+                "bash",
+                "-lc",
+                'case "$1" in "~"/*) p="$HOME/${1:2}" ;; *) p="$1" ;; esac; test -f "$p"',
+                "_",
+                info["path"],
+            ],
             capture_output=True,
             timeout=10,
         )
@@ -188,8 +203,8 @@ def default_kraken_preset_for_script(script: str, distro: str | None = None) -> 
     if sc == "latin":
         return "latin_catmus"
     if sc in {"european", "english", "french", "dutch", "german"}:
-        if is_wsl_kraken_model_installed("western_early_modern_ft", distro=distro):
-            return "western_early_modern_ft"
+        # Keep broad multi-author McCATMuS as general default (17th-c. French/English correspondence);
+        # route 16th-c. Humanist Latin (western_early_modern_ft) and German Kanzlei/Kurrent explicitly!
         return "european_mccatmus"
     if sc == "greek":
         if is_wsl_kraken_model_installed("greek_byz_ren_ft", distro=distro):

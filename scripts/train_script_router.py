@@ -69,7 +69,12 @@ def _collect_eval_exclusions(data_root: Path) -> tuple[set[str], set[str]]:
                     if it.get("image_path"):
                         stems.add(Path(it["image_path"]).stem.lower())
                     if it.get("shelfmark"):
-                        stems.add(str(it["shelfmark"]).strip().lower())
+                        sh_low = str(it["shelfmark"]).strip().lower()
+                        stems.add(sh_low)
+                        if "/" in sh_low:
+                            tail = sh_low.rsplit("/", 1)[-1].strip()
+                            if tail:
+                                stems.add(tail)
             except Exception:
                 continue
     return pids, stems
@@ -696,6 +701,7 @@ def evaluate_heldout(
     )
     _add_pack("gold12_german_kanzlei", lambda it: "german_kanzlei")
     _add_pack("gold12_german_kurrent", lambda it: "german_kurrent")
+    _add_pack("gold12_western_em_gwalther", lambda it: "western_humanist_16c")
 
     # Strictly unseen Wellcome Arabic Naskh codices (MS 86, 127, 426 — MS 47/57/71 used in train!)
     scans_dir = data_root / "scans"

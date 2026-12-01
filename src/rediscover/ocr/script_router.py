@@ -114,7 +114,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "script": "greek",
         "region": "eastern_med_byz",
         "default_century": 13.0,
-        "kraken_preset": "greek_minuscule",
+        "kraken_preset": "greek_byz_ren_ft",
         "kraken_fallback": "greek_minuscule",
         "vlm_rescue": None,
         "rtl": False,
@@ -145,6 +145,16 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "region": "western_europe",
         "default_century": 17.0,
         "kraken_preset": "european_mccatmus",
+        "kraken_fallback": "european_mccatmus",
+        "vlm_rescue": "LightOnOCR-3-4B",
+        "rtl": False,
+    },
+    "western_humanist_16c": {
+        "label": "16th-c. Western Humanist Latin Correspondence (Bullinger / Gwalther)",
+        "script": "latin",
+        "region": "german_swiss",
+        "default_century": 15.6,
+        "kraken_preset": "western_early_modern_ft",
         "kraken_fallback": "european_mccatmus",
         "vlm_rescue": "LightOnOCR-3-4B",
         "rtl": False,
@@ -2018,7 +2028,7 @@ def _route_to_lexicon_script(route_name: str) -> str:
         return "german"
     if route_name == "european_early_modern":
         return "european"
-    if route_name == "latin_medieval":
+    if route_name in {"latin_medieval", "western_humanist_16c"}:
         return "latin"
     return str(ROUTER_ROUTES.get(route_name, {}).get("script") or "latin")
 
@@ -2031,10 +2041,17 @@ def _build_probe_strip_sheet(strips: list[dict[str, Any]], max_probe_strips: int
     )[: max(1, int(max_probe_strips))]
     if not ranked:
         return None
-    pad_y, pad_x = 24, 24
+    pad_y, pad_x = 32, 32
     max_w = max(int(s["image"].shape[1]) for s in ranked)
     total_h = sum(int(s["image"].shape[0]) for s in ranked) + pad_y * (len(ranked) + 1)
-    canvas = np.full((total_h, max_w + 2 * pad_x, 3), 240, dtype=np.uint8)
+    sample_im = ranked[0]["image"]
+    if sample_im.ndim == 2:
+        med_val = int(np.median(sample_im))
+        bg_color = (med_val, med_val, med_val)
+    else:
+        bg_color = tuple(int(np.median(sample_im[:, :, c])) for c in range(3))
+    canvas = np.empty((total_h, max_w + 2 * pad_x, 3), dtype=np.uint8)
+    canvas[:, :] = bg_color
     y = pad_y
     for s in ranked:
         im = s["image"]
@@ -2052,7 +2069,7 @@ def _default_kraken_probe_scorer(
     route_name: str,
     *,
     data_root: Path | None = None,
-    threads: int = 4,
+    threads: int = 8,
 ) -> dict[str, Any]:
     """Run a fast greedy 2-line probe through the Warm WSL2 Kraken Daemon for a candidate route."""
     import tempfile
@@ -2080,6 +2097,7 @@ def _default_kraken_probe_scorer(
                     model_path=str(mcfg["path"]),
                     script=str(mcfg.get("script") or rcfg.get("script") or "latin"),
                     rtl=bool(rcfg.get("rtl", mcfg.get("rtl", False))),
+                    legacy_segment=True,
                     decode_mode="greedy",
                     data_root=data_root,
                     threads=threads,
@@ -2176,7 +2194,10 @@ def tiebreak_route_with_kraken(
         ctc_c = max(0.0, min(1.0, float(res.get("confidence", 0.0))))
         lex_sc = _route_to_lexicon_script(rname)
         lh = lexicon_hits(txt, lex_sc) if txt else {"lex3": 0, "lex3_ratio": 0.0, "tokens": 0}
-        lex_r = float(lh.get("lex3_ratio", 0.0))
+        lex3_cnt = int(lh.get("lex3", 0))
+        tok_cnt = int(lh.get("tokens", 0))
+        # Laplace-smoothed lex3 ratio prevents a 1-of-2 lucky token hit from inflating lex3_ratio to 0.50
+        lex_r = float(lex3_cnt) / float(tok_cnt + 4) if tok_cnt > 0 else 0.0
         empty_pen = -0.12 if len(txt) < 3 else 0.0
         combined = 0.50 * ctc_c + 0.50 * lex_r + 0.15 * prior + empty_pen
         scored.append(

@@ -38,10 +38,10 @@ class WarmKrakenDaemonClient:
             ["wsl.exe"]
             + (["-d", self.distro] if self.distro else [])
             + [
-                "--",
+                "-e",
                 "bash",
                 "-lc",
-                'py="$1"; exec "${py/#\\~/$HOME}" "$2" --threads "$3"',
+                'case "$1" in "~"/*) py="$HOME/${1:2}" ;; *) py="$1" ;; esac; exec "$py" "$2" --threads "$3"',
                 "_",
                 KRAKEN_WSL_PYTHON,
                 windows_to_wsl_path(_WORKER_SCRIPT),
