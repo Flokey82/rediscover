@@ -378,16 +378,21 @@ def lexicon_hits(text: str, script: str = "hebrew", min_len: int = 3, min_freq: 
     toks = normalize_ocr_tokens(text, script)
     long_toks = [t for t in toks if len(t) >= min_len]
     hits = [t for t in long_toks if lex.get(t, 0) >= min_freq]
-    # Length-weighted lexical hit mass: 4-6+ char attested words are far less likely to occur by chance
-    # on upside-down / noisy OCR than random 3-char coincidences!
-    weighted_hits = sum(
-        0.70 if len(t) == 3 else (1.05 if len(t) == 4 else (1.40 if len(t) == 5 else 1.70))
-        for t in hits
-    )
+    hit_counts = Counter(hits)
+    # Anti-repetition cap: any single token contributes at most 3× to weighted_hits so
+    # repetitive CTC hallucination loops (e.g. "الا الا الا ...") cannot inflate page scores.
+    weighted_hits = 0.0
+    for t, cnt in hit_counts.items():
+        w = 0.70 if len(t) == 3 else (1.05 if len(t) == 4 else (1.40 if len(t) == 5 else 1.70))
+        weighted_hits += w * min(cnt, 3)
+    uniq_long = len(set(long_toks))
+    uniq_hits = len(hit_counts)
     return {
         "tokens": len(toks),
         "lex3": len(hits),
+        "unique_lex3": uniq_hits,
         "lex3_ratio": round(len(hits) / max(1, len(long_toks)), 4),
+        "unique_lex3_ratio": round(uniq_hits / max(1, uniq_long), 4),
         "lex_weighted": round(weighted_hits, 2),
         "lex4": sum(1 for t in hits if len(t) >= 4),
     }
@@ -396,8 +401,8 @@ def lexicon_hits(text: str, script: str = "hebrew", min_len: int = 3, min_freq: 
 def lexical_page_score(text: str, confidence: float, script: str = "hebrew") -> float:
     """Selection score for competing OCR variants of the SAME page/region (higher is better).
 
-    Combines length-weighted attested word mass, lexical precision ratio (`lex3_ratio`), and CTC
-    confidence so noisy/upside-down variants with many 3-letter coincidences cannot beat clean upright reads.
+    Combines length-weighted attested word mass, lexical precision ratio (`lex3_ratio`), vocabulary
+    diversity (anti-repetition), and CTC confidence so noisy/upside-down variants cannot beat clean reads.
     """
     sc = (script or "hebrew").strip().lower()
     if sc not in {"hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin", "sanskrit", "european", "english", "german"}:
@@ -407,5 +412,5 @@ def lexical_page_score(text: str, confidence: float, script: str = "hebrew") -> 
         return 0.0
     conf = max(0.0, min(1.0, float(confidence or 0.0)))
     ratio = float(st["lex3_ratio"])
-    # Weight by length-weighted hits * (confidence factor) * (precision density factor)
-    return round(st["lex_weighted"] * (0.45 + 0.55 * conf) * (0.55 + 0.45 * ratio), 3)
+    div_factor = min(1.0, max(0.35, float(st["unique_lex3"]) / max(1.0, 0.35 * float(st["lex3"]))))
+    return round(st["lex_weighted"] * (0.45 + 0.55 * conf) * (0.55 + 0.45 * ratio) * div_factor, 3)

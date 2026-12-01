@@ -118,3 +118,16 @@ def test_cap_working_resolution_and_half_split(monkeypatch) -> None:
     assert z is not None
     assert z["axis"] == "horizontal_split"
     assert [zone["script"] for zone in z["zones"]] == ["arabic", "hebrew"]
+
+
+def test_lexicon_anti_repetition_guard() -> None:
+    """Wave-2 Fix #2: Repetitive short-word loops cannot outscore genuinely diverse real text."""
+    from rediscover.ocr.lexicon import lexical_page_score, lexicon_hits
+
+    loop_text = " ".join(["الذي"] * 25)
+    diverse_text = "السبب فقط التقدم بالحفظ الاشيا تدل صواب الحكم كليات القانون علاج العين بارد رطب"
+    st_loop = lexicon_hits(loop_text, "arabic")
+    st_div = lexicon_hits(diverse_text, "arabic")
+    assert st_loop["unique_lex3"] == 1
+    assert st_div["unique_lex3"] >= 6
+    assert lexical_page_score(diverse_text, 0.75, "arabic") > lexical_page_score(loop_text, 0.75, "arabic") * 3.0

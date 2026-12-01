@@ -1039,6 +1039,35 @@ def escalate_ocr_page(
     # If single horizontal layer, keep the full unmasked cropped parchment (with clean border padding so
     # Kraken's neural `blla` segmenter never drops edge lines touching the tear boundary!)
     parch_padded = _pad_parchment(parch)
+
+    # Fast pre-check when decorative/ruled borders trigger multi-directional layers with minor (<22%)
+    # non-horizontal ink: test ONE unmasked `parch_padded` pass first! If it's already crisp & lexically
+    # strong, skip shredding the page into 3+ slow multi-layer Stage 2 retries (10x speedup on registers/codices!).
+    prechecked_full: tuple[OcrPage, float, int] | None = None
+    if is_multi_dir and runner is None:
+        non_h_ink = sum(float(l.get("ink_frac") or 0.0) for l in raw_layers if l.get("family") != "h")
+        if non_h_ink < 0.22:
+            p_pre = run_ocr(parch_padded, primary_preset, rtl)
+            sc_pre, lex_pre = _score_page(p_pre, primary_script)
+            lh_pre = (
+                lexicon_hits(p_pre.text, primary_script)
+                if primary_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"}
+                else {"lex3_ratio": 1.0}
+            )
+            r_pre = float(lh_pre.get("lex3_ratio", 0.0))
+            if float(p_pre.confidence or 0.0) >= 0.76 and lex_pre >= 20 and r_pre >= 0.35:
+                is_multi_dir = False
+                prechecked_full = (p_pre, sc_pre, lex_pre)
+                trace.append(
+                    {
+                        "stage": "stage0e_multidir_fast_skip",
+                        "non_h_ink": round(non_h_ink, 3),
+                        "lex3": lex_pre,
+                        "lex3_ratio": round(r_pre, 3),
+                        "conf": p_pre.confidence,
+                    }
+                )
+
     layers_to_run = (
         raw_layers
         if is_multi_dir
@@ -1065,8 +1094,11 @@ def escalate_ocr_page(
     for idx, lay in enumerate(layers_to_run, 1):
         img_base = lay["image_bgr"]
         fam = lay["family"]
-        p0 = run_ocr(img_base, primary_preset, rtl)
-        sc0, lex0 = _score_page(p0, primary_script)
+        if idx == 1 and prechecked_full is not None:
+            p0, sc0, lex0 = prechecked_full
+        else:
+            p0 = run_ocr(img_base, primary_preset, rtl)
+            sc0, lex0 = _score_page(p0, primary_script)
         best_page, best_sc, best_lex = p0, sc0, lex0
         best_variant = "raw_crop"
         flipped_180 = False
@@ -1126,6 +1158,86 @@ def escalate_ocr_page(
             }
         )
 
+        # Stage 1b: Low-confidence Top-2 route fallback!
+        # When the blind visual router had conf < 0.72 and Stage 1 produced weak lexical coherence
+        # (e.g. 17th-c. French misrouted to german_kurrent at 0.51, or ruled Hebrew ledger misrouted
+        # to arabic_documentary at 0.60), probe top_routes[1] once on the clean parchment and switch
+        # if it decisively beats Top-1!
+        lh_cur = (
+            lexicon_hits(best_page.text, primary_script)
+            if primary_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"}
+            else {"lex3_ratio": 1.0, "unique_lex3": best_lex}
+        )
+        r_cur = float(lh_cur.get("lex3_ratio", 0.0))
+        uniq_cur = int(lh_cur.get("unique_lex3", best_lex))
+        if (
+            idx == 1
+            and fam == "h"
+            and parent_auto_routed
+            and auto_route_info
+            and float(auto_route_info.get("confidence") or 1.0) < 0.72
+            and len(auto_route_info.get("top_routes") or []) >= 2
+            and (r_cur < 0.25 or (float(best_page.confidence or 0.0) < 0.62 and uniq_cur < 18))
+        ):
+            from rediscover.ocr.adapters.kraken_wsl import is_wsl_kraken_model_installed
+            from rediscover.ocr.script_router import ROUTER_ROUTES
+
+            seen_alts: set[tuple[str, str]] = {(primary_preset, primary_script)}
+            for cand_tr in (auto_route_info.get("top_routes") or [])[1:3]:
+                alt_route = str(cand_tr.get("route") or "")
+                alt_cfg = ROUTER_ROUTES.get(alt_route, {})
+                alt_preset = str(alt_cfg.get("kraken_preset") or "")
+                if alt_preset and not is_wsl_kraken_model_installed(alt_preset):
+                    fb_alt = str(alt_cfg.get("kraken_fallback") or "")
+                    if fb_alt and is_wsl_kraken_model_installed(fb_alt):
+                        alt_preset = fb_alt
+                if alt_route in {"german_kanzlei", "german_kurrent"}:
+                    alt_script = "german"
+                elif alt_route == "european_early_modern":
+                    alt_script = "european"
+                elif alt_route == "western_humanist_16c":
+                    alt_script = "latin"
+                else:
+                    alt_script = str(alt_cfg.get("script") or "")
+                alt_rtl = bool(alt_cfg.get("rtl", KRAKEN_MODELS.get(alt_preset, {}).get("rtl", False)))
+                if not alt_preset or not alt_script or (alt_preset, alt_script) in seen_alts:
+                    continue
+                seen_alts.add((alt_preset, alt_script))
+                p_alt = run_ocr(oriented_img, alt_preset, alt_rtl)
+                sc_alt, lex_alt = _score_page(p_alt, alt_script)
+                lh_alt = lexicon_hits(p_alt.text, alt_script)
+                uniq_alt = int(lh_alt.get("unique_lex3", lex_alt))
+                switched = bool(
+                    (sc_alt > best_sc * 1.15 + 1.0 and uniq_alt >= uniq_cur + 2)
+                    or (r_cur < 0.20 and float(lh_alt.get("lex3_ratio", 0.0)) >= r_cur + 0.12 and lex_alt >= best_lex + 4)
+                )
+                trace.append(
+                    {
+                        "stage": "stage1b_top2_route_fallback",
+                        "alt_route": alt_route,
+                        "alt_script": alt_script,
+                        "alt_preset": alt_preset,
+                        "orig_score": best_sc,
+                        "alt_score": sc_alt,
+                        "orig_uniq_lex3": uniq_cur,
+                        "alt_uniq_lex3": uniq_alt,
+                        "alt_conf": p_alt.confidence,
+                        "switched": switched,
+                    }
+                )
+                if switched:
+                    primary_script = alt_script
+                    primary_preset = alt_preset
+                    rtl = alt_rtl
+                    best_page, best_sc, best_lex = p_alt, sc_alt, lex_alt
+                    lh_cur = lh_alt
+                    r_cur = float(lh_alt.get("lex3_ratio", 0.0))
+                    uniq_cur = uniq_alt
+                    stage_used = "stage1b_top2_route_fallback"
+                    highest_stage = "stage1b_top2_route_fallback"
+                    if r_cur >= 0.35 and uniq_cur >= 15:
+                        break
+
         # Stage 2: Targeted contrast rescue ONLY when Stage 0 detected patchy/faint/reddish ink OR this layer scored weakly
         best_win_img = oriented_img
         is_red_ink = bool(chroma_probe.get("is_reddish_ink"))
@@ -1133,7 +1245,15 @@ def escalate_ocr_page(
             float(best_page.confidence or 0.0) >= 0.80
             and len((best_page.text or "").split()) >= 10
         )
-        need_contrast = allow_stage2_contrast and (
+        # Early-exit gate: skip expensive multi-variant Stage 2 contrast retries when Stage 1
+        # already delivered a clean, confident, lexically strong read!
+        base_is_already_strong = (
+            float(best_page.confidence or 0.0) >= 0.76
+            and best_lex >= 20
+            and r_cur >= 0.35
+            and float(layer_probe.get("global_contrast", 1.0)) >= 0.22
+        )
+        need_contrast = allow_stage2_contrast and not base_is_already_strong and (
             (layer_probe["needs_contrast_rescue"] and not (primary_script in {"european", "german", "latin"} and base_is_crisp_short))
             or (is_red_ink and (best_page.confidence < 0.80 or best_lex < 25))
             or (fam == "h" and best_lex < 10 and not base_is_crisp_short)

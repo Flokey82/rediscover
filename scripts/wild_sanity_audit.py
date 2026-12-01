@@ -51,8 +51,14 @@ def _is_wave1(p: Path) -> bool:
     return any(tok in s for tok in WAVE1_EXCLUDED_SUBSTRINGS)
 
 
-def collect_domain_pools(data_root: Path, *, exclude_wave1: bool = True) -> dict[str, list[dict[str, Any]]]:
+def collect_domain_pools(
+    data_root: Path,
+    *,
+    exclude_wave1: bool = True,
+    excluded_paths: set[str] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
     """Build candidate pools of untranscribed or strictly unseen folios across all domains."""
+    excl_norm = {Path(p).resolve().as_posix().lower() for p in (excluded_paths or set())}
     pools: dict[str, list[dict[str, Any]]] = {
         "arabic": [],
         "hebrew": [],
@@ -70,6 +76,8 @@ def collect_domain_pools(data_root: Path, *, exclude_wave1: bool = True) -> dict
         if not path.exists() or path.stat().st_size < 40_000:
             return
         if exclude_wave1 and _is_wave1(path):
+            return
+        if path.resolve().as_posix().lower() in excl_norm:
             return
         pools[domain].append(
             {
@@ -110,12 +118,21 @@ def collect_domain_pools(data_root: Path, *, exclude_wave1: bool = True) -> dict
             _add("latin", img, "latin", f"untranscribed:{d.name}")
             break
 
-    # 5. Syriac strictly held-out tail of ÖNB Cod. Syr. 1 + wild Vatican Syriac scans
-    syr_dir = data_root / "corpora_htr" / "syriac_onb_syr1" / "extracted"
-    if syr_dir.exists():
-        syr_imgs = sorted(p for ext in ("*.jpg", "*.jpeg", "*.png", "*.tif") for p in syr_dir.rglob(ext))
-        for img in syr_imgs[-12:]:
-            _add("syriac", img, "syriac", f"heldout_serto:{img.stem}")
+    # 5. Syriac strictly held-out Serto + 12th-c. Estrangelo (gold24) + wild Vatican Syriac scans
+    syr_g24 = data_root / "eval" / "packs" / "gold24_syriac_serto_estrangelo" / "manifest.json"
+    if syr_g24.exists():
+        for it in json.loads(syr_g24.read_text(encoding="utf-8")).get("items") or []:
+            ip = Path(str(it.get("image_path") or ""))
+            if not ip.is_absolute():
+                ip = REPO / ip
+            tag = "heldout_estrangelo" if "stmarks" in str(it.get("source_corpus", "")).lower() or "estrangelo" in str(it.get("language", "")).lower() else "heldout_serto"
+            _add("syriac", ip, "syriac", f"{tag}:{ip.stem[:28]}")
+    else:
+        syr_dir = data_root / "corpora_htr" / "syriac_onb_syr1" / "extracted"
+        if syr_dir.exists():
+            syr_imgs = sorted(p for ext in ("*.jpg", "*.jpeg", "*.png", "*.tif") for p in syr_dir.rglob(ext))
+            for img in syr_imgs[-12:]:
+                _add("syriac", img, "syriac", f"heldout_serto:{img.stem}")
     wild_dir = scans / "wild_sanity_check"
     if wild_dir.exists():
         for img in sorted(wild_dir.glob("syriac_*.jpg")):
@@ -168,12 +185,19 @@ def run_audit(
     *,
     out_prefix: Path,
     exclude_wave1: bool = True,
+    exclude_json: Path | None = None,
     allow_stage2: bool = True,
     allow_stage3: bool = False,
     use_beam: bool = True,
 ) -> dict[str, Any]:
     data_root = REPO / "data"
-    pools = collect_domain_pools(data_root, exclude_wave1=exclude_wave1)
+    excl_paths: set[str] = set()
+    if exclude_json and exclude_json.exists():
+        prev = json.loads(exclude_json.read_text(encoding="utf-8"))
+        for r in prev.get("records") or []:
+            if r.get("path"):
+                excl_paths.add(str(r["path"]))
+    pools = collect_domain_pools(data_root, exclude_wave1=exclude_wave1, excluded_paths=excl_paths)
     sample = stratified_sample(pools, sample_size=sample_size, seed=seed)
     print(
         f"[WildAudit] Sampled {len(sample)} random folios (seed={seed}) across "
@@ -319,6 +343,7 @@ if __name__ == "__main__":
     ap.add_argument("--sample-size", type=int, default=30)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=Path, default=REPO / "data/eval/wild_audit_wave2")
+    ap.add_argument("--exclude-json", type=Path, default=None, help="Exclude folios already audited in a previous wave JSON")
     ap.add_argument("--include-wave1", action="store_true")
     ap.add_argument("--no-stage2", action="store_true")
     ap.add_argument("--no-beam", action="store_true")
@@ -328,6 +353,7 @@ if __name__ == "__main__":
         seed=args.seed,
         out_prefix=args.out,
         exclude_wave1=not args.include_wave1,
+        exclude_json=args.exclude_json,
         allow_stage2=not args.no_stage2,
         use_beam=not args.no_beam,
     )
