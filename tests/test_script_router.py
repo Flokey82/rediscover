@@ -433,25 +433,20 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     assert len(SCRIPT_FAMILIES) == 10
     assert len(REGION_CLASSES) == 9
 
-    # Old Church Slavonic is OCR-ready and backed by a registered Kraken preset
-    assert "slavonic_cyrillic" in ROUTER_ROUTES
-    assert ROUTER_ROUTES["slavonic_cyrillic"]["script"] == "cyrillic"
-    assert ROUTER_ROUTES["slavonic_cyrillic"]["ocr_supported"] is True
-    assert ROUTER_ROUTES["slavonic_cyrillic"]["kraken_preset"] == "slavonic_cyrillic"
-    assert "slavonic_cyrillic" in KRAKEN_MODELS
-    assert default_kraken_preset_for_script("cyrillic") == "slavonic_cyrillic"
-
-    # Exotic triage-only routes are explicitly flagged ocr_supported=False
-    for triage_route, expected_script in (
-        ("coptic_codex", "coptic"),
-        ("ethiopic_geez", "ethiopic"),
-        ("armenian_bolorgir", "armenian"),
-        ("sanskrit_devanagari", "devanagari"),
+    # All 5 newly added exotic / Slavonic routes are now OCR-ready with registered Kraken presets!
+    for route_id, expected_script, expected_preset in (
+        ("slavonic_cyrillic", "cyrillic", "slavonic_cyrillic"),
+        ("coptic_codex", "coptic", "coptic_codex_ft"),
+        ("ethiopic_geez", "ethiopic", "ethiopic_ppocrv6"),
+        ("armenian_bolorgir", "armenian", "armenian_codex_ft"),
+        ("sanskrit_devanagari", "devanagari", "sanskrit_devanagari_ft"),
     ):
-        assert triage_route in ROUTER_ROUTES
-        assert ROUTER_ROUTES[triage_route]["script"] == expected_script
-        assert ROUTER_ROUTES[triage_route]["ocr_supported"] is False
-        assert ROUTER_ROUTES[triage_route]["kraken_preset"] is None
+        assert route_id in ROUTER_ROUTES
+        assert ROUTER_ROUTES[route_id]["script"] == expected_script
+        assert ROUTER_ROUTES[route_id]["ocr_supported"] is True
+        assert ROUTER_ROUTES[route_id]["kraken_preset"] == expected_preset
+        assert expected_preset in KRAKEN_MODELS
+        assert default_kraken_preset_for_script(expected_script) == expected_preset
 
 
 

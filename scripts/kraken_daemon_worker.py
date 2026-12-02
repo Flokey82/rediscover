@@ -60,7 +60,86 @@ import numpy as np
 import torch
 from PIL import Image
 from kraken import binarization, blla, pageseg, rpred
+from kraken.containers import BaselineLine, Segmentation
 from kraken.lib import models, vgsl
+
+
+def _segment_devanagari_pothi(im: Image.Image, image_path: str) -> Segmentation | None:
+    """Horizontal ink-band baseline segmenter for Devanagari pothi & palm-leaf manuscripts.
+
+    Stock Kraken `blla` (trained on bottom-baseline European/Semitic hands) fragments Devanagari
+    lines along their continuous top headline (shirorekha) and returns 0 lines on narrow palm leaves.
+    """
+    arr = np.asarray(im.convert("L"), dtype=np.float32)
+    h, w = arr.shape
+    if h < 40 or w < 120:
+        return None
+    # Smooth local background subtraction via separable box/Gaussian approximation in NumPy
+    # (pure NumPy/PIL — no cv2 dependency required inside WSL kraken-venv!)
+    from PIL import ImageFilter
+
+    bg = np.asarray(im.convert("L").filter(ImageFilter.GaussianBlur(radius=max(12, min(28, h // 20)))), dtype=np.float32)
+    diff = bg - arr
+    # Trim narrow outer scanner margin (3% left/right, 5% bottom if tall pothi)
+    x_l = int(w * 0.03)
+    x_r = max(x_l + 40, int(w * 0.97))
+    y_b = int(h * 0.94) if (h / float(max(1, w))) > 0.30 else h
+    roi = diff[:y_b, x_l:x_r]
+    ink = (roi > 22.0).astype(np.float32)
+    proj = ink.mean(axis=1)
+    win = max(3, int(h * 0.008) | 1)
+    kernel = np.ones(win, dtype=np.float32) / float(win)
+    proj_s = np.convolve(proj, kernel, mode="same")
+    peak = float(proj_s.max()) if proj_s.size else 0.0
+    if peak < 0.015:
+        return None
+    thresh = max(0.010, peak * 0.16)
+    in_band = proj_s > thresh
+    min_h = max(14, int(h * 0.018))
+    bands: list[tuple[int, int]] = []
+    start = None
+    for y, val in enumerate(in_band):
+        if val and start is None:
+            start = y
+        elif not val and start is not None:
+            if y - start >= min_h:
+                bands.append((start, y))
+            start = None
+    if start is not None and len(in_band) - start >= min_h:
+        bands.append((start, len(in_band)))
+
+    lines: list[BaselineLine] = []
+    for li, (y0, y1) in enumerate(bands):
+        col_ink = ink[y0:y1, :].mean(axis=0) > 0.035
+        xs = np.where(col_ink)[0]
+        if xs.size == 0:
+            continue
+        span = float(xs[-1] - xs[0]) / float(max(1, roi.shape[1]))
+        if span < 0.22:
+            continue
+        pad_y = max(6, int((y1 - y0) * 0.16))
+        pad_x = 16
+        cy0 = max(0, y0 - pad_y)
+        cy1 = min(h - 1, y1 + pad_y)
+        cx0 = max(0, int(xs[0]) + x_l - pad_x)
+        cx1 = min(w - 1, int(xs[-1]) + x_l + pad_x)
+        yb = int(round(cy0 + 0.72 * (cy1 - cy0)))
+        lines.append(
+            BaselineLine(
+                id=f"pothi_{li:03d}",
+                baseline=[[cx0, yb], [cx1, yb]],
+                boundary=[[cx0, cy0], [cx1, cy0], [cx1, cy1], [cx0, cy1]],
+            )
+        )
+    if not lines:
+        return None
+    return Segmentation(
+        type="baselines",
+        imagename=image_path,
+        text_direction="horizontal-lr",
+        script_detection=False,
+        lines=lines,
+    )
 
 # Load ctc_beam directly without triggering rediscover.ocr.__init__
 _CTC_BEAM_PATH = Path(__file__).resolve().parents[1] / "src" / "rediscover" / "ocr" / "ctc_beam.py"
@@ -166,9 +245,10 @@ def _project_probs_to_target_vocab(
 
 
 class WarmKrakenServer:
-    def __init__(self, max_models: int = 4) -> None:
+    def __init__(self, max_models: int = 4, threads: int = 8) -> None:
         self.max_models = max_models
-        self.models_cache: OrderedDict[str, tuple[Any, dict[int, str]]] = OrderedDict()
+        self.threads = max(1, int(threads))
+        self.models_cache: OrderedDict[str, tuple[Any, dict[int, str], bool]] = OrderedDict()
         self.seg_models_cache: dict[str, Any] = {}
         self.lm_cache: dict[tuple[str, str, str], HistoricalLanguageModel] = {}
         self.rtl_rev_cache: dict[str, bool] = {}
@@ -182,16 +262,28 @@ class WarmKrakenServer:
         self.seg_models_cache[seg_path] = seg_net
         return seg_net
 
-    def get_model(self, model_path: str) -> tuple[Any, dict[int, str]]:
+    def get_model(self, model_path: str) -> tuple[Any, dict[int, str], bool]:
         if model_path in self.models_cache:
             self.models_cache.move_to_end(model_path)
             return self.models_cache[model_path]
-        net = models.load_any(model_path)
-        i2c = _build_id_to_char(net.codec)
-        self.models_cache[model_path] = (net, i2c)
+        is_v7 = model_path.lower().endswith(".safetensors")
+        if is_v7:
+            from kraken.configs import RecognitionInferenceConfig
+            from kraken.models import load_models
+
+            nets = load_models(model_path, tasks=["recognition"])
+            if not nets:
+                raise RuntimeError(f"No recognition model found in {model_path}")
+            net = nets[0]
+            net.prepare_for_inference(RecognitionInferenceConfig(accelerator="cpu", num_threads=self.threads))
+            i2c: dict[int, str] = {}
+        else:
+            net = models.load_any(model_path)
+            i2c = _build_id_to_char(net.codec)
+        self.models_cache[model_path] = (net, i2c, is_v7)
         while len(self.models_cache) > self.max_models:
             self.models_cache.popitem(last=False)
-        return net, i2c
+        return net, i2c, is_v7
 
     def get_lm(self, script: str, lex_json: str, bg_json: str) -> HistoricalLanguageModel | None:
         if not lex_json or not Path(lex_json).exists():
@@ -225,11 +317,15 @@ class WarmKrakenServer:
         beta_space = float(req.get("beta_space", 1.10))
         alpha_bigram = float(req.get("alpha_bigram", 0.45))
 
-        rec_model, id_to_char = self.get_model(model_path)
-        ens_model, ens_i2c = (self.get_model(ens_path) if ens_path and Path(ens_path).exists() else (None, None))
+        rec_model, id_to_char, is_v7 = self.get_model(model_path)
+        ens_model, ens_i2c, ens_is_v7 = (
+            self.get_model(ens_path) if (not is_v7 and ens_path and Path(ens_path).exists()) else (None, None, False)
+        )
+        if ens_is_v7:
+            ens_model, ens_i2c = None, None
         lm = (
             self.get_lm(script, str(req.get("lexicon_json") or ""), str(req.get("bigrams_json") or ""))
-            if decode_mode == "beam"
+            if (decode_mode == "beam" and not is_v7)
             else None
         )
 
@@ -241,6 +337,13 @@ class WarmKrakenServer:
             bw = binarization.nlbin(im)
             seg = pageseg.segment(bw, text_direction=seg_dir)
             rec_im = bw
+        elif script in {"sanskrit", "devanagari"}:
+            pothi_seg = _segment_devanagari_pothi(im, str(img_path))
+            if pothi_seg is not None:
+                seg = pothi_seg
+            else:
+                seg = blla.segment(im, text_direction=seg_dir, device="cpu")
+            rec_im = im
         else:
             seg_net = self.get_seg_model(seg_model_path) if seg_model_path else None
             if seg_net is not None:
@@ -251,13 +354,20 @@ class WarmKrakenServer:
 
         # Run primary recognizer and collect raw CTC lattices
         prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None]] = []
-        for rec in rpred.rpred(rec_model, rec_im, seg, bidi_reordering=bdir):
-            k_pred = str(rec.prediction or "").strip()
-            k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
-            bbox = _line_bbox_from_rec(rec)
-            raw_out = getattr(rec_model, "outputs", None)
-            mat = _align_mat_to_codec(np.asarray(raw_out, dtype=np.float32), id_to_char) if raw_out is not None else None
-            prim_records.append((k_pred, k_conf, bbox, mat))
+        if is_v7:
+            for rec in rec_model.predict(rec_im, seg):
+                k_pred = str(rec.prediction or "").strip()
+                k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
+                bbox = _line_bbox_from_rec(rec)
+                prim_records.append((k_pred, k_conf, bbox, None))
+        else:
+            for rec in rpred.rpred(rec_model, rec_im, seg, bidi_reordering=bdir):
+                k_pred = str(rec.prediction or "").strip()
+                k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
+                bbox = _line_bbox_from_rec(rec)
+                raw_out = getattr(rec_model, "outputs", None)
+                mat = _align_mat_to_codec(np.asarray(raw_out, dtype=np.float32), id_to_char) if raw_out is not None else None
+                prim_records.append((k_pred, k_conf, bbox, mat))
 
         # Optional 2nd-model CTC log-probability ensembling on the exact same segmentation lines!
         ens_mats: list[np.ndarray | None] = [None] * len(prim_records)
@@ -375,7 +485,7 @@ def main() -> None:
     args = ap.parse_args()
     torch.set_num_threads(max(1, args.threads))
 
-    srv = WarmKrakenServer(max_models=4)
+    srv = WarmKrakenServer(max_models=4, threads=args.threads)
     # Signal ready on stdout
     _REAL_STDOUT.write(json.dumps({"ok": True, "ready": True, "pid": os.getpid()}) + "\n")
     _REAL_STDOUT.flush()

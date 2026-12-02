@@ -164,7 +164,11 @@ def _pad_parchment(bgr: np.ndarray, pad_frac: float = 0.05) -> np.ndarray:
 def _score_page(page: OcrPage, script: str) -> tuple[float, int]:
     """Return `(combined_score, lex3_hits)` using multi-script corpus lexicon + tiny generic tie-breaker."""
     sc_low = (script or "hebrew").strip().lower()
-    if sc_low in {"hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin", "sanskrit", "german", "european", "english"}:
+    if sc_low in {
+        "hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin",
+        "sanskrit", "devanagari", "german", "european", "english",
+        "coptic", "armenian", "ethiopic", "geez", "cyrillic", "slavonic",
+    }:
         hits = lexicon_hits(page.text, sc_low)
         sc = lexical_page_score(page.text, page.confidence, sc_low)
         tie = 0.01 * score_ocr_page_unsupervised(page, script=sc_low)

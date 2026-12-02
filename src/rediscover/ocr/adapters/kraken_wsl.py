@@ -158,6 +158,46 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "rtl": False,
         "description": "Generic Old Cyrillic uncial & semi-uncial HTR model (Cyr02full_best, Zenodo 7755483, CC-BY-2.0).",
     },
+    "coptic_codex_ft": {
+        "id": "coptic_codex_ft",
+        "label": "Coptic Manuscripts (Sahidic SCAM-A Fine-Tuned, CC-BY-SA-4.0)",
+        "path": _mpath("coptic_codex_ft.mlmodel"),
+        "script": "coptic",
+        "rtl": False,
+        "description": "Kraken VGSL fine-tuned on Vatican Sahidic Coptic SCAM-A codices (7.35% skel CER, 90.1% val acc).",
+    },
+    "armenian_codex_ft": {
+        "id": "armenian_codex_ft",
+        "label": "Classical Armenian Manuscripts (Bolorgir & Notrgir Fine-Tuned)",
+        "path": _mpath("armenian_codex_ft.mlmodel"),
+        "script": "armenian",
+        "rtl": False,
+        "description": "CATMuS fine-tuned on Classical Armenian canon-law codices (BnF Arm. 172 + UCLA MS 72; 8.09% test CER).",
+    },
+    "ethiopic_ppocrv6": {
+        "id": "ethiopic_ppocrv6",
+        "label": "Medieval & Pre-Modern Ethiopic / Ge'ez (PP-OCRv6 Medium, Apache-2.0)",
+        "path": _mpath("pp-ocrv6-ethiopic.safetensors"),
+        "script": "ethiopic",
+        "rtl": False,
+        "description": "Kraken 7.2 PP-OCRv6 medium fine-tuned on 49 medieval/pre-modern Ge'ez & Amharic codices (Zenodo 22757232, Apache-2.0).",
+    },
+    "sanskrit_devanagari_ft": {
+        "id": "sanskrit_devanagari_ft",
+        "label": "Historical Sanskrit Devanagari Manuscripts (eGangotri Pothi Fine-Tuned)",
+        "path": _mpath("sanskrit_devanagari_ft.mlmodel"),
+        "script": "sanskrit",
+        "rtl": False,
+        "description": "CATMuS fine-tuned on line-aligned historical Sanskrit Devanagari pothi manuscripts (MIDF/eGangotri).",
+    },
+    "ppocrv6_multilingual": {
+        "id": "ppocrv6_multilingual",
+        "label": "Multilingual 44-Language Historical HTR (PP-OCRv6 Medium, Apache-2.0)",
+        "path": _mpath("pp-ocrv6-medium.safetensors"),
+        "script": "cyrillic",
+        "rtl": False,
+        "description": "Inria Kraken 7.2 PP-OCRv6 medium covering 44 languages / 10 scripts incl. Church Slavonic, Georgian, Persian & Ottoman (Zenodo 21788410).",
+    },
 }
 
 
@@ -222,6 +262,14 @@ def default_kraken_preset_for_script(script: str, distro: str | None = None) -> 
         return "syriac_codex_ft"
     if sc in {"cyrillic", "slavonic"}:
         return "slavonic_cyrillic"
+    if sc == "coptic":
+        return "coptic_codex_ft"
+    if sc == "armenian":
+        return "armenian_codex_ft"
+    if sc in {"ethiopic", "geez"}:
+        return "ethiopic_ppocrv6"
+    if sc in {"devanagari", "sanskrit"}:
+        return "sanskrit_devanagari_ft"
     return default_hebrew_kraken_preset(distro=distro)
 
 

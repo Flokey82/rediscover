@@ -29,6 +29,10 @@ _SYR = re.compile(r"[\u0710-\u072F]+")
 _GRK = re.compile(r"[\u0370-\u03FF\u1F00-\u1FFF]+")
 _LAT = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]+")
 _DEV = re.compile(r"[\u0900-\u097F]+")
+_COP = re.compile(r"[\u2C80-\u2CFF\u0370-\u03FF]+")
+_ARM = re.compile(r"[\u0531-\u058F]+")
+_ETH = re.compile(r"[\u1200-\u135F]+")
+_CYR = re.compile(r"[\u0400-\u052F\uA640-\uA69F]+")
 _CACHE: dict[str, Counter] = {}
 _BIGRAM_CACHE: dict[str, Counter] = {}
 
@@ -149,11 +153,21 @@ def normalize_ocr_tokens(text: str, script: str = "hebrew") -> list[str]:
         return [_strip_accents(t).lower() for t in _LAT.findall(s)]
     if sc in {"european", "english", "german"}:
         return [_strip_accents(t).lower() for t in _LAT.findall(text or "")]
-    if sc == "sanskrit":
+    if sc in {"sanskrit", "devanagari"}:
         dev = _DEV.findall(text or "")
         if dev:
             return dev
         return [_strip_accents(t).lower() for t in _LAT.findall(text or "")]
+    if sc == "coptic":
+        return [_strip_accents(t).lower() for t in _COP.findall(text or "")]
+    if sc == "armenian":
+        return [_strip_accents(t).lower() for t in _ARM.findall(text or "")]
+    if sc in {"ethiopic", "geez"}:
+        return _ETH.findall(text or "")
+    if sc in {"cyrillic", "slavonic"}:
+        # Strip Church Slavonic combining titlos/accents/superscripts (Mn) so words match cleanly
+        clean = _strip_accents(text or "")
+        return [t.lower() for t in _CYR.findall(clean)]
     return [_strip_accents(t).lower() for t in _LAT.findall(text or "")]
 
 
@@ -190,6 +204,12 @@ def load_script_lexicon(script: str = "hebrew", data_root: Path | None = None, e
         sc = "arabic"
     if sc == "english":
         sc = "european"
+    if sc == "devanagari":
+        sc = "sanskrit"
+    if sc == "slavonic":
+        sc = "cyrillic"
+    if sc == "geez":
+        sc = "ethiopic"
     key = f"{sc}:{','.join(sorted(exclude_pgpids or []))}"
     if key in _CACHE:
         return _CACHE[key]
@@ -285,6 +305,12 @@ def load_script_bigrams(
         sc = "arabic"
     if sc == "english":
         sc = "european"
+    if sc == "devanagari":
+        sc = "sanskrit"
+    if sc == "slavonic":
+        sc = "cyrillic"
+    if sc == "geez":
+        sc = "ethiopic"
     key = f"{sc}:{','.join(sorted(exclude_pgpids or []))}"
     if key in _BIGRAM_CACHE:
         return _BIGRAM_CACHE[key]

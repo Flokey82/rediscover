@@ -36,6 +36,7 @@ ASSETS_TAG = "v0.1.0-assets"
 ASSETS_ARCHIVE = "rediscover-onnx-and-lexicons-v1.tar.gz"
 HF_MODELS_REPO = "frohrweck/rediscover-models"
 HF_HEBREW_NC_REPO = "frohrweck/rediscover-hebrew-genizah-nc"
+HF_MODELS_NC_REPO = "frohrweck/rediscover-models-nc"
 
 ASSETS_URLS: tuple[str, ...] = (
     f"https://github.com/{GITHUB_REPO}/releases/download/{ASSETS_TAG}/{ASSETS_ARCHIVE}",
@@ -52,10 +53,15 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("syriac_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft.mlmodel"),
     ("western_early_modern_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft.mlmodel"),
     ("slavonic_cyrillic.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/slavonic_cyrillic.mlmodel"),
+    ("coptic_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/coptic_codex_ft.mlmodel"),
+    ("pp-ocrv6-ethiopic.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-ethiopic.safetensors"),
+    ("pp-ocrv6-medium.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-medium.safetensors"),
 )
 
 KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (
     ("hebrew_genizah_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft.mlmodel"),
+    ("armenian_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ft.mlmodel"),
+    ("sanskrit_devanagari_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft.mlmodel"),
 )
 
 WSL_SETUP_SCRIPT = r"""# Run inside WSL2 (Ubuntu/Debian) or native Linux:
