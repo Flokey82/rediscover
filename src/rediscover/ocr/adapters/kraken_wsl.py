@@ -182,6 +182,14 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "rtl": False,
         "description": "Kraken 7.2 PP-OCRv6 medium fine-tuned on 49 medieval/pre-modern Ge'ez & Amharic codices (Zenodo 22757232, Apache-2.0).",
     },
+    "ethiopic_geez_ft": {
+        "id": "ethiopic_geez_ft",
+        "label": "Historical Ethiopic / Ge'ez B&W & Parchment (HHD Fine-Tuned, CC-BY-4.0)",
+        "path": _mpath("ethiopic_geez_ft.mlmodel"),
+        "script": "ethiopic",
+        "rtl": False,
+        "description": "CATMuS fine-tuned on balanced B&W + parchment-augmented HHD-Ethiopic (80.7% val acc; halves CER on 18th-c. B&W scans vs stock PP-OCRv6).",
+    },
     "sanskrit_devanagari_ft": {
         "id": "sanskrit_devanagari_ft",
         "label": "Historical Sanskrit Devanagari Manuscripts (eGangotri Pothi Fine-Tuned)",

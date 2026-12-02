@@ -233,7 +233,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "region": "horn_of_africa",
         "default_century": 16.5,
         "kraken_preset": "ethiopic_ppocrv6",
-        "kraken_fallback": "ppocrv6_multilingual",
+        "kraken_fallback": "ethiopic_geez_ft",
         "vlm_rescue": None,
         "rtl": False,
         "ocr_supported": True,
