@@ -295,17 +295,28 @@ def run_benchmark_5_3_partial_glyph() -> dict[str, Any]:
         bank = extract_same_scroll_glyph_bank(bgr, train_page, rtl=rtl, min_word_conf=0.75)
         ink = compute_ink_darkness(bgr)
 
-        # Evaluate on high-confidence held-out words in bottom half of the same scroll
-        # Keep only characters that have >= 3 prototypes in the top half
+        # Evaluate on high-confidence held-out characters in bottom half of the same scroll.
+        # Phase 5.3c: Prefer exact Kraken CTC character boxes when present (with proportional fallback).
         eligible_chars = {ch for ch, mats in bank.templates.items() if len(mats) >= 3}
-        side_stats: dict[str, dict[str, Any]] = {}
-        for side, keep_frac in [("full", 1.0), ("top", 0.55), ("bottom", 0.55)]:
-            tested = 0
-            top1 = 0
-            top3 = 0
-            top5 = 0
-            in_bracket = 0
-            for ln in test_lines:
+        heldout_glyphs: list[tuple[str, np.ndarray]] = []
+        for ln in test_lines:
+            ln_chars = getattr(ln, "chars", None) or []
+            if ln_chars:
+                for ch_obj in ln_chars:
+                    if ch_obj.confidence < 0.85 or not ch_obj.bbox or len(ch_obj.bbox) != 4:
+                        continue
+                    ch = re.sub(r"[\s\u0591-\u05C7\u064B-\u065F\u0670\u0640.,;:!?\"'()\[\]]", "", ch_obj.char or "")
+                    if len(ch) != 1 or ch not in eligible_chars or len(heldout_glyphs) >= 120:
+                        continue
+                    cx0, cy0, cx1, cy1 = [int(v) for v in ch_obj.bbox]
+                    cx0, cy0, cx1, cy1 = max(0, cx0), max(0, cy0), min(W, cx1), min(H, cy1)
+                    if (cx1 - cx0) < 5 or (cy1 - cy0) < 8:
+                        continue
+                    patch = ink[cy0:cy1, cx0:cx1]
+                    if patch.size == 0 or float(np.percentile(patch, 95)) < 0.12:
+                        continue
+                    heldout_glyphs.append((ch, patch))
+            else:
                 for wd in ln.words:
                     if wd.confidence < 0.85 or not wd.bbox or len(wd.bbox) != 4:
                         continue
@@ -325,41 +336,51 @@ def run_benchmark_5_3_partial_glyph() -> dict[str, Any]:
                         cw = float(x1 - x0) * (wt / w_sum)
                         cx0, cx1 = max(x0, int(round(cur_x))), min(x1, int(round(cur_x + cw)))
                         cur_x += cw
-                        if ch not in eligible_chars or (cx1 - cx0) < 6 or tested >= 120:
+                        if ch not in eligible_chars or (cx1 - cx0) < 6 or len(heldout_glyphs) >= 120:
                             continue
                         patch = ink[y0:y1, cx0:cx1]
                         if patch.size == 0 or float(np.percentile(patch, 95)) < 0.12:
                             continue
-                        # Synthetically tear off 45% of the glyph for top/bottom tests!
-                        ph = patch.shape[0]
-                        if side == "top":
-                            kh = max(5, int(round(ph * keep_frac)))
-                            q_patch = patch[:kh, :]
-                        elif side == "bottom":
-                            kh = max(5, int(round(ph * keep_frac)))
-                            q_patch = patch[ph - kh :, :]
-                        else:
-                            q_patch = patch
+                        heldout_glyphs.append((ch, patch))
 
-                        res = identify_partial_glyph(
-                            q_patch,
-                            bank,
-                            surviving_side=side,
-                            keep_frac=keep_frac,
-                            top_k=5,
-                            is_ink_map=True,
-                        )
-                        tested += 1
-                        cands = [c["char"] for c in res.get("candidates") or []]
-                        if cands:
-                            if cands[0] == ch:
-                                top1 += 1
-                            if ch in cands[:3]:
-                                top3 += 1
-                            if ch in cands[:5]:
-                                top5 += 1
-                            if ch in (res.get("hangman_class") or ""):
-                                in_bracket += 1
+        side_stats: dict[str, dict[str, Any]] = {}
+        for side, keep_frac in [("full", 1.0), ("top", 0.55), ("bottom", 0.55)]:
+            tested = 0
+            top1 = 0
+            top3 = 0
+            top5 = 0
+            in_bracket = 0
+            for ch, patch in heldout_glyphs:
+                # Synthetically tear off 45% of the glyph for top/bottom tests!
+                ph = patch.shape[0]
+                if side == "top":
+                    kh = max(5, int(round(ph * keep_frac)))
+                    q_patch = patch[:kh, :]
+                elif side == "bottom":
+                    kh = max(5, int(round(ph * keep_frac)))
+                    q_patch = patch[ph - kh :, :]
+                else:
+                    q_patch = patch
+
+                res = identify_partial_glyph(
+                    q_patch,
+                    bank,
+                    surviving_side=side,
+                    keep_frac=keep_frac,
+                    top_k=5,
+                    is_ink_map=True,
+                )
+                tested += 1
+                cands = [c["char"] for c in res.get("candidates") or []]
+                if cands:
+                    if cands[0] == ch:
+                        top1 += 1
+                    if ch in cands[:3]:
+                        top3 += 1
+                    if ch in cands[:5]:
+                        top5 += 1
+                    if ch in (res.get("hangman_class") or ""):
+                        in_bracket += 1
             side_stats[side] = {
                 "tested": tested,
                 "top1": round(top1 / max(1, tested), 3),
@@ -368,7 +389,7 @@ def run_benchmark_5_3_partial_glyph() -> dict[str, Any]:
                 "hangman_bracket_hit": round(in_bracket / max(1, tested), 3),
             }
             print(
-                f"  {folder} ({sc}, {side} {int(keep_frac*100)}%): n={tested} "
+                f"  {folder} ({sc}, {side} {int(keep_frac*100)}%, mode={bank.extraction_mode}): n={tested} "
                 f"Top-1={side_stats[side]['top1']*100:.1f}% "
                 f"Top-3={side_stats[side]['top3']*100:.1f}% "
                 f"Top-5={side_stats[side]['top5']*100:.1f}% "
@@ -381,6 +402,8 @@ def run_benchmark_5_3_partial_glyph() -> dict[str, Any]:
                 "item": folder,
                 "script": sc,
                 "preset": preset,
+                "bank_extraction_mode": bank.extraction_mode,
+                "exact_ctc_glyphs": bank.exact_ctc_glyphs,
                 "train_lines": mid,
                 "test_lines": len(test_lines),
                 "bank_unique_chars": len(bank.prototypes),

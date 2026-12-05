@@ -1,0 +1,13 @@
+{
+  "corpus_id": "s13_ethiopic_hhd_v2",
+  "generated_at": "2026-12-02T21:33:07.280306+00:00",
+  "target_lines": 15000,
+  "staged_lines": 15000,
+  "counts": {
+    "ACCEPT": 15000,
+    "EXCLUDED_TEST_TEXT": 105,
+    "QUARANTINE_EMPTY_TEXT": 30,
+    "QUARANTINE_TINY": 34,
+    "QUARANTINE_NON_ETHIOPIC": 1
+  }
+}

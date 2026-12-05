@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from rediscover.ocr.adapters.kraken_wsl import KRAKEN_WSL_PYTHON, windows_to_wsl_path
-from rediscover.ocr.schema import OcrLine, OcrPage, OcrWord
+from rediscover.ocr.schema import OcrChar, OcrLine, OcrPage, OcrWord
 
 _WORKER_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "kraken_daemon_worker.py"
 _DEFAULT_DATA_ROOT = Path(__file__).resolve().parents[4] / "data"
@@ -203,8 +203,29 @@ def transcribe_page_kraken_warm(
             continue
         conf = float(ln.get("conf", 0.0))
         bbox = ln.get("bbox")
-        words = [OcrWord(text=w, confidence=conf, bbox=bbox) for w in txt.split() if w]
-        lines.append(OcrLine(text=txt, confidence=conf, bbox=bbox, words=words))
+        raw_words = ln.get("words") or []
+        if raw_words:
+            words = [
+                OcrWord(
+                    text=str(w.get("text") or ""),
+                    confidence=float(w.get("conf", conf)),
+                    bbox=w.get("bbox") or bbox,
+                )
+                for w in raw_words
+                if (w.get("text") or "").strip()
+            ]
+        else:
+            words = [OcrWord(text=w, confidence=conf, bbox=bbox) for w in txt.split() if w]
+        chars = [
+            OcrChar(
+                char=str(c.get("c") or c.get("char") or ""),
+                confidence=float(c.get("conf", c.get("confidence", conf))),
+                bbox=c.get("bbox"),
+            )
+            for c in (ln.get("chars") or [])
+            if (c.get("c") or c.get("char")) and c.get("bbox")
+        ]
+        lines.append(OcrLine(text=txt, confidence=conf, bbox=bbox, words=words, chars=chars))
 
     model_label = Path(model_path).stem
     if ensemble_model_path:

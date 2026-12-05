@@ -159,7 +159,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "script": "latin",
         "region": "western_europe",
         "default_century": 17.0,
-        "kraken_preset": "european_mccatmus",
+        "kraken_preset": "european_vernacular_em_ft",
         "kraken_fallback": "european_mccatmus",
         "vlm_rescue": "LightOnOCR-3-4B",
         "rtl": False,

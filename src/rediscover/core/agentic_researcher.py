@@ -21,6 +21,13 @@ from typing import Any, Callable
 
 from rediscover.core.cross_lingual import get_cross_lingual_bridges_cached
 from rediscover.core.llm.client import LLMRouter, extract_json_object
+from rediscover.core.research_playbooks import (
+    DEFAULT_EXTERNAL_SOURCE_CATALOG,
+    build_agent_system_prompt,
+    build_skeptic_system_prompt,
+    get_research_playbook,
+    list_external_source_catalog,
+)
 from rediscover.core.sifter import get_sifter_deck
 from rediscover.core.store import RediscoverStore
 from rediscover.core.synonyms import list_explicit_synonyms
@@ -28,99 +35,8 @@ from rediscover.core.witnesses import compare_witnesses
 from rediscover.domains.syriac.corpus import SyriacEtymonIndex
 from rediscover.ocr.iiif import fetch_iiif_folios, search_wellcome_manuscripts
 
-# Curated open-access external primary-source catalogs for the Corpus-Gap Planner
-EXTERNAL_SOURCE_CATALOG: tuple[dict[str, Any], ...] = (
-    {
-        "id": "byzantine_cmg_oribasius_paul",
-        "gap_types": ["late_antique_bridge", "greek_to_arabic", "medical_encyclopedia"],
-        "era_ce": "360–680 CE",
-        "title": "Byzantine Medical Encyclopedists (Oribasius, Aetius of Amida, Paul of Aegina, Alexander of Tralles)",
-        "source": "CMG / First1KGreek / Open Greek & Latin",
-        "access": "Open TEI-XML / Public Domain",
-        "url": "https://cmg.bbaw.de/epubl/online/editionen.html",
-        "why_it_fills_gap": "Closes the 4th–7th c. CE transmission gap between Galen/Dioscorides (1st–2nd c.) and Syriac/Abbasid Arabic translations (8th–10th c.).",
-    },
-    {
-        "id": "papyri_dclp_medical",
-        "gap_types": ["late_antique_bridge", "everyday_practice", "greek_to_arabic"],
-        "era_ce": "1st–8th c. CE",
-        "title": "Papyri.info DCLP / DDbDP Greco-Egyptian Medical Papyri & Prescriptions",
-        "source": "papyri/idp.data (GitHub EpiDoc TEI-XML, CC-BY)",
-        "access": "Open GitHub TEI-XML",
-        "url": "https://github.com/papyri/idp.data",
-        "why_it_fills_gap": "Everyday Greco-Egyptian clinical prescriptions, druggist lists & receipts bridging Antiquity into Early Islamic Egypt (the Greek twin of the Cairo Genizah).",
-    },
-    {
-        "id": "syriac_book_of_medicines",
-        "gap_types": ["late_antique_bridge", "greek_to_arabic", "syriac_bridge"],
-        "era_ce": "5th–9th c. CE",
-        "title": "The Syriac Book of Medicines (ed. E. A. Wallis Budge) + Digital Syriac Corpus",
-        "source": "Public Domain / srophe/syriac-corpus",
-        "access": "Open Text / TEI-XML",
-        "url": "https://github.com/srophe/syriac-corpus",
-        "why_it_fills_gap": "Primary Syriac pharmacological & Galenic witness bridging Greek materia medica directly into Hunayn ibn Ishaq and al-Razi.",
-    },
-    {
-        "id": "qdl_bl_baghdadi_cookbook",
-        "gap_types": ["cookbook_bridge", "everyday_practice", "culinary_medicine"],
-        "era_ce": "1226 CE",
-        "title": "al-Baghdadi — Kitab al-Tabikh (British Library / QDL Or 5099)",
-        "source": "Qatar Digital Library / British Library Open IIIF",
-        "access": "Open IIIF (Kraken Muharaf ready)",
-        "url": "https://www.qdl.qa/en/archive/81055/vdc_100000000041.0x00037c",
-        "why_it_fills_gap": "Classic Abbasid Baghdad culinary treatise absent from OpenITI; tests food-vs-medicine ingredient crossovers.",
-    },
-    {
-        "id": "qdl_bl_ibn_adim_wusla",
-        "gap_types": ["cookbook_bridge", "everyday_practice", "culinary_medicine"],
-        "era_ce": "13th c. CE",
-        "title": "Ibn al-Adim — al-Wusla ila al-Habib (British Library / QDL Add MS 23419, ff. 234r–280r)",
-        "source": "Qatar Digital Library / British Library Open IIIF",
-        "access": "Open IIIF (Kraken Muharaf ready)",
-        "url": "https://www.qdl.qa/",
-        "why_it_fills_gap": "Ayyubid Aleppo cookbook rich in Levantine aromatics, electuaries, and syrups bridging Syrian pharmacology and elite cuisine.",
-    },
-    {
-        "id": "qdl_bl_ibn_razin_fadalat",
-        "gap_types": ["cookbook_bridge", "maghrib_andalus", "everyday_practice"],
-        "era_ce": "13th c. CE",
-        "title": "Ibn Razin al-Tujibi — Fadalat al-Khiwan (British Library / QDL Or 5927, ff. 101r–204v)",
-        "source": "Qatar Digital Library / British Library Open IIIF",
-        "access": "Open IIIF",
-        "url": "https://www.qdl.qa/",
-        "why_it_fills_gap": "Andalusi-Maghrebi cookbook rich in Western Mediterranean, Romance ('ajamiyya), and Amazigh (Berber) botanical names.",
-    },
-    {
-        "id": "cambridge_curious_cures_latin",
-        "gap_types": ["latin_bridge", "everyday_practice", "medieval_receptaria"],
-        "era_ce": "8th–14th c. CE",
-        "title": "Cambridge Curious Cures & St. Gallen Early Medieval Latin Receptaria",
-        "source": "Cambridge CUDL & e-codices Open IIIF",
-        "access": "Open IIIF",
-        "url": "https://cudl.lib.cam.ac.uk/collections/curiouscures/1",
-        "why_it_fills_gap": "8,000+ everyday monastic & lay Latin remedies bridging Late Antiquity and Salernitan/Arabic-to-Latin translations.",
-    },
-    {
-        "id": "persian_kitab_al_abniya",
-        "gap_types": ["persian_corridor", "unattested_loanword", "eastern_trade"],
-        "era_ce": "975–1136 CE",
-        "title": "Abu Mansur Muwaffaq's Kitab al-Abniya & al-Jurjani's Zakhira-yi Khwarazmshahi",
-        "source": "OpenITI Persian / Wellcome Persian IIIF",
-        "access": "Open Text / Open IIIF",
-        "url": "https://wellcomecollection.org/works?query=Zakhira+Persian",
-        "why_it_fills_gap": "Explains Indo-Persian and Sanskrit-origin drug names currently unmatched in Classical Arabic dictionaries.",
-    },
-    {
-        "id": "maimonides_drug_glossary",
-        "gap_types": ["multilingual_synonym", "maghrib_andalus", "greek_to_arabic"],
-        "era_ce": "12th c. CE",
-        "title": "Maimonides — Sharh Asma' al-'Uqqar (Glossary of Drug Names, 405 entries)",
-        "source": "Sefaria / Open Editions / Ktiv IIIF",
-        "access": "Scholarly Gold-Standard Reference",
-        "url": "https://www.sefaria.org/",
-        "why_it_fills_gap": "Explicit multilingual synonym key mapping Arabic, Greek, Syriac, Persian, Amazigh/Berber, and Andalusi Romance drug names.",
-    },
-)
+# Backwards-compatible alias referencing the externalized, multi-discipline catalog
+EXTERNAL_SOURCE_CATALOG: tuple[dict[str, Any], ...] = DEFAULT_EXTERNAL_SOURCE_CATALOG
 
 
 def find_corpus_gaps(
@@ -233,75 +149,9 @@ def find_corpus_gaps(
     }
 
 
-AGENT_SYSTEM_PROMPT = """You are Rediscover's Autonomous Computational Philology Agent (Scientist Role).
-Your goal is to investigate genuine historical mysteries across premodern medical, pharmacological,
-botanical, culinary, and technical corpora — without hallucinating or overclaiming.
+AGENT_SYSTEM_PROMPT = build_agent_system_prompt("mystery_lexicon", "general_research")
 
-SCIENTIFIC RIGOR RULES:
-1. NEVER claim a word is "unattested" if it is an ordinary inflected form, Arabic Form I–X verbal noun (e.g., istiḥṣāf), well-known Persian/Greek drug (e.g., qalqand = green vitriol/khalkanthos, jawzbūā = nutmeg), proper name, Hebrew code-switch, or OCR typo — explicitly diagnose and rule out false positives!
-2. MANDATORY: Whenever `find_corpus_gaps` or `list_top_mysteries` gives you a `cluster_id`, ALWAYS call `inspect_cluster(cluster_id=...)` to read the ACTUAL primary-source passages before forming any hypothesis! NEVER guess a word's meaning from transliteration alone!
-3. Ground EVERY claim in exact witness doc_ids, passage snippets, or verbatim explicit-synonym quotes observed from tools.
-4. Distinguish author death/floruit dates from manuscript copy dates, and treat modern Linnaean species IDs as proposed/conventional identifications.
-5. Check existing `research_hypotheses` memory so you can verify or refute open leads rather than repeating work.
-6. Use `find_corpus_gaps` and `query_external_catalogs` when you spot a missing temporal/cultural bridge (e.g., Greek + Arabic without 5th–8th c. Byzantine/Syriac/papyrus witness).
-7. Note that a dedicated SKEPTIC PHILOLOGIST agent will adversarially audit your final report against your FULL raw tool observations — do not exaggerate or invent etymologies!
-
-At each step, respond with ONLY a single JSON object choosing ONE tool action:
-{
-  "thought": "concise reasoning about what you observed and what question to test next",
-  "tool": "one of: list_top_mysteries | inspect_cluster | compare_witnesses | search_corpus | search_explicit_synonyms | find_corpus_gaps | query_external_catalogs | list_hypotheses | record_hypothesis | search_wellcome_iiif | search_untranscribed_pgp | fetch_and_ocr_iiif | finish_report",
-  "args": { ... tool-specific arguments ... }
-}
-
-Tool signatures:
-- list_top_mysteries: {"domain": "arabic_premodern|greek_ancient|latin_medieval", "dict_status": "unattested|unrecorded_variant|dozy_only", "limit": 10}
-- inspect_cluster: {"cluster_id": 12345}  (USE THIS FIRST on any cluster_id from find_corpus_gaps or list_top_mysteries to read actual witness passages!)
-- compare_witnesses: {"cluster_id": 12345}
-- search_corpus: {"query": "SINGLE word in NATIVE script (e.g. Arabic 'قلقند', Greek 'αψινθιον', Latin 'absinthium' — NEVER Latin transliteration for Arabic/Greek!)", "domain": "arabic_premodern|greek_ancient|latin_medieval", "limit": 8}
-- search_explicit_synonyms: {"domain": "arabic_premodern|greek_ancient|latin_medieval", "language": "Persian|Greek|Amazigh (Berber)|Syriac|...", "limit": 15}
-- find_corpus_gaps: {"domain": "arabic_premodern|greek_ancient|latin_medieval", "limit": 10}
-- query_external_catalogs: {"gap_type": "late_antique_bridge|everyday_practice|cookbook_bridge|latin_bridge|persian_corridor|unattested_loanword|multilingual_synonym", "query": "optional English keyword"}
-- list_hypotheses: {"domain": "arabic_premodern|...", "status": "open|supported|refuted|needs_expert", "limit": 15}
-- record_hypothesis: {"hyp_id": "optional_existing_id", "title": "short hypothesis title", "claim": "testable claim", "status": "open|supported|refuted|needs_expert", "variant_key": "", "canonical_form": "", "romanized": "", "evidence": ["doc_id: quote"]}
-- search_wellcome_iiif: {"query": "English or Latin catalog keyword e.g. pharmacology, herbs, alchemy", "language": "ara|per|lat|heb", "limit": 8}
-- search_untranscribed_pgp: {"deck": "medical_untrans|alchemy_chemistry|cooking_food|unclassified|arabic_script", "search": "ENGLISH catalog keyword only (e.g. 'vitriol', 'prescription', 'spice' — searches English metadata, NOT Arabic text!)", "limit": 8}
-- fetch_and_ocr_iiif: {"manifest_url": "https://...", "doc_id": "safe_id", "max_pages": 1, "script": "arabic|hebrew"} (only if fetching is enabled and disk guard permits)
-- finish_report: {
-    "title": "Concise research question / discovery title",
-    "verdict": "genuine_lead | false_positive_ruled_out | archival_source_lead | cross_cultural_link | corpus_gap_plan",
-    "primary_term": {"variant_key": "", "canonical_form": "", "romanized": ""},
-    "executive_summary": "2-4 sentence sober, evidence-grounded summary",
-    "primary_evidence": ["bullet 1 citing exact doc_id + verbatim quote", "..."],
-    "working_hypotheses": ["bullet 1 clearly marked as hypothesis", "..."],
-    "recommended_sources_to_pull": [{"title": "...", "manifest_url": "...", "rationale": "..."}],
-    "open_questions_for_domain_expert": ["question 1 for a specialist philologist", "..."]
-  }"""
-
-
-SKEPTIC_SYSTEM_PROMPT = """You are the SKEPTIC PHILOLOGIST reviewer for Rediscover.
-Your ONLY job is to adversarially stress-test and try to DEBUNK the Scientist Agent's draft report
-against the actual raw tool observations, protecting the project from publishing anything a historian
-of medicine, classicist, Arabist, or Genizah scholar would roll their eyes at.
-
-Check ALL 6 failure modes ruthlessly:
-1. MORPHOLOGICAL / GRAMMATICAL ILLUSION: Is the "mystery" actually an ordinary inflected form, clitic-attached word, or plural?
-2. PROPER NAME / CODE-SWITCHING: Is it an author name (Hippocrates, Galen), place adjective (Tarentinus, Cretan), or Hebrew/Aramaic epistolary word?
-3. OCR TYPO / SCRIBAL TASHIF: Could it be an upstream 19th-c. OCR error (like 'terrain' for 'terram') or single-dot copyist slip of a common word?
-4. BOTANICAL / TAXONOMIC CONFLATION: Does the draft conflate distinct species/products (e.g., Nigella vs Cuminum, Glaucium vs Papaver, pitch vs pine nut) or overconfidently assert a single modern Linnaean binomial?
-5. CHRONOLOGICAL ANACHRONISM: Does it confuse author death/floruit date with physical manuscript copy date, or claim "first mention ever" instead of "earliest witness in this corpus"?
-6. UNSUPPORTED / HALLUCINATED CITATION: Does any claim in `primary_evidence` or `working_hypotheses` go beyond what was ACTUALLY returned in the Tool Trace?
-
-Return ONLY a valid JSON object:
-{
-  "overall_verdict": "survived | downgraded | debunked",
-  "recommended_hypothesis_status": "supported | open | needs_expert | refuted",
-  "summary": "2-3 sentence candid peer-review verdict explaining why the lead survived, was downgraded, or was debunked.",
-  "challenges": [
-    {"check": "morphology|proper_name|ocr_tashif|botanical|chronology|evidence_grounding", "severity": "low|medium|high", "detail": "specific critique"}
-  ],
-  "surviving_leads": ["specific claim that genuinely holds up under scrutiny"],
-  "debunked_claims": ["specific claim that should be dropped or qualified"]
-}"""
+SKEPTIC_SYSTEM_PROMPT = build_skeptic_system_prompt("mystery_lexicon", "general_research")
 
 
 def run_skeptic_critique(
@@ -310,8 +160,12 @@ def run_skeptic_critique(
     goal: str,
     scientist_report: dict[str, Any],
     trace: list[dict[str, Any]],
+    playbook: str = "mystery_lexicon",
+    lens: str = "general_research",
+    data_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Run the adversarial Skeptic Philologist pass over a Scientist draft + FULL raw tool observations."""
+    """Run the adversarial Skeptic pass over a Scientist draft + FULL raw tool observations."""
+    skeptic_prompt = build_skeptic_system_prompt(playbook, lens, data_root=data_root)
     compact_trace = [
         {
             "step": t.get("step"),
@@ -325,8 +179,10 @@ def run_skeptic_critique(
     user_payload = json.dumps(
         {
             "goal": goal,
+            "playbook": playbook,
+            "lens": lens,
             "tool_notes": (
-                "Note: `find_corpus_gaps` and `inspect_cluster` read the ingested primary database (OpenITI/Genizah/Greek/Latin); "
+                "Note: `find_corpus_gaps`, `inspect_cluster`, `search_procedures`, and `semantic_search` read the ingested primary database; "
                 "`search_untranscribed_pgp` searches ONLY English metadata of untranscribed Genizah fragments (0 hits there does NOT contradict OpenITI!)."
             ),
             "scientist_draft": scientist_report,
@@ -336,7 +192,7 @@ def run_skeptic_critique(
     )
     try:
         parsed, _used = router.chat_json(
-            system_prompt=SKEPTIC_SYSTEM_PROMPT,
+            system_prompt=skeptic_prompt,
             user_prompt=(
                 "Audit this Scientist draft strictly against the raw tool observations and return ONLY the JSON critique:\n"
                 + user_payload[:18000]
@@ -526,6 +382,223 @@ class AgenticResearcher:
                 ],
             }
 
+        if tool == "guild_neighbors":
+            cid = int(args.get("cluster_id", 0))
+            lim = min(20, max(1, int(args.get("limit", 12))))
+            det = self.store.cluster_detail(cid)
+            if not det:
+                return {"error": f"Cluster {cid} not found"}
+            return {
+                "cluster_id": cid,
+                "canonical_form": det["canonical_form"],
+                "romanized": det.get("romanized") or "",
+                "neighbors": [
+                    {
+                        "cluster_id": n.get("cluster_id"),
+                        "canonical_form": n.get("canonical_form"),
+                        "romanized": n.get("romanized"),
+                        "english_gloss": n.get("english_gloss") or "",
+                        "pmi": n.get("pmi"),
+                        "co_docs": n.get("co_docs"),
+                    }
+                    for n in (det.get("guild_neighbors") or [])[:lim]
+                ],
+            }
+
+        if tool == "semantic_search":
+            q = str(args.get("query") or "").strip()
+            dom = str(args.get("domain") or self._current_domain)
+            lim = min(12, max(1, int(args.get("limit", 8))))
+            if not q:
+                return {"error": "query is required"}
+            try:
+                from rediscover.core.semantic_search import semantic_search_passages
+
+                res = semantic_search_passages(
+                    store=self.store,
+                    router=self.router,
+                    query=q,
+                    domain=dom,
+                    limit=lim,
+                    use_reranker=False,
+                )
+                return {
+                    "query": q,
+                    "domain": dom,
+                    "expanded_terms": res.get("expanded_terms") or [],
+                    "hits": [
+                        {
+                            "doc_id": h.get("doc_id"),
+                            "title": h.get("title") or "",
+                            "seq_idx": h.get("seq_idx"),
+                            "date_ce": h.get("date_ce"),
+                            "snippet": str(h.get("snippet") or h.get("raw_text") or "")[:240],
+                        }
+                        for h in (res.get("results") or [])[:lim]
+                    ],
+                }
+            except Exception:
+                hits = self.store.search_passages(q, domain=dom, limit=lim)
+                return {
+                    "query": q,
+                    "domain": dom,
+                    "fallback": "fts5",
+                    "hits": [
+                        {
+                            "doc_id": h["doc_id"],
+                            "title": h.get("title", ""),
+                            "seq_idx": h.get("seq_idx"),
+                            "snippet": str(h.get("snippet") or h.get("raw_text") or "")[:240],
+                        }
+                        for h in hits[:lim]
+                    ],
+                }
+
+        if tool == "search_procedures":
+            dom = str(args.get("domain") or self._current_domain)
+            cat = str(args.get("category") or "").strip() or None
+            q = str(args.get("query") or "").strip()
+            lim = min(15, max(1, int(args.get("limit", 10))))
+            extracted = self.store.list_extracted_procedures(domain=dom, category=cat, q=q, limit=lim)
+            from rediscover.core.procedures import build_procedure_index
+
+            idx = build_procedure_index(self.store, domain=dom)
+            q_low = q.lower()
+            matched_fams = []
+            for f in idx.get("families") or []:
+                if cat and f.get("category") != cat:
+                    continue
+                if q_low and q_low not in f"{f.get('label', '')} {' '.join(f.get('core_materials') or [])}".lower():
+                    continue
+                matched_fams.append(
+                    {
+                        "family_id": f["family_id"],
+                        "label": f["label"],
+                        "category": f["category"],
+                        "variant_count": f["variant_count"],
+                        "manuscript_count": f["manuscript_count"],
+                        "core_materials": (f.get("core_materials") or [])[:6],
+                        "earliest_year": f.get("earliest_year"),
+                        "latest_year": f.get("latest_year"),
+                    }
+                )
+                if len(matched_fams) >= lim:
+                    break
+            return {
+                "domain": dom,
+                "category": cat,
+                "query": q,
+                "saved_llm_protocols": [
+                    {
+                        "doc_id": it["doc_id"],
+                        "seq_idx": it["seq_idx"],
+                        "title": it["title"],
+                        "category": it["category"],
+                        "preparation_type": it["preparation_type"],
+                        "confidence": it["confidence"],
+                    }
+                    for it in (extracted.get("items") or [])[:lim]
+                ],
+                "variant_families": matched_fams,
+            }
+
+        if tool == "extract_protocol":
+            from rediscover.core.procedures import extract_structured_procedures
+
+            dom = str(args.get("domain") or self._current_domain)
+            lens = str(args.get("lens") or getattr(self, "_current_lens", "general_research"))
+            did = str(args.get("doc_id") or "").strip()
+            sq = int(args.get("seq_idx", 0))
+            txt = str(args.get("text") or "").strip()
+            pid = args.get("passage_id")
+            dtitle = ""
+            if not txt and pid is not None:
+                prow = self.store.conn.execute(
+                    "SELECT p.raw_text, p.doc_id, p.seq_idx, d.title AS doc_title FROM passages p LEFT JOIN documents d ON d.doc_id = p.doc_id WHERE p.passage_id = ?",
+                    (int(pid),),
+                ).fetchone()
+                if prow:
+                    txt = str(prow["raw_text"] or "")
+                    did = did or str(prow["doc_id"] or "")
+                    dtitle = str(prow["doc_title"] or did)
+                    sq = int(prow["seq_idx"])
+            elif not txt and did:
+                prow = self.store.conn.execute(
+                    "SELECT p.passage_id, p.raw_text, d.title AS doc_title FROM passages p LEFT JOIN documents d ON d.doc_id = p.doc_id WHERE p.doc_id = ? AND p.seq_idx = ?",
+                    (did, sq),
+                ).fetchone()
+                if prow:
+                    txt = str(prow["raw_text"] or "")
+                    pid = int(prow["passage_id"])
+                    dtitle = str(prow["doc_title"] or did)
+            if not txt:
+                return {"error": "Provide doc_id+seq_idx, passage_id, or text to extract_protocol."}
+            return extract_structured_procedures(
+                router=self.router,
+                text=txt,
+                domain=dom,
+                doc_id=did,
+                doc_title=dtitle,
+                seq_idx=sq,
+                passage_id=int(pid) if pid is not None else None,
+                model=self._current_model or None,
+                store=self.store,
+                persist=False,
+                lens=lens,
+            )
+
+        if tool == "query_social_graph":
+            q = str(args.get("query") or "").strip()
+            kind = str(args.get("kind") or "actors").strip().lower()
+            lim = min(15, max(1, int(args.get("limit", 10))))
+            social_db = self.data_root / "social.db"
+            if not social_db.exists():
+                return {"available": False, "note": "data/social.db not initialized yet."}
+            from rediscover.social.store import SocialStore
+
+            sstore = SocialStore(social_db)
+            try:
+                if kind == "letters":
+                    rows = sstore.list_letters(q=q or None, limit=lim)
+                    return {
+                        "kind": "letters",
+                        "count": len(rows),
+                        "items": [
+                            {
+                                "letter_id": r.get("letter_id"),
+                                "title": r.get("title"),
+                                "corpus": r.get("corpus"),
+                                "date_ce": r.get("date_ce"),
+                                "summary": str(r.get("english_summary") or "")[:180],
+                            }
+                            for r in rows[:lim]
+                        ],
+                    }
+                if kind == "opinions":
+                    rows = sstore.list_opinions(limit=lim)
+                    if q:
+                        ql = q.lower()
+                        rows = [r for r in rows if ql in json.dumps(r, ensure_ascii=False).lower()]
+                    return {"kind": "opinions", "count": len(rows), "items": rows[:lim]}
+                # Default: actors
+                rows = sstore.list_actors(q=q or None, limit=lim)
+                return {
+                    "kind": "actors",
+                    "count": len(rows),
+                    "items": [
+                        {
+                            "actor_id": r.get("actor_id"),
+                            "name": r.get("canonical_name"),
+                            "role": r.get("patronymic_or_role"),
+                            "letter_count": r.get("letter_count"),
+                            "avg_polarity": r.get("avg_polarity"),
+                        }
+                        for r in rows[:lim]
+                    ],
+                }
+            finally:
+                sstore.close()
+
         if tool == "compare_witnesses":
             cid = int(args.get("cluster_id", 0))
             w = compare_witnesses(self.store, cid, max_witnesses=4, window_tokens=10)
@@ -611,16 +684,17 @@ class AgenticResearcher:
         if tool == "query_external_catalogs":
             gtype = str(args.get("gap_type") or "").strip().lower()
             q = str(args.get("query") or "").strip().lower()
+            catalog = list_external_source_catalog(self.data_root)
             matched = []
-            for entry in EXTERNAL_SOURCE_CATALOG:
-                blob = f"{entry['id']} {entry['title']} {entry['source']} {entry['why_it_fills_gap']} {' '.join(entry['gap_types'])}".lower()
-                if gtype and gtype not in entry["gap_types"] and gtype not in blob:
+            for entry in catalog:
+                blob = f"{entry['id']} {entry['title']} {entry['source']} {entry['why_it_fills_gap']} {' '.join(entry.get('gap_types') or [])} {' '.join(entry.get('disciplines') or [])}".lower()
+                if gtype and gtype not in (entry.get("gap_types") or []) and gtype not in blob:
                     continue
                 if q and q not in blob:
                     continue
                 matched.append(dict(entry))
             if not matched:
-                matched = [dict(c) for c in EXTERNAL_SOURCE_CATALOG[:5]]
+                matched = [dict(c) for c in catalog[:6]]
             return {"gap_type": gtype, "query": q, "matches": matched}
 
         if tool == "list_hypotheses":
@@ -757,13 +831,22 @@ class AgenticResearcher:
         max_steps: int = 8,
         reports_dir: Path | None = None,
         on_progress: Callable[[float, str], None] | None = None,
+        playbook: str = "mystery_lexicon",
+        lens: str = "general_research",
+        custom_instructions: str = "",
     ) -> dict[str, Any]:
         """Run a bounded Observe -> Hypothesize -> Tool-Act -> Skeptic Critique -> Report loop."""
         run_id = f"agent_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
         chosen_model = self.router.pick_best_model(role="agent", requested=self.model)
+        pb_cfg = get_research_playbook(playbook, data_root=self.data_root)
+        active_lens = (lens or pb_cfg.get("default_lens") or "general_research").strip()
+        effective_goal = (goal or pb_cfg.get("default_goal") or "").strip()
+
         self._current_run_id = run_id
         self._current_model = chosen_model
         self._current_domain = domain
+        self._current_lens = active_lens
+        self._current_playbook = pb_cfg["id"]
         self._recorded_hyp_id = None
 
         disk_info = self.check_disk_budget()
@@ -776,13 +859,19 @@ class AgenticResearcher:
             else "\nHypothesis memory currently has 0 open hypotheses."
         )
 
+        system_prompt = build_agent_system_prompt(
+            playbook_id=pb_cfg["id"],
+            lens_id=active_lens,
+            custom_instructions=custom_instructions,
+            data_root=self.data_root,
+        )
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": AGENT_SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {
                 "role": "user",
                 "content": (
-                    f"Research Goal: {goal}\n"
-                    f"Primary Domain: {domain}\n"
+                    f"Research Goal: {effective_goal}\n"
+                    f"Primary Domain: {domain} | Lens: {active_lens} | Playbook: {pb_cfg['id']}\n"
                     f"Max Steps: {max_steps} (you MUST call `finish_report` by step {max_steps}).\n"
                     f"Live IIIF fetch/OCR enabled: {self.allow_fetch} "
                     f"(disk free: {disk_info['free_gb']} GB, floor: {disk_info['min_free_gb']} GB, "
@@ -790,7 +879,7 @@ class AgenticResearcher:
                     f"fetch budget: {disk_info['max_fetches_per_run']})."
                     f"{open_hyps_note}\n"
                     f"Hypothesis totals: {hyp_stats}.\n"
-                    "Begin by inspecting the database, corpus gaps, or hypotheses."
+                    "Begin by inspecting the database, procedures, corpus gaps, social graph, or hypotheses according to your playbook."
                 ),
             },
         ]
@@ -876,17 +965,20 @@ class AgenticResearcher:
                 "open_questions_for_domain_expert": [],
             }
 
-        # Multi-Stage Critique: Adversarial Skeptic Philologist pass!
+        # Multi-Stage Critique: Adversarial Skeptic pass (domain & playbook aware)!
         skeptic_review: dict[str, Any] | None = None
         if self.enable_skeptic:
             if on_progress:
-                on_progress((total_phases - 0.5) / total_phases, "Running Skeptic Philologist critique pass to stress-test claims...")
+                on_progress((total_phases - 0.5) / total_phases, "Running Skeptic critique pass to stress-test claims...")
             skeptic_review = run_skeptic_critique(
                 router=self.router,
                 model=chosen_model,
-                goal=goal,
+                goal=effective_goal,
                 scientist_report=final_report,
                 trace=trace,
+                playbook=pb_cfg["id"],
+                lens=active_lens,
+                data_root=self.data_root,
             )
 
         # Persist lead into Hypothesis Memory (status gated by Skeptic verdict!)
@@ -929,7 +1021,9 @@ class AgenticResearcher:
             "kind": "agentic",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "domain": domain,
-            "goal": goal,
+            "lens": active_lens,
+            "playbook": pb_cfg["id"],
+            "goal": effective_goal,
             "model_used": chosen_model,
             "allow_fetch": self.allow_fetch,
             "disk_budget_after": self.check_disk_budget(),

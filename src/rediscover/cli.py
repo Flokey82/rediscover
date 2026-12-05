@@ -1656,13 +1656,16 @@ def bench_ocr_cmd(
 @app.command("agent-research")
 def agent_research_cmd(
     goal: str = typer.Argument(
-        "Investigate top clean dictionary-unmatched medical/botanical terms, rule out morphological/OCR false positives, and identify untranscribed IIIF manuscripts that could corroborate genuine leads.",
+        "Investigate top clean dictionary-unmatched terms, protocols, or corpus gaps, rule out false positives, and identify corroborating primary manuscripts.",
         help="Open-ended research question or goal for the autonomous agent",
     ),
     domain: str = typer.Option("arabic_premodern", help="Primary domain"),
+    playbook: str = typer.Option("mystery_lexicon", help="Research playbook ID (run `rediscover playbooks` to list)"),
+    lens: str = typer.Option("general_research", help="Active research lens ID (run `rediscover lenses` to list)"),
+    instructions: str = typer.Option("", help="Optional custom research instructions or guardrails"),
     max_steps: int = typer.Option(8, help="Maximum Observe/Think/Act steps"),
     allow_fetch: bool = typer.Option(False, help="Allow the agent to download and Kraken-OCR new IIIF folios live"),
-    skeptic: bool = typer.Option(True, "--skeptic/--no-skeptic", help="Run adversarial Skeptic Philologist critique before promoting leads"),
+    skeptic: bool = typer.Option(True, "--skeptic/--no-skeptic", help="Run adversarial Skeptic critique before promoting leads"),
     min_free_gb: float = typer.Option(20.0, help="Disk space safety floor (GB): refuse IIIF downloads if free disk falls below this"),
     max_scan_cache_gb: float = typer.Option(10.0, help="Max total size of data/scans/ cache (GB) before refusing new downloads"),
     max_fetches: int = typer.Option(3, help="Max live IIIF downloads per agent run"),
@@ -1670,7 +1673,7 @@ def agent_research_cmd(
     db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
     base_url: str = typer.Option(DEFAULT_LEMONADE_URL, help="Lemonade Server API base URL"),
 ) -> None:
-    """Run the bounded tool-using Agentic Auto-Researcher (Scientist + Skeptic + Corpus-Gap Planner)."""
+    """Run the bounded tool-using Agentic Auto-Researcher (Scientist + Skeptic + Playbooks)."""
     from rediscover.core.agentic_researcher import AgenticResearcher
 
     store = RediscoverStore(db_path)
@@ -1695,6 +1698,9 @@ def agent_research_cmd(
             max_steps=max_steps,
             reports_dir=db_path.parent / "research_reports",
             on_progress=lambda p, msg: console.print(f"[dim][{int(p * 100):2d}%][/dim] {msg}"),
+            playbook=playbook,
+            lens=lens,
+            custom_instructions=instructions,
         )
         rep = res.get("report") or {}
         sk = res.get("skeptic_review") or {}
@@ -1838,3 +1844,353 @@ def audit_lexicon_cmd(
 
     rep = generate_lexicon_audit_report(audit_db_path, output_md_path=report_path)
     console.print(f"[bold green]Lexicon audit report written ->[/bold green] {rep['report_path']}")
+
+
+@app.command("lenses")
+def lenses_cmd(
+    data_root: Path = typer.Option(DEFAULT_DATA_DIR, help="Data root (also loads custom `data/lenses/*.yaml`)"),
+) -> None:
+    """List available built-in and custom Research Lenses for general-purpose exploration."""
+    from rediscover.core.lenses import list_research_lenses
+
+    table = Table(title="Rediscover Research Lenses")
+    table.add_column("ID", style="cyan")
+    table.add_column("Label", style="bold")
+    table.add_column("Default Disciplines")
+    table.add_column("Description")
+    for lens in list_research_lenses(data_root=data_root):
+        table.add_row(
+            lens["id"],
+            f"{lens.get('icon', '')} {lens['label']}".strip(),
+            ", ".join(lens.get("default_disciplines") or ["all"]),
+            lens.get("description", ""),
+        )
+    console.print(table)
+
+
+@app.command("playbooks")
+def playbooks_cmd(
+    data_root: Path = typer.Option(DEFAULT_DATA_DIR, help="Data root (also loads custom `data/playbooks/*.yaml`)"),
+) -> None:
+    """List available built-in and custom Agentic Researcher Playbooks."""
+    from rediscover.core.research_playbooks import list_research_playbooks
+
+    table = Table(title="Agentic Researcher Playbooks")
+    table.add_column("ID", style="cyan")
+    table.add_column("Label", style="bold")
+    table.add_column("Default Lens")
+    table.add_column("Skeptic Profiles")
+    for pb in list_research_playbooks(data_root=data_root):
+        table.add_row(
+            pb["id"],
+            f"{pb.get('icon', '')} {pb['label']}".strip(),
+            pb.get("default_lens", "general_research"),
+            ", ".join(pb.get("skeptic_profiles") or []),
+        )
+    console.print(table)
+
+
+@app.command("htr-list")
+def htr_list_cmd(
+    script: Optional[str] = typer.Option(None, help="Filter by script (e.g. latin, arabic, greek, syriac, devanagari)"),
+    commercial_safe: bool = typer.Option(False, "--commercial-safe", help="Only show commercial-safe datasets"),
+    data_root: Path = typer.Option(DEFAULT_DATA_DIR, help="Data root (merges `data/corpora_htr/registry_local.yaml`)"),
+) -> None:
+    """List all registered HTR training datasets from the declarative registry."""
+    from rediscover.ocr.datasets import filter_datasets
+
+    specs = filter_datasets(script=script, commercial_safe_only=commercial_safe, data_root=data_root)
+    table = Table(title=f"Registered HTR Corpora ({len(specs)})")
+    table.add_column("ID", style="cyan")
+    table.add_column("Script")
+    table.add_column("Route")
+    table.add_column("Source / Format")
+    table.add_column("License")
+    table.add_column("Max W")
+    for sp in specs:
+        lic_style = "green" if sp.commercial_safe else "yellow"
+        table.add_row(
+            sp.id,
+            sp.script,
+            sp.route_bucket,
+            f"{sp.source_kind} / {sp.format}",
+            f"[{lic_style}]{sp.license}[/{lic_style}]",
+            str(sp.max_line_width),
+        )
+    console.print(table)
+
+
+@app.command("htr-convert")
+def htr_convert_cmd(
+    fmt: str = typer.Argument(..., help="Source format: alto_xml | cvat_xml | line_pairs | parquet_lines | parquet_nomikos"),
+    input_path: Path = typer.Argument(..., help="Input directory (or CVAT XML file for cvat_xml)"),
+    output_dir: Path = typer.Argument(..., help="Destination directory for canonical PAGE-XML 2019 + JPEGs"),
+    img_dir: Optional[Path] = typer.Option(None, help="Optional separate image directory (for ALTO or CVAT)"),
+    unicode_norm: str = typer.Option("NFC", help="Unicode normalization form: NFC | NFD | NONE"),
+    max_width: Optional[int] = typer.Option(1600, help="Downscale images wider than this many px (0 to disable)"),
+    limit: Optional[int] = typer.Option(None, help="Optional max pages/lines to convert"),
+) -> None:
+    """Convert ALTO, CVAT, HF Parquet, or line-pair HTR datasets to canonical PAGE-XML 2019 + JPEGs."""
+    from rediscover.ocr.datasets import (
+        convert_alto_to_page,
+        convert_cvat_to_page,
+        convert_line_pairs_to_page,
+        convert_parquet_lines_to_page,
+    )
+
+    mw = max_width if (max_width and max_width > 0) else None
+    key = fmt.strip().lower()
+    if key == "alto_xml":
+        res = convert_alto_to_page(input_path, output_dir, img_dir=img_dir, unicode_norm=unicode_norm, max_width=mw, limit=limit)
+    elif key == "cvat_xml":
+        res = convert_cvat_to_page(input_path, img_dir or input_path.parent, output_dir, unicode_norm=unicode_norm, max_width=mw, limit=limit)
+    elif key == "line_pairs":
+        res = convert_line_pairs_to_page(input_path, output_dir, unicode_norm=unicode_norm, max_width=mw, limit=limit)
+    elif key in {"parquet_lines", "parquet_nomikos"}:
+        res = convert_parquet_lines_to_page(input_path, output_dir, unicode_norm=unicode_norm, max_width=mw, limit=limit)
+    else:
+        raise typer.BadParameter(f"Unknown format '{fmt}'. Choose: alto_xml, cvat_xml, line_pairs, parquet_lines, parquet_nomikos")
+    console.print(f"[bold green]Conversion complete:[/bold green] {json.dumps(res, ensure_ascii=False)}")
+
+
+@app.command("htr-preflight")
+def htr_preflight_cmd(
+    dataset_dir: Path = typer.Argument(..., help="Directory containing PAGE-XML, ALTO-XML, or line-pair GT"),
+    script: Optional[str] = typer.Option(None, help="Expected script for purity check (e.g. latin, arabic, greek, armenian, devanagari)"),
+    eval_root: Path = typer.Option(DEFAULT_DATA_DIR / "eval", help="Held-out eval root for zero-leakage check"),
+    max_width: int = typer.Option(1600, help="Recommended max line width (px) before warning"),
+    out_json: Optional[Path] = typer.Option(None, help="Optional JSON report output path"),
+    out_md: Optional[Path] = typer.Option(None, help="Optional Markdown report output path"),
+) -> None:
+    """Run pre-flight sanity, width/epoch-time, Unicode/script-purity, and zero-leakage audit before training."""
+    from rediscover.ocr.datasets import render_preflight_markdown, run_preflight_audit
+
+    rep = run_preflight_audit(
+        dataset_dir,
+        expected_script=script,
+        eval_root=eval_root,
+        max_recommended_line_width=max_width,
+    )
+    if out_json:
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    md = render_preflight_markdown(rep)
+    if out_md:
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text(md, encoding="utf-8")
+    console.print(md)
+    if rep["verdict"] == "FAIL":
+        raise typer.Exit(code=2)
+
+
+@app.command("htr-ingest")
+def htr_ingest_cmd(
+    dataset_id: str = typer.Argument(..., help="Registered dataset ID (run `rediscover htr-list` to see options)"),
+    data_root: Path = typer.Option(DEFAULT_DATA_DIR, help="Data root directory"),
+    skip_fetch: bool = typer.Option(False, help="Skip network download (reuse already-extracted files)"),
+    skip_convert: bool = typer.Option(False, help="Skip canonical PAGE-XML conversion"),
+    max_width: Optional[int] = typer.Option(None, help="Optional max line width override (px)"),
+    limit: Optional[int] = typer.Option(None, help="Optional max pages/lines to convert"),
+) -> None:
+    """Run resumable HTR dataset Fetch -> Scrub -> Canonical PAGE-XML Convert -> Pre-Flight Audit."""
+    from rediscover.ocr.datasets import ingest_dataset
+
+    manifest = ingest_dataset(
+        dataset_id,
+        data_root=data_root,
+        skip_fetch=skip_fetch,
+        skip_convert=skip_convert,
+        max_width=max_width,
+        limit=limit,
+    )
+    pf = manifest.get("preflight") or {}
+    console.print(
+        f"[bold green]Ingest complete for {dataset_id}[/bold green] | "
+        f"converted={manifest['convert_summary']} | preflight={pf.get('verdict', 'skipped')}"
+    )
+
+
+@app.command("import-collection")
+def import_collection_cmd(
+    source_path: Path = typer.Argument(..., help="Folder or file (.txt, .md, .csv, .tsv, .json, .jsonl, .xml/TEI, .ocr.json)"),
+    domain: Optional[str] = typer.Option(None, help="Target domain slug (auto-prefixed with `custom_` if needed)"),
+    title: Optional[str] = typer.Option(None, help="Human-readable collection title"),
+    language: str = typer.Option(
+        "multilingual_unicode",
+        help="Language/script profile: multilingual_unicode | english_historical | latin | greek | arabic | sanskrit",
+    ),
+    lens: str = typer.Option("general_research", help="Default Research Lens ID (run `rediscover lenses` to list)"),
+    discipline: str = typer.Option("", help="Optional default discipline (e.g. ritual_magic_liturgy, civic_festival_admin, alchemy_chemistry)"),
+    min_docs: int = typer.Option(2, help="Min independent docs for a rare cluster (auto-set to 1 for single-file imports)"),
+    append: bool = typer.Option(False, "--append", help="Keep existing docs in this custom domain instead of resetting"),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Import any folder or file of user-supplied source material into a custom Rediscover domain."""
+    from rediscover.domains.custom_collection import ingest_custom_collection
+
+    store = RediscoverStore(db_path)
+    try:
+        res = ingest_custom_collection(
+            source_path=source_path,
+            store=store,
+            domain=domain,
+            title=title,
+            language_profile=language,
+            default_lens=lens,
+            default_discipline=discipline,
+            min_docs=min_docs,
+            reset_domain=not append,
+            build_networks=True,
+            data_root=db_path.parent,
+        )
+        pipe = res["pipeline"]
+        n_cl = pipe.get("clusters_clean", pipe.get("clusters_total", 0))
+        console.print(
+            f"[bold green]Imported '{res['title']}' into domain `{res['domain']}`[/bold green]\n"
+            f"  Files: {res['files_ingested']} | Docs: {pipe.get('documents', 0)} | "
+            f"Clusters: {n_cl} | Language: {res['language_profile']} | Lens: {res['default_lens']}\n"
+            f"  Config saved -> {res['config_path']}"
+        )
+    finally:
+        store.close()
+
+
+@app.command("import-starter-packs")
+def import_starter_packs_cmd(
+    pack: Optional[list[str]] = typer.Option(
+        None,
+        "--pack",
+        "-p",
+        help="Starter pack ID(s) to import (default: all). Options: custom_assyrian_rituals, custom_civic_festivals, custom_alchemy_crafts",
+    ),
+    db_path: Path = typer.Option(DEFAULT_DB_PATH, help="SQLite database path"),
+) -> None:
+    """Import curated open-license non-medical starter packs (Assyrian rituals, civic festivals, alchemy/crafts)."""
+    from rediscover.domains.custom_collection import STARTER_PACK_CATALOG, import_starter_packs
+
+    store = RediscoverStore(db_path)
+    try:
+        results = import_starter_packs(
+            store=store,
+            pack_ids=pack or None,
+            data_root=db_path.parent,
+        )
+        for res in results:
+            pipe = res["pipeline"]
+            n_cl = pipe.get("clusters_clean", pipe.get("clusters_total", 0))
+            console.print(
+                f"[bold green]✓ {res['domain']}[/bold green] ({res['era']} · lens={res['default_lens']})\n"
+                f"  Docs: {pipe.get('documents', 0)} | Passages: {pipe.get('passages', 0)} | "
+                f"Clusters: {n_cl} | License: {res['license']}"
+            )
+        console.print(
+            f"[dim]Available starter packs: {', '.join(sorted(STARTER_PACK_CATALOG))}[/dim]"
+        )
+    finally:
+        store.close()
+
+
+@app.command("custom-collections")
+def custom_collections_cmd(
+    data_root: Path = typer.Option(DEFAULT_DATA_DIR, help="Data root directory"),
+) -> None:
+    """List all imported Bring-Your-Own-Source-Material custom collections."""
+    from rediscover.domains.custom_collection import list_custom_collections
+
+    cols = list_custom_collections(data_root=data_root)
+    if not cols:
+        console.print("[yellow]No custom collections imported yet.[/yellow] Run `rediscover import-collection <folder>` to create one.")
+        return
+    table = Table(title=f"Custom Source Collections ({len(cols)})")
+    table.add_column("Domain", style="cyan")
+    table.add_column("Title", style="bold")
+    table.add_column("Language Profile")
+    table.add_column("Default Lens")
+    table.add_column("Discipline")
+    for c in cols:
+        table.add_row(
+            c["domain"],
+            c["title"],
+            c["language_profile"],
+            c["default_lens"],
+            c.get("default_discipline") or "(auto)",
+        )
+    console.print(table)
+
+
+@app.command("synth-calibrate")
+def synth_calibrate_cmd(
+    real_dir: Path = typer.Argument(..., help="Directory of real historical manuscript scans (e.g. data/eval/packs/.../imgs)"),
+    synth_dir: Path = typer.Argument(..., help="Directory of generated synthetic images to evaluate"),
+    max_samples: int = typer.Option(60, help="Max images sampled per side"),
+    out_json: Optional[Path] = typer.Option(None, help="Optional JSON report path"),
+    out_md: Optional[Path] = typer.Option(None, help="Optional Markdown report path"),
+) -> None:
+    """Compare real archival scans vs synthetic images across luminance, contrast, Lab tint, sharpness & stroke width."""
+    from rediscover.ocr.synth_lab import calibrate_real_vs_synthetic, render_calibration_markdown
+
+    rep = calibrate_real_vs_synthetic(real_dir, synth_dir, max_samples=max_samples)
+    if out_json:
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    md = render_calibration_markdown(rep)
+    if out_md:
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text(md, encoding="utf-8")
+    console.print(md)
+
+
+@app.command("synth-weights")
+def synth_weights_cmd(
+    base_preset: str = typer.Option("genizah_fragment", help="Baseline DomainPreset name in ocr/synthetic/presets.py"),
+    investigation_jsonl: Path = typer.Option(DEFAULT_DATA_DIR / "eval" / "ocr_needs_investigation.jsonl", help="OCR investigation log JSONL"),
+    chaos_audit_json: Path = typer.Option(DEFAULT_DATA_DIR / "eval" / "chaos_and_missed_ink_audit.json", help="Layout chaos & missed-ink audit JSON"),
+    script: Optional[str] = typer.Option(None, help="Optional script filter for investigation logs (e.g. hebrew, arabic, latin)"),
+    preset_filter: Optional[str] = typer.Option(None, help="Optional OCR preset filter"),
+    out_json: Optional[Path] = typer.Option(None, help="Optional JSON preset-override output path"),
+    out_md: Optional[Path] = typer.Option(None, help="Optional Markdown report output path"),
+) -> None:
+    """Compute bounded Wave 4 synthetic preset & layout-mix weights directly from real OCR failure logs."""
+    from rediscover.ocr.synth_lab import optimize_preset_weights, render_optimizer_markdown
+
+    plan = optimize_preset_weights(
+        base_preset_name=base_preset,
+        investigation_jsonl=investigation_jsonl,
+        chaos_audit_json=chaos_audit_json,
+        script_filter=script,
+        preset_filter=preset_filter,
+    )
+    if out_json:
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    md = render_optimizer_markdown(plan)
+    if out_md:
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text(md, encoding="utf-8")
+    console.print(md)
+
+
+@app.command("synth-layout")
+def synth_layout_cmd(
+    source_dir: Path = typer.Argument(..., help="Directory of clean line crops (img + .gt.txt) or PAGE-XML pages"),
+    output_dir: Path = typer.Argument(..., help="Output directory for multi-zone PAGE-XML 2019 + JPEGs + QC sheet"),
+    count: int = typer.Option(12, help="Number of synthetic multi-zone pages to generate"),
+    templates: str = typer.Option(
+        "all",
+        help="Comma-separated templates or 'all' (marginal_glosses,bilingual_two_column,interlinear_gloss,ledger_table,cudl_blue_mat_scrap,jts_graph_grid_card)",
+    ),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+) -> None:
+    """Generate ground-truthed multi-zone layout PAGE-XML pages (marginalia, 2-col, interlinear, tables, CUDL/JTS mats)."""
+    from rediscover.ocr.synth_lab import LAYOUT_TEMPLATES, generate_layout_synthetic_set
+
+    chosen = list(LAYOUT_TEMPLATES) if templates.strip().lower() == "all" else [t.strip() for t in templates.split(",") if t.strip()]
+    summary = generate_layout_synthetic_set(
+        source_dir=source_dir,
+        output_dir=output_dir,
+        count=count,
+        templates=chosen,
+        seed=seed,
+        qc_sheet=True,
+    )
+    console.print(f"[bold green]Multi-zone layout synthesis complete:[/bold green] {json.dumps(summary, ensure_ascii=False)}")

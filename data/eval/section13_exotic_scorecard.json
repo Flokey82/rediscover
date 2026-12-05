@@ -1,0 +1,73 @@
+{
+  "sanskrit_v2": {
+    "train_min": 0.0,
+    "checkpoint": "best_0.7575.safetensors",
+    "test_M00635": {
+      "base": {
+        "n": 200,
+        "cer": 0.1305,
+        "exact": 0,
+        "exact_rate": 0.0
+      },
+      "cand": {
+        "n": 200,
+        "cer": 0.1385,
+        "exact": 0,
+        "exact_rate": 0.0
+      }
+    },
+    "verdict": "HELD_AS_CANDIDATE"
+  },
+  "ethiopic_v2": {
+    "train_min": 0.0,
+    "checkpoint": "best_0.8236.safetensors",
+    "test_18th": {
+      "base": {
+        "n": 150,
+        "cer": 0.4037,
+        "exact": 0,
+        "exact_rate": 0.0
+      },
+      "cand": {
+        "n": 150,
+        "cer": 0.2279,
+        "exact": 3,
+        "exact_rate": 0.02
+      }
+    },
+    "test_rand": {
+      "base": {
+        "n": 150,
+        "cer": 0.3125,
+        "exact": 6,
+        "exact_rate": 0.04
+      },
+      "cand": {
+        "n": 150,
+        "cer": 0.1803,
+        "exact": 21,
+        "exact_rate": 0.14
+      }
+    },
+    "verdict": "PROMOTED"
+  },
+  "coptic_cyr02_base_ab": {
+    "train_min": 20.2,
+    "checkpoint": "best_0.7463.safetensors",
+    "test_SCAM_A": {
+      "greek_base_prod": {
+        "n": 260,
+        "cer": 0.1433,
+        "exact": 77,
+        "exact_rate": 0.2962
+      },
+      "cyr02_uncial_cand": {
+        "n": 260,
+        "cer": 0.3278,
+        "exact": 7,
+        "exact_rate": 0.0269
+      }
+    },
+    "verdict": "KEPT_GREEK_BASE"
+  }
+}

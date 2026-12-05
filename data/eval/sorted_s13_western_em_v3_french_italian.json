@@ -1,0 +1,302 @@
+{
+  "generated_at": "2026-12-03T11:30:41.814194+00:00",
+  "elapsed_sec": 27.22,
+  "src_dir": "data\\ft_western_em_v2\\train_page",
+  "out_dir": "data\\ft_western_em_v3\\train_french_italian_clean",
+  "include_full_cremma18": true,
+  "strip_tildes": false,
+  "staged_pages": 211,
+  "staged_lines": 5362,
+  "lines_by_source": {
+    "em_italian_episearch_18c": 183,
+    "s13_french_cremma17": 1558,
+    "s13_french_cremma18": 3621
+  },
+  "counts": {
+    "KEPT_LINES": 5362,
+    "QUARANTINE_NON_LATIN_GREEK": 4,
+    "STRIPPED_EDITORIAL_MARKUP": 411,
+    "QUARANTINE_DEL_MARKUP": 125,
+    "DROP_EMPTY_AFTER_CLEAN": 3,
+    "EXCLUDED_EVAL_LEAKAGE": 8
+  },
+  "quarantined_examples": [
+    {
+      "source": "em_italian_episearch_18c",
+      "reason": "NON_LATIN_GREEK",
+      "text": "il ΤΗ è scritto cosi ΤH; Al dir il vero nel copiarla"
+    },
+    {
+      "source": "em_italian_episearch_18c",
+      "reason": "NON_LATIN_GREEK",
+      "text": "ho attribuito la maniera strana di scrivere il Τ"
+    },
+    {
+      "source": "em_italian_episearch_18c",
+      "reason": "NON_LATIN_GREEK",
+      "text": "τ. egli è bene intagliato, se osservarà."
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "rend de bon coeur et vous <> prie"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "<>"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "<>"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "nanXX coute XXXXere]"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "gentilhomme des plus <> estimables que nous"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "du <> 4 siecle que le  Cardinal"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "encore avec luy. Tout se p<>rte XXXXy"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "qu'on ne les engage a rien <> et qu on"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "ne stipule pour eux aucune pensi<> du"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "la gazette que XXXX chancelier d Ecosse et"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "Je n'ay point receu de la lettre <>"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "par la cour de florence] ((les XXXXi testes"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "<>"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "de luy marquer <> ce retarde. ie"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "serai perdu sans ressource. Mes. de <>"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "d'alegre mardie encore  XXXXX."
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "partisans sert et XXXX de bien parlent des"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "pour leur abbé. on croit <>"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "tXXXXXX que la Princesse viendra"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "avec cette difference que celle<> de france"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "NON_LATIN_GREEK",
+      "text": "εv loiς adjaϕópoiς entre les Chrestiens et les Polastres. mais"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "au moi prochain a <> l'institution."
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "par ces mots Vontrem <> Ventrem meum"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "[xxxsinge  XXXX par le XXXX"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "siennes m'y ont <> engagé]"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "en >est< temoin oculaire. Le vaisseau qui en est chargé"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "reason": "DEL_MARKUP",
+      "text": "lesquel<> les defenseurs indirects du livre"
+    }
+  ],
+  "edited_examples": [
+    {
+      "source": "s13_french_cremma17",
+      "before": "J'ay fait  vos complimens a",
+      "after": "J'ay fait vos complimens a"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "l'armée de ces M^rs est retournee de",
+      "after": "l'armée de ces Mrs est retournee de"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "M^r de la Valette est perdu avec ces",
+      "after": "Mr de la Valette est perdu avec ces"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "M^rs cy, Il sera obligé de quitter leur",
+      "after": "Mrs cy, Il sera obligé de quitter leur"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "po^r leur avoir trop reproché leurs",
+      "after": "por leur avoir trop reproché leurs"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "de hesse se sont  retirées de son armée",
+      "after": "de hesse se sont retirées de son armée"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "Ayant sceu de mons.^r de vertau, et auẽs. que tandis qu'il a",
+      "after": "Ayant sceu de mons.r de vertau, et auẽs. que tandis qu'il a"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "Ausquelles il a assisté plusieurs fois avec mess.^rs du Quier et de",
+      "after": "Ausquelles il a assisté plusieurs fois avec mess.rs du Quier et de"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "creu, recevoir de vous ceste >< mesme faveur, apres tant d'aues̃",
+      "after": "creu, recevoir de vous ceste mesme faveur, apres tant d'aues̃"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "que de succeder aud. S.^r de Vertau en ce employ, si je vous en",
+      "after": "que de succeder aud. S.r de Vertau en ce employ, si je vous en"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "En tres bonne santé longue et heureuse vye de Londres ce IIII^e",
+      "after": "En tres bonne santé longue et heureuse vye de Londres ce IIIIe"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "J'ay sçû apres cela, que M^r le Doien vous ecrit par cette",
+      "after": "J'ay sçû apres cela, que Mr le Doien vous ecrit par cette"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "le frere de M^r Marebeuf, qui est logé, dit-on, dans vostre",
+      "after": "le frere de Mr Marebeuf, qui est logé, dit-on, dans vostre"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "Que voz maj.^tez m'avoient commandé expressem̃. d'asseurer la sienne, quelles",
+      "after": "Que voz maj.tez m'avoient commandé expressem̃. d'asseurer la sienne, quelles"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "estre entre eux, et que voz maj.^tez prie ceste creance que de sa part comme",
+      "after": "estre entre eux, et que voz maj.tez prie ceste creance que de sa part comme"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "je luy dit aussy que j'avoit commandem̃. expres de voz maj.^tez de le remercyer des",
+      "after": "je luy dit aussy que j'avoit commandem̃. expres de voz maj.tez de le remercyer des"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "offres dassistance et des bons et utilles conseilz que sad. maj.^te vous avoit faict",
+      "after": "offres dassistance et des bons et utilles conseilz que sad. maj.te vous avoit faict"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "de partir apres le deceds du deffunct Roy. et que encores que vosd. maj.^tez len eussent",
+      "after": "de partir apres le deceds du deffunct Roy. et que encores que vosd. maj.tez len eussent"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "ja remercyé par le S.^r millord Wotton lors de son retour en ang.^re et depuis par led.",
+      "after": "ja remercyé par le S.r millord Wotton lors de son retour en ang.re et depuis par led."
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "S.^r mareschal de Laverdin. Neantmoins que javois encores eu commandement",
+      "after": "S.r mareschal de Laverdin. Neantmoins que javois encores eu commandement"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "Maj.^tez avoient de lad. obligaoñ. Et particulierement je luy dis Madame. que",
+      "after": "Maj.tez avoient de lad. obligaoñ. Et particulierement je luy dis Madame. que"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "vrẽ. maj.^te m'avoit commandé de l'asseurer qu'elle auroit soing d elever le bas",
+      "after": "vrẽ. maj.te m'avoit commandé de l'asseurer qu'elle auroit soing d elever le bas"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "aage du Roy en la recongnoissãn. des courtoysies et bons offices quil avoit rece[?]",
+      "after": "aage du Roy en la recongnoissãn. des courtoysies et bons offices quil avoit rece"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "de sad. Maj.^te en ung temps ou les vrayes amitiez s'exprement. affin qu'un jour",
+      "after": "de sad. Maj.te en ung temps ou les vrayes amitiez s'exprement. affin qu'un jour"
+    },
+    {
+      "source": "s13_french_cremma17",
+      "before": "contentement de recevoir des nouvelles de voz maj.^tez comme du tesmoignage que",
+      "after": "contentement de recevoir des nouvelles de voz maj.tez comme du tesmoignage que"
+    }
+  ]
+}

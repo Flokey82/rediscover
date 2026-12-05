@@ -674,6 +674,8 @@ def create_ocr_studio_app(
         )
         res["preset"] = preset
         res["total_glyphs_harvested"] = bank.total_glyphs
+        res["glyph_bank_mode"] = bank.extraction_mode
+        res["exact_ctc_glyphs"] = bank.exact_ctc_glyphs
         return res
 
     @app.post("/api/studio/cluster-joins")

@@ -93,6 +93,8 @@ class ScrollGlyphBank:
     grad_prototypes: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     exemplars: dict[str, list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = field(default_factory=dict)
     total_glyphs: int = 0
+    extraction_mode: str = "proportional_fallback"  # "kraken_ctc_cuts" | "mixed" | "proportional_fallback"
+    exact_ctc_glyphs: int = 0
 
     def build_prototypes(self, max_exemplars: int = 5) -> None:
         self.prototypes.clear()
@@ -196,24 +198,100 @@ def _normalize_glyph_patch(ink_patch: np.ndarray, size: int = _TEMPLATE_SZ, keep
     return canvas
 
 
+_CLEAN_GLYPH_RE = re.compile(r"[\s\u0591-\u05C7\u064B-\u065F\u0670\u0640\u0700-\u070F\u0730-\u074A\u0300-\u036F.,;:!?\"'()\[\]{}«»·•]")
+
+
+def _snap_char_edges(ink: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> tuple[int, int]:
+    """Gently snap left/right CTC cut boundaries (±2 px) to local vertical ink valleys."""
+    H, W = ink.shape[:2]
+    cw = x1 - x0
+    if cw < 7 or (y1 - y0) < 6:
+        return x0, x1
+    rad = min(2, max(1, int(cw * 0.18)))
+    lx0 = max(0, x0 - rad)
+    rx1 = min(W, x1 + rad)
+    strip = ink[y0:y1, lx0:rx1]
+    if strip.size == 0:
+        return x0, x1
+    col = strip.mean(axis=0).astype(np.float32)
+    # Snap left edge within [x0 - rad, x0 + rad]
+    l_end = min(len(col), (x0 + rad) - lx0 + 1)
+    if l_end > 1:
+        nx0 = lx0 + int(np.argmin(col[:l_end]))
+    else:
+        nx0 = x0
+    # Snap right edge within [x1 - rad, x1 + rad]
+    r_start = max(0, (x1 - rad) - lx0)
+    if r_start < len(col):
+        nx1 = lx0 + r_start + int(np.argmin(col[r_start:]))
+    else:
+        nx1 = x1
+    if (nx1 - nx0) >= max(4, int(cw * 0.55)):
+        return nx0, nx1
+    return x0, x1
+
+
 def extract_same_scroll_glyph_bank(
     bgr: np.ndarray,
     page: OcrPage,
     *,
     rtl: bool = True,
     min_word_conf: float = 0.72,
+    min_char_conf: float = 0.72,
     max_per_char: int = 24,
+    use_char_boxes: bool = True,
 ) -> ScrollGlyphBank:
-    """Harvest normalized character prototypes directly from high-confidence ALTO-XML words on this scroll."""
+    """Harvest normalized character prototypes directly from legible lines on this scroll.
+
+    Phase 5.3c: Whenever `OcrLine.chars` contains exact Kraken CTC character cut boxes (or ALTO v4
+    `<Glyph>` boxes), crops each character straight from its CTC-aligned span (with gentle ±2 px
+    valley refinement and highest-confidence-first ordering). Falls back cleanly to proportional
+    valley-snapped word slicing for lines without exact character cuts.
+    """
     H, W = bgr.shape[:2]
     ink = compute_ink_darkness(bgr)
     bank = ScrollGlyphBank(rtl=rtl)
+    prop_glyphs = 0
 
+    # Pass 1 (Phase 5.3c): Collect exact Kraken CTC character cuts, sorted highest-confidence first!
+    ctc_candidates: list[tuple[float, str, list[int]]] = []
+    lines_needing_fallback: list[Any] = []
     for ln in page.lines:
+        ln_chars = getattr(ln, "chars", None) or []
+        if use_char_boxes and ln_chars:
+            for ch_obj in ln_chars:
+                if ch_obj.confidence < min_char_conf or not ch_obj.bbox or len(ch_obj.bbox) != 4:
+                    continue
+                clean_ch = _CLEAN_GLYPH_RE.sub("", ch_obj.char or "")
+                if len(clean_ch) != 1:
+                    continue
+                ctc_candidates.append((float(ch_obj.confidence), clean_ch, ch_obj.bbox))
+        else:
+            lines_needing_fallback.append(ln)
+
+    if ctc_candidates:
+        ctc_candidates.sort(key=lambda item: item[0], reverse=True)
+        for _cf, ch, bb in ctc_candidates:
+            if len(bank.templates.get(ch, [])) >= max_per_char:
+                continue
+            x0, y0, x1, y1 = [int(v) for v in bb]
+            x0, y0 = max(0, x0), max(0, y0)
+            x1, y1 = min(W, x1), min(H, y1)
+            if (x1 - x0) < 3 or (y1 - y0) < 6:
+                continue
+            sx0, sx1 = _snap_char_edges(ink, x0, y0, x1, y1)
+            tmpl = _normalize_glyph_patch(ink[y0:y1, sx0:sx1], keep_vertical_pos=True)
+            if tmpl is not None:
+                bank.templates.setdefault(ch, []).append(tmpl)
+                bank.total_glyphs += 1
+                bank.exact_ctc_glyphs += 1
+
+    # Pass 2 (Fallback): Proportional valley-snapped word slicing for lines without exact char boxes
+    for ln in lines_needing_fallback:
         for wd in ln.words:
             if wd.confidence < min_word_conf or not wd.bbox or len(wd.bbox) != 4:
                 continue
-            clean = re.sub(r"[\s\u0591-\u05C7\u064B-\u065F\u0670\u0640\u0700-\u070F\u0730-\u074A.,;:!?\"'()\[\]]", "", wd.text or "")
+            clean = _CLEAN_GLYPH_RE.sub("", wd.text or "")
             if not clean:
                 continue
             x0, y0, x1, y1 = [int(v) for v in wd.bbox]
@@ -222,9 +300,6 @@ def extract_same_scroll_glyph_bank(
             if (x1 - x0) < 6 or (y1 - y0) < 6:
                 continue
 
-            # Allocate proportional horizontal character slices across the word box (RTL or LTR!)
-            # and snap internal cut positions to local vertical ink-projection valleys so cursive
-            # glyphs are sliced cleanly between letters instead of straight through strokes!
             chars = list(clean)
             weights = [char_relative_width(ch) for ch in chars]
             w_sum = sum(weights) or 1.0
@@ -243,7 +318,6 @@ def extract_same_scroll_glyph_bank(
                 lo_c = max(cuts[-1] + 2, nom - rad)
                 hi_c = min((x1 - x0) - 2, nom + rad)
                 if hi_c > lo_c:
-                    # Mild quadratic penalty toward nominal cut so blank margins don't steal widths
                     seg = col_proj[lo_c : hi_c + 1]
                     offs = np.arange(lo_c, hi_c + 1, dtype=np.float32) - nom
                     pen = seg + 0.015 * ((offs / max(1.0, float(rad))) ** 2)
@@ -258,10 +332,18 @@ def extract_same_scroll_glyph_bank(
                 cx1 = min(x1, x0 + c_right + 1)
                 if (cx1 - cx0) < 2 or len(bank.templates.get(ch, [])) >= max_per_char:
                     continue
-                tmpl = _normalize_glyph_patch(ink[y0:y1, cx0:cx1])
+                tmpl = _normalize_glyph_patch(ink[y0:y1, cx0:cx1], keep_vertical_pos=True)
                 if tmpl is not None:
                     bank.templates.setdefault(ch, []).append(tmpl)
                     bank.total_glyphs += 1
+                    prop_glyphs += 1
+
+    if bank.exact_ctc_glyphs > 0 and prop_glyphs == 0:
+        bank.extraction_mode = "kraken_ctc_cuts"
+    elif bank.exact_ctc_glyphs > 0:
+        bank.extraction_mode = "mixed"
+    else:
+        bank.extraction_mode = "proportional_fallback"
 
     bank.build_prototypes()
     return bank
@@ -338,7 +420,12 @@ def identify_partial_glyph(
     mask = np.zeros((sz, sz), dtype=np.float32)
 
     if surviving_mask is not None and surviving_mask.shape[:2] == ink.shape[:2]:
-        q_full = _normalize_glyph_patch(ink, size=sz)
+        if ink.shape[:2] == (sz, sz):
+            # Already a normalized template-sized patch: keep it pixel-aligned with its mask
+            # (re-normalizing would trim/rescale the ink but not the mask).
+            q_full = np.clip(ink, 0.0, 1.0).astype(np.float32) if float(ink.max()) > 0.05 else None
+        else:
+            q_full = _normalize_glyph_patch(ink, size=sz)
         if q_full is None:
             return {"status": "abstained", "reason": "No ink signal in torn crop.", "candidates": [], "hangman_class": ""}
         query = q_full

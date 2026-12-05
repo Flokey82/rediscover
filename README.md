@@ -2,26 +2,33 @@
 
 **Historical Manuscript HTR/OCR Escalation, Multi-Script ONNX Routing, CTC Beam Decoding, Physical-Width Lacuna Reconstruction & Cross-Lingual Philological Discovery.**
 
-Rediscover combines lightweight CPU-friendly neural models, open historical HTR engines (Kraken + local VLMs), and strict zero-hallucination corpus methods to read, verify, and connect untranscribed premodern manuscripts across **Hebrew / Judaeo-Arabic, Arabic, Syriac, Ancient & Byzantine Greek, Medieval Latin, Early New High German (*Kanzleischrift* & *Kurrent*), Early Modern European, and Sanskrit**.
+Rediscover combines lightweight CPU-friendly neural models, open historical HTR engines (Kraken + local VLMs), and strict zero-hallucination corpus methods to read, verify, and connect untranscribed premodern manuscripts across **10 historical scripts / 18 paleographic routes**: **Hebrew / Judaeo-Arabic, Arabic, Syriac (Serto, Estrangelo & East Syriac), Ancient & Byzantine Greek, Medieval Latin, Early New High German (*Kanzleischrift* & *Kurrent*), Early Modern European (16th-c. Humanist Latin + 17th–18th c. French/Italian), Old Church Slavonic, Coptic, Classical Armenian, Ethiopic / Ge'ez, and Sanskrit Devanagari**.
 
 ---
 
 ## Core Capabilities
 
-1. **Minimal Multi-Script Visual + Text Router (`4.03 MB` ONNX CPU, `~235 ms/page`)**
-   - Classifies **12 paleographic routes across 5 scripts** (`hebrew`, `arabic`, `syriac`, `greek`, `latin`) plus macro-region, century estimate, mixed-script pages, and 128-D nearest-scribe retrieval (`98.5%` script accuracy / `86.3%` route Top-1 / `93.1%` Top-2 on 131 strictly unseen held-out folios).
+1. **Universal 10-Script / 18-Route Visual + Text Router (`4.03 MB` ONNX CPU, `~235 ms/page`)**
+   - Classifies **18 paleographic routes across 10 scripts** (`hebrew`, `arabic`, `syriac`, `greek`, `latin`, `cyrillic`, `coptic`, `armenian`, `ethiopic`, `sanskrit`) plus macro-region, century estimate, mixed-script pages, and 128-D nearest-scribe retrieval (`98.5%` script accuracy on core 5-script gold folios, `100%` Top-2 across frontier scripts).
    - Stage 2 `TextLanguageSorter` (`<1 ms/line`) separates Judaeo-Arabic vs. Pure Hebrew, flags inline code-switching & Latin transliterations, and quarantines mislabeled or blank training scans.
    - Optional **Wave C Top-2 Warm Kraken Tie-Breaker** for low-confidence folios (`conf < 0.78`).
-2. **Stage 0→4 Zero-Hallucination HTR Escalation + Warm CTC Beam Search**
-   - Illumination leveling, border-aware blue-mat/graph-paper removal, automatic 180° orientation detection, autocorrelation line-pitch scaling, and persistent warm Kraken daemon decoding.
-   - Raw CTC Prefix Beam Search (`src/rediscover/ocr/ctc_beam.py`) fused with strictly zero-leakage historical word & bigram LMs (`lex3` calibration Spearman $\rho = 0.83\text{–}0.98$) + per-character uncertainty clouds.
+2. **Stage 0→4 Zero-Hallucination HTR Escalation + Warm CTC Beam Search + Wave 3 Synthetic-Hardened Fleet**
+   - Illumination leveling, border-aware blue-mat/graph-paper removal, automatic 180° orientation detection, autocorrelation line-pitch scaling, dedicated Devanagari pothī line segmentation, and persistent warm Kraken daemon decoding (supporting both `.mlmodel` and Kraken 7.2 `.safetensors`).
+   - **Clean + Separate Wave 3 Synthetic-Hardened Specialists:** 10 Section 13 clean multi-script promotions (`sanskrit_devanagari_ft` `9.37%` CER, `western_early_modern_ft` `0.929` Gwalther / `21.48%` Bullinger CER, `european_vernacular_em_ft` `0.658`, `greek_papyrus_ft` `0.442`, `syriac_codex_ft` East Syriac `0.853`, etc.) paired with **11 separate Wave 3 `*_synth_vN.mlmodel` models** trained fresh from original foundation bases on `~75%` clean GT + `~25%` Phase 5.3e curriculum synthetic shards (`synthetic_augmented: True`).
+   - Raw CTC Prefix Beam Search (`src/rediscover/ocr/ctc_beam.py`) fused with strictly zero-leakage historical word & bigram LMs across all 10 scripts (`lex3` calibration Spearman $\rho = 0.83\text{–}0.99$) + per-character uncertainty clouds.
    - Optional local VLM line-crop rescue (`LightOnOCR-3`, `Medusa0.1Line-9B`, `Gemma-4-26B`, `Qwen3.6-27B` via Lemonade/OpenAI-compatible API).
 3. **Phase 5: Mixed-Script Decomposition, Physical-Width Hangman & Torn-Glyph Recovery**
    - Line-level multi-script arbitration for bilingual codices (e.g., 9th-c. Greek–Latin Psalters).
    - Scribe-calibrated **Physical-Width Hangman Gap Solver** (`79–89%` exact lacuna recovery, `100%` abstention on impossible/wrong-width queries — zero OCR feedback loop).
    - Same-scroll **Masked-Glyph Siamese ONNX Encoder** (`2.35 MB`) that recovers torn/edge-clipped letters and feeds `[abc]` candidate brackets directly into Hangman.
-4. **OCR Studio (`:8090`) & Philological Research / Social Graph Explorer (`:8089`)**
-   - Interactive web UI for folio triage, line-crop model arenas, script taxonomy PCA maps, fragment join discovery, and cross-lingual pharmacological/historical transmission networks.
+4. **General-Purpose Historical Research Workbench (`:8088`), OCR Studio (`:8090`) & Social Graph (`:8089`)**
+   - **Pluggable Research Lenses, Universal Protocol Flowcharts & Side-by-Side Evolution Diff (`src/rediscover/core/lenses.py`, `procedures.py`, `views_procedures.js`):** Medicine is just one lens alongside *Chemistry & Alchemy*, *Ritual, Magic & Liturgy*, *Festivals, Civic & Logistics*, *Law & Charters*, and *Cookery/Crafts*. Extracts structured protocols with materials/provisions, actors & roles, calendar/astrological timing, venues, and spoken formulas/clauses — rendered as interactive step-by-step **Protocol Flowcharts** and **Side-by-Side Evolution Diffs** (`GET /api/procedures/diff`).
+   - **Bring Your Own Source Material & Curated Non-Medical Starter Packs (`src/rediscover/domains/custom_collection/`):** Drop in any folder or pasted texts (`.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.jsonl`, `.xml`/TEI, `.ocr.json`) via `rediscover import-collection`, or load 3 built-in open-license non-medical collections (`custom_assyrian_rituals`, `custom_civic_festivals`, `custom_alchemy_crafts`) via `rediscover import-starter-packs` or Mission Control.
+   - **True N-Way Cross-Lingual Engine (`src/rediscover/core/cross_lingual.py`, `views_crosscultural.js`):** Unifies **Sanskrit Ayurveda** ↔ **Ancient/Byzantine Greek** ↔ **Syriac** ↔ **Classical Arabic / Cairo Genizah / Cookbooks / OCR** ↔ **Classical & Medieval Latin** ↔ **`custom_*` collections** on a single BCE→CE propagation timeline, including 4-way live bridges, Silk-Road Sanskrit transfers, and 2nd-order Arabic↔Sanskrit recipe-guild equivalents.
+   - **Agentic Researcher 2.0 Playbooks (`src/rediscover/core/research_playbooks.py`, `agentic_researcher.py`):** Composable playbooks, custom research briefs, expanded toolbelt (semantic search, procedure search, protocol extraction, guild neighbors, social graph), and domain-adaptable adversarial Skeptic rubrics.
+5. **Unified HTR Dataset Pipeline (`src/rediscover/ocr/datasets/`) & Next-Wave Synthetic Lab (`src/rediscover/ocr/synth_lab/`)**
+   - Declarative corpus registry (`default_registry.yaml` + local overrides), canonical PAGE-XML 2019 converters (`ALTO`, `CVAT`, `HF Parquet`, `line_pairs`) with proportional `--max-width` downscaling, and pre-flight sanity/zero-leakage/epoch-time audits (`rediscover htr-*`).
+   - Standalone **Real-vs-Synthetic Realism Calibrator**, **Error-Driven Wave 4 Defect Weight Optimizer**, and **Multi-Zone Layout Synthetic PAGE-XML Generator** (marginalia, 2-column spreads, interlinear glosses, ruled ledger tables, CUDL blue mats, JTS graph-paper cards) via `rediscover synth-*`.
 
 ---
 
@@ -31,14 +38,16 @@ Rediscover combines lightweight CPU-friendly neural models, open historical HTR 
 src/rediscover/
 ├── ocr/               # Standalone HTR engine: script_router, ctc_beam, escalation,
 │   ├── adapters/      #   lexicon, word_boundary, multilingual, partial_glyph, eval_matrix
-│   └── ...            #   + Kraken WSL2/Linux warm daemon & VLM adapters
-├── core/              # Hangman lacuna solver, fragment joins, stylometry, cross-lingual discovery
-├── domains/           # Script/language normalizers & open corpus fetchers
+│   ├── datasets/      #   Declarative HTR registry, PAGE-XML converters & pre-flight audit
+│   ├── synthetic/     #   Phase 5.3d/e physical-damage augmentation pipeline
+│   └── synth_lab/     #   Realism calibrator, error-driven weight optimizer & multi-zone layout synth
+├── core/              # Research lenses, playbooks, protocols, Agentic Researcher, Hangman, cross-lingual
+├── domains/           # Script/language packs + `custom_collection` Bring-Your-Own-Source importer
 ├── ocr_studio/        # FastAPI OCR Studio web app (:8090)
-├── social/            # Historical correspondence Social Graph engine
-└── ui/                # Main Research Workbench web UI (:8089)
+├── social/            # Historical correspondence Social Graph engine (:8089)
+└── ui/                # Main Research Workbench web UI (:8088)
 scripts/               # Reproducible data fetchers, lexicon builders, router & Kraken trainers
-tests/                 # Pytest suite covering OCR, CTC Beam, Router, Hangman, and Studio
+tests/                 # Pytest suite covering OCR, CTC Beam, Router, Lenses, Custom Collections & Synth Lab
 data/                  # Local working dir (raw scans/weights/DBs gitignored; manifests tracked)
 ```
 
@@ -80,11 +89,13 @@ python scripts/setup_reproduce.py --print-wsl-setup
 
 Download Rediscover's fine-tuned Kraken specialist weights from Hugging Face:
 - **Commercial-compatible models (`Apache-2.0` / `CC-BY-4.0` / `CC-BY-SA-4.0`):** https://huggingface.co/frohrweck/rediscover-models
+- **Non-commercial research specialists (`CC-BY-NC-4.0`: Armenian, Sanskrit, Hell-Date Greek Papyrus):** https://huggingface.co/frohrweck/rediscover-models-nc
 - **Cairo Genizah Hebrew / Judaeo-Arabic (`CC-BY-NC-SA-4.0`, optional):** https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc
 
 ```bash
-# Download fine-tuned Kraken specialists (add --include-nc for the CC-BY-NC-SA Hebrew Genizah model):
+# Download fine-tuned Kraken specialists (add --include-synth for Wave 3 synthetic variants and --include-nc for CC-BY-NC models):
 python scripts/setup_reproduce.py --download-kraken-models --kraken-dest ~/kraken-models
+python scripts/setup_reproduce.py --download-kraken-models --include-synth --include-nc --kraken-dest ~/kraken-models
 ```
 
 Base open-license Kraken checkpoints (downloaded directly from Zenodo into `~/kraken-models/`):
@@ -115,11 +126,59 @@ python -m scripts.train_partial_glyph_cnn --prep-exact
 python -m scripts.train_partial_glyph_cnn --train --wsl-threads 4
 ```
 
-### 5. Launch OCR Studio
+### 5. Launch Explorer Workbench & OCR Studio
 
 ```bash
+# Main Historical Research Workbench (Lenses, Protocols, Custom Collections, Agentic Playbooks)
+rediscover serve --port 8088
+
+# Standalone OCR & Paleography Studio
 uvicorn rediscover.ocr_studio.app:app --host 127.0.0.1 --port 8090
 ```
+
+### 6. General-Purpose Research, Custom Collections, Unified HTR Ingest & Synth Lab CLI
+
+```bash
+# Explore available Research Lenses & Agentic Playbooks
+rediscover lenses
+rediscover playbooks
+
+# Import your own folder of texts (.txt, .md, .csv, .jsonl, .xml/TEI, .ocr.json) or load built-in non-medical starter packs
+rediscover import-collection path/to/sources --domain custom_festivals --lens civic_festival_admin
+rediscover import-starter-packs
+
+# Unified HTR dataset registry, PAGE-XML conversion & pre-flight audit
+rediscover htr-list --commercial-safe
+rediscover htr-preflight path/to/staged_pagexml --script latin
+
+# Next-Wave Synthetic Lab (realism calibration, Wave 4 weight optimization, multi-zone layout synth)
+rediscover synth-weights --base-preset genizah_fragment
+rediscover synth-calibrate data/eval/packs/gold20_genizah_hebrew/imgs path/to/synth_dir
+rediscover synth-layout path/to/clean_lines path/to/layout_out --count 24
+```
+
+---
+
+## Established Best Practices & Scientific Standards
+
+Rediscover follows a strict set of research and engineering conventions developed through empirical benchmarking across historical corpora and HTR training runs. Contributors and users extending the platform should maintain these practices:
+
+### Scientific Rigor & Zero-Contamination
+- **Primary Evidence vs. AI Hypotheses:** Keep manuscript witness evidence strictly separated from AI dossiers and hypotheses (`human_verified: false`); never invent cognates or overconfident glosses on thin context.
+- **Read-Only Dictionaries (No Corpus Pollution):** Never merge external dictionary entries into manuscript-derived corpora, token counts, or attestation statistics. Record external dictionary matches as separate metadata (e.g., `found externally` with dictionary name + URL).
+- **Zero OCR Feedback Loop:** Lacuna/Hangman solvers and language models must train strictly on **human-transcribed primary corpora**, never on OCR predictions.
+- **Diplomatic Transcription & Clean Model Provenance:** Enforce literal diplomatic transcription in VLM OCR prompts (no silent "autocorrection" of rare terms). Always prioritize human ground truth; never distill proprietary cloud APIs into training data for publicly sharable model weights.
+
+### HTR Training, Synthetic Damage & Evaluation Lineage
+- **Fresh-from-Original-Base (No Chaining):** Always train clean specialist `.mlmodel` checkpoints **fresh from the original foundation base** on the full combined clean dataset (`existing_clean + new_clean`) in one run. Never chain `clean_v1 → clean_v2` or `synth_v1 → synth_v2`.
+- **Separate Synthetic Models & Curriculum:** Keep synthetic-augmented models strictly separate (`<domain>_ft_synth_vN.mlmodel`, `synthetic_augmented: True`), trained fresh from the original foundation base on **~75% clean + ~25% curriculum-synthetic** lines (~70% with 1–2 damage types + thinning tail of 3–6 defects). Always apply Tier-2 zone-aware label trimming (`htr_trim`) so erased glyphs are never hallucinated, and visually inspect synthetic QC contact sheets before training.
+- **Preflight, Quarantine & Split-Expert Promotion Gate:** Prefer dual-use transcribed corpora, scrub archive junk (`._*`, `__MACOSX`), run `rediscover htr-preflight` (catching `>1600px` lines, script leakage, and eval-pack leakage), and gate every candidate on frozen zero-leakage benchmarks before promotion. If a new script/hand style degrades an existing specialist, split it into a dedicated routed expert rather than diluting the specialist.
+- **License-Segregated Releases:** Publish commercial-safe weights (`Apache-2.0`/`CC-BY-4.0`/`CC-BY-SA-4.0`) to `frohrweck/rediscover-models` and non-commercial weights (`CC-BY-NC-SA-4.0`) to `frohrweck/rediscover-hebrew-genizah-nc`; never bundle restricted library scans.
+
+### Local LLM, Curation Vault & Multi-Discipline Workbench
+- **Local LLM Defaults & Attribution:** Prefer MTP GGUF variants on Lemonade (`Gemma-4-31B-it-MTP-GGUF`, `Gemma-4-26B-A4B-it-MTP-GGUF`, `Qwen3.6-27B-MTP-GGUF`); disable thinking (`disable_thinking=True`) on dense models for structured JSON and batch audits. Always record which model evaluated each dossier or dictionary check (including negative results).
+- **Rebuild-Proof Curation & Readable Outputs:** Preserve all human verifications, notes, and substantive dossier revisions in `data/curation/curation.db` + `curation_export.json`, retain manual passage translations across re-analyses, and surface Latin romanization + plain-English glosses alongside historical scripts.
+- **Multi-Discipline & Doc Sync:** Keep lenses, prompts, and UI filters domain-general via `/api/explorer/schema`. Whenever best practices, training policies, or workflows evolve, keep `README.md`, `PROJECT.md`, `RESEARCH_ROADMAP.md`, `OCR_ROADMAP.md`, `AGENTS.md`, and `.agents/skills/*/SKILL.md` updated in sync.
 
 ---
 
@@ -146,8 +205,13 @@ Copy [`.env.example`](.env.example) to `.env` and fill in any optional values yo
 
 ---
 
-## Documentation & Roadmaps
+## Documentation, Roadmaps & Agent Rules
 
 * [OCR_ROADMAP.md](OCR_ROADMAP.md) — Detailed OCR architecture, benchmark scorecards, fine-tune licensing matrix, and retraining playbook.
-* [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Philological & cross-lingual discovery roadmap.
-* [PROJECT.md](PROJECT.md) — Historical background and system design notes.
+* [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Philological & cross-lingual discovery roadmap and scientific standards.
+* [PROJECT.md](PROJECT.md) — Historical background, system design notes, and documentation sync policy.
+* [AGENTS.md](AGENTS.md) — Workspace-wide scientific, hardware, and engineering guardrails (kept in sync with the roadmaps above).
+* [`.agents/skills/rediscover-ocr-training/SKILL.md`](.agents/skills/rediscover-ocr-training/SKILL.md) & [`.agents/skills/rediscover-explorer-dev/SKILL.md`](.agents/skills/rediscover-explorer-dev/SKILL.md) — Step-by-step runbooks for Kraken HTR training/releases and Explorer/Curation development.
+* [src/rediscover/domains/custom_collection/README.md](src/rediscover/domains/custom_collection/README.md) — Bring-Your-Own-Source-Material custom collection importer & `collection.yaml` reference.
+* [src/rediscover/ocr/datasets/README.md](src/rediscover/ocr/datasets/README.md) — Unified declarative HTR corpus registry, canonical PAGE-XML converters & pre-flight audit guide.
+* [src/rediscover/ocr/synth_lab/README.md](src/rediscover/ocr/synth_lab/README.md) — Next-Wave Synthetic Data Lab (Realism Calibrator, Error-Driven Wave 4 Weight Optimizer & Multi-Zone Layout Generator).

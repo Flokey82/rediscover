@@ -1,0 +1,99 @@
+{
+  "corpus_id": "s13_german_kurrent_19c_swiss",
+  "generated_at": "2026-12-02T20:19:34.298359+00:00",
+  "total_xmls": 2751,
+  "unique_docs": 111,
+  "heldout_docs": [
+    "51505",
+    "51506",
+    "51507",
+    "51508",
+    "51509",
+    "51510",
+    "51511",
+    "51512",
+    "51513",
+    "51514",
+    "51515"
+  ],
+  "counts": {
+    "ACCEPT": 2733,
+    "QUARANTINE_EMPTY_TEXT": 18
+  },
+  "staged_train_lines": 2282,
+  "heldout_test_lines": 451,
+  "quarantined_sample": [
+    {
+      "stem": "0019_page_2353630_line_r3l3_docId_51495",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0026_page_401158_line_r2l6_docId_17273",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0044_page_377469_line_r2l1_docId_17274",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0045_page_2352183_line_r3l21_docId_51496",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0056_page_369139_line_r1l12_docId_17235",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0086_page_2253025_line_r3l33_docId_51001",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0098_page_2253213_line_r3l18_docId_51004",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0106_page_2352380_line_r2l8_docId_51496",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0106_page_385375_line_r1l6_docId_17258",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0109_page_407391_line_r3l4_docId_17277",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0118_page_396115_line_r1l10_docId_17270",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0119_page_2270645_line_r1l62_docId_51007",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0120_page_397384_line_r1l4_docId_17271",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0150_page_390045_line_r1l14_docId_17260",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0175_page_381760_line_r6l7_docId_17250",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0183_page_397596_line_r1l30_docId_17272",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0183_page_425301_line_r1l25_docId_17773",
+      "reason": "EMPTY_TEXT"
+    },
+    {
+      "stem": "0195_page_300986_line_r1l66_docId_13778",
+      "reason": "EMPTY_TEXT"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "pack_id": "s13_eval_german_bbaw_kanzlei",
+  "description": "Section 13 strictly held-out pack from s13_german_bbaw_kanzlei (sorted & hand/MS-disjoint)",
+  "created_at": "2026-12-02T20:06:12.641981+00:00",
+  "script": "european",
+  "item_count": 6,
+  "items": [
+    {
+      "item_id": "s13_eval_german_bbaw_kanzlei_00_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_355v",
+      "source_corpus": "s13_german_bbaw_kanzlei",
+      "shelfmark": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_355v",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_kanzlei/imgs/s13_eval_german_bbaw_kanzlei_00_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_355v.jpg",
+      "gt_text": "kathrein an meineꝛ ſtat/ vnd ʒu mein̅ hanndn̅ voꝛdeꝛn\nInnemen vnd einpringn̅ vnd den egemeltn̅ geltbꝛief\ndaꝛcʒu prawchn̅ ſol vnd mag/ Es ſey In deꝛ gutigkait\nodeꝛ mit dem Rechtn̅ auch daꝛvmb ʒu quittiꝛn̅ vnd\ndenſelbn̅ geltbꝛief gegn̅ der beʒalung vberʒugebn̅\nwie ſich das gepuꝛt/ Er mag auch ſolhn̅ ſein gwalt\nſelber pꝛawchn̅ veꝛrer gebn̅ vnd beuelhn̅ wem er\nwil/ vnd wideꝛvmb an ſich nemen/ wann vnd wie-\nofft Im das fuglich ſein wirdet/ vnd was eꝛ alſo/ deꝛ\noder die ſo von Im gemechtiget weꝛdnt von mein\nwegn̅ nach alln̅ notduꝛfftn̅ daꝛInn fuꝛbꝛingent hanndlnt\nvnd tút ʒu gwin odeꝛ ʒueꝛluſt vnd ʒu allm̅ Rechtn̅ ꝛc' Mi\nICH wolfgang ꝛc' Ich Jobſt Ich peter vnd Ich Symon\ndie furgewl ſein Bꝛudeꝛ Bekennen vnd t* k* offen* mit dem\nbꝛief das wir dem Edln̅ Eꝛſamen vnd geleꝛtn̅ Maiſteꝛ\nJoꝛign ꝛc' vnd lienhaꝛtn̅ ꝛc' vnſeꝛm liebn̅ Bꝛudeꝛn vnſeꝛn\ngancʒn vnd volmochttign̅ gwalt gegebn̅ vnd beuolhen\nhabn wiſſentlich mit dem bꝛief alln vnſeꝛn vateꝛlichn̅\nvnd Muteꝛlichn̅ eꝛbtail vnd gůt/ allenthalbn̅ an\nvnſeꝛ ſtat ʒu erfoꝛdeꝛn Incʒenemen vnd einʒebꝛingen\nvnd ſo yemand Spꝛuch ʒu vns/ odeꝛ ʒu denſelbn̅ vnſeꝛn\nguteꝛn ʒu habn vermainte vns gen denſelbn Inneꝛ\nvnd auſſeꝛhalb Rechtns ʒeuerantbuꝛttn̅ vnd ob ſein\nnott im wurde ʒu quittiꝛn vnd gen menigclich ſunſt\nalles das daꝛInn fuꝛʒebꝛinigen ʒehandln̅ vnd ʒetůn\ndas wir ſelbs tátn̅ odeꝛ getůn mochtn̅ ſo wir In aigneꝛ\nperſon daentgegn̅ weꝛn̅ wie ſich das gepuꝛt/ vnd\nwas Sy alſo baid ſamentlich/ odeꝛ Ir yedeꝛ beſundeꝛ\ndeꝛ den bꝛief furbꝛingt von vnſeꝛn wegn̅ vnd ʒu\nvnſeꝛn hanndn̅ nach alln̅ notduꝛftn̅ daꝛInn fuꝛbꝛingent\nhanndlt tunt vnd laſſent Es ſey mit myn taidingn̅\ngutikait odeꝛ Rechtn̅ ʒu gwin oder ʒuuerluſt vnd ʒu\nallm Rechtn̅ das iſt gencʒlich vnſeꝛ wil/ vnd gelobn\nauch das bey vnſeꝛn trewn alles ſtetʒehaltn̅ an geueꝛde\nMit vꝛkund des bꝛ* Beſiglt mit mein obg* wolfg* ꝛc'\nICH Michel hoch/ vnd Ich Mathes baid geſeſſen ʒu Man -\nlebarn Bekennen als vns vnd helen andꝛeen ſchobeꝛ buꝛg'\nʒu wienn hawſfꝛawn/ die Erber kathꝛey Meꝛttn̅ des lebn\nſelign witib vnſeꝛ Mům/ all Ir ʒuſpꝛuch eꝛbſchaſft\nwaꝛttung vnd geꝛechtigkait ſo ſy hat vnd gehabn̅\nmag an den iii Cᵒ t̅ đ die hanns Geleſtoꝛffeꝛ Iꝛ vetteꝛ\nſeliger kathꝛein ſeineꝛ hawſfr* ſelign̅ auf ſein haws\ngelegn̅ In deꝛ voꝛdeꝛn pekchnſtꝛaſs ʒu Moꝛgengab-\nAin Gewaltbꝛief auf ain vbergab\nAin Gewaltſbꝛiefe vmb vat'lichn̅ vnd Mut'lichn̅",
+      "line_count": 45,
+      "language": "Early New High German (Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_kanzlei_01_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_356r",
+      "source_corpus": "s13_german_bbaw_kanzlei",
+      "shelfmark": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_356r",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_kanzlei/imgs/s13_eval_german_bbaw_kanzlei_01_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_356r.jpg",
+      "gt_text": "356\nveꝛſchꝛibn̅ an Iꝛeꝛ ſtat vnd ledigklich ʒu vnſeꝛn hanndn̅\nʒueꝛuoꝛdeꝛn vnd Inʒebꝛingen empholhn̅ hat/ nach lawt\nains beſigltn̅ gwalcʒbꝛiefs vns von Iꝛ daꝛvmb gegebn̅\ndas wiꝛ daꝛauf vnſeꝛn gancʒn̅ vnd vollign̅ gwalt\nbeuolhn̅ vnd gebn̅ habn̅ vnd gebn̅ auch wiſſenntlich\nmit dem bꝛ* deꝛ egenantn̅ helen Schobꝛin Alſo das ſy\nſolh deꝛ egenantn̅ lebin vnſeꝛ Múmen ʒuſpꝛuch eꝛbſchafft\nwaꝛttung vnd geꝛechtigkait deꝛ voꝛgenantn̅ in Cᵒ t đ\nan vnſeꝛ vnd Iꝛeꝛ ſtat/ vnd ʒu Iꝛn/ vnd vnſeꝛn hanndn̅\nſuhen voꝛdeꝛn̅ Innemen vnd einpꝛingn̅ ſol vnd mag\neꝛ ſey in deꝛ gutigkait odeꝛ mit dem Rechtn̅ auch daꝛvmb\nʒu quittiꝛn̅ vnd bꝛieflich ʒuueꝛſoꝛgn̅ wie ſich das gepuꝛt\nvnd was Sy alſo ʒu vnſeꝛn vnd Iꝛn hanndn̅/ nach alln\nnotduꝛſtn̅ daꝛInne hanndlt vnd tut ʒu gwin odeꝛ ʒe-\nueꝛluſt vnd ʒu allm̅ Rechtn̅/ das iſt vnſeꝛ guteꝛ wille\nʒugeleicheꝛ weiſe vnd In gancʒeꝛ kraft/ als wir gegen-\nbuꝛttig weꝛn vnd das ſelbs getun mochtn̅ vngeueꝛlich mit\nICH hanns Stedlhofer phaꝛreꝛ ʒu obeꝛnſulcʒ dieʒeit\nCaplan ſand achacy Capelln̅ im Brobſthof ʒu wienn\ngelegen Bekenn von wegn̅ alleꝛ vnd yeglicheꝛ veꝛſeſſen\ngꝛuntdinſt vnd puꝛkchrechtdinſt ſo man mir vnd der\nobgenantn̅ Cappelln̅ allenthalben ſchuldig beleibt daʒ\nIch daꝛvmb mein̅ gancʒn̅ vnd vollign̅ gwalt beuolhn̅\nvnd gebn̅ hab vnd gib auch wiſſentlich mit dem bꝛief\ndem Eꝛbeꝛn n Alſo das er vmb dieſelbn̅ veꝛſeſſen gꝛunt-\ndinſt auf die gꝛunt voꝛ mein̅ ambtman vnd vmb die\nveꝛſeſſn̅ purkchꝛechtdinſt an den enndn̅ da das ʒuꝛichtn̅\niſt clagn̅ Recht voꝛdeꝛn nemen vnd gebn̅ odeꝛ ſich abeꝛ\nʒu deꝛ gutikait beꝛichtn̅ auch daꝛvmb quittiern vnd alles\ndas daꝛInn furbꝛingn̅ hanndln̅ tůn vnd laſſen ſol vnd mag\ndas Ich ſelbs tet odeꝛ getůn mocht ſo Ich gegenbuꝛttig\nwer vnd was er alſo von mein̅ vnd deꝛ obgenantn̅\nCapelln̅ wegn̅ vnd ʒu mein hanndn̅/ nach alln notduꝛftn̅\ndaꝛInn fuꝛbꝛingt hanndlt vnd tut es ſey In deꝛ gutigkait\nodeꝛ mit Recht/ ʒu gwin odeꝛ ʒuueꝛluſt vnd ʒu allm̅\nRechtn̅/ das iſt mein guteꝛ wille/ ʒugeleicheꝛ weis\nvnd In gancʒeꝛ kraft als Ich peꝛſendlich gegenbuꝛttig\nwer/ vnd das ſelbs getun mocht vngeueꝛlich Mit ꝛc'\nWir n Bekennen als wir dem eꝛbeꝛn weiſen hannſn̅\nvoꝛhofeꝛ vnſeꝛm peꝛgmaiſter ʒu Gumpolcʒkiꝛchn̅ das\npeꝛkchtaiding als von alteꝛ heꝛkomen iſt/ daſelbs ʒu\nhalten vnd ʒubeſicʒn̅ vnd ainem yedn deꝛ ʒu dem andeꝛn\nʒeſpꝛechn̅ hat/ Recht eꝛgeen ʒulaſſen empholhen das\n356\nAin Gwaltbꝛief vmb veꝛſeſſen gꝛuntdinſt\nvnd purkchrechtdinſt ʒe clagen\nGewaltbꝛief vmb Gꝛuntdinſt\n12",
+      "line_count": 49,
+      "language": "Early New High German (Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_kanzlei_02_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_363v",
+      "source_corpus": "s13_german_bbaw_kanzlei",
+      "shelfmark": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_363v",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_kanzlei/imgs/s13_eval_german_bbaw_kanzlei_02_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_363v.jpg",
+      "gt_text": "des briefs/ Alſo das er die voꝛg* xxviii gulđ an mein'\nſtat vnd ʒu das voꝛgenantn̅ Gocʒhaws hanndn̅ an\ndes obg* aweꝛ eꝛbn̅ odeꝛ wer ſein gůt Innhat ſol vnd\nmag eꝛuoꝛdeꝛn̅ Innemen̅ vnd einpꝛingen Es ſey\nIn der gutikait odeꝛ mit dem Rechtn̅/ auch daꝛvmb\nʒuquittiꝛn̅ vnd die gemeltn ſein hanntgeſchꝛifft\ngegen deꝛ beʒallung vbeꝛʒugebn̅ wie ſich das gepuꝛn̅\nwirdet/ vnd was eꝛ alſo an meineꝛ ſtat vnd ʒu deß\nobgemeltn̅ Gocʒhawſs hanndn̅ nach alln̅ notd* daꝛIn\nfuꝛbꝛingt hanndlt vnd tut ʒu gwin oder ʒuueꝛluſt\nvnd ʒu allm̅ Rechtn̅ das iſt mein guteꝛ wille ʒuge-\nleicheꝛ weiſe vnd in gancʒeꝛ kraft als Ich peꝛſendlich\ngegenwuꝛttig weꝛ/ vnd das ſelbs getun mocht vn\ngeueꝛlich Mit vꝛkund des bꝛiefs Beſigltn̅ ꝛc'\nAin Gewaltbꝛief vbeꝛ gwalt vmb Erbſchafft\nICH hanns veiolróſl deꝛ pekch mitbuꝛg' ʒu wienn Ich\nkathrey vlreichs Retich geſeſſn̅/ ʒu deꝛ heilign ſtat\nhawſfraw vnd Ich Baꝛbaꝛa wolfgangs Raidn geſeſſn̅\nʒu Nuſtoꝛff hawſfraw Bekennen als mir benantn̅\nveyolróſl die voꝛgenantn̅ mein Sweſteꝛn Iꝛn bꝛief\nlichn̅ gwalt gebn̅ habent alle Eꝛbguteꝛ vnd\nvoꝛundehab So hans hohenfelſer weilent buꝛgeꝛ\nʒu wels vnſeꝛ vetteꝛ vnd anna Caſparn lechneꝛ\nettwenn buꝛgeꝛ daſelbs wittib des egenantn̅ hohen\nfelſeꝛ tochteꝛ vnſeꝛ můn ſeligen gehabt vnd hindeꝛ\nIn laſſn habent/ wie das genant vnd wo das gelegen\niſt nichts auſgenomen daꝛcʒu Ich vnd dieſelbn̅ mein\nSweſtern Recht vnd nagſt eꝛbn̅ ſeynn an meineꝛ\nvnd Iꝛer ſtat ʒueꝛuoꝛdeꝛn vnd einʒepꝛinngen daꝛauf\nIch dann die halb plahenmúl gelegn̅ bey wes In\ndie heꝛſchafft oꝛt gehoꝛund mit Recht eꝛlanngt vnd\nbehabt hab/ nach lawt deꝛ vꝛkund geꝛicht daꝛvmb\nauſgeganngn̅/ wann Ich abeꝛ dicʒmals denſelbn̅\nſachn ſelbs nicht nachgeen mag daꝛvmb ſo habn̅\nwir obgenantn̅ geſwiſtreid vnſeꝛ gancʒn̅ vnd vol-\nmóchtign̅ gwalt veꝛer beuolhen vnd gegebn̅\nwiſſenntlich mit dem bꝛ* dem obgenantn̅ wolfg*\nꝛc' vnſeꝛm Man vnd Swageꝛn Alſo das er die\nobgenantn̅ halb plachen Mul an vnſeꝛ ſtat mit\nlehenſheꝛrn̅ vnd ambtmans hanndn̅ aufemphaen\nauch andere des eg* hohenueldeꝛs vnſeꝛs vetteꝛn\ngelaſſne eꝛbgúteꝛ mitſambt deꝛ varundn̅ hab\nSo die voꝛgenant Anna die lechneꝛIn vnſeꝛ Mům",
+      "line_count": 43,
+      "language": "Early New High German (Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_kanzlei_03_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_364r",
+      "source_corpus": "s13_german_bbaw_kanzlei",
+      "shelfmark": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364r",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_kanzlei/imgs/s13_eval_german_bbaw_kanzlei_03_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_364r.jpg",
+      "gt_text": "364\ngelaſſn̅ hat/ ſuhen vodeꝛn Innemen vnd einpꝛingn̅\nſol vnd mag Es ſey In deꝛ gutigkait odeꝛ abeꝛ\nmit dem Rechtn̅ auch deꝛſelbn̅ Eꝛbn̅ ains menigeꝛs\nodeꝛ Sy alle ʒeueꝛkawffn̅ die kawffeꝛ mit bꝛief\nvnd In ſigl ʒeueꝛtign̅ vnd das gelt daentgegn̅\nInʒenemen vnd vmb Inſigl alſ uil eꝛ deꝛ daꝛcʒu\nbedoꝛff ʒu pitn̅ auch daꝛvmb ʒu quittiꝛn̅ vnd bꝛiefleich\nʒuueꝛſoꝛgn̅ wie ſich das gepuꝛet/ vnd was eꝛ alſo\nvon vnſeꝛn wegn̅/ vnd ʒu vnſeꝛn hanndn̅ nach\nalln notduꝛfftn̅ daꝛInn fuꝛbꝛingt hanndlt vnd tut\nꝛc' vnd in gancʒeꝛ krafft als wir gegenwuꝛttig weꝛn̅\nvnd das ſelbs getůn mochtn̅/ vnd ob eꝛ meꝛ gwalts\nbedoꝛfft den voꝛbegꝛiffn̅ iſt den welln̅ wir Im\nhiemit auch gegebn̅ habn̅ ꝛc' Mitt vꝛkund des bꝛ*\nICH Anna Joꝛign̅ lewpꝛechting' hawſfraw/ die emalln̅\nwolfg* ʒiſteꝛſtoꝛffeꝛ ſelign̅ auch elichn̅ gehabt hat\nBekenn vnd tun kund offentlich mit dem bꝛief von\nwegn̅ alleꝛ ʒuſpꝛuch vnd voꝛdrung ſo Ich hab hincʒ\nheꝛn̅ peꝛnhaꝛtn̅ vnd heꝛn̅ wilhalm̅ gepꝛudeꝛ der\nfloitn̅ nagſten eꝛbn̅ nach Innhalt ains beſigltn̅\nGemechtbꝛiefs das Ich dieſelbn̅ mein ʒuſpꝛuch mit-\nſambt dem egenantn̅ Gemechtbꝛief vnd alln̅ ſein\nRechtn̅ kreftn̅ puntn̅ vnd aꝛtikln̅ daꝛInn begriffen\nmit gutm̅ willn̅ vnd wolbedachtm̅ můt ʒu der\nʒeit da Ich das wolgetun mocht Recht vnd Redlich\nvbeꝛgebn̅ hab/ vnd gib auch wiſſenntlich mit dem\nbrief/ dem obgenantn̅ Joꝛign̅ ꝛc' mein̅ liebn̅ Mann\nAlſo das er odeꝛ wem er ſein gwalt daꝛvmb gibt\nſolh mein ʒuſpꝛuch vnd voꝛdꝛung hincʒ den egenantn̅\nhern̅ peꝛnhaꝛtn̅ vnd heꝛn̅ wilhalbm̅ gepꝛudeꝛ deꝛ\nfloitn̅ nagſtn̅ eꝛbn̅ nach lawtt des bemeltn̅ ge-\nmechtbꝛiefs an meineꝛ ſtat vnd lediclich ʒu ſein\nhanndn̅ ſuhen voꝛdeꝛn Innemen vnd einpꝛingn̅\nſulln̅ vnd múgn̅/ Es ſey in deꝛ gutigkait odeꝛ mit\ndem Rechtn̅ auch daꝛvmb ʒu quittiꝛn̅ vnd bꝛieflich\nʒuueꝛſoꝛign̅ wie ſich das gepuꝛt/ vnd was er alſo\ndeꝛ odeꝛ die den er ſolhn̅ ſein gwalt veꝛꝛeꝛ gibt\nvon mein̅ wegn̅ vnd ledigkleich ʒu ſein hanndn̅\nnach alln̅ notduꝛftn̅ daꝛInn furbꝛinngt hanndlnt\nvnd tunt ʒu gwin odeꝛ ʒeuerluſt vnd ʒu allm̅ Rechtn̅\ndas iſt mein guteꝛ wille ʒugeleicheꝛ weis vnd\nIn gancʒeꝛ kraft als Ich peꝛſondlich gegenwuꝛttig\nxx\n364\nAin vbergabbrief vmb ʒuſpꝛuch",
+      "line_count": 46,
+      "language": "Early New High German (Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_kanzlei_04_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_364v",
+      "source_corpus": "s13_german_bbaw_kanzlei",
+      "shelfmark": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364v",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_kanzlei/imgs/s13_eval_german_bbaw_kanzlei_04_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_364v.jpg",
+      "gt_text": "wer/ vnd das ſelbs getůn mocht vngeueꝛlich Mit vꝛk*\ndes bꝛiefs Beſiglt mit des edln̅ veſtn̅ Ritteꝛ n ꝛc'\nICH Barbara hannſn̅ ꝛc' ſelign̅ wittib Buꝛgeꝛin ʒu wienn\nBekenn fur mich vnd all mein eꝛbn̅ vnd tůn kund offennlich\nmit dem bꝛief allen den eꝛ fuꝛkumbt/ Als weilend der\nvoꝛgenant mein Man wenncʒlab Retupg' ſeligeꝛ ſeineꝛ\nvnd meiner tochteꝛ Reginen yecʒ Criſteſſn̅ des Stey-\ncʒendoꝛffer ſelign̅ wittibn̅ ſein haws auf dem puhl\nbey den ſchottn̅ ʒenagſt des Strawſſn̅ puch haws\ngelegen vnd daꝛcʒu all ſein weingeꝛtn̅ vnd Eꝛb wie\ndie genant vnd wo die gelegn̅ ſind nichts auſgeno\nmen geſchafft hat/ Alſo ob Sy mit tod abgieng Ee dann\nIch So ſolt das voꝛgenant haws mitſambt allen ſein\nweingeꝛttn̅ vnd eꝛbn̅ nichts auſgenomen geualln̅\nauf mich das ſolt Ich dann̅ alles Innhabn̅ nucʒn̅ vnd\nnieſſn̅ mein lebtteg vnd nach mein abgang ſo ſoll\ndas alles gegebn̅ weꝛdn̅ duꝛich gots willn̅ nach\nInnhalttung des obg* meines Manns ſelign̅ geſchefft\ndas Im Statpúch ʒu wienn geſchꝛiben ſtet/ vnd wann\nabeꝛ meins Mans ſelign leſteꝛ wille vnd maynug\niſt geweſen ob die egenantn̅ vnſeꝛ tochteꝛ Regina\nʒu Iꝛn beſchaiden Jaꝛn kem das ſy dann mit den eꝛbguteꝛ\nvnueꝛpunttn̅ ſein/ vnd Irn frwmen damit ſchaffn̅\nſol/ wann Sy doch nicht veꝛpunttn̅ iſt/ ob ich voꝛ\nIr abgee mit tod/ Sy múg mit den egemeltn̅ gúteꝛn̅\nalln Irn frwmen ſchaffn̅ wie ſey veꝛluſſt vnd dauon\nſo hab lch mit gutm̅ willn̅ vnd wolbedachtn̅ můt\nʒu deꝛ ʒeit do Ich das wolgetun mocht mein an-\ngeuell waꝛttung vnd geꝛechtigkait ſo Ich yecʒ vnd\nhinfur nach lawtt des egemeltn̅ geſcheffts an den\nobgenanten Eꝛbgůteꝛn haws vnd weingeꝛtn̅ ſolt\nodeꝛ mócht gehabt habn̅/ odeꝛ hiet gehabn̅ múgn̅\ndeꝛ voꝛg* Regina meineꝛ liebn̅ tochteꝛ ledigklich\nvbeꝛgebn̅ vnd gib Iꝛ auch das alles vbeꝛ wiſſenntlich\nmit dem bꝛief In ſolheꝛ maynung das Sy Nu fuꝛbaſer\ndas obgenant haws vnd weingeꝛtn̅ vnd alle eꝛb\nSo Ir deꝛ egenant Iꝛ vater ſeligeꝛ geſchafft hat\nals voꝛgemelt iſt ſol ledigklichn̅ vnd freylichn̅\nInnhabn nucʒn̅ vnd nieſſn̅ vnd allen Iꝛn frwmen\ndamit ſchaffen mit veꝛkawffen veꝛſecʒen ſchaffen\nmachen odeꝛ gebn̅/ wem Sy will an alle Iꝛrung\nvngeueꝛlich wann Ich mich des eg* meins ange-\nuells vnd alleꝛ meineꝛ waꝛttung vnd geꝛechtigkait\nSo Ich an den obgemelltn̅ gútꝛn haws vnd wenig#\nAin vbergabbꝛief ains waꝛttundn̅ an gefels",
+      "line_count": 45,
+      "language": "Early New High German (Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_kanzlei_05_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_365r",
+      "source_corpus": "s13_german_bbaw_kanzlei",
+      "shelfmark": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_365r",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_kanzlei/imgs/s13_eval_german_bbaw_kanzlei_05_s13_german_bbaw_kanzlei_BayHStA_AS_Lit_Oe_463_365r.jpg",
+      "gt_text": "365\nVnſeꝛ gepet hincʒ got beuoꝛ/ wir fugen ew ʒuwiſſen dacʒ\ndie eꝛben Mertt Grefenſulcʒer Stephan hewner vnd Joꝛig\noder bey vns geweſſen ſind/ vnd haben begeꝛt das wir\ndenſelben oder des haws gelegn in der Schulſtraſs\ncʒu wienn ʒunagſt Gilign̅ von ꝛc' haws das eꝛ von Baꝛ\nbaren ettwenn Joꝛign̅ des Rawchmayr hawſfrawn vnd\ndeſſelbn Rauchmayr geſchefftlewtn̅ gekawfft hiet In\nvnſeꝛm/ Gꝛuntpuech als gruntheꝛrn̅ verttign̅ ſoltn̅\nvnd wann abeꝛ daſſelb haws emaln̅ Maiſter hannſen\nknaber von albeꝛſtoꝛff vnd ſein eꝛnn vmb cᵒ vngr*\nguldem in gold vnd ſideꝛ des Newundfunfʒigiſtn̅ Jaꝛs\nvncʒher Jeꝛlich ʒehen gulđ dauon ʒu dienn veꝛſchꝛiben\niſt nach lawtt deſſelben vnſeꝛs gruntpůchs vnd ains\nbeſigltn̅ Sagbriefs daꝛdurch wir ſolh verttigung an\nwillen deſſelbn Maiſteꝛ hannſen knaber Bruder der\nvns geſchribn̅ vnd dieſelb verttigung ʒutůn veꝛpotn̅\nhat/ als deſßn maiſter hannſen Rechter erb an Recht\nnicht entweꝛn̅ múgn̅ als wir das den egenantn̅\nGrafenſulcʒer hewneꝛ vnd Oder ʒuegeſagt dye\ndaꝛauf an vns begeꝛt habn/ Ew des ʒu vnderrichtn̅\nAlſo vnderrichttn̅ wir ew des mit dem brief\ndauon mügt Ir nů die ſach an vnſeꝛn alleꝛgnedigiſtn̅\nheꝛrn̅ den Ro* ka ꝛc' bꝛingn̅ das ſein ‧k‧ g*‧ deſſelbn̅\nknaber Bruder fuꝛ ſich eruorder/ vnd bey Im daꝛob\nſey das der als erb ſeynn willn ʒu ſolher verttig-\nung geb/ den Sacʒbꝛief ʒum půch anntburt vnd\nvmb hawbgůt vnd dinſt quittir vnd den Sacʒ\nledig ſag/ oder hawbtguet vnd dinſt ʒum puch\nerleg/ alſdann ſein wir willig ſolhe veꝛttigung\nʒutůn ob icht anndre Irrunng darin kumbt der wir\ndicʒmals nicht weſſtn̅ Gebn̅ ʒu wienn an ꝛc'\nICH Thoman doꝛffner der hufSmid vnd ich Mathes\nʒeller der kúnter mitbuꝛger ʒu wienn/ lienhaꝛts peꝛg'\ndes wagnknechts ſelign̅ Geſchefftlewt Bekennen\nals weilent hanns Schuſtl deꝛ obſer vnd Barbara\nſein hawſfraw Ir halbs Jeuch weingaꝛtn̅ gelegn̅ Im\nʒollerſpeꝛg‧ fridreichs kindern vmb xii t̅ wien' đ So\nIn derſſeb lienhaꝛt wagnknecht ſeligeꝛ geſchafft hat\nnach lawt ſeins geſcheffts das in Statpuch ʒu wienn\ngeſchꝛibn̅ ſtet/ in dem Gꝛuntpůch das ʒu Steffans\nleytner ſelign̅ Stiſſt gehoꝛet/ vnd yecʒ der Erſam\nweis her anndre Schonprugker dieʒeit Buꝛgeꝛmaiſt'\nʒu wienn Innhat/ verſacʒt heten/ nach lawt deſſelbn̅\n21\n365\nAin vnderrichtungbrief von verttigung wegn̅\nAin Quittungbrief",
+      "line_count": 48,
+      "language": "Early New High German (Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    }
+  ]
+}

@@ -68,6 +68,46 @@ DISCIPLINES: tuple[dict[str, str], ...] = (
         "color": "#e3b341",
         "description": "Market-inspector (Hisba) guild handbooks, spice-trade letters, adulteration tests & inventories.",
     },
+    {
+        "id": "ritual_magic_liturgy",
+        "label": "Ritual, Magic & Liturgy",
+        "short": "Ritual/Magic",
+        "icon": "🕯️",
+        "color": "#d2a8ff",
+        "description": "Magical papyri, incantations, talismans, amulets, divination, purification rites & liturgical rubrics.",
+    },
+    {
+        "id": "civic_festival_admin",
+        "label": "Festivals, Civic & Logistics",
+        "short": "Civic/Festivals",
+        "icon": "🏛️",
+        "color": "#ffa657",
+        "description": "Festival planning, processions, banquets, municipal ordinances, logistics, household & ceremonial manuals.",
+    },
+    {
+        "id": "legal_diplomatic",
+        "label": "Law, Charters & Diplomacy",
+        "short": "Law/Charters",
+        "icon": "📜",
+        "color": "#79c0ff",
+        "description": "Contracts, charters, court procedures, oaths, wills, petitions, fiscal & notarial formularies.",
+    },
+    {
+        "id": "astronomy_calendar_math",
+        "label": "Astronomy, Calendars & Math",
+        "short": "Astronomy/Math",
+        "icon": "🌙",
+        "color": "#a5d6ff",
+        "description": "Zij tables, calendars, timekeeping, astrolabes, computational algorithms & celestial omens.",
+    },
+    {
+        "id": "general_humanities",
+        "label": "General / Miscellaneous Sources",
+        "short": "General",
+        "icon": "📚",
+        "color": "#8b949e",
+        "description": "Historical chronicles, correspondence, travelogues, encyclopedias & multi-topic source material.",
+    },
 )
 
 DISCIPLINE_MAP: dict[str, dict[str, str]] = {d["id"]: d for d in DISCIPLINES}
@@ -171,6 +211,14 @@ def infer_document_discipline(
             return "trade_guilds"
         return "medicine"
 
+    if any(k in blob for k in ("ritual", "magic", "pgm", "amulet", "talisman", "incant", "liturg", "divin", "sihr", "ruqya", "tilasm", "grimoir", "mantra", "tantra", "purific", "exorcis")):
+        return "ritual_magic_liturgy"
+    if any(k in blob for k in ("festival", "ceremon", "procession", "banquet", "ordinance", "municip", "civic", "protocol", "calendar_feast", "marasim", "mawasim", "public_game", "logistics")):
+        return "civic_festival_admin"
+    if any(k in blob for k in ("charter", "contract", "notar", "deed", "court", "law", "legal", "statute", "decree", "treaty", "tax_roll", "will", "fiqh", "shurut", "kanzlei", "ratsprotokoll", "ratsbuch")):
+        return "legal_diplomatic"
+    if any(k in blob for k in ("astronom", "astrolog", "zij", "calendar", "ephemer", "astrolab", "almagest", "math", "arithm", "geometr", "computus")):
+        return "astronomy_calendar_math"
     if any(k in blob for k in ("alchem", "kimiya", "jaldaki", "jabir", "elixir", "sirrasrar", "chym")):
         return "alchemy_chemistry"
     if any(k in blob for k in ("engineer", "architect", "vitruvius", "pneumat", "automat", "hydraul", "machin", "hiyal", "jazari")):
@@ -181,8 +229,15 @@ def infer_document_discipline(
         return "agronomy_botany"
     if any(k in blob for k in ("coquinar", "cook", "tabikh", "aghdhiya", "ashriba", "cibaria", "cibor", "aliment", "victu", "halwa", "mawaid", "deipnosoph")):
         return "cooking"
+    if any(k in blob for k in ("chronicle", "correspondence", "letter", "diary", "travel", "history", "geograph", "miscellan", "custom")):
+        return "general_humanities"
 
-    return "medicine"
+    # Keep backwards compatibility with medical corpora while allowing explicit non-medical sources to stay general
+    if any(k in blob for k in ("tibb", "medic", "pharmac", "galen", "dioscor", "hippocrat", "celsus", "ayurved", "caraka", "susrut", "remed", "prescrip", "herbal", "materia", "clinical", "drug", "syrup", "antidot", "qanon", "hawi", "baytar", "razi", "sina")):
+        return "medicine"
+    if domain in {"arabic_premodern", "greek_ancient", "latin_medieval", "sanskrit_ayurveda"} and st in {"openiti", "first1kgreek", "byzantine_greek", "papyrus_dclp", "perseus_latin", "gretil_sanskrit"}:
+        return "medicine"
+    return "general_humanities"
 
 
 def get_discipline_summary(store: Any, domain: str = "arabic_premodern") -> list[dict[str, Any]]:

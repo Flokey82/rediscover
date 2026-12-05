@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-12-03T23:00:31.042517+00:00",
+  "elapsed_sec": 264.8,
+  "val_zips": [
+    "0-2000-out.zip",
+    "2001-4000-out.zip",
+    "4001-6000-out.zip",
+    "6001-8000-out.zip",
+    "8001-10000-out.zip",
+    "10001-12000-out.zip",
+    "12001-14000-out.zip"
+  ],
+  "excluded_frozen_eval_letters": 9,
+  "excluded_official_test_letters": 152,
+  "staged_train_lines": 12000,
+  "staged_train_letters": 2802,
+  "train_counts": {
+    "QUARANTINE_LINE_GERMAN": 47,
+    "QUARANTINE_TOO_SHORT": 156,
+    "QUARANTINE_LETTER_LANG(german_enhg)": 40,
+    "QUARANTINE_LETTER_LANG(german_modern)": 21,
+    "QUARANTINE_LETTER_LANG(english)": 6,
+    "QUARANTINE_LETTER_LANG(french)": 9,
+    "EXCLUDED_EVAL_GT_TEXT": 16,
+    "QUARANTINE_LETTER_LANG(unknown)": 16,
+    "QUARANTINE_LINE_GREEK": 1,
+    "EXCLUDED_HOLDOUT_LETTER": 624,
+    "ACCEPT": 12000,
+    "QUARANTINE_PX_CHAR_OUTLIER": 24
+  },
+  "test_counts": {
+    "QUARANTINE_TOO_SHORT": 10,
+    "QUARANTINE_LETTER_LANG(german_enhg)": 3,
+    "QUARANTINE_LINE_GERMAN": 4,
+    "QUARANTINE_LETTER_LANG(german_modern)": 1,
+    "QUARANTINE_LETTER_LANG(unknown)": 1,
+    "QUARANTINE_PX_CHAR_OUTLIER": 1
+  }
+}

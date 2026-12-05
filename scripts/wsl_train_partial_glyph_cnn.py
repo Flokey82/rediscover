@@ -86,6 +86,42 @@ class MaskedGlyphNet(nn.Module):
 _Y_RAMP = np.linspace(-1.0, 1.0, 32, dtype=np.float32)[:, None] * np.ones((1, 32), dtype=np.float32)
 
 
+def _load_glyph_masks_module() -> Any | None:
+    """Load the pure-NumPy Phase 5.3e glyph tear-mask sampler straight from the repo source tree.
+
+    Uses `spec_from_file_location` so the WSL Kraken venv never imports the heavy `rediscover.ocr`
+    package. Returns None (-> legacy rectangular masks) if the file is unavailable.
+    """
+    import importlib.util
+
+    p = Path(__file__).resolve().parents[1] / "src" / "rediscover" / "ocr" / "synthetic" / "glyph_masks.py"
+    if not p.exists():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("_rediscover_glyph_masks", p)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception as exc:  # pragma: no cover - defensive
+        print(f"[GlyphCNN] WARNING: glyph_masks unavailable ({exc}); falling back to legacy rectangular masks", flush=True)
+        return None
+
+
+_GLYPH_MASKS = _load_glyph_masks_module()
+_ONES = np.ones((32, 32), dtype=np.float32)
+
+
+def _sample_train_mask(rng: np.random.Generator, *, legacy: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """Training mask: realistic jagged / slanted / corner / diagonal / hole / split tears (Phase 5.3e)
+    mixed with ~24% legacy rectangles + 20% full glyphs. Returns `(mask, ink_edge_attenuation)`."""
+    if legacy or _GLYPH_MASKS is None:
+        return _sample_tear_mask(rng), _ONES
+    mask, att, _meta = _GLYPH_MASKS.sample_glyph_tear_mask(rng, 32)
+    return mask.astype(np.float32), att.astype(np.float32)
+
+
 def _sample_tear_mask(rng: np.random.Generator, side: str | None = None, frac: float | None = None) -> np.ndarray:
     m = np.zeros((32, 32), dtype=np.float32)
     if side is None:
@@ -139,13 +175,21 @@ def _augment_glyph_np(u8: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     return g
 
 
-def _build_tensor_batch(glyphs: list[np.ndarray], mask: np.ndarray, *, augment: bool, rng: np.random.Generator) -> torch.Tensor:
+def _build_tensor_batch(
+    glyphs: list[np.ndarray],
+    mask: np.ndarray,
+    *,
+    augment: bool,
+    rng: np.random.Generator,
+    att: np.ndarray | None = None,
+) -> torch.Tensor:
     B = len(glyphs)
     arr = np.empty((B, 3, 32, 32), dtype=np.float32)
     ym = _Y_RAMP * mask
+    ink_gate = mask * att if att is not None else mask
     for i, u8 in enumerate(glyphs):
         g = _augment_glyph_np(u8, rng) if augment else (u8.astype(np.float32) / 255.0)
-        arr[i, 0] = g * mask
+        arr[i, 0] = g * ink_gate
         arr[i, 1] = mask
         arr[i, 2] = ym
     return torch.from_numpy(arr)
@@ -173,7 +217,10 @@ def _eval_unseen_scrolls(
 ) -> dict[str, float]:
     """Evaluate strict same-scroll torn-glyph retrieval (`top 55%` & `bottom 55%`) on completely unseen scrolls!"""
     model.eval()
-    stats: dict[str, list[float]] = {"full_t1": [], "full_t5": [], "top_t1": [], "top_t5": [], "bot_t1": [], "bot_t5": []}
+    stats: dict[str, list[float]] = {
+        "full_t1": [], "full_t5": [], "top_t1": [], "top_t5": [], "bot_t1": [], "bot_t5": [],
+        "jag_t1": [], "jag_t5": [], "diag_t1": [], "diag_t5": [],
+    }
     for sid, cmap in val_scrolls.items():
         chars = [c for c, gs in cmap.items() if len(gs) >= 4]
         if len(chars) < 10:
@@ -190,12 +237,23 @@ def _eval_unseen_scrolls(
         if not queries:
             continue
 
-        for mode, side, frac, k1, k5 in [
+        eval_modes = [
             ("full", "full", 1.0, "full_t1", "full_t5"),
             ("top", "top", 0.55, "top_t1", "top_t5"),
             ("bot", "bottom", 0.55, "bot_t1", "bot_t5"),
-        ]:
-            mask = _sample_tear_mask(rng, side=side, frac=frac)
+        ]
+        if _GLYPH_MASKS is not None:
+            eval_modes += [("jag", "jagged", 0.55, "jag_t1", "jag_t5"), ("diag", "diagonal", 0.0, "diag_t1", "diag_t5")]
+        for mode, side, frac, k1, k5 in eval_modes:
+            att = None
+            if side == "jagged":
+                mask, att, _ = _GLYPH_MASKS.sample_glyph_tear_mask(
+                    rng, 32, family="jagged_side", side=("top" if rng.random() < 0.5 else "bottom"), frac=frac
+                )
+            elif side == "diagonal":
+                mask, att, _ = _GLYPH_MASKS.sample_glyph_tear_mask(rng, 32, family="diagonal")
+            else:
+                mask = _sample_tear_mask(rng, side=side, frac=frac)
             # Build mean bank embedding per character under this tear mask
             b_chars = sorted(bank_u8.keys())
             all_b_imgs: list[np.ndarray] = []
@@ -204,14 +262,14 @@ def _eval_unseen_scrolls(
                 s0 = len(all_b_imgs)
                 all_b_imgs.extend(bank_u8[c])
                 slices.append((s0, len(all_b_imgs)))
-            b_embs = model(_build_tensor_batch(all_b_imgs, mask, augment=False, rng=rng))
+            b_embs = model(_build_tensor_batch(all_b_imgs, mask, augment=False, rng=rng, att=att))
             proto_list = []
             for s0, s1 in slices:
                 pe = b_embs[s0:s1].mean(dim=0)
                 proto_list.append(F.normalize(pe, p=2, dim=0))
             P = torch.stack(proto_list, dim=0)  # (C, D)
 
-            q_embs = model(_build_tensor_batch([q for _, q in queries], mask, augment=False, rng=rng))
+            q_embs = model(_build_tensor_batch([q for _, q in queries], mask, augment=False, rng=rng, att=att))
             sims = (q_embs @ P.T).cpu().numpy()
             t1 = 0
             t5 = 0
@@ -237,7 +295,16 @@ def main() -> None:
     ap.add_argument("--steps-per-epoch", type=int, default=90)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--legacy-masks",
+        action="store_true",
+        help="Train with the original axis-aligned rectangular tear masks only (pre-Phase-5.3e behaviour)",
+    )
     args = ap.parse_args()
+    print(
+        f"[GlyphCNN] Tear masks: {'legacy rectangles' if (args.legacy_masks or _GLYPH_MASKS is None) else 'Phase 5.3e realistic glyph_masks'}",
+        flush=True,
+    )
 
     torch.set_num_threads(max(1, args.threads))
     rng = np.random.default_rng(args.seed)
@@ -329,8 +396,8 @@ def main() -> None:
                         batch_labels.append(lbl_id)
                     lbl_id += 1
 
-            mask = _sample_tear_mask(rng)
-            xb = _build_tensor_batch(batch_imgs, mask, augment=True, rng=rng)
+            mask, att = _sample_train_mask(rng, legacy=args.legacy_masks)
+            xb = _build_tensor_batch(batch_imgs, mask, augment=True, rng=rng, att=att)
             yb = torch.tensor(batch_labels, dtype=torch.long)
 
             opt.zero_grad()
@@ -340,9 +407,9 @@ def main() -> None:
             if real_crops and (_step % 2 == 0):
                 r_idx = rng.choice(len(real_crops), size=32, replace=False)
                 r_imgs = [real_crops[int(i)] for i in r_idx]
-                r_mask = _sample_tear_mask(rng)
-                v1 = model(_build_tensor_batch(r_imgs, r_mask, augment=True, rng=rng))
-                v2 = model(_build_tensor_batch(r_imgs, r_mask, augment=True, rng=rng))
+                r_mask, r_att = _sample_train_mask(rng, legacy=args.legacy_masks)
+                v1 = model(_build_tensor_batch(r_imgs, r_mask, augment=True, rng=rng, att=r_att))
+                v2 = model(_build_tensor_batch(r_imgs, r_mask, augment=True, rng=rng, att=r_att))
                 r_embs = torch.cat([v1, v2], dim=0)
                 r_lbls = torch.arange(32, dtype=torch.long).repeat(2)
                 loss = loss + 0.35 * _supcon_loss(r_embs, r_lbls, temp=0.10)
@@ -360,6 +427,8 @@ def main() -> None:
                 f"val full={vm['full_t1']*100:4.1f}%/{vm['full_t5']*100:4.1f}% | "
                 f"top55={vm['top_t1']*100:4.1f}%/{vm['top_t5']*100:4.1f}% | "
                 f"bot55={vm['bot_t1']*100:4.1f}%/{vm['bot_t5']*100:4.1f}% | "
+                f"jag55={vm['jag_t1']*100:4.1f}%/{vm['jag_t5']*100:4.1f}% | "
+                f"diag={vm['diag_t1']*100:4.1f}%/{vm['diag_t5']*100:4.1f}% | "
                 f"t={time.perf_counter()-t0:.1f}s",
                 flush=True,
             )
@@ -392,6 +461,7 @@ def main() -> None:
         "embed_dim": 64,
         "input_shape": [3, 32, 32],
         "channels": ["masked_ink", "mask", "y_coord_masked"],
+        "tear_masks": "legacy_rect" if (args.legacy_masks or _GLYPH_MASKS is None) else "phase5_3e_glyph_masks",
         "n_params": n_params,
         "onnx_mb": round(onnx_path.stat().st_size / 1e6, 3),
         "train_scrolls": len(eligible_train_scrolls),

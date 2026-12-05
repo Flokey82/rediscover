@@ -1,0 +1,243 @@
+# Declarative HTR Corpus Registry for Rediscover
+# Override or extend locally by creating `data/corpora_htr/registry_local.yaml`
+datasets:
+  - id: s13_german_dresden_kurrent
+    title: "Dresdner Hofdiarien 1673 (SLUB Mscr.Dresd.K.117, Saxon Kanzleikurrent)"
+    source_kind: zenodo
+    zenodo_record_id: 15303243
+    format: page_xml
+    script: latin
+    route_bucket: german_kurrent
+    language: "Early New High German"
+    region: german_swiss
+    century: 17.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_german_kurrent_19c_swiss
+    title: "19th-c. German Kurrent Human GT (Swiss Federal Council Minutes 1848-1903)"
+    source_kind: zenodo
+    zenodo_record_id: 4746341
+    format: page_xml
+    script: latin
+    route_bucket: german_kurrent
+    language: "German (Kurrent)"
+    region: german_swiss
+    century: 19.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_german_bbaw_kanzlei
+    title: "BBAW Regesta Imperii 15th-c. Early New High German Diplomatic Chancery GT"
+    source_kind: zenodo
+    zenodo_record_id: 21257167
+    format: page_xml
+    script: latin
+    route_bucket: german_kanzlei
+    language: "Early New High German"
+    region: german_swiss
+    century: 15.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_german_bbaw_waterdamaged
+    title: "BBAW Regesta Imperii 15th-c. ENHG Water-Damaged Chancery Human GT"
+    source_kind: zenodo
+    zenodo_record_id: 21438740
+    format: page_xml
+    script: latin
+    route_bucket: german_kanzlei
+    language: "Early New High German"
+    region: german_swiss
+    century: 15.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_german_icfhr2016_kanzlei
+    title: "ICFHR 2016 Ratsprotokolle (1470-1805 German Chancery GT)"
+    source_kind: zenodo
+    zenodo_record_id: 1297399
+    format: page_xml
+    script: latin
+    route_bucket: german_kanzlei
+    language: "Early New High German"
+    region: german_swiss
+    century: 16.5
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_french_cremma17
+    title: "CREMMA-MSS-17 Early Modern French GT"
+    source_kind: zenodo
+    zenodo_record_id: 10813666
+    format: page_xml
+    script: latin
+    route_bucket: european_early_modern
+    language: "Early Modern French"
+    region: western_europe
+    century: 17.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_french_cremma18
+    title: "CREMMA-MSS-18 18th-c. French GT"
+    source_kind: zenodo
+    zenodo_record_id: 10813111
+    format: page_xml
+    script: latin
+    route_bucket: european_early_modern
+    language: "18th-c. French"
+    region: western_europe
+    century: 18.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_arabic_agapet
+    title: "Agapet Christian Arabic HTR GT (Sin423, BnF Arabe 76, SA-418)"
+    source_kind: zenodo
+    zenodo_record_id: 15473122
+    format: page_xml
+    script: arabic
+    route_bucket: arabic_documentary
+    language: "Classical / Christian Arabic"
+    region: levant_egypt
+    century: 14.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_arabic_haam
+    title: "HAAM Hierarchical Dataset of Ancient Arabic Manuscripts"
+    source_kind: zenodo
+    zenodo_record_id: 21627021
+    format: page_xml
+    script: arabic
+    route_bucket: arabic_documentary
+    language: "Classical Arabic"
+    region: mena
+    century: 13.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_greek_helldate
+    title: "Hell-Date EGRAPSA Hellenistic Dated Papyri Dataset"
+    source_kind: zenodo
+    zenodo_record_id: 15083590
+    format: page_xml
+    script: greek
+    route_bucket: greek_papyrus
+    language: "Hellenistic Koine Greek"
+    region: egypt
+    century: -2.0
+    license: "CC-BY-NC-4.0"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1600
+
+  - id: s13_syriac_alqosh65
+    title: "Nomikos East Syriac Manuscript HTR (Alqosh 65)"
+    source_kind: huggingface
+    hf_repo: "nomikos-project/syriac-manuscript-htr"
+    format: parquet_nomikos
+    script: syriac
+    route_bucket: syriac_codex
+    language: "Classical Syriac (East Syriac)"
+    region: mesopotamia
+    century: 19.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_greek_bnf1360
+    title: "Nomikos Greek Manuscript HTR (BnF Grec 1360)"
+    source_kind: huggingface
+    hf_repo: "nomikos-project/greek-manuscript-htr"
+    format: parquet_nomikos
+    script: greek
+    route_bucket: greek_byzantine
+    language: "Byzantine Greek"
+    region: byzantium
+    century: 14.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: s13_coptic_scam_b
+    title: "SCAM-B Napoli Sahidic Coptic (annotations + transcriptions)"
+    source_kind: huggingface
+    hf_repo: "blowing-up-groundhogs/scam"
+    hf_prefixes: ["README.md", "annotations/", "transcriptions/scam_b/"]
+    format: cvat_xml
+    script: coptic
+    route_bucket: coptic_codex
+    language: "Sahidic Coptic"
+    region: egypt
+    century: 10.0
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1600
+
+  - id: s13_sanskrit_himalaya
+    title: "Himalaya-AI Devanagari OCR Dataset (Apache-2.0 commercial-safe)"
+    source_kind: huggingface
+    hf_repo: "himalaya-ai/devanagari_ocr_dataset"
+    format: parquet_lines
+    script: devanagari
+    route_bucket: sanskrit_devanagari
+    language: "Sanskrit / Devanagari"
+    region: south_asia
+    century: 18.0
+    license: "Apache-2.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1400
+
+  - id: em_gwalther_16c_humanist
+    title: "Gwalther Handwriting GT — 16th-c. Humanist Latin Correspondence"
+    source_kind: zenodo
+    zenodo_record_id: 4780947
+    format: alto_xml
+    script: latin
+    route_bucket: western_humanist_16c
+    language: "Renaissance Latin"
+    region: german_swiss
+    century: 15.6
+    license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+
+  - id: em_italian_episearch_18c
+    title: "EpiSearch HTR — Early Modern Italian Correspondence (1705-1709)"
+    source_kind: url
+    urls: ["https://github.com/vedph/episearch-htr/archive/refs/heads/main.zip"]
+    format: alto_xml
+    script: latin
+    route_bucket: european_early_modern
+    language: "Early Modern Italian"
+    region: western_europe
+    century: 17.1
+    license: "CC-BY-SA-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800

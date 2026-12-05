@@ -1,0 +1,162 @@
+{
+  "timestamp_utc": "2026-12-04T18:12:02.326601+00:00",
+  "arrow": "data\\ft_western_em_v1\\dataset.arrow",
+  "base_model": "/home/frohrweck/kraken-models/McCATMuS_nfd_nofix_V1.mlmodel",
+  "epochs": 1,
+  "driver": {
+    "driver_desc": "AMD Radeon(TM) 890M Graphics",
+    "driver_version": "32.0.32029.2010",
+    "driver_date": "11-18-2026",
+    "adrenalin_version": "26.11.2",
+    "rocdxg_ready": true
+  },
+  "results": [
+    {
+      "profile": "baseline_mntc_t16_b1",
+      "description": "Current Section-13 baseline: /mnt/c, -d cpu, --threads 16, -B 1 (accum 8), -F 0.5",
+      "config": {
+        "name": "baseline_mntc_t16_b1",
+        "description": "Current Section-13 baseline: /mnt/c, -d cpu, --threads 16, -B 1 (accum 8), -F 0.5",
+        "device": "cpu",
+        "precision": "bf16-mixed",
+        "threads": 16,
+        "workers": 4,
+        "batch_size": 1,
+        "accum_grad": 8,
+        "freq": 0.5,
+        "use_shm": false,
+        "omp_bind": false,
+        "parallel_jobs": 1,
+        "use_rocm_venv": false
+      },
+      "status": "ok",
+      "return_codes": [
+        0
+      ],
+      "wall_seconds": 344.28,
+      "effective_seconds_per_model": 344.28,
+      "val_accuracies": [
+        0.919
+      ],
+      "error_tail": ""
+    },
+    {
+      "profile": "shm_t12_b1_f1",
+      "description": "Linux RAM-disk (/dev/shm), 12 physical cores, OMP_PROC_BIND=close, -B 1, -F 1.0",
+      "config": {
+        "name": "shm_t12_b1_f1",
+        "description": "Linux RAM-disk (/dev/shm), 12 physical cores, OMP_PROC_BIND=close, -B 1, -F 1.0",
+        "device": "cpu",
+        "precision": "bf16-mixed",
+        "threads": 12,
+        "workers": 4,
+        "batch_size": 1,
+        "accum_grad": 8,
+        "freq": 1.0,
+        "use_shm": true,
+        "omp_bind": true,
+        "parallel_jobs": 1,
+        "use_rocm_venv": false
+      },
+      "status": "ok",
+      "return_codes": [
+        0
+      ],
+      "wall_seconds": 309.19,
+      "effective_seconds_per_model": 309.19,
+      "val_accuracies": [
+        0.919
+      ],
+      "error_tail": ""
+    },
+    {
+      "profile": "shm_t8_b4_f1",
+      "description": "/dev/shm, 8 threads, -B 4 (accum 2, eff batch 8), -F 1.0",
+      "config": {
+        "name": "shm_t8_b4_f1",
+        "description": "/dev/shm, 8 threads, -B 4 (accum 2, eff batch 8), -F 1.0",
+        "device": "cpu",
+        "precision": "bf16-mixed",
+        "threads": 8,
+        "workers": 4,
+        "batch_size": 4,
+        "accum_grad": 2,
+        "freq": 1.0,
+        "use_shm": true,
+        "omp_bind": true,
+        "parallel_jobs": 1,
+        "use_rocm_venv": false
+      },
+      "status": "ok",
+      "return_codes": [
+        0
+      ],
+      "wall_seconds": 401.46,
+      "effective_seconds_per_model": 401.46,
+      "val_accuracies": [
+        0.919
+      ],
+      "error_tail": ""
+    },
+    {
+      "profile": "shm_t12_b8_f1",
+      "description": "/dev/shm, 12 threads, -B 8 (accum 1, eff batch 8), -F 1.0",
+      "config": {
+        "name": "shm_t12_b8_f1",
+        "description": "/dev/shm, 12 threads, -B 8 (accum 1, eff batch 8), -F 1.0",
+        "device": "cpu",
+        "precision": "bf16-mixed",
+        "threads": 12,
+        "workers": 4,
+        "batch_size": 8,
+        "accum_grad": 1,
+        "freq": 1.0,
+        "use_shm": true,
+        "omp_bind": true,
+        "parallel_jobs": 1,
+        "use_rocm_venv": false
+      },
+      "status": "ok",
+      "return_codes": [
+        0
+      ],
+      "wall_seconds": 326.68,
+      "effective_seconds_per_model": 326.68,
+      "val_accuracies": [
+        0.92
+      ],
+      "error_tail": ""
+    },
+    {
+      "profile": "shm_parallel2_t5_b1",
+      "description": "2 concurrent jobs on /dev/shm (5 threads each, -B 1, -F 1.0; keeps CRD snappy)",
+      "config": {
+        "name": "shm_parallel2_t5_b1",
+        "description": "2 concurrent jobs on /dev/shm (5 threads each, -B 1, -F 1.0; keeps CRD snappy)",
+        "device": "cpu",
+        "precision": "bf16-mixed",
+        "threads": 5,
+        "workers": 2,
+        "batch_size": 1,
+        "accum_grad": 8,
+        "freq": 1.0,
+        "use_shm": true,
+        "omp_bind": true,
+        "parallel_jobs": 2,
+        "use_rocm_venv": false
+      },
+      "status": "ok",
+      "return_codes": [
+        0,
+        0
+      ],
+      "wall_seconds": 385.43,
+      "effective_seconds_per_model": 192.71,
+      "val_accuracies": [
+        0.919,
+        0.919
+      ],
+      "error_tail": ""
+    }
+  ]
+}

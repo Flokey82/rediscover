@@ -33,6 +33,12 @@ const PROC_CAT_META = {
   metallurgy_craft: { icon: "⚒️", short: "Metallurgy & Craft", color: "#e3b341" },
   perfume_oil: { icon: "🌹", short: "Perfume, Oil & Soap", color: "#39c5cf" },
   agronomy_method: { icon: "🌾", short: "Agronomy & Farming", color: "#3fb950" },
+  ritual_magic_protocol: { icon: "🕯️", short: "Ritual / Magic / Liturgy", color: "#d2a8ff" },
+  civic_festival_protocol: { icon: "🏛️", short: "Civic / Festival Plan", color: "#e3b341" },
+  legal_admin_protocol: { icon: "📜", short: "Legal / Admin Procedure", color: "#79c0ff" },
+  astronomy_math_algorithm: { icon: "🌙", short: "Astro / Calendar / Math", color: "#a5d6ff" },
+  engineering_construction: { icon: "⚙️", short: "Engineering / Construction", color: "#ffa657" },
+  general_instruction: { icon: "📋", short: "General Protocol", color: "#8b949e" },
 };
 
 const PROC_TIER_META = {
@@ -49,24 +55,253 @@ const PROC_VERDICT_META = {
   false_positive: { label: "✗ Not a Recipe", color: "#8b949e" },
 };
 
+const OP_STEP_META = {
+  GRIND: { icon: "🪨", label: "Grind / Pulverize", color: "#79c0ff" },
+  DISSOLVE_STEEP: { icon: "💧", label: "Dissolve / Steep", color: "#39c5cf" },
+  MIX: { icon: "🥣", label: "Mix / Temper", color: "#58a6ff" },
+  BOIL_HEAT: { icon: "🔥", label: "Boil / Heat", color: "#f0883e" },
+  CALCINE_ROAST: { icon: "🌋", label: "Calcine / Roast", color: "#ff7b72" },
+  DISTILL_SUBLIME: { icon: "⚗️", label: "Distill / Sublime", color: "#bc8cff" },
+  MELT_SMELT: { icon: "⚒️", label: "Melt / Smelt / Cupel", color: "#e3b341" },
+  STRAIN_FILTER: { icon: "🧺", label: "Strain / Filter", color: "#56d4dd" },
+  DYE_COAT: { icon: "🎨", label: "Dye / Coat / Gild", color: "#f778ba" },
+  DRY_COOL: { icon: "❄️", label: "Dry / Cool / Cure", color: "#a5d6ff" },
+  APPLY_ADMINISTER: { icon: "🧭", label: "Apply / Execute", color: "#3fb950" },
+  BLOODLET_LEECH: { icon: "🩸", label: "Bloodlet / Cup", color: "#f85149" },
+  INVOKE_RECITE: { icon: "🗣️", label: "Invoke / Recite", color: "#d2a8ff" },
+  INSCRIBE_SEAL: { icon: "✍️", label: "Inscribe / Seal", color: "#a5a6ff" },
+  PURIFY_CONSECRATE: { icon: "🕯️", label: "Purify / Consecrate", color: "#ffd866" },
+  PROCESSION_GATHER: { icon: "🏛️", label: "Assemble / Process", color: "#e3b341" },
+  SCHEDULE_TIME: { icon: "🌙", label: "Schedule / Time", color: "#ffd866" },
+  ALLOCATE_PROVISION: { icon: "📦", label: "Allocate / Provision", color: "#7ee787" },
+  SWEAR_WITNESS: { icon: "📜", label: "Witness / Decree", color: "#79c0ff" },
+  MEASURE_COMPUTE: { icon: "📐", label: "Measure / Compute", color: "#a5d6ff" },
+};
+
+function renderProtocolFacetsRow(facets) {
+  if (!facets || typeof facets !== "object") return "";
+  const groups = [
+    { key: "actors", icon: "👥", label: "Actors", color: "#79c0ff" },
+    { key: "timing", icon: "🌙", label: "Timing", color: "#ffd866" },
+    { key: "venues", icon: "📍", label: "Venue", color: "#7ee787" },
+    { key: "formulas", icon: "🗣️", label: "Formula", color: "#d2a8ff" },
+  ];
+  const pills = [];
+  groups.forEach(g => {
+    const arr = Array.isArray(facets[g.key]) ? facets[g.key] : [];
+    arr.forEach(val => {
+      const txt = typeof val === "object" && val !== null
+        ? (val.role ? `${val.role}${val.responsibilities ? ": " + val.responsibilities : ""}` : JSON.stringify(val))
+        : String(val);
+      pills.push(`<span class="chip" style="font-size:0.69rem;border-color:${g.color}55;color:${g.color}">${g.icon} ${escapeHtml(txt)}</span>`);
+    });
+  });
+  if (!pills.length) return "";
+  return `<div class="chips" style="margin:0.35rem 0">${pills.join("")}</div>`;
+}
+
+function renderProtocolFlowchart(item) {
+  if (!item || typeof item !== "object") return "";
+  const methodSteps = Array.isArray(item.method_steps) ? item.method_steps.filter(Boolean) : [];
+  const ops = Array.isArray(item.ops) ? item.ops.filter(Boolean) : [];
+  const facets = item.facets || {};
+  const timing = String(item.conditions_and_timing || "").trim() || (Array.isArray(facets.timing) ? facets.timing.join(" · ") : "");
+  const venues = Array.isArray(item.locations_and_setting) && item.locations_and_setting.length
+    ? item.locations_and_setting.join(", ")
+    : (Array.isArray(facets.venues) ? facets.venues.join(" · ") : "");
+  const actors = Array.isArray(item.actors_and_roles) && item.actors_and_roles.length
+    ? item.actors_and_roles.map(a => (typeof a === "object" && a ? (a.role || "") : String(a))).filter(Boolean)
+    : (Array.isArray(facets.actors) ? facets.actors : []);
+  const formulas = Array.isArray(item.spoken_formulas_or_clauses) && item.spoken_formulas_or_clauses.length
+    ? item.spoken_formulas_or_clauses
+    : (Array.isArray(facets.formulas) ? facets.formulas : []);
+  const materials = Array.isArray(item.ingredients) && item.ingredients.length
+    ? item.ingredients.map(g => (typeof g === "object" && g ? (g.name || g.original_term || "") : String(g))).filter(Boolean).slice(0, 6)
+    : (Array.isArray(item.material_labels) ? item.material_labels.slice(0, 6) : []);
+
+  if (!methodSteps.length && !ops.length && !timing && !actors.length) return "";
+
+  const nodes = [];
+  if (timing || venues || actors.length) {
+    nodes.push(`
+      <div style="background:#161d2b;border:1px solid #ffd86655;border-top:3px solid #ffd866;border-radius:7px;padding:0.35rem 0.55rem;min-width:130px;max-width:220px;font-size:0.71rem">
+        <div style="color:#ffd866;font-weight:700;margin-bottom:0.15rem">⚡ Trigger &amp; Roles</div>
+        ${timing ? `<div style="color:#e6edf3">🌙 ${escapeHtml(timing)}</div>` : ""}
+        ${actors.length ? `<div style="color:#a5d6ff">👥 ${escapeHtml(actors.slice(0, 3).join(", "))}</div>` : ""}
+        ${venues ? `<div style="color:#7ee787">📍 ${escapeHtml(venues)}</div>` : ""}
+      </div>
+    `);
+  }
+  if (materials.length) {
+    nodes.push(`
+      <div style="background:#141e2a;border:1px solid #39c5cf55;border-top:3px solid #39c5cf;border-radius:7px;padding:0.35rem 0.55rem;min-width:125px;max-width:210px;font-size:0.71rem">
+        <div style="color:#56d4dd;font-weight:700;margin-bottom:0.15rem">📦 Inputs (${materials.length})</div>
+        <div style="color:#dce6f5;line-height:1.35">${materials.map(m => escapeHtml(m)).join(" · ")}</div>
+      </div>
+    `);
+  }
+
+  if (methodSteps.length) {
+    methodSteps.slice(0, 6).forEach((st, idx) => {
+      const txt = typeof st === "object" && st !== null ? JSON.stringify(st) : String(st);
+      nodes.push(`
+        <div style="background:#111a26;border:1px solid #58a6ff66;border-top:3px solid #58a6ff;border-radius:7px;padding:0.35rem 0.55rem;min-width:135px;max-width:220px;font-size:0.71rem">
+          <div style="color:#79c0ff;font-weight:700;margin-bottom:0.15rem">Step ${idx + 1}</div>
+          <div style="color:#dce6f5;line-height:1.35">${escapeHtml(txt.slice(0, 120))}${txt.length > 120 ? "…" : ""}</div>
+        </div>
+      `);
+    });
+  } else {
+    ops.slice(0, 8).forEach((op, idx) => {
+      const om = OP_STEP_META[op] || { icon: "⚙️", label: op, color: "#58a6ff" };
+      nodes.push(`
+        <div style="background:#111a26;border:1px solid ${om.color}66;border-top:3px solid ${om.color};border-radius:7px;padding:0.32rem 0.52rem;min-width:105px;font-size:0.71rem">
+          <div style="color:${om.color};font-weight:700">${idx + 1}. ${om.icon} ${escapeHtml(om.label)}</div>
+          <div style="color:var(--muted);font-size:0.65rem;font-family:monospace">${escapeHtml(op)}</div>
+        </div>
+      `);
+    });
+  }
+
+  if (formulas.length || item.application_or_dosage) {
+    nodes.push(`
+      <div style="background:#1a1529;border:1px solid #bc8cff66;border-top:3px solid #bc8cff;border-radius:7px;padding:0.35rem 0.55rem;min-width:130px;max-width:220px;font-size:0.71rem">
+        <div style="color:#d2a8ff;font-weight:700;margin-bottom:0.15rem">🎯 Outcome / Formula</div>
+        ${formulas.length ? `<div style="color:#e0c8ff;font-style:italic">🗣️ ${escapeHtml(String(formulas[0]).slice(0, 90))}</div>` : ""}
+        ${item.application_or_dosage ? `<div style="color:#c9d6e8">🧭 ${escapeHtml(String(item.application_or_dosage).slice(0, 90))}</div>` : ""}
+      </div>
+    `);
+  }
+
+  return `
+    <div style="margin:0.4rem 0;padding:0.45rem 0.55rem;background:#0d131d;border:1px solid #263244;border-radius:8px;overflow-x:auto">
+      <div style="font-size:0.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.35rem">Protocol Flowchart</div>
+      <div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:0.35rem">
+        ${nodes.join(`<span style="align-self:center;color:var(--muted);font-weight:700;font-size:0.9rem">→</span>`)}
+      </div>
+    </div>
+  `;
+}
+
+function renderSideBySideDiffPanel(diff) {
+  if (!diff || !diff.witness_a || !diff.witness_b) return "";
+  const a = diff.witness_a;
+  const b = diff.witness_b;
+  const deltaTxt = diff.year_delta != null
+    ? (diff.year_delta === 0 ? "Same era" : `${diff.year_delta > 0 ? "+" : ""}${diff.year_delta} years`)
+    : "Undated delta";
+
+  const stepFlow = (diff.step_alignment || []).map((st, idx) => {
+    const om = OP_STEP_META[st.op] || { icon: "⚙️", label: st.op, color: "#58a6ff" };
+    const stCol = st.status === "shared" ? "#3fb950" : (st.status === "dropped_in_b" ? "#f85149" : "#58a6ff");
+    const stTag = st.status === "shared"
+      ? `✓ Both (#${st.pos_a}→#${st.pos_b})`
+      : (st.status === "dropped_in_b" ? `− Only A (#${st.pos_a})` : `+ Only B (#${st.pos_b})`);
+    return `
+      ${idx > 0 ? `<span style="align-self:center;color:var(--muted);font-weight:700">→</span>` : ""}
+      <div style="background:#0f1622;border:1px solid ${stCol}77;border-left:3px solid ${stCol};border-radius:6px;padding:0.28rem 0.48rem;font-size:0.71rem">
+        <div style="color:#fff;font-weight:600">${om.icon} ${escapeHtml(om.label)}</div>
+        <div style="color:${stCol};font-size:0.66rem;font-weight:700">${escapeHtml(stTag)}</div>
+      </div>
+    `;
+  }).join("");
+
+  const facetMeta = [
+    ["actors", "👥 Actors & Roles"],
+    ["timing", "🌙 Timing & Calendar"],
+    ["venues", "📍 Venues & Setting"],
+    ["formulas", "🗣️ Formulas & Clauses"],
+  ];
+  const facetRows = facetMeta.map(([k, lbl]) => {
+    const fd = (diff.facet_diff || {})[k] || {};
+    const sh = fd.shared || [];
+    const oa = fd.only_a || [];
+    const ob = fd.only_b || [];
+    if (!sh.length && !oa.length && !ob.length) return "";
+    return `
+      <div style="display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;font-size:0.72rem;padding:0.2rem 0;border-bottom:1px solid #21262d">
+        <b style="color:#c9d6e8;min-width:130px">${lbl}</b>
+        ${sh.map(x => `<span class="chip" style="border-color:#3fb95066;color:#7ee787;font-size:0.68rem">✓ ${escapeHtml(x)}</span>`).join("")}
+        ${oa.map(x => `<span class="chip" style="border-color:#f8514966;color:#ff948d;font-size:0.68rem">−A: ${escapeHtml(x)}</span>`).join("")}
+        ${ob.map(x => `<span class="chip" style="border-color:#58a6ff66;color:#79c0ff;font-size:0.68rem">+B: ${escapeHtml(x)}</span>`).join("")}
+      </div>
+    `;
+  }).filter(Boolean).join("");
+
+  const isRtl = activeDomain === "arabic_premodern";
+  return `
+    <div style="background:#101723;border:1px solid #58a6ff66;border-radius:9px;padding:0.75rem 0.85rem;margin-top:0.55rem">
+      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;margin-bottom:0.55rem">
+        <span class="chip" style="border-color:#ffd86677;color:#ffd866">🕰️ ${escapeHtml(deltaTxt)}</span>
+        ${diff.region_shift ? `<span class="chip" style="border-color:#bc8cff77;color:#d2a8ff">🌍 ${escapeHtml(diff.region_shift)}</span>` : ""}
+        ${diff.category_shift ? `<span class="chip" style="border-color:#f0883e77;color:#ffa657">🎯 ${escapeHtml(diff.category_shift)}</span>` : ""}
+        <span class="chip" style="border-color:#3fb95066;color:#7ee787">Materials overlap: <b>${Math.round((diff.material_jaccard || 0) * 100)}%</b></span>
+        <span class="chip" style="border-color:#58a6ff66;color:#79c0ff">Steps overlap: <b>${Math.round((diff.op_jaccard || 0) * 100)}%</b></span>
+        ${(diff.substitutions || []).map(s => `<span class="badge" style="border:1px solid #e3b34199;color:#e3b341;background:#e3b3411a">⇄ ${escapeHtml(s)}</span>`).join("")}
+      </div>
+
+      ${stepFlow ? `
+        <div style="margin-bottom:0.6rem">
+          <div style="font-size:0.71rem;color:var(--muted);font-weight:700;margin-bottom:0.25rem">STEP-BY-STEP FLOW ALIGNMENT (A → B)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:stretch">${stepFlow}</div>
+        </div>` : ""}
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:0.5rem;margin-bottom:0.6rem">
+        <div style="background:#1c1215;border:1px solid #f8514944;border-radius:7px;padding:0.45rem 0.55rem">
+          <div style="font-size:0.7rem;color:#ff948d;font-weight:700;margin-bottom:0.25rem">− Only in Witness A (${(diff.only_a_materials || []).length})</div>
+          <div class="chips">${(diff.only_a_materials || []).length ? diff.only_a_materials.map(m => `<span class="chip" style="border-color:#f8514955;color:#ff948d;font-size:0.69rem">${escapeHtml(m)}</span>`).join("") : `<span style="color:var(--muted);font-size:0.72rem">None</span>`}</div>
+        </div>
+        <div style="background:#11221a;border:1px solid #3fb95044;border-radius:7px;padding:0.45rem 0.55rem">
+          <div style="font-size:0.7rem;color:#7ee787;font-weight:700;margin-bottom:0.25rem">✓ Shared Core (${(diff.shared_materials || []).length})</div>
+          <div class="chips">${(diff.shared_materials || []).length ? diff.shared_materials.map(m => `<span class="chip" style="border-color:#3fb95055;color:#7ee787;font-size:0.69rem">${escapeHtml(m)}</span>`).join("") : `<span style="color:var(--muted);font-size:0.72rem">None</span>`}</div>
+        </div>
+        <div style="background:#111d2e;border:1px solid #58a6ff44;border-radius:7px;padding:0.45rem 0.55rem">
+          <div style="font-size:0.7rem;color:#79c0ff;font-weight:700;margin-bottom:0.25rem">+ Added in Witness B (${(diff.only_b_materials || []).length})</div>
+          <div class="chips">${(diff.only_b_materials || []).length ? diff.only_b_materials.map(m => `<span class="chip" style="border-color:#58a6ff55;color:#79c0ff;font-size:0.69rem">${escapeHtml(m)}</span>`).join("") : `<span style="color:var(--muted);font-size:0.72rem">None</span>`}</div>
+        </div>
+      </div>
+
+      ${facetRows ? `<div style="margin-bottom:0.6rem"><div style="font-size:0.71rem;color:var(--muted);font-weight:700;margin-bottom:0.2rem">PROTOCOL FACET SHIFTS</div>${facetRows}</div>` : ""}
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0.6rem">
+        <div style="background:var(--bg);border:1px solid #3fb95055;border-radius:7px;padding:0.55rem 0.65rem;min-width:0">
+          <div style="font-size:0.8rem;font-weight:700;color:#7ee787;margin-bottom:0.2rem">A · ${escapeHtml(a.doc_title)} <span style="color:var(--orange);font-weight:500">(${escapeHtml(formatProcYear(a))})</span></div>
+          ${a.region ? `<div style="font-size:0.7rem;color:var(--muted);margin-bottom:0.25rem">📍 ${escapeHtml(a.region)}</div>` : ""}
+          <div class="occ-text ${isRtl ? "ar" : ""}" style="font-size:${isRtl ? "0.96rem" : "0.79rem"};max-height:220px;overflow-y:auto">${escapeHtml(a.snippet || "")}</div>
+        </div>
+        <div style="background:var(--bg);border:1px solid #58a6ff55;border-radius:7px;padding:0.55rem 0.65rem;min-width:0">
+          <div style="font-size:0.8rem;font-weight:700;color:#79c0ff;margin-bottom:0.2rem">B · ${escapeHtml(b.doc_title)} <span style="color:var(--orange);font-weight:500">(${escapeHtml(formatProcYear(b))})</span></div>
+          ${b.region ? `<div style="font-size:0.7rem;color:var(--muted);margin-bottom:0.25rem">📍 ${escapeHtml(b.region)}</div>` : ""}
+          <div class="occ-text ${isRtl ? "ar" : ""}" style="font-size:${isRtl ? "0.96rem" : "0.79rem"};max-height:220px;overflow-y:auto">${escapeHtml(b.snippet || "")}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderStructuredProcedureCard(p, meta = {}) {
   const conf = String(p.confidence || "medium").toLowerCase();
   const confStyle = conf === "high"
     ? "background:#143322;color:#7ee787;border:1px solid #3fb95066"
     : (conf === "low" ? "background:#4b1d1d;color:#ff8b85;border:1px solid #f8514966" : "background:#3b2c0c;color:#ffd866;border:1px solid #d2992266");
   const ings = Array.isArray(p.ingredients) ? p.ingredients : [];
+  const actors = Array.isArray(p.actors_and_roles) ? p.actors_and_roles : [];
+  const locs = Array.isArray(p.locations_and_setting) ? p.locations_and_setting : [];
+  const formulas = Array.isArray(p.spoken_formulas_or_clauses) ? p.spoken_formulas_or_clauses : [];
+  const timing = String(p.conditions_and_timing || "").trim();
   const steps = Array.isArray(p.method_steps) ? p.method_steps : [];
   const tools = Array.isArray(p.apparatus_and_tools) ? p.apparatus_and_tools : [];
   const ops = Array.isArray(p.operations) ? p.operations : [];
   const inds = Array.isArray(p.indications_or_purpose) ? p.indications_or_purpose : [];
   const model = meta.model_used || p.model_used || "";
   const shortModel = model ? String(model).replace(/-GGUF$/i, "") : "";
+  const catMeta = PROC_CAT_META[p.category] || { icon: "📋", short: p.category || "Protocol", color: "#8b949e" };
 
   const ingRows = ings.length
     ? `<table style="width:100%;border-collapse:collapse;font-size:0.75rem;margin:0.4rem 0">
         <thead>
           <tr style="border-bottom:1px solid var(--border);color:var(--muted);text-align:left">
-            <th style="padding:0.2rem 0.35rem">Ingredient / Material</th>
+            <th style="padding:0.2rem 0.35rem">Material / Item / Provision</th>
             <th style="padding:0.2rem 0.35rem">Original Term</th>
             <th style="padding:0.2rem 0.35rem">Qty / Unit</th>
             <th style="padding:0.2rem 0.35rem">Role &amp; Notes</th>
@@ -84,11 +319,19 @@ function renderStructuredProcedureCard(p, meta = {}) {
       </table>`
     : "";
 
+  const actorChips = actors.length
+    ? `<div style="font-size:0.74rem;color:var(--muted);margin:0.3rem 0">👥 <b style="color:#c9d6e8">Actors &amp; Roles:</b> ${actors.map(a => `<span class="chip" style="border-color:#79c0ff66;color:#a5d6ff">${escapeHtml(a.role || "")}${a.responsibilities ? `: ${escapeHtml(a.responsibilities)}` : ""}</span>`).join(" ")}</div>`
+    : "";
+
+  const formulasHtml = formulas.length
+    ? `<div style="margin:0.3rem 0;padding:0.35rem 0.5rem;background:#191426;border:1px solid #bc8cff55;border-radius:6px;font-size:0.75rem;color:#e0c8ff">🗣️ <b>Spoken Formulas / Clauses:</b> ${formulas.map(f => `<div style="margin-top:0.15rem;font-style:italic">“${escapeHtml(f)}”</div>`).join("")}</div>`
+    : "";
+
   return `
     <div style="background:#101925;border:1px solid #39c5cf55;border-radius:8px;padding:0.65rem 0.75rem;margin:0.4rem 0">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.45rem;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
-          <b style="color:#fff;font-size:0.9rem">🧪 ${escapeHtml(p.title || "Historical Procedure")}</b>
+          <b style="color:#fff;font-size:0.9rem">${catMeta.icon} ${escapeHtml(p.title || "Historical Protocol")}</b>
           ${p.original_name ? `<span style="color:#8bd5ff;font-size:0.8rem">(${escapeHtml(p.original_name)})</span>` : ""}
           ${renderProcCatBadge(p.category)}
           ${p.preparation_type ? `<span class="badge independent">${escapeHtml(p.preparation_type)}</span>` : ""}
@@ -98,18 +341,26 @@ function renderStructuredProcedureCard(p, meta = {}) {
         ${meta.actionsHtml || ""}
       </div>
       ${inds.length ? `<div class="chips" style="margin:0.35rem 0">${inds.map(x => `<span class="chip" style="border-color:#3fb95066;color:#7ee787">🎯 ${escapeHtml(x)}</span>`).join("")}</div>` : ""}
+      ${(timing || locs.length) ? `
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;font-size:0.74rem;color:var(--muted);margin:0.25rem 0">
+          ${timing ? `<span>🌙 <b style="color:#ffd866">Timing / Conditions:</b> ${escapeHtml(timing)}</span>` : ""}
+          ${locs.length ? `<span>📍 <b style="color:#c9d6e8">Setting:</b> ${escapeHtml(locs.join(", "))}</span>` : ""}
+        </div>` : ""}
+      ${actorChips}
       ${ingRows}
       ${(tools.length || ops.length) ? `
         <div style="display:flex;flex-wrap:wrap;gap:0.45rem;font-size:0.74rem;color:var(--muted);margin:0.3rem 0">
-          ${tools.length ? `<span>🛠 <b>Apparatus:</b> ${escapeHtml(tools.join(", "))}</span>` : ""}
+          ${tools.length ? `<span>🛠 <b>Apparatus / Objects:</b> ${escapeHtml(tools.join(", "))}</span>` : ""}
           ${ops.length ? `<span>⚙️ <b>Ops:</b> <b style="color:#c9d6e8">${escapeHtml(ops.join(" → "))}</b></span>` : ""}
         </div>` : ""}
+      ${formulasHtml}
+      ${renderProtocolFlowchart(p)}
       ${steps.length ? `
         <ol style="margin:0.35rem 0 0.35rem 1.2rem;padding:0;font-size:0.79rem;color:#dce6f5;line-height:1.45">
           ${steps.map(st => `<li style="margin-bottom:0.15rem">${escapeHtml(st)}</li>`).join("")}
         </ol>` : ""}
       <div style="display:flex;flex-wrap:wrap;gap:0.6rem;font-size:0.74rem;margin-top:0.35rem;color:var(--muted)">
-        ${p.application_or_dosage ? `<span>💊 <b style="color:#c9d6e8">Use / Dosage:</b> ${escapeHtml(p.application_or_dosage)}</span>` : ""}
+        ${p.application_or_dosage ? `<span>🧭 <b style="color:#c9d6e8">Use / Execution:</b> ${escapeHtml(p.application_or_dosage)}</span>` : ""}
         ${p.authority_cited ? `<span>📚 <b style="color:#d2b4ff">Cited:</b> ${escapeHtml(p.authority_cited)}</span>` : ""}
         ${p.cautions_and_tests && p.cautions_and_tests.toLowerCase() !== "none" ? `<span style="color:#ffa657">⚠️ <b>Cautions / Tests:</b> ${escapeHtml(p.cautions_and_tests)}</span>` : ""}
       </div>
@@ -379,7 +630,8 @@ async function renderProcedureFamilyDetail(slot, familyId) {
         </div>
         <div id="famSkepticWarn_${idx}"></div>
         <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin:0.45rem 0">${diffBits.join("")}</div>
-        ${opsChain}
+        ${renderProtocolFacetsRow(v.facets)}
+        ${renderProtocolFlowchart(v)}
         <div class="chips" style="margin-bottom:0.4rem">${matsChips}</div>
         <div id="famExtractSlot_${idx}"></div>
         <div id="famTransSlot_${idx}"></div>
@@ -420,6 +672,23 @@ async function renderProcedureFamilyDetail(slot, familyId) {
     </div>
     <div id="famSkepticSlot" style="margin-bottom:0.7rem"></div>
     <div id="famEvolutionAiSlot" style="margin-bottom:0.8rem"></div>
+    ${(f.variants || []).length >= 2 ? `
+      <div class="occ-card" style="border-color:#58a6ff55;background:#0e1520;margin-bottom:0.85rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+          <b style="color:#fff;font-size:0.9rem">⚖️ Side-by-Side Protocol Evolution Diff</b>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+            <select id="famDiffSelA" style="width:auto;max-width:220px;font-size:0.74rem">
+              ${(f.variants || []).map((v, i) => `<option value="${escapeHtml(v.proc_id)}" ${i === 0 ? "selected" : ""}>A: #${i + 1} ${escapeHtml((v.doc_title || v.doc_id).slice(0, 32))} (${escapeHtml(formatProcYear(v))})</option>`).join("")}
+            </select>
+            <span style="color:var(--muted);font-weight:700">vs.</span>
+            <select id="famDiffSelB" style="width:auto;max-width:220px;font-size:0.74rem">
+              ${(f.variants || []).map((v, i) => `<option value="${escapeHtml(v.proc_id)}" ${i === f.variants.length - 1 ? "selected" : ""}>B: #${i + 1} ${escapeHtml((v.doc_title || v.doc_id).slice(0, 32))} (${escapeHtml(formatProcYear(v))})</option>`).join("")}
+            </select>
+            <button class="btn primary" id="famDiffRunBtn" style="padding:0.18rem 0.6rem;font-size:0.73rem">⇄ Compare</button>
+          </div>
+        </div>
+        <div id="famSideBySideSlot"></div>
+      </div>` : ""}
     <div class="section-title">Chronological Variant Lineage &amp; Mutation Diffs (${(f.variants || []).length} witnesses)</div>
     <div style="display:flex;flex-direction:column;gap:0.6rem">${variantsHtml}</div>
   `;
@@ -546,6 +815,31 @@ async function renderProcedureFamilyDetail(slot, familyId) {
     procActiveFamilyId = null;
     renderProcedureFamiliesList(slot);
   });
+
+  const diffBtn = document.getElementById("famDiffRunBtn");
+  const diffSelA = document.getElementById("famDiffSelA");
+  const diffSelB = document.getElementById("famDiffSelB");
+  const diffSlot = document.getElementById("famSideBySideSlot");
+  async function loadFamilySideBySideDiff() {
+    if (!diffSelA || !diffSelB || !diffSlot) return;
+    const pa = diffSelA.value;
+    const pb = diffSelB.value;
+    if (!pa || !pb) return;
+    diffSlot.innerHTML = `<div style="font-size:0.75rem;color:var(--muted);margin-top:0.4rem">Computing side-by-side protocol diff...</div>`;
+    try {
+      const qs = new URLSearchParams({ domain: activeDomain, proc_a: pa, proc_b: pb });
+      const resDiff = await fetchJSON(`/api/procedures/diff?${qs}`);
+      diffSlot.innerHTML = renderSideBySideDiffPanel(resDiff.diff);
+    } catch (err) {
+      diffSlot.innerHTML = `<div style="font-size:0.75rem;color:var(--red);margin-top:0.4rem">Side-by-side diff failed: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+  if (diffBtn && diffSelA && diffSelB) {
+    diffBtn.addEventListener("click", loadFamilySideBySideDiff);
+    diffSelA.addEventListener("change", loadFamilySideBySideDiff);
+    diffSelB.addEventListener("change", loadFamilySideBySideDiff);
+    loadFamilySideBySideDiff();
+  }
 
   document.getElementById("runSkepticOnlyBtn").addEventListener("click", async () => {
     const btn = document.getElementById("runSkepticOnlyBtn");
@@ -770,8 +1064,10 @@ async function renderProcedureSifter(slot) {
                 <button class="btn" data-sift-open="${idx}" style="padding:0.15rem 0.5rem;font-size:0.72rem;border-color:var(--accent);color:var(--accent)">📖 Open Passage</button>
               </div>
             </div>
-            <div style="font-size:0.75rem;color:var(--muted);margin:0.35rem 0">
-              Steps: <b style="color:#c9d6e8">${opsTxt}</b> · Score: <b>${p.proc_score}</b>
+            ${renderProtocolFacetsRow(p.facets)}
+            ${renderProtocolFlowchart(p)}
+            <div style="font-size:0.73rem;color:var(--muted);margin:0.25rem 0">
+              Procedure score: <b>${p.proc_score}</b>
             </div>
             <div class="chips" style="margin-bottom:0.4rem">
               ${(p.material_labels || []).slice(0, 8).map(m => `<span class="chip">${escapeHtml(m)}</span>`).join("")}
@@ -1044,11 +1340,11 @@ async function renderLLMProcedureExtractor(slot) {
       </div>
 
       <div class="occ-card" style="border-color:#bc8cff55">
-        <b style="color:#d2b4ff;font-size:0.9rem">🧪 Instant Passage Extractor (Any Arabic / Greek / Latin / Sanskrit Text)</b>
+        <b style="color:#d2b4ff;font-size:0.9rem">🧪 Instant Protocol &amp; Procedure Extractor (Any Historical Source)</b>
         <div style="font-size:0.74rem;color:var(--muted);margin:0.25rem 0 0.45rem">
-          Paste any historical passage to immediately extract all recipes, treatments, ingredients, quantities, apparatus &amp; cautions.
+          Paste any passage (medicine, chemistry/alchemy, magical ritual, festival plan, civic/legal workflow, cookery, or craft) — uses active lens <code>${escapeHtml(activeLens)}</code>.
         </div>
-        <textarea id="peCustomText" rows="4" placeholder="Paste any recipe, medical treatment, surgical note, or alchemical/craft passage..." style="width:100%;font-size:0.78rem;margin-bottom:0.4rem;resize:vertical"></textarea>
+        <textarea id="peCustomText" rows="4" placeholder="Paste any recipe, chemical process, magical/liturgical ritual, festival/ceremony plan, or multi-step instruction..." style="width:100%;font-size:0.78rem;margin-bottom:0.4rem;resize:vertical"></textarea>
         <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
           <button class="btn primary" id="peRunInstantBtn">🧪 Extract Now on Lemonade</button>
           <span id="peInstantStatus" style="font-size:0.73rem;color:var(--muted)"></span>
@@ -1080,8 +1376,8 @@ async function renderLLMProcedureExtractor(slot) {
       body: JSON.stringify({
         domain: activeDomain,
         job_type: "extract_procedures_llm",
-        title: `LLM Procedure Extraction: ${docId || activeDomain} (${maxP === 0 ? "ALL" : maxP} passages)`,
-        payload: { domain: activeDomain, doc_id: docId, max_passages: maxP, skip_existing: skipExt, model },
+        title: `LLM Protocol Extraction [${activeLens}]: ${docId || activeDomain} (${maxP === 0 ? "ALL" : maxP} passages)`,
+        payload: { domain: activeDomain, lens: activeLens, doc_id: docId, max_passages: maxP, skip_existing: skipExt, model },
       }),
     });
     setTimeout(() => { btn.disabled = false; btn.textContent = "🚀 Queue LLM Extraction Job"; }, 1400);
@@ -1094,14 +1390,14 @@ async function renderLLMProcedureExtractor(slot) {
     const st = document.getElementById("peInstantStatus");
     const resSlot = document.getElementById("peInstantResult");
     btn.disabled = true;
-    st.textContent = "Extracting structured procedures on Lemonade...";
+    st.textContent = "Extracting structured protocols on Lemonade...";
     resSlot.innerHTML = "";
     try {
       const model = document.getElementById("modelSelect").value || null;
       const out = await fetchJSON("/api/procedures/extract-llm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ domain: activeDomain, text: txt, model, persist: false }),
+        body: JSON.stringify({ domain: activeDomain, lens: activeLens, text: txt, model, persist: false }),
       });
       st.textContent = `${out.procedure_count} procedure(s) · ${out.passage_kind}`;
       resSlot.innerHTML = (out.procedures || []).length

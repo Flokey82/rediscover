@@ -6,6 +6,8 @@ const commColor = (c) => PALETTE[(c ?? 0) % PALETTE.length];
 
 let currentView = "texts";
 let activeDomain = "arabic_premodern";
+let activeLens = "general_research";
+let explorerSchema = null;
 let cy = null;
 let selectedClusterId = null;
 let termTooltipRegistry = {};
@@ -127,6 +129,86 @@ async function loadDomains() {
       sel.innerHTML = res.domains
         .map(d => `<option value="${escapeHtml(d.domain)}" ${d.domain === activeDomain ? "selected" : ""}>${escapeHtml(d.domain)} (${d.documents})</option>`)
         .join("");
+    }
+  } catch {}
+}
+
+async function loadExplorerSchema() {
+  try {
+    const qs = new URLSearchParams({ domain: activeDomain, lens: activeLens });
+    const schema = await fetchJSON(`/api/explorer/schema?${qs}`);
+    explorerSchema = schema;
+    if (schema.active_lens && schema.active_lens.id) {
+      activeLens = schema.active_lens.id;
+    }
+
+    // 1. Lens selector
+    const lensSel = document.getElementById("lensSelect");
+    if (lensSel && Array.isArray(schema.lenses) && schema.lenses.length) {
+      lensSel.innerHTML = schema.lenses
+        .map(l => `<option value="${escapeHtml(l.id)}" ${l.id === activeLens ? "selected" : ""}>${l.icon || "🔎"} ${escapeHtml(l.short || l.label)}</option>`)
+        .join("");
+      lensSel.title = (schema.active_lens && schema.active_lens.description) || lensSel.title;
+    }
+
+    // 2. Term category filter
+    const catSel = document.getElementById("categoryFilter");
+    if (catSel && Array.isArray(schema.term_categories) && schema.term_categories.length) {
+      const prevCat = catSel.value;
+      catSel.innerHTML = `<option value="">All term types</option>`
+        + schema.term_categories
+          .map(c => `<option value="${escapeHtml(c.id)}">${c.icon ? c.icon + " " : ""}${escapeHtml(c.label)}</option>`)
+          .join("");
+      if (prevCat && Array.from(catSel.options).some(o => o.value === prevCat)) catSel.value = prevCat;
+    }
+
+    // 3. Discipline filters (sidebar + graph toolbar)
+    const discList = Array.isArray(schema.discipline_taxonomy) ? schema.discipline_taxonomy : [];
+    const discCounts = {};
+    for (const d of (schema.disciplines || [])) discCounts[d.id] = d.documents || 0;
+    const discSel = document.getElementById("disciplineFilter");
+    if (discSel && discList.length) {
+      const prevD = discSel.value;
+      discSel.innerHTML = `<option value="">All Sub-Categories (All Disciplines)</option>`
+        + `<option value="cross_discipline">✦ Cross-Category Bridges (2+ Sub-Categories)</option>`
+        + discList.map(d => {
+            const cnt = discCounts[d.id] || 0;
+            return `<option value="${escapeHtml(d.id)}">${d.icon || "📚"} ${escapeHtml(d.label)}${cnt ? ` (${cnt})` : ""}</option>`;
+          }).join("");
+      if (prevD && Array.from(discSel.options).some(o => o.value === prevD)) discSel.value = prevD;
+    }
+    const gDiscSel = document.getElementById("graphDisciplineSel");
+    if (gDiscSel && discList.length) {
+      const prevGD = gDiscSel.value;
+      gDiscSel.innerHTML = `<option value="">All Sub-Categories</option>`
+        + discList.map(d => `<option value="${escapeHtml(d.id)}">${d.icon || "📚"} ${escapeHtml(d.short || d.label)}</option>`).join("");
+      if (prevGD && Array.from(gDiscSel.options).some(o => o.value === prevGD)) gDiscSel.value = prevGD;
+    }
+
+    // 4. Datasets present in the active domain
+    const dsSel = document.getElementById("datasetFilter");
+    if (dsSel && Array.isArray(schema.datasets) && schema.datasets.length) {
+      const prevDs = dsSel.value;
+      dsSel.innerHTML = `<option value="">All datasets in active domain</option>`
+        + schema.datasets
+          .map(ds => `<option value="${escapeHtml(ds.id)}">${escapeHtml(ds.label)} (${ds.documents})</option>`)
+          .join("");
+      if (prevDs && Array.from(dsSel.options).some(o => o.value === prevDs)) dsSel.value = prevDs;
+    }
+
+    // 5. Dynamic discovery preset pills
+    const presetBar = document.getElementById("discoveryPresets");
+    if (presetBar && Array.isArray(schema.presets) && schema.presets.length) {
+      presetBar.innerHTML = schema.presets
+        .map(p => `<button class="preset-pill" data-preset="${escapeHtml(p.id)}" title="${escapeHtml(p.title || "")}">${escapeHtml(p.label)}</button>`)
+        .join("");
+    }
+
+    // 6. Sync protocol category metadata dynamically if loaded
+    if (typeof PROC_CAT_META !== "undefined" && Array.isArray(schema.protocol_categories)) {
+      for (const pc of schema.protocol_categories) {
+        PROC_CAT_META[pc.id] = { icon: pc.icon || "📋", short: pc.short || pc.label || pc.id, color: pc.color || "#8b949e" };
+      }
     }
   } catch {}
 }

@@ -203,6 +203,156 @@ def _line_bbox_from_rec(rec: Any) -> list[int] | None:
     return None
 
 
+def _cut_to_bbox(cut: Any) -> tuple[int, int, int, int] | None:
+    """Convert a single Kraken `rec.cuts[i]` entry (polygon or 4-tuple) to `(x0, y0, x1, y1)`."""
+    if not cut:
+        return None
+    try:
+        if (
+            isinstance(cut, (list, tuple))
+            and len(cut) == 4
+            and all(isinstance(v, (int, float)) for v in cut)
+        ):
+            x0, y0, x1, y1 = [int(round(float(v))) for v in cut]
+            return (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+        xs: list[float] = []
+        ys: list[float] = []
+        for pt in cut:
+            if isinstance(pt, (list, tuple)) and len(pt) == 2 and isinstance(pt[0], (int, float)):
+                xs.append(float(pt[0]))
+                ys.append(float(pt[1]))
+        if xs and ys:
+            return (int(round(min(xs))), int(round(min(ys))), int(round(max(xs))), int(round(max(ys))))
+    except Exception:
+        return None
+    return None
+
+
+def _extract_char_and_word_boxes(
+    rec: Any,
+    line_bbox: list[int] | None,
+    img_w: int,
+    img_h: int,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Phase 5.3c: Derive exact character & word pixel bboxes from Kraken's CTC `rec.cuts`.
+
+    Kraken CTC recognizers emit spiky 1-5 px peak polygons centered on each predicted character in
+    logical reading order (LTR or RTL). Sorting cuts by visual X center lets us expand each CTC
+    peak cleanly to midpoint boundaries between adjacent glyphs (capped at ~0.72 * median advance
+    so spaces/margins never inflate edge characters) while preserving exact baseline-aligned Y spans.
+    """
+    pred = str(getattr(rec, "prediction", "") or "")
+    cuts = getattr(rec, "cuts", None) or []
+    confs = getattr(rec, "confidences", None) or []
+    n = min(len(pred), len(cuts))
+    if n <= 0:
+        return [], []
+
+    default_conf = float(np.mean(confs)) if len(confs) > 0 else 0.0
+    raw_items: list[tuple[int, str, float, tuple[int, int, int, int], float]] = []
+    for i in range(n):
+        ch = pred[i]
+        bb = _cut_to_bbox(cuts[i])
+        if bb is None:
+            continue
+        cf = float(confs[i]) if i < len(confs) else default_conf
+        cx = 0.5 * (bb[0] + bb[2])
+        raw_items.append((i, ch, cf, bb, cx))
+    if not raw_items:
+        return [], []
+
+    # Visual left-to-right order (handles LTR, RTL, and mixed-bidi identically!)
+    vis = sorted(raw_items, key=lambda it: it[4])
+    adj_gaps: list[float] = []
+    all_gaps: list[float] = []
+    for k in range(len(vis) - 1):
+        g = vis[k + 1][4] - vis[k][4]
+        if g >= 2.0:
+            all_gaps.append(g)
+            if abs(vis[k + 1][0] - vis[k][0]) == 1 and (not vis[k][1].isspace()) and (not vis[k + 1][1].isspace()):
+                adj_gaps.append(g)
+    if adj_gaps:
+        med_adv = float(np.median(adj_gaps))
+    elif all_gaps:
+        med_adv = float(np.median(all_gaps))
+    elif line_bbox and (line_bbox[2] - line_bbox[0]) > 4:
+        med_adv = float(line_bbox[2] - line_bbox[0]) / max(1.0, float(n))
+    else:
+        med_adv = 12.0
+    med_adv = float(np.clip(med_adv, 4.0, 96.0))
+    max_half = 0.72 * med_adv
+    edge_half = 0.54 * med_adv
+
+    char_box_by_idx: dict[int, tuple[str, float, list[int]]] = {}
+    for k, (idx_l, ch, cf, (cx0, cy0, cx1, cy1), cx) in enumerate(vis):
+        if k > 0:
+            mid_l = 0.5 * (vis[k - 1][4] + cx)
+            bx0 = max(mid_l, cx - max_half)
+        else:
+            bx0 = cx - edge_half
+        bx0 = min(bx0, float(cx0))
+
+        if k < len(vis) - 1:
+            mid_r = 0.5 * (cx + vis[k + 1][4])
+            bx1 = min(mid_r, cx + max_half)
+        else:
+            bx1 = cx + edge_half
+        bx1 = max(bx1, float(cx1))
+
+        x0 = max(0, min(img_w - 1, int(round(bx0))))
+        x1 = max(x0 + 3, min(img_w, int(round(bx1))))
+        if (cy1 - cy0) >= 6:
+            y0, y1 = max(0, cy0), min(img_h, cy1)
+        elif line_bbox is not None and len(line_bbox) == 4:
+            y0, y1 = max(0, int(line_bbox[1])), min(img_h, int(line_bbox[3]))
+        else:
+            y0, y1 = max(0, cy0), min(img_h, max(cy0 + 6, cy1))
+        char_box_by_idx[idx_l] = (ch, cf, [x0, y0, x1, y1])
+
+    chars_out: list[dict[str, Any]] = []
+    words_out: list[dict[str, Any]] = []
+    cur_chars: list[str] = []
+    cur_confs: list[float] = []
+    cur_boxes: list[list[int]] = []
+
+    def _flush_word() -> None:
+        if not cur_chars:
+            return
+        w_txt = "".join(cur_chars)
+        w_conf = round(float(np.mean(cur_confs)), 4) if cur_confs else round(default_conf, 4)
+        if cur_boxes:
+            wb = [
+                min(b[0] for b in cur_boxes),
+                min(b[1] for b in cur_boxes),
+                max(b[2] for b in cur_boxes),
+                max(b[3] for b in cur_boxes),
+            ]
+        else:
+            wb = line_bbox
+        words_out.append({"text": w_txt, "conf": w_conf, "bbox": wb})
+        cur_chars.clear()
+        cur_confs.clear()
+        cur_boxes.clear()
+
+    for i in range(n):
+        ch = pred[i]
+        if ch.isspace():
+            _flush_word()
+            continue
+        item = char_box_by_idx.get(i)
+        if item is not None:
+            _, cf, bb = item
+            chars_out.append({"c": ch, "conf": round(cf, 3), "bbox": bb})
+            cur_chars.append(ch)
+            cur_confs.append(cf)
+            cur_boxes.append(bb)
+        else:
+            cur_chars.append(ch)
+            cur_confs.append(float(confs[i]) if i < len(confs) else default_conf)
+    _flush_word()
+    return chars_out, words_out
+
+
 def _align_mat_to_codec(mat: np.ndarray, id_to_char: dict[int, str]) -> np.ndarray:
     if mat.ndim == 3:
         mat = mat[0]
@@ -352,22 +502,25 @@ class WarmKrakenServer:
                 seg = blla.segment(im, text_direction=seg_dir, device="cpu")
             rec_im = im
 
-        # Run primary recognizer and collect raw CTC lattices
-        prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None]] = []
+        # Run primary recognizer and collect raw CTC lattices + exact per-char/word boxes (Phase 5.3c)
+        img_w, img_h = im.size
+        prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None, list[dict[str, Any]], list[dict[str, Any]]]] = []
         if is_v7:
             for rec in rec_model.predict(rec_im, seg):
                 k_pred = str(rec.prediction or "").strip()
                 k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
                 bbox = _line_bbox_from_rec(rec)
-                prim_records.append((k_pred, k_conf, bbox, None))
+                c_boxes, w_boxes = _extract_char_and_word_boxes(rec, bbox, img_w, img_h)
+                prim_records.append((k_pred, k_conf, bbox, None, c_boxes, w_boxes))
         else:
             for rec in rpred.rpred(rec_model, rec_im, seg, bidi_reordering=bdir):
                 k_pred = str(rec.prediction or "").strip()
                 k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
                 bbox = _line_bbox_from_rec(rec)
+                c_boxes, w_boxes = _extract_char_and_word_boxes(rec, bbox, img_w, img_h)
                 raw_out = getattr(rec_model, "outputs", None)
                 mat = _align_mat_to_codec(np.asarray(raw_out, dtype=np.float32), id_to_char) if raw_out is not None else None
-                prim_records.append((k_pred, k_conf, bbox, mat))
+                prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes))
 
         # Optional 2nd-model CTC log-probability ensembling on the exact same segmentation lines!
         ens_mats: list[np.ndarray | None] = [None] * len(prim_records)
@@ -387,7 +540,7 @@ class WarmKrakenServer:
         changed_lines = 0
         total_uncertain = 0
 
-        for idx, (k_pred, k_conf, bbox, mat) in enumerate(prim_records):
+        for idx, (k_pred, k_conf, bbox, mat, c_boxes, w_boxes) in enumerate(prim_records):
             if mat is None or (decode_mode != "beam" and ens_mats[idx] is None):
                 if k_pred:
                     final_lines.append(k_pred)
@@ -398,6 +551,8 @@ class WarmKrakenServer:
                         "greedy": k_pred,
                         "conf": round(k_conf, 4),
                         "bbox": bbox,
+                        "words": w_boxes,
+                        "chars": c_boxes,
                         "changed": False,
                         "uncertain_chars": [],
                     })
@@ -456,11 +611,23 @@ class WarmKrakenServer:
                 greedy_lines.append(g_txt)
             if b_txt or g_txt:
                 confs.append(conf)
+                # Preserve exact word bboxes when word count matches, even after 1-char beam edits!
+                out_words = w_boxes
+                b_toks = [w for w in b_txt.split() if w]
+                if b_toks and w_boxes and len(b_toks) == len(w_boxes):
+                    out_words = [
+                        {"text": tok, "conf": wb.get("conf", round(conf, 4)), "bbox": wb.get("bbox", bbox)}
+                        for tok, wb in zip(b_toks, w_boxes)
+                    ]
+                elif b_toks and (not w_boxes or b_txt != k_pred):
+                    out_words = [{"text": tok, "conf": round(conf, 4), "bbox": bbox} for tok in b_toks]
                 lines_out.append({
                     "text": b_txt,
                     "greedy": g_txt,
                     "conf": round(conf, 4),
                     "bbox": bbox,
+                    "words": out_words,
+                    "chars": c_boxes,
                     "changed": b_txt != g_txt,
                     "uncertain_chars": dec["uncertain_chars"][:12],
                 })

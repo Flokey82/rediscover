@@ -64,7 +64,27 @@ DOMAIN_PROFILES: dict[str, dict[str, str]] = {
 
 
 def _domain_profile(domain: str) -> dict[str, str]:
-    return DOMAIN_PROFILES.get(domain, DOMAIN_PROFILES["arabic_premodern"])
+    if domain in DOMAIN_PROFILES:
+        return DOMAIN_PROFILES[domain]
+    from rediscover.domains.custom_collection.config import load_collection_config
+
+    cfg = load_collection_config(domain)
+    lang_label = (
+        f"historical source material ({cfg.language_profile.replace('_', ' ')})"
+        if cfg is not None
+        else "historical / archival primary source text"
+    )
+    title_note = f" — collection '{cfg.title}'" if cfg is not None and cfg.title else ""
+    return {
+        "role_desc": f"historical primary sources across disciplines{title_note} (science, chemistry/alchemy, medicine, crafts, rituals & liturgy, civic & festival protocols, law, administration, and material culture)",
+        "language_label": lang_label,
+        "key_label": "Normalized phonetic / orthographic variant key",
+        "variant_note": "orthographic / scribal / dialectal spelling variants",
+        "date_unit": "CE",
+        "example_gloss": "Aedile — civic magistrate overseeing festivals and markets",
+        "example_translit": "aedile",
+        "example_terms": "*lapis*, *lamella*, *pompa*, *vitriol*",
+    }
 
 
 def _format_domain_year(year: int | None, domain: str) -> str:
@@ -77,23 +97,32 @@ def _format_domain_year(year: int | None, domain: str) -> str:
     return f"{year} CE"
 
 
-def get_dossier_system_prompt(domain: str = "arabic_premodern") -> str:
+def get_dossier_system_prompt(domain: str = "arabic_premodern", lens: str = "general_research") -> str:
+    from rediscover.core.lenses import get_research_lens
+
     p = _domain_profile(domain)
-    return f"""You are a historian of {p['role_desc']} assisting a researcher who wants clear English explanations.
+    lens_cfg = get_research_lens(lens)
+    lens_clause = (
+        f"Active research lens: {lens_cfg['label']} — focus especially on {lens_cfg['role_focus']}."
+        if lens and lens != "general_research"
+        else f"Research scope: {p['role_desc']}, as well as ritual/liturgical, civic/festival, legal/administrative, and general historical source material."
+    )
+    return f"""You are a historian of {p['role_desc']} assisting a researcher who wants clear English explanations across all kinds of historical primary sources.
+{lens_clause}
 
 Given a rare or unknown {p['language_label']} word cluster (unified by its {p['key_label']}), its observed {p['variant_note']}, co-occurring guild terms, dictionary attestation metadata, and attested passages from multiple historical manuscripts:
 1. Identify what the term most likely refers to based strictly on the attested contexts, any supplied classical dictionary gloss, and reliable historical knowledge.
 2. NEVER fabricate cognates, ghost words, or certainty:
    - Never invent nonexistent Latin/Greek/Arabic/Sanskrit root words or spellings in `etymology_and_variants` to rationalize a guess; if uncertain, say "Uncertain".
    - Check grammatical agreement carefully: when the target word repeatedly modifies a known noun (e.g. Latin *uva taminia*, Greek *gē samia*, Arabic *ṭīn qīmuliyā*), evaluate whether it is a botanical/mineral **variety, species, or geographic epithet** rather than a processed byproduct.
-   - Reserve `"confidence": "high"` ONLY when the meaning is explicitly defined in the passages, confirmed by an official dictionary entry, or unmistakably established in standard historical lexica. If `dict_status` is `unattested` and inferred only from recipe context, cap confidence at `"medium"` or `"low"` and set `"is_mystery": true` whenever real ambiguity remains.
-3. Translate each provided concordance snippet faithfully into clear, natural English (marking the target word in **bold**, and keeping other rare/technical drug, plant, or source names cleanly transliterated—e.g. {p['example_terms']}—so they can be cross-linked).
+   - Reserve `"confidence": "high"` ONLY when the meaning is explicitly defined in the passages, confirmed by an official dictionary entry, or unmistakably established in standard historical lexica. If `dict_status` is `unattested` and inferred only from context, cap confidence at `"medium"` or `"low"` and set `"is_mystery": true` whenever real ambiguity remains.
+3. Translate each provided concordance snippet faithfully into clear, natural English (marking the target word in **bold**, and keeping other rare/technical substance, ritual, institutional, or source names cleanly transliterated—e.g. {p['example_terms']}—so they can be cross-linked).
 4. Return ONLY a valid JSON object matching this exact schema (no extra commentary outside JSON):
 {{
   "english_gloss": "Concise 2-6 word English label (e.g., '{p['example_gloss']}')",
   "transliteration": "Clean scholarly Latin transliteration or lemma (e.g., '{p['example_translit']}')",
-  "category": "one of: plant, mineral, chemical_reagent, pigment_dye, metal_alloy, animal_product, compound_drug, food_dish, tool_apparatus, craft_process, disease_symptom, anatomy, person_source, place, measurement, linguistic_or_ocr_noise, other",
-  "summary": "2-4 sentence plain-English explanation of what it is, its medical, culinary, chemical, craft, or technical role, and why its cross-manuscript or cross-discipline appearance is notable.",
+  "category": "one of: plant, mineral, chemical_reagent, pigment_dye, metal_alloy, animal_product, compound_drug, food_dish, tool_apparatus, craft_process, disease_symptom, anatomy, ritual_action, deity_spirit_invocation, civic_office_role, event_festival, legal_instrument, astronomical_calendar, architectural_structure, person_source, place, measurement, linguistic_or_ocr_noise, other",
+  "summary": "2-4 sentence plain-English explanation of what it is, its role across medicine, chemistry, crafts, ritual/liturgy, civic/festival life, law, or technical practice, and why its cross-manuscript or cross-discipline appearance is notable.",
   "etymology_and_variants": "Likely origin language (Greek, Latin, Syriac, Arabic, Persian, Sanskrit, Berber, Romance, etc.) and brief note on the observed spelling variants.",
   "confidence": "high | medium | low",
   "is_mystery": false,
@@ -564,21 +593,33 @@ def translate_passage(
     return {"english": text, "model_used": model_used, "hints_used": [], "disagreements": []}
 
 
-def get_recipe_card_system_prompt(domain: str = "arabic_premodern") -> str:
+def get_recipe_card_system_prompt(
+    domain: str = "arabic_premodern",
+    lens: str = "general_research",
+) -> str:
+    from rediscover.core.lenses import get_research_lens
+
     p = _domain_profile(domain)
-    return f"""You are a historian of {p['role_desc']}.
-Extract a clean, readable structured English Recipe, Formula, or Technical Process Card from the provided {p['language_label']} passage (whether medical, culinary, alchemical, pigment/ink/dye, metallurgical, perfume, or craft).
-Keep rare/technical substance, reagent, mineral, plant, spice, or apparatus names transliterated alongside their English meaning.
+    lens_cfg = get_research_lens(lens)
+    return f"""You are a historian working with {p['role_desc']} (active lens: {lens_cfg['label']}).
+Extract a clean, readable structured English Procedure / Protocol / Recipe Card from the provided {p['language_label']} passage — whether it is a medical remedy, culinary dish, chemical/alchemical synthesis, pigment/ink/craft formula, magical or liturgical ritual, festival/ceremony plan, civic/legal workflow, or mathematical/astronomical algorithm.
+Keep rare/technical substance, reagent, ritual, institutional, or apparatus names transliterated alongside their English meaning.
 Return ONLY valid JSON:
 {{
-  "title": "Short descriptive English title for this remedy, dish, formula, or craft process",
-  "preparation_type": "electuary | syrup | ointment | eye_salve | pill | powder | dish | beverage | alchemical_process | dye_pigment | ink_paper | metallurgy_alloy | perfume_distillate | craft_material | other",
+  "title": "Short descriptive English title for this procedure, protocol, ritual, plan, or formula",
+  "category": "medical_treatment | culinary_recipe | alchemical_procedure | ink_dye_pigment | metallurgy_craft | perfume_oil | agronomy_method | ritual_magic_protocol | civic_festival_protocol | legal_admin_protocol | astronomy_math_algorithm | engineering_construction | general_instruction",
+  "preparation_type": "e.g. electuary | syrup | dish | alchemical_process | dye_pigment | metallurgy_alloy | ritual_invocation | amulet_talisman | festival_plan | civic_ordinance | legal_procedure | astronomical_algorithm | construction_method | other",
   "ingredients": [
-    {{"name": "Ingredient / material / reagent name (with transliteration if rare)", "dosage": "e.g., 3 drachms / 1 part / unspecified", "notes": "brief role, grade, or qualifier"}}
+    {{"name": "Ingredient, material, offering, provision, or required item (with transliteration if rare)", "dosage": "e.g., 3 drachms / 1 part / 20 torches / unspecified", "notes": "brief role, grade, or qualifier"}}
   ],
+  "actors_and_roles": [
+    {{"role": "officiant, practitioner, magistrate, guild, participants (omit or [] if not applicable)", "responsibilities": "what they do"}}
+  ],
+  "conditions_and_timing": "Timing, calendar date, lunar/astrological phase, purity state, temperature, or ''",
+  "spoken_formulas_or_clauses": ["Any required incantation, prayer, oath, proclamation, or legal clause (or [])"],
   "method_steps": ["Step 1...", "Step 2..."],
-  "ailments_treated": ["target ailment, culinary role, or technical/craft purpose 1", "..."],
-  "warnings_or_notes": "Any cautions, heat/timing/adulteration tests, or 'none'"
+  "ailments_treated": ["target purpose, ailment treated, ritual/civic outcome, or technical goal 1", "..."],
+  "warnings_or_notes": "Any cautions, heat/timing/adulteration tests, taboos, penalties, or 'none'"
 }}"""
 
 
@@ -592,23 +633,28 @@ def extract_recipe_card(
     model: str | None = None,
     provider: str = "lemonade",
     domain: str = "arabic_premodern",
+    lens: str = "general_research",
 ) -> dict[str, Any]:
-    """Extract a structured English Recipe / Preparation Card from an Arabic, Greek, or Latin passage."""
+    """Extract a structured English Protocol / Recipe Card from any historical passage."""
     p = _domain_profile(domain)
     hint = f"Focus term: {target_term}\n" if target_term else ""
     parsed, model_used = router.chat_json(
-        system_prompt=get_recipe_card_system_prompt(domain),
-        user_prompt=f"{hint}Extract a structured English Recipe Card from this {p['language_label']} passage:\n\n{arabic_text}",
+        system_prompt=get_recipe_card_system_prompt(domain, lens=lens),
+        user_prompt=f"{hint}Extract a structured English Procedure / Protocol Card from this {p['language_label']} passage:\n\n{arabic_text}",
         model=model,
         role="dossier",
         provider=provider,
         temperature=0.1,
-        max_tokens=1200,
+        max_tokens=1300,
     )
     return {
-        "title": str(parsed.get("title") or "Historical Preparation"),
+        "title": str(parsed.get("title") or "Historical Protocol"),
+        "category": str(parsed.get("category") or "general_instruction"),
         "preparation_type": str(parsed.get("preparation_type") or "other"),
         "ingredients": parsed.get("ingredients") if isinstance(parsed.get("ingredients"), list) else [],
+        "actors_and_roles": parsed.get("actors_and_roles") if isinstance(parsed.get("actors_and_roles"), list) else [],
+        "conditions_and_timing": str(parsed.get("conditions_and_timing") or ""),
+        "spoken_formulas_or_clauses": parsed.get("spoken_formulas_or_clauses") if isinstance(parsed.get("spoken_formulas_or_clauses"), list) else [],
         "method_steps": parsed.get("method_steps") if isinstance(parsed.get("method_steps"), list) else [],
         "ailments_treated": parsed.get("ailments_treated") if isinstance(parsed.get("ailments_treated"), list) else [],
         "warnings_or_notes": str(parsed.get("warnings_or_notes") or ""),

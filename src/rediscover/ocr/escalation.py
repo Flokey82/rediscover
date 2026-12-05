@@ -41,6 +41,7 @@ from rediscover.ocr.adapters.kraken_wsl import (
     KRAKEN_MODELS,
     default_hebrew_kraken_preset,
     default_kraken_preset_for_script,
+    resolve_kraken_model,
     transcribe_page_kraken_wsl,
 )
 from rediscover.ocr.flowlines import reconstruct_flow
@@ -67,7 +68,7 @@ OcrRunnerFn = Callable[[np.ndarray, str, bool], OcrPage]
 
 
 def _default_kraken_runner(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
-    model_info = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+    model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
     script = str(model_info.get("script") or "hebrew")
     fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_krk_")
     os.close(fd)
@@ -88,7 +89,7 @@ def _default_kraken_runner(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
 
 def _default_kraken_runner_legacy(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
     """Classical Kraken `binarize + segment` fallback when neural `blla` drops lines on macro scraps."""
-    model_info = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+    model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
     script = str(model_info.get("script") or "hebrew")
     fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_leg_")
     os.close(fd)
@@ -126,7 +127,7 @@ def _run_warm_beam_pass(
     ensemble_weight: float = 0.35,
 ) -> OcrPage | None:
     """Run ONE warm CTC Prefix Beam Search + Historical Bigram LM pass on a winning block image."""
-    model_info = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+    model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
     fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_beam_")
     os.close(fd)
     tp = Path(tmp_name)

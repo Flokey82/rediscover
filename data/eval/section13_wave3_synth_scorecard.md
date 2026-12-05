@@ -1,0 +1,17 @@
+# Section 13 Phase 2 + Wave 3 Fresh-From-Original-Base Synthetic Scorecard
+- **Updated:** `2026-12-05T20:08:05.914263+00:00`
+
+| Job | Model / Preset | Eval Summary (Clean/Base → Candidate/Synth) | Train Min | Status / Verdict |
+|---|---|---|---:|---|
+| `clean_sanskrit_v2_12ep` | `sanskrit_devanagari_ft` | `test_M00635`: CER 13.05%→**9.37%** (-3.68pp, exact 0→6) ; `test_multi_ms`: CER 18.59%→**11.09%** (-7.50pp, exact 0→4) | 398.6m | **PROMOTED** |
+| `synth_greek_papyrus_v3` | `greek_papyrus_ft_synth_v3` | `p2_greek_papyri_byz`: F1 0.442→**0.486** (+0.043), CER 45.3%→43.4% ; `s13_eval_greek_papyrus_helldate`: F1 0.229→**0.234** (+0.004), CER 78.9%→77.9% | 58.3m | **INSTALLED_SEPARATE** |
+| `synth_syriac_codex_v2` | `syriac_codex_ft_synth_v2` | `gold24_syriac_serto_estrangelo`: F1 0.773→**0.774** (+0.001), CER 40.5%→40.1% ; `s13_eval_syriac_east_alqosh65`: F1 0.853→**0.859** (+0.006), CER 8.9%→8.7% | 109.6m | **INSTALLED_SEPARATE** |
+| `synth_greek_byz_ren_v2` | `greek_byz_ren_ft_synth_v2` | `gold12_greek_byz_ren`: F1 0.904→**0.914** (+0.010), CER 7.6%→6.9% ; `s13_eval_greek_palatine_10c`: F1 0.897→**0.899** (+0.002), CER 33.8%→34.0% | 115.8m | **INSTALLED_SEPARATE** |
+| `synth_german_kurrent_v2` | `german_kurrent_ft_synth_v2` | `gold12_german_kurrent`: F1 0.622→**0.642** (+0.020), CER 24.6%→23.3% ; `s13_eval_german_dresden_kurrent`: F1 0.604→**0.610** (+0.005), CER 19.5%→19.5% | 86.4m | **INSTALLED_SEPARATE** |
+| `synth_european_vernacular_v2` | `european_vernacular_em_ft_synth_v2` | `gold20_early_modern`: F1 0.658→**0.660** (+0.002), CER 24.6%→24.4% ; `s13_eval_french_cremma18`: F1 0.906→**0.907** (+0.001), CER 5.3%→5.3% ; `s13_eval_italian_episearch_18c`: F1 0.623→**0.628** (+0.005), CER 44.0%→43.5% | 97.8m | **INSTALLED_SEPARATE** |
+| `synth_arabic_doc_v3` | `arabic_documentary_ft_synth_v3` | `gold20_arabic_regional`: F1 0.466→**0.476** (+0.011), CER 52.5%→52.0% ; `s13_eval_arabic_agapet`: F1 0.778→**0.787** (+0.010), CER 37.1%→36.6% | 237.9m | **INSTALLED_SEPARATE** |
+| `synth_sanskrit_v2` | `sanskrit_devanagari_ft_synth_v2` | `test_M00635`: CER 9.37%→**9.37%** (+0.00pp, exact 6→6) ; `test_multi_ms`: CER 11.09%→**11.32%** (+0.23pp, exact 4→6) | 543.4m | **INSTALLED_SEPARATE** |
+| `synth_ethiopic_v2` | `ethiopic_geez_ft_synth_v2` | `test_18th`: CER 22.79%→**22.56%** (-0.23pp, exact 3→4) ; `test_rand`: CER 18.03%→**17.16%** (-0.87pp, exact 21→25) | 200.9m | **INSTALLED_SEPARATE** |
+| `clean_western_humanist_v3` | `western_early_modern_ft` | `gold12_western_em_gwalther`: F1 0.917→**0.929** (+0.013), CER 5.3%→4.6% ; `s13_eval_bullinger_16c_latin`: F1 0.101→**0.155** (+0.054), CER 79.3%→75.6% ; `bullinger_test_la`: CER 48.08%→**21.48%** (-26.60pp, exact 1→3) | 190.5m | **PROMOTED** |
+| `synth_western_humanist_v2` | `western_early_modern_ft_synth_v2` | `gold12_western_em_gwalther`: F1 0.929→**0.932** (+0.002), CER 4.6%→4.4% ; `s13_eval_bullinger_16c_latin`: F1 0.155→**0.178** (+0.023), CER 75.6%→76.4% ; `bullinger_test_la`: CER 21.48%→**21.34%** (-0.14pp, exact 3→4) | 215.4m | **INSTALLED_SEPARATE** |
+| `synth_german_kanzlei_v2` | `german_kanzlei_ft_synth_v2` | `gold12_german_kanzlei`: F1 0.753→**0.754** (+0.001), CER 18.0%→18.0% ; `s13_eval_german_bbaw_kanzlei`: F1 0.961→**0.960** (-0.001), CER 6.0%→5.9% ; `s13_eval_german_bbaw_waterdamaged`: F1 0.875→**0.873** (-0.002), CER 19.6%→19.6% ; `s13_eval_german_icfhr2016`: F1 0.613→**0.631** (+0.018), CER 30.4%→29.4% | 318.4m | **INSTALLED_SEPARATE** |

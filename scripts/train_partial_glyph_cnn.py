@@ -294,7 +294,20 @@ def run_ab_eval(data_root: Path, out_json: Path) -> dict[str, Any]:
     enc = load_masked_glyph_encoder()
     assert enc is not None, "Masked-Glyph ONNX encoder not found; run --train first!"
 
-    sides = [("full", 1.0), ("top", 0.55), ("bottom", 0.55), ("left", 0.55), ("right", 0.55)]
+    sides = [
+        ("full", 1.0),
+        ("top", 0.55),
+        ("bottom", 0.55),
+        ("left", 0.55),
+        ("right", 0.55),
+        # Phase 5.3e realistic tear shapes via the explicit `surviving_mask` path
+        ("jagged_top", 0.55),
+        ("jagged_bottom", 0.55),
+        ("diagonal", 0.0),
+    ]
+    from rediscover.ocr.synthetic.glyph_masks import sample_glyph_tear_mask
+
+    mask_rng = np.random.default_rng(777)
     agg: dict[str, dict[str, dict[str, int]]] = {
         mode: {s: {"n": 0, "t1": 0, "t3": 0, "t5": 0, "br": 0} for s, _ in sides}
         for mode in ("baseline_ncc", "phase5_3b_onnx_hybrid")
@@ -324,10 +337,18 @@ def run_ab_eval(data_root: Path, out_json: Path) -> dict[str, Any]:
 
         for side, frac in sides:
             for true_c, q_full in queries[:40]:
+                surv_mask = None
                 # Slice surviving portion from 32x32 inner box [2:30, 2:30]
                 inner = q_full[2:30, 2:30]
                 kh = max(6, int(round(28 * frac)))
-                if side == "top":
+                if side in ("jagged_top", "jagged_bottom", "diagonal"):
+                    if side == "diagonal":
+                        m_f, att, _ = sample_glyph_tear_mask(mask_rng, 32, family="diagonal")
+                    else:
+                        m_f, att, _ = sample_glyph_tear_mask(mask_rng, 32, family="jagged_side", side=side.split("_")[1], frac=frac)
+                    q_crop = (q_full * m_f * att).astype(np.float32)
+                    surv_mask = m_f
+                elif side == "top":
                     q_crop = inner[:kh, :]
                 elif side == "bottom":
                     q_crop = inner[28 - kh :, :]
@@ -343,8 +364,9 @@ def run_ab_eval(data_root: Path, out_json: Path) -> dict[str, Any]:
                     res = identify_partial_glyph(
                         q_crop,
                         bank,
-                        surviving_side=side,
-                        keep_frac=frac,
+                        surviving_side=side if surv_mask is None else "full",
+                        keep_frac=frac if surv_mask is None else 1.0,
+                        surviving_mask=surv_mask,
                         top_k=5,
                         is_ink_map=True,
                         use_neural=use_nn,
@@ -363,7 +385,7 @@ def run_ab_eval(data_root: Path, out_json: Path) -> dict[str, Any]:
                             st["t5"] += 1
                         if true_c in (res.get("hangman_class") or ""):
                             st["br"] += 1
-                    if side in {"top", "bottom"}:
+                    if side in {"top", "bottom", "jagged_top", "jagged_bottom"}:
                         bst = by_script_top55[sc][mode]
                         bst["n"] += 1
                         if cands and cands[0] == true_c:

@@ -283,3 +283,129 @@ def test_partial_glyph_same_scroll_recovery_and_hangman_integration():
     assert pg_pix["status"] == "matched" and pg_pix["backend"] == "pixel_ncc_sobel"
     if Path("data/models/partial_glyph/masked_glyph_cnn_v1.onnx").exists():
         assert pg_res["backend"] == "masked_glyph_onnx_hybrid"
+
+
+def test_phase5_3c_kraken_ctc_char_cuts_and_word_bboxes(tmp_path):
+    """Phase 5.3c: Verify exact Kraken CTC cut extraction (LTR & RTL), schema roundtrip, ALTO <Glyph>, and bank mode."""
+    import importlib.util
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from rediscover.ocr.adapters.kraken_wsl import parse_alto_xml
+    from rediscover.ocr.schema import OcrChar, OcrDocument
+
+    # 1. Test `_extract_char_and_word_boxes` directly without importing torch/kraken
+    worker_p = Path(__file__).resolve().parents[1] / "scripts" / "kraken_daemon_worker.py"
+    src = worker_p.read_text(encoding="utf-8")
+    ns: dict = {"np": np, "Any": object}
+    # Extract the two pure helper functions cleanly via AST
+    import ast
+
+    tree = ast.parse(src)
+    fn_nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in {"_cut_to_bbox", "_extract_char_and_word_boxes"}]
+    assert len(fn_nodes) == 2
+    mod_ast = ast.Module(body=fn_nodes, type_ignores=[])
+    exec(compile(mod_ast, str(worker_p), "exec"), ns)
+    extract_fn = ns["_extract_char_and_word_boxes"]
+
+    # LTR record ("ab cd") with 1px spiky CTC cuts
+    ltr_rec = SimpleNamespace(
+        prediction="ab cd",
+        cuts=[
+            ([100, 20], [101, 60], [101, 60], [100, 20]),
+            ([118, 20], [119, 60], [119, 60], [118, 20]),
+            ([136, 20], [137, 60], [137, 60], [136, 20]),  # space
+            ([154, 20], [155, 60], [155, 60], [154, 20]),
+            ([172, 20], [173, 60], [173, 60], [172, 20]),
+        ],
+        confidences=[0.98, 0.95, 0.99, 0.92, 0.96],
+    )
+    c_ltr, w_ltr = extract_fn(ltr_rec, [90, 20, 185, 60], 400, 100)
+    assert [c["c"] for c in c_ltr] == ["a", "b", "c", "d"]
+    assert [w["text"] for w in w_ltr] == ["ab", "cd"]
+    # Word 1 is strictly left of Word 2 (no whole-line bbox bug!)
+    assert w_ltr[0]["bbox"][2] < w_ltr[1]["bbox"][0]
+    assert c_ltr[0]["bbox"][2] == c_ltr[1]["bbox"][0]  # clean midpoint seam
+
+    # RTL record ("אב גד") with x decreasing in logical reading order
+    rtl_rec = SimpleNamespace(
+        prediction="אב גד",
+        cuts=[
+            ([300, 20], [301, 60], [301, 60], [300, 20]),  # א (rightmost)
+            ([280, 20], [281, 60], [281, 60], [280, 20]),  # ב
+            ([260, 20], [261, 60], [261, 60], [260, 20]),  # space
+            ([240, 20], [241, 60], [241, 60], [240, 20]),  # ג
+            ([220, 20], [221, 60], [221, 60], [220, 20]),  # ד (leftmost)
+        ],
+        confidences=[0.95, 0.91, 0.99, 0.93, 0.94],
+    )
+    c_rtl, w_rtl = extract_fn(rtl_rec, [210, 20, 315, 60], 400, 100)
+    assert [c["c"] for c in c_rtl] == ["א", "ב", "ג", "ד"]
+    assert [w["text"] for w in w_rtl] == ["אב", "גד"]
+    assert w_rtl[0]["bbox"][0] > w_rtl[1]["bbox"][2]  # word 0 ("אב") is strictly RIGHT of word 1 ("גד")
+
+    # 2. Verify OcrDocument JSON save/load preserves `OcrLine.chars`
+    doc = OcrDocument(
+        doc_id="d1",
+        title="t1",
+        pages=[
+            OcrPage(
+                page_num=1,
+                image_path="x.jpg",
+                text="ab",
+                engine="kraken_warm_daemon",
+                lines=[
+                    OcrLine(
+                        text="ab",
+                        confidence=0.96,
+                        bbox=[90, 20, 130, 60],
+                        words=[OcrWord(text="ab", confidence=0.96, bbox=[90, 20, 130, 60])],
+                        chars=[
+                            OcrChar(char="a", confidence=0.98, bbox=[91, 20, 109, 60]),
+                            OcrChar(char="b", confidence=0.95, bbox=[109, 20, 127, 60]),
+                        ],
+                    )
+                ],
+            )
+        ],
+    )
+    saved = doc.save(tmp_path / "doc.json")
+    reloaded = OcrDocument.load(saved)
+    assert len(reloaded.pages[0].lines[0].chars) == 2
+    assert reloaded.pages[0].lines[0].chars[0].char == "a"
+    assert reloaded.pages[0].lines[0].chars[1].bbox == [109, 20, 127, 60]
+
+    # 3. Verify ALTO v4 <Glyph> parsing into OcrLine.chars
+    alto_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<alto xmlns="http://www.loc.gov/standards/alto/ns-v4#"><Layout><Page WIDTH="200" HEIGHT="100">'
+        '<PrintSpace><TextBlock><TextLine HPOS="10" VPOS="10" WIDTH="100" HEIGHT="30">'
+        '<String CONTENT="ab" WC="0.95" HPOS="10" VPOS="10" WIDTH="40" HEIGHT="30">'
+        '<Glyph CONTENT="a" GC="0.96" HPOS="10" VPOS="10" WIDTH="20" HEIGHT="30"/>'
+        '<Glyph CONTENT="b" GC="0.94" HPOS="30" VPOS="10" WIDTH="20" HEIGHT="30"/>'
+        "</String></TextLine></TextBlock></PrintSpace></Page></Layout></alto>"
+    )
+    alto_page = parse_alto_xml(alto_xml, tmp_path / "x.jpg", 1, "test_model")
+    assert len(alto_page.lines[0].chars) == 2
+    assert [c.char for c in alto_page.lines[0].chars] == ["a", "b"]
+
+    # 4. Verify `extract_same_scroll_glyph_bank` uses exact CTC char boxes when present
+    words_spec = [("TEST", 30, 70), ("REST", 180, 70), ("BEST", 330, 70), ("HAND", 30, 150), ("TORN", 180, 150)]
+    scroll_bgr, page = _render_synthetic_scroll_with_bboxes(words_spec)
+    # Build exact per-character OcrChar boxes from rendered word widths
+    exact_chars: list[OcrChar] = []
+    for wd in page.lines[0].words:
+        x0, y0, x1, y1 = wd.bbox
+        step = (x1 - x0) / float(len(wd.text))
+        for idx_c, ch in enumerate(wd.text):
+            exact_chars.append(
+                OcrChar(char=ch, confidence=0.96, bbox=[int(x0 + idx_c * step), y0, int(x0 + (idx_c + 1) * step), y1])
+            )
+    page.lines[0].chars = exact_chars
+
+    bank_ctc = extract_same_scroll_glyph_bank(scroll_bgr, page, rtl=False, use_char_boxes=True)
+    bank_prop = extract_same_scroll_glyph_bank(scroll_bgr, page, rtl=False, use_char_boxes=False)
+    assert bank_ctc.extraction_mode == "kraken_ctc_cuts"
+    assert bank_ctc.exact_ctc_glyphs == bank_ctc.total_glyphs and bank_ctc.total_glyphs >= 15
+    assert bank_prop.extraction_mode == "proportional_fallback"
+    assert bank_prop.exact_ctc_glyphs == 0

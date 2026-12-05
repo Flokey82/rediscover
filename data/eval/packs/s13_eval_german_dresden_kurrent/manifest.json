@@ -1,0 +1,65 @@
+{
+  "pack_id": "s13_eval_german_dresden_kurrent",
+  "description": "Section 13 strictly held-out pack from s13_german_dresden_kurrent (sorted & hand/MS-disjoint)",
+  "created_at": "2026-12-02T20:05:28.108870+00:00",
+  "script": "european",
+  "item_count": 4,
+  "items": [
+    {
+      "item_id": "s13_eval_german_dresden_kurrent_00_s13_german_dresden_kurrent_0105_00000111_tif_original",
+      "source_corpus": "s13_german_dresden_kurrent",
+      "shelfmark": "s13_german_dresden_kurrent / 0105_00000111.tif.original",
+      "image_path": "data/eval/packs/s13_eval_german_dresden_kurrent/imgs/s13_eval_german_dresden_kurrent_00_s13_german_dresden_kurrent_0105_00000111_tif_original.jpg",
+      "gt_text": "Komm Gott Schöpffer Heiliger Geiſt.\nEvangelium.\nConcert: Fideles Chriſti milites. V.A.\nGlaube.\nPredigt, Welche der Mittlere HoffPrediger\nverrichtete, und für derſelben: Komm\nHeiliger Geist Herre Gott.\nConcert: Confitebor tibi Domine. V.A.\nNun bitten Wir den Heiligen Geiſt.\nCollecta und Segen.\nEr ist der Weg das Licht die Pfort.\nUmb halbweg 12. Uhr, wurde abermahl\nvon ſämbtlichen Trompeternn zur Taffel\ngeblaſen, und ſelbe im KirchSaal gehalten\ndaran waren Se. Churf. Durchl., Herzog\nChriſtian, Auch der Ober- und beyde\nHoffPrediger.\nUmb 2. Uhr wardt eine Musicaliſche Vesper.\nJntonirte der Mittlere HoffPrediger: Deus in adjutoriu.\nPſalm: Laudate pueri Dominum.\nV.A.\nConcert: Obone Jeſu, Verbum Patris.",
+      "line_count": 22,
+      "language": "Early New High German (Saxon Kanzleikurrent)",
+      "script": "european",
+      "region": "Dresden / Saxony",
+      "century": "17th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_dresden_kurrent_01_s13_german_dresden_kurrent_0104_00000110_tif_original",
+      "source_corpus": "s13_german_dresden_kurrent",
+      "shelfmark": "s13_german_dresden_kurrent / 0104_00000110.tif.original",
+      "image_path": "data/eval/packs/s13_eval_german_dresden_kurrent/imgs/s13_eval_german_dresden_kurrent_01_s13_german_dresden_kurrent_0104_00000110_tif_original.jpg",
+      "gt_text": "Komm Heiliger Geiſt, Herre Gott.\nCollecta.\nBenedicamus.\nDienstag, Den 20. May, ging der Gotteſdienſt\nwiederumb halbweg 8. Uhr an.\nJntroitus: Veni Sancte Spiritus\nMit dem Teüzſchen.\nKyrie et Miſsa. V.A.\nAllein Gott in der Höh ſey Ehr.\nLaſe der dritte Hoffprediger die\nCollecta und Epiſtel ab.",
+      "line_count": 11,
+      "language": "Early New High German (Saxon Kanzleikurrent)",
+      "script": "european",
+      "region": "Dresden / Saxony",
+      "century": "17th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_dresden_kurrent_02_s13_german_dresden_kurrent_0103_00000109_tif_original",
+      "source_corpus": "s13_german_dresden_kurrent",
+      "shelfmark": "s13_german_dresden_kurrent / 0103_00000109.tif.original",
+      "image_path": "data/eval/packs/s13_eval_german_dresden_kurrent/imgs/s13_eval_german_dresden_kurrent_02_s13_german_dresden_kurrent_0103_00000109_tif_original.jpg",
+      "gt_text": "Concert: Factus est repente Sonitus. J.P.\nKomm Gott Schöpffer Heiliger Geiſt.\nCollecta und Segen.\nSey Lob und Preiß mit Ehren.\nUmb 11. Uhr wardt von ſämbtlichen Tromp=\npetern zur Taffel geblaſen, und ſelbige\nufm KirchSaale gehalten, Wobey ſich be=\nfanden, Se. Churf. Durchl. und der\nAbt von Banz.\nUmb 2. Uhr wurde die Veſper, Wie\nfolget gehalten:\nJntonirte der Mittlere HoffPrediger\nfürm Altar: Deus in adjutorium.\nPſalm: Laudate pueri Dominum.\nV.A.\nConcert: Lauda animamea Dominum.\nLaſe der Prieſter fürm Altar den 29. Pſalm ab.\nNun bitten Wir den Heiligen Geiſt.\nPredigt, Welcher der dritte HoffPrediger\nverrichtet, aus dem Evangeliſten\nJohanne Cap: 14. vers. 16. 17.\nMagnificat mit Trompten und Pauckn V.A.\nConcert: Si qva eſt conſolatio in\nChriſto Jeſu. V.A.",
+      "line_count": 24,
+      "language": "Early New High German (Saxon Kanzleikurrent)",
+      "script": "european",
+      "region": "Dresden / Saxony",
+      "century": "17th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_dresden_kurrent_03_s13_german_dresden_kurrent_0102_00000108_tif_original",
+      "source_corpus": "s13_german_dresden_kurrent",
+      "shelfmark": "s13_german_dresden_kurrent / 0102_00000108.tif.original",
+      "image_path": "data/eval/packs/s13_eval_german_dresden_kurrent/imgs/s13_eval_german_dresden_kurrent_03_s13_german_dresden_kurrent_0102_00000108_tif_original.jpg",
+      "gt_text": "Montag, Den 19. May, Ging der Gottes=\nDienſt wiederumb umb halbweg 8. Uhr an:\nJntroitus: Spiritus Sancti gratia\nmit dem Teüzschen.\nKyrie et Miſsa, mit Trompeten. V.A.\nAllein Gott in der Höh, ſey Ehr.\nCollecta und Epiſtel, ſo der dritte\nHoffprediger fürm Altar ablaſe.\nKomm Heiliger Geiſt, Herr Gott.\nEvangelium.\nConcert: Repleti ſunt omnes. J. Per:\nGlaube.\nPredigt, ſo der OberhoffPrediger\nverrichtete, vor welcher geſungen wardt:\nNun bitten Wir den heilig Geiſt.",
+      "line_count": 15,
+      "language": "Early New High German (Saxon Kanzleikurrent)",
+      "script": "european",
+      "region": "Dresden / Saxony",
+      "century": "17th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    }
+  ]
+}

@@ -29,6 +29,12 @@ PROCEDURE_CATEGORIES: tuple[dict[str, str], ...] = (
     {"id": "metallurgy_craft", "label": "Metallurgy, Alloy & Workshop Craft", "short": "Metallurgy/Craft", "icon": "🔨", "color": "#ff7b72"},
     {"id": "perfume_oil", "label": "Perfume, Oil & Aromatic Distillate", "short": "Perfume/Oil", "icon": "🌸", "color": "#f778ba"},
     {"id": "agronomy_method", "label": "Agronomy, Grafting & Preservation", "short": "Agronomy", "icon": "🌾", "color": "#3fb950"},
+    {"id": "ritual_magic_protocol", "label": "Ritual, Magic & Liturgy", "short": "Ritual/Magic", "icon": "🕯️", "color": "#d2a8ff"},
+    {"id": "civic_festival_protocol", "label": "Festival, Ceremony & Civic Plan", "short": "Civic/Festival", "icon": "🏛️", "color": "#e3b341"},
+    {"id": "legal_admin_protocol", "label": "Legal, Charter & Admin Procedure", "short": "Legal/Admin", "icon": "📜", "color": "#79c0ff"},
+    {"id": "astronomy_math_algorithm", "label": "Astronomy, Calendar & Computation", "short": "Astro/Math", "icon": "🌙", "color": "#a5d6ff"},
+    {"id": "engineering_construction", "label": "Engineering & Construction Method", "short": "Engineering", "icon": "⚙️", "color": "#ffa657"},
+    {"id": "general_instruction", "label": "General Multi-Step Instruction", "short": "Protocol", "icon": "📋", "color": "#8b949e"},
 )
 PROC_CAT_MAP: dict[str, dict[str, str]] = {c["id"]: c for c in PROCEDURE_CATEGORIES}
 
@@ -50,7 +56,9 @@ _OPENER_RE: dict[str, re.Pattern[str]] = {
         re.I,
     ),
     "historical_technical": re.compile(
-        r"\b(?:take\s|melt|calcine|distill|grind|dissolve|assay|cupel|temper|boil|mix)\b",
+        r"\b(?:take\s|melt|calcine|distill|grind|dissolve|assay|cupel|temper|boil|mix|sublime|roast|smelt|steep|"
+        r"assemble|proclaim|sacrifice|offer|purify|consecrate|procession|perform|prepare|recite|distribute|"
+        r"libation|incense|festival|ordinance|ritual|namburbi|bit\s+rimki|eclipse|banquet|burnish|knead)\b",
         re.I,
     ),
 }
@@ -71,7 +79,12 @@ _MEASURE_RE: dict[str, re.Pattern[str]] = {
         r"\b(?:pala\w*|karṣa\w*|tolaka\w*|māṣa\w*|bhāga\w*|prastha\w*|kuḍava\w*|droṇa\w*|āḍhaka\w*|guñjā\w*|sama\w*bhāga\w*|ardha\w*)\b",
         re.I,
     ),
-    "historical_technical": re.compile(r"\b(?:ounce|pound|dram|part|parts|grain|grains|measure)\b", re.I),
+    "historical_technical": re.compile(
+        r"\b(?:ounce|ounces|pound|pounds|dram|part|parts|grain|grains|measure|drachma\w*|shilling\w*|"
+        r"three\s+days|fourteen\s+days|fifteen\s+days|twenty\s+days|eight\s+days|seven|nine|twelve|twenty-seven|"
+        r"half|quarter|two-thirds|one\s+third|three\s+times|two\s+hours|twelfth\s+day|fourteenth\s+day|nineteenth|twentieth)\b",
+        re.I,
+    ),
 }
 
 # Universal ordered operation primitives (shared across Arabic, Greek, Latin, Sanskrit & English!)
@@ -174,6 +187,62 @@ OPERATION_RULES: tuple[tuple[str, dict[str, re.Pattern[str]]], ...] = (
             re.I,
         ),
     }),
+    ("INVOKE_RECITE", {
+        "arabic_premodern": re.compile(r"(?:يقرأ|يتلو|يعزم|عزيمة|رقية|يرقي|يدعو|قسم|يقسم)"),
+        "greek_ancient": re.compile(r"(?:\bἐπικαλ|\bἐπῳδ|\bλέγε\b|\bεὖχ|\bὁρκίζ)", re.I),
+        "latin_medieval": re.compile(r"\b(?:invoc\w*|recit\w*|carmen|incant\w*|orati\w*|coniur\w*|dic\s+ter)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:mantra\w*|japa\w*|stotra\w*|uccāray\w*|svāhā|namaḥ)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:invoke|recite|chant|conjure|pronounce|proclaim)\b", re.I),
+    }),
+    ("INSCRIBE_SEAL", {
+        "arabic_premodern": re.compile(r"(?:يكتب|ينقش|طلسم|خاتم|يختم|وفق|حرز|رقعة)"),
+        "greek_ancient": re.compile(r"(?:\bγράψ|\bγράφ|\bχαράξ|\bσφραγίζ|\bφυλακτήρι)", re.I),
+        "latin_medieval": re.compile(r"\b(?:scrib\w*|inscrib\w*|sigill\w*|character\w*|breve|amulet\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:likh\w*|yantra\w*|kavaca\w*|mudrā\w*|dhāray\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:inscribe|engrave|seal|write\s+upon|carve|stamp)\b", re.I),
+    }),
+    ("PURIFY_CONSECRATE", {
+        "arabic_premodern": re.compile(r"(?:يتطهر|طهارة|يبخر|بخور|يغتسل|تقديس|يصوم)"),
+        "greek_ancient": re.compile(r"(?:\bἁγν|\bκαθαρ|\bθυμι|\bθύ[εοω]|\bσπένδ)", re.I),
+        "latin_medieval": re.compile(r"\b(?:purific\w*|consecr\w*|lustra\w*|suffumig\w*|benedic\w*|ieiun\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:śuddhi\w*|śodhan\w*|dhūpa\w*|homa\w*|snāna\w*|pūjā\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:purify|consecrate|fumigate|anoint|fast|bless|sanctify)\b", re.I),
+    }),
+    ("PROCESSION_GATHER", {
+        "arabic_premodern": re.compile(r"(?:موكب|يجتمع|محفل|عيد|احتفال|موسم|يزين|ينادي)"),
+        "greek_ancient": re.compile(r"(?:\bπομπ|\bἑορτ|\bπανήγυρ|\bσυνάγ|\bθυσί)", re.I),
+        "latin_medieval": re.compile(r"\b(?:pompa\w*|fest\w*|ludi\b|convivi\w*|processi\w*|congreg\w*|sollemn\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:utsava\w*|yātrā\w*|sabhā\w*|samāja\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:procession|festival|assemble|gather|parade|banquet|proclaim|stage)\b", re.I),
+    }),
+    ("SCHEDULE_TIME", {
+        "arabic_premodern": re.compile(r"(?:ساعة|طالع|هلال|بدر|أول الشهر|ليلة|فجر|شروق)"),
+        "greek_ancient": re.compile(r"(?:\bσελήν|\bὥρ[αη]|\bνουμηνί|\bἀνατολ|\bἡμέρ)", re.I),
+        "latin_medieval": re.compile(r"\b(?:kalend\w*|idib\w*|nonis|luna\w*|hora\w*|solstiti\w*|die\s+\w+)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:muhūrta\w*|tithi\w*|nakṣatra\w*|pūrṇimā\w*|amāvāsyā\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:schedule|day\s+before|new\s+moon|full\s+moon|hour\s+of|dawn|calendar|eve\s+of)\b", re.I),
+    }),
+    ("ALLOCATE_PROVISION", {
+        "arabic_premodern": re.compile(r"(?:ينفق|نفقة|جراية|يوزع|يفرض|خراج|رزق|يعد)"),
+        "greek_ancient": re.compile(r"(?:\bχορηγ|\bδαπάν|\bδιανομ|\bμερίζ|\bπαρέχ)", re.I),
+        "latin_medieval": re.compile(r"\b(?:expens\w*|distrib\w*|assign\w*|provis\w*|stipendi\w*|tribut\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:dāna\w*|dakṣiṇā\w*|bhāga\w*|vyaya\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:allocate|provision|budget|distribute|supply|requisition|assign)\b", re.I),
+    }),
+    ("SWEAR_WITNESS", {
+        "arabic_premodern": re.compile(r"(?:يشهد|شهود|عقد|وثيقة|إقرار|يمين|يحلف|قاضي)"),
+        "greek_ancient": re.compile(r"(?:\bμάρτυ|\bὅρκ|\bσυνθήκ|\bψηφίσμ|\bσυμβόλ)", re.I),
+        "latin_medieval": re.compile(r"\b(?:testes|testimoni\w*|iurament\w*|charta\w*|pact\w*|decret\w*|notari\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:sākṣi\w*|śapatha\w*|lekhy\w*|vyavahāra\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:witness|swear|oath|notarize|ratify|decree|attest|charter)\b", re.I),
+    }),
+    ("MEASURE_COMPUTE", {
+        "arabic_premodern": re.compile(r"(?:يحسب|حساب|جدول|إسطرلاب|اسطرلاب|درجة|دقيقة|يضرب|يقسم)"),
+        "greek_ancient": re.compile(r"(?:\bλογισμ|\bἀριθμ|\bμοῖρ|\bκανών|\bμετρ)", re.I),
+        "latin_medieval": re.compile(r"\b(?:comput\w*|calcul\w*|tabul\w*|gradu\w*|mensur\w*|astrolab\w*)\b", re.I),
+        "sanskrit_ayurveda": re.compile(r"\b(?:gaṇita\w*|sūtra\w*|bhāga\w*|liptā\w*|jyā\w*)\b", re.I),
+        "historical_technical": re.compile(r"\b(?:compute|calculate|tabulate|measure|survey|triangulate|calibrate)\b", re.I),
+    }),
 )
 
 # Canonical multilingual base materials (strict word boundaries to prevent substring false positives!)
@@ -216,7 +285,7 @@ BASE_MATERIALS: tuple[tuple[str, str, dict[str, re.Pattern[str]]], ...] = (
         "sanskrit_ayurveda": re.compile(r"\b(?:tilataila\w*|tila\w*)\b", re.I),
     }),
     ("rosewater", "Rosewater / Rose", {
-        "arabic_premodern": re.compile(rf"{_AB}(?:ماء\s+ورد|ماء\s+الورد|دهن\s+الورد|ورد\s+أحمر|الورد\s+الأحمر|جوري)"),
+        "arabic_premodern": re.compile(rf"{_AB}(?:[وب]?ماء\s+ورد|[وب]?ماء\s+الورد|[وب]?دهن\s+الورد|ورد\s+أحمر|الورد\s+الأحمر|جوري)"),
         "greek_ancient": re.compile(r"\bῥόδ(?:ον|ου|ων|α|ινον|ίνου)|\bῥοδίν\w*", re.I),
         "latin_medieval": re.compile(r"\bros(?:a|ae|arum|ace\w*)\b", re.I),
         "sanskrit_ayurveda": re.compile(r"\b(?:śatapatrī\w*|taruṇī\w*)\b", re.I),
@@ -470,6 +539,205 @@ BASE_MATERIALS: tuple[tuple[str, str, dict[str, re.Pattern[str]]], ...] = (
 )
 BASE_MAT_LABEL: dict[str, str] = {m[0]: m[1] for m in BASE_MATERIALS}
 
+# Broad English/multilingual material & ceremonial-provision patterns for `historical_technical` & English `custom_*` packs
+_ENGLISH_EXTRA_MATERIALS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("honey", "Honey", re.compile(r"\bhoney\b", re.I)),
+    ("vinegar", "Vinegar", re.compile(r"\bvinegar\b", re.I)),
+    ("wine", "Wine / Ale / Beer", re.compile(r"\b(?:wine|hippocras|ale|beer|libation|oinospondos)\b", re.I)),
+    ("salt", "Salt", re.compile(r"\bsalt\b", re.I)),
+    ("wax", "Beeswax", re.compile(r"\b(?:beeswax|wax)\b", re.I)),
+    ("gum_arabic", "Gum Arabic", re.compile(r"\bgum\s+arabic\b", re.I)),
+    ("alum", "Alum", re.compile(r"\balum\b", re.I)),
+    ("vitriol", "Vitriol / Copperas", re.compile(r"\b(?:vitriol|atrament\w*|copperas)\b", re.I)),
+    ("gallnut", "Oak Gallnut / Bark", re.compile(r"\b(?:oak\s+gall\w*|gallnut\w*|hawthorn\s+bark)\b", re.I)),
+    ("sulfur", "Sulfur", re.compile(r"\bsulph?ur\b", re.I)),
+    ("mercury", "Mercury / Quicksilver", re.compile(r"\b(?:mercury|quicksilver|argentum\s+vivum)\b", re.I)),
+    ("gold", "Gold / Gold Leaf", re.compile(r"\b(?:gold\s+leaf|gold\s+dust|gold\s+ink|gold)\b", re.I)),
+    ("silver", "Silver", re.compile(r"\bsilver\b", re.I)),
+    ("copper", "Copper / Bronze", re.compile(r"\b(?:copper|bronze|verdigris)\b", re.I)),
+    ("lead", "Lead / Cerussa / Minium", re.compile(r"\b(?:lead|cerussa|minium|litharge)\b", re.I)),
+    ("egg", "Egg / Glair", re.compile(r"\b(?:egg\s+white|egg\s+yolk|glair)\b", re.I)),
+    ("pitch_resin", "Pitch / Pine Rosin / Mastic", re.compile(r"\b(?:pitch|rosin|resin|mastic|bitumen)\b", re.I)),
+    ("cinnabar", "Vermilion / Cinnabar", re.compile(r"\b(?:vermilion|cinnabar\w*)\b", re.I)),
+    ("saltpeter", "Saltpeter (Sal Nitrum)", re.compile(r"\b(?:saltpeter|sal\s+nitrum|nitre|aqua\s+fortis)\b", re.I)),
+    ("lapis_ultramarine", "Lapis Lazuli / Ultramarine", re.compile(r"\b(?:lapis\s+lazuli|ultramarine|azure)\b", re.I)),
+    ("clay_lute", "Clay Lute / Crucible / Cupel", re.compile(r"\b(?:clay\s+lute|luted|cupel|cineritium|crucible|aludel|alembic\w*|cucurbit|porphyry)\b", re.I)),
+    ("incense", "Frankincense / Incense", re.compile(r"\b(?:frankincense|incense|juniper|cedar|suffimenta)\b", re.I)),
+    ("torches", "Torches / Cressets / Lamps", re.compile(r"\b(?:torch\w*|cresset\w*|oil\s+lamp\w*|tallow)\b", re.I)),
+    ("barley_cakes", "Barley / Grain / Cakes / Bread", re.compile(r"\b(?:barley|groats|oulai|wheat|flour|cakes?|liba|porridge|spiced\s+bread|wafers?)\b", re.I)),
+    ("sacrificial_victim", "Sacrificial Victim (Ox / Sheep / Piglet)", re.compile(r"\b(?:sheep|lamb|piglet\w*|ox|oxen|ewes|she-goats|white\s+cow|victim)\b", re.I)),
+    ("wreaths_banners", "Laurel Wreaths / Banners / Fillets", re.compile(r"\b(?:laurel|wreath\w*|banner\w*|fillet\w*|boughs)\b", re.I)),
+)
+for _mid, _mlbl, _ in _ENGLISH_EXTRA_MATERIALS:
+    BASE_MAT_LABEL.setdefault(_mid, _mlbl)
+
+
+# Deterministic universal protocol facet extractors (Actors/Roles, Timing/Calendar, Venues, Spoken Formulas)
+_FACET_PATTERNS: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
+    "actors": (
+        ("Priest / Flamen", re.compile(r"\b(?:priest\w*|flamen|hieropoioi|magister|arval|exorcist|asipu|ašipu|kalu|lamentation\s+priest|كاهن|إمام|ἱερε)\w*", re.I)),
+        ("Herald / Crier", re.compile(r"\b(?:herald\w*|kerykes|crier|منادي|κήρυκ)\w*", re.I)),
+        ("Magistrate / Mayor / Demarch", re.compile(r"\b(?:magistrate\w*|mayor|alderman|aldermen|demarch|prostates|quindecimviri|princeps|sheriff\w*|constable\w*|قاضي|والي|ἄρχων)\w*", re.I)),
+        ("Guild / Artisan / Scribe", re.compile(r"\b(?:guild\w*|tanners|goldsmiths|artisan\w*|scribe\w*|clerk|scholar\w*|physician\w*|doctor\w*|طبيب|صانع)\w*", re.I)),
+        ("Choir / Musicians / Torchbearers", re.compile(r"\b(?:choir|musician\w*|waits|drummer\w*|torchbearer\w*|cresset-bearer\w*|attendant\w*|players|citizens)\b", re.I)),
+        ("King / Substitute King", re.compile(r"\b(?:substitute\s+king|sar\s+puhi|king|lord\s+mayor|ملك|βασιλε)\w*", re.I)),
+    ),
+    "timing": (
+        ("Dawn / Sunrise / Morning", re.compile(r"\b(?:before\s+sunrise|at\s+sunrise|at\s+dawn|dawn|half\s+past\s+four|morning|فجر|شروق|ἕω)\b", re.I)),
+        ("Night / Dusk / Eve", re.compile(r"\b(?:at\s+night|second\s+hour\s+of\s+the\s+night|nocturnal|before\s+dusk|eve\s+of|nine\s+of\s+the\s+clock|overnight|ليلة|νυκτ)\b", re.I)),
+        ("Lunar / Eclipse / Astrological", re.compile(r"\b(?:lunar\s+eclipse|eclipse|full\s+moon|new\s+moon|lunar\s+watch|lunar\s+dates|fourteenth\s+day|jupiter|opposition|هلال|بدر|طالع|σελήν)\w*", re.I)),
+        ("Calendar Feast / Named Month", re.compile(r"\b(?:metageitnion|boedromion|anthesterion|batromios|corpus\s+christi|midsummer|saint\s+john|may\s+\d+|june\s+\d+|january|kalend\w*|idib\w*)\b", re.I)),
+        ("Multi-Day Curing / Duration", re.compile(r"\b(?:three\s+days|eight\s+days|fourteen\s+days|fifteen\s+days|twenty\s+days|two\s+full\s+hours|until\s+cool|until\s+reduced)\b", re.I)),
+    ),
+    "venues": (
+        ("Sanctuary / Temple / Altar", re.compile(r"\b(?:sanctuary|temple|altar\w*|precinct|sacred\s+grove|lucus|capitoline|palatine|pagos|tarentum|معبد|مذبح|ἱερόν|βωμ)\w*", re.I)),
+        ("Agora / Civic Hall / Gates", re.compile(r"\b(?:agora|guildhall|cheapside|micklegate|conduit|civic\s+stations|four\s+main\s+gates|city\s+gate|market|palace|محفل|سوق)\b", re.I)),
+        ("Riverbank / Bath-House", re.compile(r"\b(?:riverbank|tiber|bit\s+rimki|bath-house|reed\s+huts|flowing\s+river)\b", re.I)),
+        ("Furnace / Workshop / Hearth", re.compile(r"\b(?:furnace|muffle|hearth|aludel|alembic|cucurbit|cupel|crucible|porphyry|mortar|بوتقة|كور|أنبيق|κάμιν)\w*", re.I)),
+    ),
+    "formulas": (
+        ("Proclamation / Decree", re.compile(r"\b(?:proclaim\w*|decree|indictio|king'?s\s+peace|public\s+stele|order\s+of\s+march|ينادي|مرسوم)\b", re.I)),
+        ("Hymn / Incantation / Prayer", re.compile(r"\b(?:carmen\s+saeculare|carmen\s+arvale|incantation|invocation|prayer|chant\w*|recite\w*|binding\s+formula|euphemia|ritual\s+silence|عزيمة|رقية|دعاء|mantra)\b", re.I)),
+        ("Quality / Completion Test", re.compile(r"\b(?:fulguration|flashing\s+bright\s+button|watch\s+the\s+smoke|test\s+on\s+parchment|avoid\s+adulteration|prohibition|ou\s+phora|forfeit\s+a\s+fine)\b", re.I)),
+    ),
+}
+
+
+def extract_protocol_facets(text: str) -> dict[str, list[str]]:
+    """Deterministically detect multi-discipline protocol facets (actors, timing, venues, formulas)."""
+    out: dict[str, list[str]] = {}
+    for facet_key, rules in _FACET_PATTERNS.items():
+        hits: list[str] = []
+        for label, pat in rules:
+            if pat.search(text or ""):
+                hits.append(label)
+        out[facet_key] = hits
+    return out
+
+
+def compute_protocol_pair_diff(
+    var_a: dict[str, Any],
+    var_b: dict[str, Any],
+) -> dict[str, Any]:
+    """Compute a structured side-by-side comparison between any two procedure witnesses A and B."""
+    mats_a = list(var_a.get("material_labels") or [])
+    mats_b = list(var_b.get("material_labels") or [])
+    set_a, set_b = set(mats_a), set(mats_b)
+    shared_mats = [m for m in mats_a if m in set_b]
+    only_a_mats = [m for m in mats_a if m not in set_b]
+    only_b_mats = [m for m in mats_b if m not in set_a]
+
+    ops_a = list(var_a.get("ops") or [])
+    ops_b = list(var_b.get("ops") or [])
+    op_set_a, op_set_b = set(ops_a), set(ops_b)
+    shared_ops = [op for op in ops_a if op in op_set_b]
+    only_a_ops = [op for op in ops_a if op not in op_set_b]
+    only_b_ops = [op for op in ops_b if op not in op_set_a]
+
+    # Ordered union step alignment for visual side-by-side flowchart diff
+    step_alignment: list[dict[str, Any]] = []
+    seen_ops: set[str] = set()
+    for op in ops_a + ops_b:
+        if op in seen_ops:
+            continue
+        seen_ops.add(op)
+        in_a = op in op_set_a
+        in_b = op in op_set_b
+        status = "shared" if (in_a and in_b) else ("dropped_in_b" if in_a else "added_in_b")
+        step_alignment.append(
+            {
+                "op": op,
+                "status": status,
+                "pos_a": (ops_a.index(op) + 1) if in_a else None,
+                "pos_b": (ops_b.index(op) + 1) if in_b else None,
+            }
+        )
+
+    facets_a = var_a.get("facets") or extract_protocol_facets(var_a.get("snippet") or "")
+    facets_b = var_b.get("facets") or extract_protocol_facets(var_b.get("snippet") or "")
+    facet_diff: dict[str, dict[str, list[str]]] = {}
+    for fk in ("actors", "timing", "venues", "formulas"):
+        fa = set(facets_a.get(fk) or [])
+        fb = set(facets_b.get(fk) or [])
+        facet_diff[fk] = {
+            "shared": sorted(fa & fb),
+            "only_a": sorted(fa - fb),
+            "only_b": sorted(fb - fa),
+        }
+
+    # Known substitutions between A and B (label-level fallback when raw base_mats keys aren't present)
+    low_a = {m.lower() for m in only_a_mats}
+    low_b = {m.lower() for m in only_b_mats}
+    subs: list[str] = []
+    for ma_k, mb_k, desc in KNOWN_SUBSTITUTIONS:
+        la_lbl = BASE_MAT_LABEL.get(ma_k, ma_k).lower()
+        lb_lbl = BASE_MAT_LABEL.get(mb_k, mb_k).lower()
+        if la_lbl in low_a and lb_lbl in low_b:
+            subs.append(f"{BASE_MAT_LABEL[ma_k]} → {BASE_MAT_LABEL[mb_k]} ({desc})")
+        elif lb_lbl in low_a and la_lbl in low_b:
+            subs.append(f"{BASE_MAT_LABEL[mb_k]} → {BASE_MAT_LABEL[ma_k]} ({desc})")
+
+    ya, yb = var_a.get("date_ce"), var_b.get("date_ce")
+    year_delta = (int(yb) - int(ya)) if (ya is not None and yb is not None) else None
+    mat_union = max(1, len(set_a | set_b))
+    op_union = max(1, len(op_set_a | op_set_b))
+    mat_jaccard = round(len(set_a & set_b) / mat_union, 3)
+    op_jaccard = round(len(op_set_a & op_set_b) / op_union, 3)
+
+    return {
+        "witness_a": {
+            "proc_id": var_a.get("proc_id", ""),
+            "doc_id": var_a.get("doc_id", ""),
+            "doc_title": var_a.get("doc_title") or var_a.get("doc_id", ""),
+            "date_ce": ya,
+            "date_ah": var_a.get("date_ah"),
+            "region": var_a.get("region", ""),
+            "discipline": var_a.get("discipline", ""),
+            "category": var_a.get("category", ""),
+            "ops": ops_a,
+            "material_labels": mats_a,
+            "facets": facets_a,
+            "snippet": var_a.get("snippet", ""),
+        },
+        "witness_b": {
+            "proc_id": var_b.get("proc_id", ""),
+            "doc_id": var_b.get("doc_id", ""),
+            "doc_title": var_b.get("doc_title") or var_b.get("doc_id", ""),
+            "date_ce": yb,
+            "date_ah": var_b.get("date_ah"),
+            "region": var_b.get("region", ""),
+            "discipline": var_b.get("discipline", ""),
+            "category": var_b.get("category", ""),
+            "ops": ops_b,
+            "material_labels": mats_b,
+            "facets": facets_b,
+            "snippet": var_b.get("snippet", ""),
+        },
+        "year_delta": year_delta,
+        "region_shift": (
+            f"{var_a.get('region') or 'unknown'} → {var_b.get('region') or 'unknown'}"
+            if (var_a.get("region") and var_b.get("region") and var_a.get("region") != var_b.get("region"))
+            else ""
+        ),
+        "category_shift": (
+            f"{PROC_CAT_MAP.get(var_a.get('category', ''), {}).get('short', var_a.get('category', ''))} → "
+            f"{PROC_CAT_MAP.get(var_b.get('category', ''), {}).get('short', var_b.get('category', ''))}"
+            if var_a.get("category") != var_b.get("category")
+            else ""
+        ),
+        "material_jaccard": mat_jaccard,
+        "op_jaccard": op_jaccard,
+        "shared_materials": shared_mats,
+        "only_a_materials": only_a_mats,
+        "only_b_materials": only_b_mats,
+        "shared_ops": shared_ops,
+        "only_a_ops": only_a_ops,
+        "only_b_ops": only_b_ops,
+        "step_alignment": step_alignment,
+        "substitutions": subs,
+        "facet_diff": facet_diff,
+    }
+
 # Known historical material substitution pairs (for automatic substitution detection!)
 KNOWN_SUBSTITUTIONS: tuple[tuple[str, str, str], ...] = (
     ("honey", "sugar", "Sweetener shift (honey ↔ cane sugar)"),
@@ -492,6 +760,34 @@ def _classify_procedure_category(
     base_mats: set[str],
 ) -> str:
     low = text.lower()
+    if discipline == "ritual_magic_liturgy" or (
+        set(ops) & {"INVOKE_RECITE", "INSCRIBE_SEAL", "PURIFY_CONSECRATE"}
+        and (
+            any(k in text for k in ("طلسم", "عزيمة", "رقية", "وفق", "حرز", "خاتم", "بخور"))
+            or any(k in low for k in ("amulet", "talisman", "incant", "ritual", "consecr", "invoc", "mantra", "φυλακτ", "ἐπῳδ"))
+        )
+    ):
+        return "ritual_magic_protocol"
+    if discipline == "civic_festival_admin" or (
+        "PROCESSION_GATHER" in ops
+        and (
+            "ALLOCATE_PROVISION" in ops
+            or "SCHEDULE_TIME" in ops
+            or any(k in low for k in ("festival", "procession", "banquet", "pompa", "ludi", "ceremon", "ordinance", "πομπ", "ἑορτ"))
+            or any(k in text for k in ("موكب", "احتفال", "موسم", "محفل", "عيد"))
+        )
+    ):
+        return "civic_festival_protocol"
+    if discipline == "legal_diplomatic" or (
+        "SWEAR_WITNESS" in ops
+        and any(k in low for k in ("charter", "contract", "witness", "oath", "notar", "decret", "charta", "testes", "ὅρκ", "ψηφίσμ"))
+    ):
+        return "legal_admin_protocol"
+    if discipline == "astronomy_calendar_math" or (
+        "MEASURE_COMPUTE" in ops
+        and any(k in low for k in ("astrolab", "comput", "calcul", "tabul", "gradu", "ephemer", "eclipse", "جدول", "إسطرلاب", "اسطرلاب"))
+    ):
+        return "astronomy_math_algorithm"
     if "DISTILL_SUBLIME" in ops or base_mats & {"mercury", "sulfur", "sal_ammoniac", "arsenic_orpiment"}:
         if any(k in text for k in ("إكسير", "اكسير", "القرعة", "الأنبيق", "تدبير", "تشميع", "تكليس", "تصعيد")) or discipline == "alchemy_chemistry":
             return "alchemical_procedure"
@@ -505,9 +801,13 @@ def _classify_procedure_category(
         return "culinary_recipe"
     if discipline == "agronomy_botany" and any(k in text for k in ("تطعيم", "غرس", "زراعة", "سماد", "أرض", "شجر")) or any(k in low for k in ("insitio", "stercus", "serend", "vinea")):
         return "agronomy_method"
-    if discipline == "crafts_manufacturing" or discipline == "engineering":
+    if discipline == "engineering":
+        return "engineering_construction"
+    if discipline == "crafts_manufacturing":
         return "metallurgy_craft"
-    return "medical_treatment"
+    if discipline == "medicine":
+        return "medical_treatment"
+    return "general_instruction" if discipline in {"general_humanities", "trade_guilds"} else "medical_treatment"
 
 
 def _extract_proc_title(text: str, heading: str) -> str:
@@ -559,11 +859,30 @@ def build_procedure_index(
         if cached is not None:
             return cached
 
-    opener_re = _OPENER_RE.get(domain, _OPENER_RE["arabic_premodern"])
-    measure_re = _MEASURE_RE.get(domain, _MEASURE_RE["arabic_premodern"])
-    op_pats = [(op_name, rules[domain]) for op_name, rules in OPERATION_RULES if domain in rules]
-    mat_pats = [(mid, rules[domain]) for mid, _, rules in BASE_MATERIALS if domain in rules]
-    if domain == "greek_ancient":
+    rule_domain = domain
+    if rule_domain not in _OPENER_RE:
+        from rediscover.domains.custom_collection.config import load_collection_config
+
+        cfg = load_collection_config(domain)
+        lp = cfg.language_profile if cfg is not None else "multilingual_unicode"
+        rule_domain = {
+            "arabic": "arabic_premodern",
+            "greek": "greek_ancient",
+            "latin": "latin_medieval",
+            "sanskrit": "sanskrit_ayurveda",
+        }.get(lp, "historical_technical")
+
+    opener_re = _OPENER_RE.get(rule_domain, _OPENER_RE["historical_technical"])
+    measure_re = _MEASURE_RE.get(rule_domain, _MEASURE_RE["historical_technical"])
+    op_pats = [(op_name, rules[rule_domain]) for op_name, rules in OPERATION_RULES if rule_domain in rules]
+    mat_pats = [(mid, rules[rule_domain]) for mid, _, rules in BASE_MATERIALS if rule_domain in rules]
+    if rule_domain == "historical_technical":
+        existing_mids = {mid for mid, _ in mat_pats}
+        for mid, _mlbl, pat in _ENGLISH_EXTRA_MATERIALS:
+            if mid not in existing_mids:
+                mat_pats.append((mid, pat))
+                existing_mids.add(mid)
+    if rule_domain == "greek_ancient":
         opener_re = re.compile(_strip_diacritics(opener_re.pattern), re.I)
         measure_re = re.compile(_strip_diacritics(measure_re.pattern), re.I)
         op_pats = [(op_name, re.compile(_strip_diacritics(p.pattern), re.I)) for op_name, p in op_pats]
@@ -648,6 +967,7 @@ def build_procedure_index(
                 "snippet": txt[:420].strip() + ("…" if len(txt) > 420 else ""),
                 "ops": ops,
                 "base_mats": base_mats,
+                "facets": extract_protocol_facets(txt),
                 "proc_score": round(proc_score, 2),
                 "has_opener": has_opener,
                 "has_measure": has_measure,
@@ -853,6 +1173,7 @@ def build_procedure_index(
                     "category": m["category"],
                     "ops": m["ops"],
                     "material_labels": m["material_labels"],
+                    "facets": m.get("facets") or {},
                     "snippet": m["snippet"],
                     "is_base": idx_m == 0,
                     "similarity_to_base": sim_base,
@@ -937,6 +1258,7 @@ def build_procedure_index(
                 "category": c["category"],
                 "ops": c["ops"],
                 "material_labels": c["material_labels"],
+                "facets": c.get("facets") or {},
                 "snippet": c["snippet"],
                 "proc_score": c["proc_score"],
                 "family_id": proc_to_family.get(c["proc_id"]),
@@ -1221,45 +1543,62 @@ def analyze_procedure_family_evolution(
     }
 
 
-def get_structured_procedure_extraction_prompt(domain: str = "arabic_premodern") -> str:
-    lang_map = {
-        "arabic_premodern": "premodern Classical Arabic / Judaeo-Arabic (medicine, pharmacology, cookery, alchemy, inks/dyes, metallurgy, perfumery, agronomy)",
-        "greek_ancient": "Ancient / Late Antique / Byzantine Greek (medicine, pharmacology, papyri, alchemy, dietetics, stones, technical crafts)",
-        "latin_medieval": "Classical Roman / Medieval Latin (medicine, monastic herbals, cookery, pigments, metallurgy, architecture, agronomy)",
-        "sanskrit_ayurveda": "Classical / Medieval Sanskrit (Ayurveda medical canons, Nighaṇṭu materia medica, Rasaśāstra alchemy/mercury/yantra apparatus, gemology, agronomy)",
-        "historical_technical": "Early Modern technical English/Latin (assaying, metallurgy, pigments, chemistry, craft recipes)",
-    }
-    lang_desc = lang_map.get(domain, lang_map["arabic_premodern"])
-    return f"""You are an expert historian and structured information extractor for {lang_desc}.
+def get_structured_procedure_extraction_prompt(
+    domain: str = "arabic_premodern",
+    lens: str = "general_research",
+) -> str:
+    from rediscover.core.lenses import get_research_lens
 
-Read the provided historical passage carefully and extract EVERY actionable recipe, medical/clinical/surgical treatment, alchemical process, craft/ink/dye/metallurgy formula, perfume method, or agronomy procedure described in it.
+    lang_map = {
+        "arabic_premodern": "premodern Classical Arabic / Judaeo-Arabic (medicine, pharmacology, cookery, alchemy, crafts, rituals/talismans, civic/hisba administration, law, astronomy)",
+        "greek_ancient": "Ancient / Late Antique / Byzantine Greek (medicine, papyri, magical papyri/PGM, civic/festival decrees, alchemy, dietetics, stones, engineering)",
+        "latin_medieval": "Classical Roman / Medieval Latin (medicine, herbals, cookery, pigments, metallurgy, charters/legal procedures, liturgy/rituals, civic ordinances, architecture, agronomy)",
+        "sanskrit_ayurveda": "Classical / Medieval Sanskrit (Ayurveda, Rasaśāstra alchemy/yantra, rituals/mantra/pūjā, festivals, astronomy/gaṇita, gemology, agronomy)",
+        "historical_technical": "Early Modern & historical technical/archival texts (chemistry, assaying, metallurgy, pigments, recipes, rituals, civic/festival planning, legal/administrative instructions)",
+    }
+    lang_desc = lang_map.get(domain, lang_map["historical_technical"])
+    lens_cfg = get_research_lens(lens)
+    cat_list = " | ".join(c["id"] for c in PROCEDURE_CATEGORIES)
+    return f"""You are an expert historian and structured multi-step protocol extractor for {lang_desc}.
+Active Research Lens: {lens_cfg['label']} — prioritize extracting {lens_cfg['protocol_focus']}.
+
+Read the provided historical passage carefully and extract EVERY actionable multi-step procedure, protocol, recipe, chemical/alchemical method, medical/clinical treatment, magical or liturgical ritual, festival/ceremony plan, civic/legal workflow, engineering/craft formula, or computational algorithm described in it.
 
 CRITICAL RULES:
-1. If the passage is purely theoretical discussion, biography, symptom description, or glossary definitions WITHOUT an actionable recipe, treatment, or procedure, set `"has_procedure": false` and `"procedures": []`. NEVER hallucinate a recipe where none exists!
-2. If a passage contains 2 or more distinct recipes/treatments, extract EACH as a separate object in `"procedures"`.
-3. Keep rare or technical material, drug, plant, mineral, or apparatus names transliterated alongside their English meaning in `original_term`.
-4. Capture concrete quantities/units, apparatus/tools (e.g. alembic, crucible, cupping glass, garbhayantra, mortar), canonical operations, administration/application route, indications/purpose, cited authorities (e.g. Galen, Hippocrates, Ibn Sina, Caraka), and cautions/completion tests.
+1. If the passage is purely theoretical discussion, narrative biography, symptom description, or glossary definitions WITHOUT an actionable multi-step procedure, ritual, plan, or formula, set `"has_procedure": false` and `"procedures": []`. NEVER hallucinate instructions where none exist!
+2. If a passage contains 2 or more distinct procedures/protocols, extract EACH as a separate object in `"procedures"`.
+3. Keep rare or technical material, reagent, ritual object, office/role, or apparatus names transliterated alongside their English meaning in `original_term`.
+4. Adapt fields naturally to the genre:
+   - For chemistry/alchemy/medicine/cookery/crafts: capture `ingredients` (with quantities/units/roles), `apparatus_and_tools`, `operations`, `method_steps`, `cautions_and_tests`.
+   - For magical/liturgical rituals: also capture `conditions_and_timing` (astrological/lunar phase, fasting/purity), `locations_and_setting`, `actors_and_roles`, `spoken_formulas_or_clauses` (incantations/prayers/names invoked), and consecrated objects/materials.
+   - For festival/civic/legal/administrative planning: capture `actors_and_roles` (officials, guilds, participants), `conditions_and_timing` (calendar dates, lead-up schedule), `locations_and_setting` (venues, routes), `ingredients` (provisions, budgets, offerings, documents), `spoken_formulas_or_clauses` (oaths, proclamations, clauses), and ordered `method_steps`.
 
 Return ONLY a valid JSON object matching this exact schema:
 {{
   "has_procedure": true,
-  "passage_kind": "recipe | medical_treatment | surgical_clinical | alchemical_process | craft_formula | agronomy | theoretical_non_recipe | glossary_only",
+  "passage_kind": "recipe | medical_treatment | surgical_clinical | alchemical_process | craft_formula | agronomy | ritual_magic | civic_festival_plan | legal_admin_procedure | astronomical_algorithm | engineering_method | general_instruction | theoretical_non_recipe | glossary_only",
   "procedures": [
     {{
       "title": "Concise descriptive English title",
-      "original_name": "Original-script or transliterated historical formula name if explicitly named, else ''",
-      "category": "medical_treatment | culinary_recipe | alchemical_procedure | ink_dye_pigment | metallurgy_craft | perfume_oil | agronomy_method",
-      "preparation_type": "e.g. electuary, decoction, eye_salve, poultice, bloodletting_cupping, bhasma_calcination, sublimation, iron_gall_ink, dish, beverage, ointment, pill, powder, distillation, alloy, other",
+      "original_name": "Original-script or transliterated historical name/rubric if explicitly named, else ''",
+      "category": "{cat_list}",
+      "preparation_type": "e.g. electuary, decoction, bhasma_calcination, sublimation, iron_gall_ink, dish, ritual_invocation, amulet_talisman, purification_rite, festival_plan, procession_protocol, civic_ordinance, legal_workflow, astronomical_algorithm, construction_method, general_protocol, other",
       "ingredients": [
-        {{"name": "English name", "original_term": "transliteration/source term", "quantity": "amount or 'unspecified'", "unit": "drachm/part/ounce/handful/etc or ''", "role": "active | base | solvent | binder | seasoning | catalyst | reagent | other", "preparation_note": "e.g. roasted, finely sifted, fresh"}}
+        {{"name": "Material, ingredient, reagent, offering, provision, or required item", "original_term": "transliteration/source term", "quantity": "amount or 'unspecified'", "unit": "drachm/part/ounce/torches/dinars/etc or ''", "role": "active | base | solvent | binder | reagent | offering | provision | prop | document | other", "preparation_note": "e.g. roasted, consecrated, freshly slaughtered, sealed"}}
       ],
-      "apparatus_and_tools": ["e.g. earthenware pot, mortar, alembic, cupping glass, linen cloth"],
-      "operations": ["GRIND", "DISSOLVE_STEEP", "MIX", "BOIL_HEAT", "CALCINE_ROAST", "DISTILL_SUBLIME", "STRAIN_FILTER", "FERMENT_AGE", "APPLY_POULTICE", "BLOODLET_LEECH", "DRINK_INGEST", "DRY_SUN", "MOLD_COAT"],
+      "actors_and_roles": [
+        {{"role": "Official, practitioner, officiant, magistrate, guild, witness, or participants", "responsibilities": "what this actor performs or provides"}}
+      ],
+      "conditions_and_timing": "Calendar date, astrological/lunar window, purity/fasting precondition, season, temperature, or ''",
+      "locations_and_setting": ["e.g. workshop, temple courtyard, crossroads, town square, bathhouse"],
+      "apparatus_and_tools": ["e.g. earthenware pot, mortar, alembic, cupping glass, silver lamella, banners, seal"],
+      "spoken_formulas_or_clauses": ["Exact or summarized incantation, prayer, oath, decree clause, or proclamation (or [])"],
+      "operations": ["GRIND", "DISSOLVE_STEEP", "MIX", "BOIL_HEAT", "CALCINE_ROAST", "DISTILL_SUBLIME", "STRAIN_FILTER", "APPLY_ADMINISTER", "BLOODLET_LEECH", "INVOKE_RECITE", "INSCRIBE_SEAL", "PURIFY_CONSECRATE", "PROCESSION_GATHER", "SCHEDULE_TIME", "ALLOCATE_PROVISION", "SWEAR_WITNESS", "MEASURE_COMPUTE"],
       "method_steps": ["Step 1...", "Step 2..."],
-      "application_or_dosage": "Route, dose, timing, or workshop usage instructions",
-      "indications_or_purpose": ["Ailment treated, culinary role, or technical/craft goal"],
-      "authority_cited": "Ancient/medieval authority named in passage (e.g. Galen, Caraka) or ''",
-      "cautions_and_tests": "Contraindications, heat/timing cues, adulteration/completion tests, or ''",
+      "application_or_dosage": "Administration route, dosage, execution/delivery instructions, or operational trigger",
+      "indications_or_purpose": ["Ailment treated, chemical product, ritual efficacy, festival/civic outcome, or technical goal"],
+      "authority_cited": "Ancient/medieval authority, ruler, council, or tradition named in passage (e.g. Galen, Caraka, Hermes, City Council) or ''",
+      "cautions_and_tests": "Contraindications, heat/timing cues, taboos, penalties, adulteration/completion tests, or ''",
       "confidence": "high | medium | low"
     }}
   ],
@@ -1278,14 +1617,15 @@ def extract_structured_procedures(
     model: str | None = None,
     store: RediscoverStore | None = None,
     persist: bool = True,
+    lens: str = "general_research",
 ) -> dict[str, Any]:
-    """Deep LLM-based multi-procedure / recipe / treatment extractor across Arabic, Greek, Latin & Sanskrit."""
+    """Deep LLM-based multi-step protocol, recipe, ritual, civic & technical procedure extractor."""
     snippet = (text or "").strip()
     if not snippet:
         raise ValueError("Passage text is empty")
-    meta_hdr = f"Source: {doc_title or doc_id or 'custom passage'} (domain={domain}, seq={seq_idx})\n\n"
+    meta_hdr = f"Source: {doc_title or doc_id or 'custom passage'} (domain={domain}, lens={lens}, seq={seq_idx})\n\n"
     parsed, model_used = router.chat_json(
-        system_prompt=get_structured_procedure_extraction_prompt(domain),
+        system_prompt=get_structured_procedure_extraction_prompt(domain, lens=lens),
         user_prompt=f"{meta_hdr}Historical passage:\n{snippet[:4500]}",
         model=model,
         role="dossier",
@@ -1299,11 +1639,11 @@ def extract_structured_procedures(
         if not isinstance(p, dict):
             continue
         title = str(p.get("title") or "").strip()
-        if not title and not p.get("method_steps") and not p.get("ingredients"):
+        if not title and not p.get("method_steps") and not p.get("ingredients") and not p.get("actors_and_roles"):
             continue
-        cat = str(p.get("category") or "medical_treatment").strip().lower()
+        cat = str(p.get("category") or "general_instruction").strip().lower()
         if cat not in valid_cats:
-            cat = "medical_treatment"
+            cat = "general_instruction"
         conf = str(p.get("confidence") or "medium").strip().lower()
         if conf not in {"high", "medium", "low"}:
             conf = "medium"
@@ -1322,14 +1662,29 @@ def extract_structured_procedures(
                 )
             elif isinstance(ing, str) and ing.strip():
                 ings_clean.append({"name": ing.strip(), "original_term": "", "quantity": "", "unit": "", "role": "", "preparation_note": ""})
+        actors_clean = []
+        for act in (p.get("actors_and_roles") if isinstance(p.get("actors_and_roles"), list) else []):
+            if isinstance(act, dict) and (act.get("role") or act.get("responsibilities")):
+                actors_clean.append(
+                    {
+                        "role": str(act.get("role") or "").strip(),
+                        "responsibilities": str(act.get("responsibilities") or "").strip(),
+                    }
+                )
+            elif isinstance(act, str) and act.strip():
+                actors_clean.append({"role": act.strip(), "responsibilities": ""})
         clean_procs.append(
             {
-                "title": title or "Historical Procedure",
+                "title": title or "Historical Protocol",
                 "original_name": str(p.get("original_name") or "").strip(),
                 "category": cat,
                 "preparation_type": str(p.get("preparation_type") or "other").strip(),
                 "ingredients": ings_clean,
+                "actors_and_roles": actors_clean,
+                "conditions_and_timing": str(p.get("conditions_and_timing") or "").strip(),
+                "locations_and_setting": [str(x).strip() for x in (p.get("locations_and_setting") or []) if str(x).strip()],
                 "apparatus_and_tools": [str(x).strip() for x in (p.get("apparatus_and_tools") or []) if str(x).strip()],
+                "spoken_formulas_or_clauses": [str(x).strip() for x in (p.get("spoken_formulas_or_clauses") or []) if str(x).strip()],
                 "operations": [str(x).strip() for x in (p.get("operations") or []) if str(x).strip()],
                 "method_steps": [str(x).strip() for x in (p.get("method_steps") or []) if str(x).strip()],
                 "application_or_dosage": str(p.get("application_or_dosage") or "").strip(),
@@ -1337,6 +1692,7 @@ def extract_structured_procedures(
                 "authority_cited": str(p.get("authority_cited") or "").strip(),
                 "cautions_and_tests": str(p.get("cautions_and_tests") or "").strip(),
                 "confidence": conf,
+                "lens_used": lens,
             }
         )
     if not clean_procs:
@@ -1354,6 +1710,7 @@ def extract_structured_procedures(
         )
     return {
         "domain": domain,
+        "lens": lens,
         "doc_id": doc_id,
         "seq_idx": seq_idx,
         "passage_id": passage_id,

@@ -293,8 +293,11 @@ document.getElementById("resetFiltersBtn").addEventListener("click", () => {
   if (currentView === "guilds") renderGuildNetwork();
 });
 
-document.querySelectorAll("[data-preset]").forEach(btn => {
-  btn.addEventListener("click", () => {
+const presetBarEl = document.getElementById("discoveryPresets");
+if (presetBarEl) {
+  presetBarEl.addEventListener("click", (evt) => {
+    const btn = evt.target.closest("[data-preset]");
+    if (!btn) return;
     const p = btn.dataset.preset;
     if (p === "collections") { openCollectionsDrawer(); return; }
     // Reset sidebar filters cleanly then apply preset
@@ -303,6 +306,7 @@ document.querySelectorAll("[data-preset]").forEach(btn => {
     document.getElementById("minVariants").value = "1";
     document.getElementById("kindFilter").value = "";
     document.getElementById("categoryFilter").value = "";
+    if (document.getElementById("disciplineFilter")) document.getElementById("disciplineFilter").value = "";
     document.getElementById("datasetFilter").value = "";
     document.getElementById("dictFilter").value = "";
     document.getElementById("mysteriesOnly").checked = false;
@@ -320,13 +324,18 @@ document.querySelectorAll("[data-preset]").forEach(btn => {
       document.getElementById("datasetFilter").value = "cookbook_dietetics";
     } else if (p === "genizah") {
       document.getElementById("datasetFilter").value = "genizah_pgp";
+    } else if (p === "papyri") {
+      document.getElementById("datasetFilter").value = "papyrus_dclp";
     } else if (p === "ocr") {
       document.getElementById("datasetFilter").value = "ocr";
+    } else if (p && p.startsWith("disc:")) {
+      const df = document.getElementById("disciplineFilter");
+      if (df) df.value = p.slice(5);
     }
     updateFilterBadge();
     loadClusters();
   });
-});
+}
 
 document.querySelectorAll(".tab").forEach(t => {
   t.addEventListener("click", () => switchView(t.dataset.view));
@@ -385,13 +394,14 @@ if (springCb) {
 });
 document.getElementById("clusterSearch").addEventListener("input", () => loadClusters());
 
-document.getElementById("domainSelect").addEventListener("change", (e) => {
+document.getElementById("domainSelect").addEventListener("change", async (e) => {
   activeDomain = e.target.value;
   selectedClusterId = null;
   if (typeof procActiveFamilyId !== "undefined") procActiveFamilyId = null;
   if (typeof procSiftPage !== "undefined") procSiftPage = 1;
   if (currentView === "manuscripts") activeManuscriptId = null;
   syncDomainChrome();
+  await loadExplorerSchema();
   resetSidebarFilters();
   syncTextToolbarMode();
   syncUrlHash();
@@ -400,15 +410,32 @@ document.getElementById("domainSelect").addEventListener("change", (e) => {
   switchView(currentView);
 });
 
+const lensSelEl = document.getElementById("lensSelect");
+if (lensSelEl) {
+  lensSelEl.addEventListener("change", async (e) => {
+    activeLens = e.target.value || "general_research";
+    try { localStorage.setItem("rediscover_active_lens", activeLens); } catch {}
+    await loadExplorerSchema();
+    if (currentView === "pharma" || currentView === "mission") {
+      switchView(currentView);
+    }
+  });
+}
+
 loadDomains().then(async () => {
   if (typeof renderPinnedTray === "function") renderPinnedTray();
   const saved = readSavedState();
+  try {
+    const savedLens = localStorage.getItem("rediscover_active_lens");
+    if (savedLens) activeLens = savedLens;
+  } catch {}
   const sel = document.getElementById("domainSelect");
   if (saved.domain && Array.from(sel.options).some(o => o.value === saved.domain)) {
     activeDomain = saved.domain;
     sel.value = saved.domain;
   }
   syncDomainChrome();
+  await loadExplorerSchema();
   resetSidebarFilters();
   loadModels();
   await loadStats();

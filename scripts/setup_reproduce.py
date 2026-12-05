@@ -52,6 +52,7 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("greek_papyrus_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_ft.mlmodel"),
     ("syriac_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft.mlmodel"),
     ("western_early_modern_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft.mlmodel"),
+    ("european_vernacular_em_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/european_vernacular_em_ft.mlmodel"),
     ("slavonic_cyrillic.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/slavonic_cyrillic.mlmodel"),
     ("coptic_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/coptic_codex_ft.mlmodel"),
     ("ethiopic_geez_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft.mlmodel"),
@@ -59,10 +60,28 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("pp-ocrv6-medium.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-medium.safetensors"),
 )
 
+KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
+    ("arabic_documentary_ft_synth_v3.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_documentary_ft_synth_v3.mlmodel"),
+    ("german_kanzlei_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft_synth_v2.mlmodel"),
+    ("german_kurrent_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft_synth_v2.mlmodel"),
+    ("greek_byz_ren_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_byz_ren_ft_synth_v2.mlmodel"),
+    ("syriac_codex_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft_synth_v2.mlmodel"),
+    ("western_early_modern_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft_synth_v2.mlmodel"),
+    ("european_vernacular_em_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/european_vernacular_em_ft_synth_v2.mlmodel"),
+    ("ethiopic_geez_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft_synth_v2.mlmodel"),
+)
+
 KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (
     ("hebrew_genizah_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft.mlmodel"),
     ("armenian_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ft.mlmodel"),
     ("sanskrit_devanagari_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft.mlmodel"),
+    ("greek_papyrus_ft_v2_nc.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_v2_nc.mlmodel"),
+)
+
+KRAKEN_NC_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
+    ("hebrew_genizah_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft_synth_v2.mlmodel"),
+    ("sanskrit_devanagari_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft_synth_v2.mlmodel"),
+    ("greek_papyrus_ft_synth_v3.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_synth_v3.mlmodel"),
 )
 
 WSL_SETUP_SCRIPT = r"""# Run inside WSL2 (Ubuntu/Debian) or native Linux:
@@ -164,14 +183,20 @@ def download_assets(custom_url: str | None = None) -> int:
     return 0
 
 
-def download_kraken_models(dest_dir: Path, include_nc: bool = False) -> int:
+def download_kraken_models(dest_dir: Path, include_nc: bool = False, include_synth: bool = False) -> int:
     """Download Rediscover fine-tuned Kraken `.mlmodel` weights from Hugging Face Hub."""
     models = list(KRAKEN_COMMERCIAL_SAFE_MODELS)
+    if include_synth:
+        models.extend(KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS)
     if include_nc:
         models.extend(KRAKEN_NC_MODELS)
+        if include_synth:
+            models.extend(KRAKEN_NC_SYNTH_MODELS)
     print(f"=== Downloading {len(models)} Rediscover Fine-Tuned Kraken Model(s) -> {dest_dir} ===")
     if not include_nc:
-        print("  (Skipping CC-BY-NC-SA Hebrew Genizah model; pass --include-nc to include it.)")
+        print("  (Skipping CC-BY-NC models; pass --include-nc to include Hebrew Genizah, Armenian, Sanskrit, and Hell-Date Papyrus.)")
+    if not include_synth:
+        print("  (Skipping separate Wave 3 *_synth checkpoints; pass --include-synth to include them.)")
     dest_dir.mkdir(parents=True, exist_ok=True)
     failed = 0
     for fname, url in models:
@@ -265,7 +290,8 @@ def main() -> None:
     ap.add_argument("--assets-url", type=str, default=None, help="Optional override URL for the ONNX + lexicons tar.gz bundle")
     ap.add_argument("--download-kraken-models", action="store_true", help="Download Rediscover fine-tuned Kraken .mlmodel weights from Hugging Face")
     ap.add_argument("--kraken-dest", type=str, default=str(DATA_ROOT / "models" / "kraken"), help="Destination directory for downloaded Kraken .mlmodel files")
-    ap.add_argument("--include-nc", action="store_true", help="Also download the CC-BY-NC-SA-4.0 Hebrew Genizah Kraken model")
+    ap.add_argument("--include-nc", action="store_true", help="Also download CC-BY-NC models (Hebrew Genizah, Armenian, Sanskrit, Hell-Date Papyrus)")
+    ap.add_argument("--include-synth", action="store_true", help="Also download separate Wave 3 synthetic-hardened *_synth_vN.mlmodel checkpoints")
     ap.add_argument("--print-wsl-setup", action="store_true", help="Print reproducible WSL2/Linux Kraken setup commands")
     ap.add_argument("--fetch-corpora", action="store_true", help="Fetch open HTR corpora via scripts/fetch_diverse_htr_corpora.py")
     ap.add_argument("--build-lexicons", action="store_true", help="Build zero-leakage lexicons via scripts/build_historical_lexicons.py")
@@ -286,7 +312,11 @@ def main() -> None:
         if rc != 0:
             sys.exit(rc)
     if args.download_kraken_models:
-        rc = download_kraken_models(Path(args.kraken_dest).expanduser(), include_nc=args.include_nc)
+        rc = download_kraken_models(
+            Path(args.kraken_dest).expanduser(),
+            include_nc=args.include_nc,
+            include_synth=args.include_synth,
+        )
         if rc != 0:
             sys.exit(rc)
     if args.check:

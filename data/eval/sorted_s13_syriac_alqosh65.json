@@ -1,0 +1,172 @@
+{
+  "corpus_id": "s13_syriac_alqosh65",
+  "input_dir": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml",
+  "declared_route": "syriac_codex",
+  "generated_at": "2026-12-02T20:06:34.557321+00:00",
+  "elapsed_sec": 5.68,
+  "total_pairs": 7,
+  "counts": {
+    "ACCEPT": 7
+  },
+  "accepted_pages": 7,
+  "accepted_lines": 143,
+  "holdout_eval_pack": "s13_eval_syriac_east_alqosh65",
+  "holdout_eval_pages": 2,
+  "staged_train_pages": 5,
+  "staged_train_lines": 102,
+  "quarantined_or_split": [],
+  "items": [
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0000.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0000.xml",
+      "format": "page",
+      "stem": "alqosh-65_0000",
+      "ms_group": "alqosh",
+      "n_lines": 20,
+      "n_chars": 1104,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "mixed_script",
+      "sort_action": "ROUTE_MULTILINGUAL",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.7391,
+      "dominant_language": "syriac",
+      "warnings": [
+        "TWO_COLUMN_BILINGUAL_DETECTED"
+      ],
+      "decision": "ACCEPT",
+      "reason": "clean_two_column_single_script"
+    },
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0001.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0001.xml",
+      "format": "page",
+      "stem": "alqosh-65_0001",
+      "ms_group": "alqosh",
+      "n_lines": 21,
+      "n_chars": 1105,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "mixed_script",
+      "sort_action": "ROUTE_MULTILINGUAL",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.4536,
+      "dominant_language": "syriac",
+      "warnings": [
+        "TWO_COLUMN_BILINGUAL_DETECTED"
+      ],
+      "decision": "ACCEPT",
+      "reason": "clean_two_column_single_script"
+    },
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0002.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0002.xml",
+      "format": "page",
+      "stem": "alqosh-65_0002",
+      "ms_group": "alqosh",
+      "n_lines": 20,
+      "n_chars": 1088,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "mixed_script",
+      "sort_action": "ROUTE_MULTILINGUAL",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.7344,
+      "dominant_language": "syriac",
+      "warnings": [
+        "TWO_COLUMN_BILINGUAL_DETECTED"
+      ],
+      "decision": "ACCEPT",
+      "reason": "clean_two_column_single_script"
+    },
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0003.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0003.xml",
+      "format": "page",
+      "stem": "alqosh-65_0003",
+      "ms_group": "alqosh",
+      "n_lines": 21,
+      "n_chars": 1037,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "mixed_script",
+      "sort_action": "ROUTE_MULTILINGUAL",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.528,
+      "dominant_language": "syriac",
+      "warnings": [
+        "TWO_COLUMN_BILINGUAL_DETECTED"
+      ],
+      "decision": "ACCEPT",
+      "reason": "clean_two_column_single_script"
+    },
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0004.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0004.xml",
+      "format": "page",
+      "stem": "alqosh-65_0004",
+      "ms_group": "alqosh",
+      "n_lines": 20,
+      "n_chars": 1034,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "mixed_script",
+      "sort_action": "ROUTE_MULTILINGUAL",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.6031,
+      "dominant_language": "syriac",
+      "warnings": [
+        "TWO_COLUMN_BILINGUAL_DETECTED"
+      ],
+      "decision": "ACCEPT",
+      "reason": "clean_two_column_single_script"
+    },
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0005.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0005.xml",
+      "format": "page",
+      "stem": "alqosh-65_0005",
+      "ms_group": "alqosh",
+      "n_lines": 21,
+      "n_chars": 902,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "syriac_codex",
+      "sort_action": "ACCEPT_SPECIALIST",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.6242,
+      "dominant_language": "syriac",
+      "warnings": [],
+      "decision": "ACCEPT",
+      "reason": "clean_syriac_codex"
+    },
+    {
+      "corpus_id": "s13_syriac_alqosh65",
+      "image_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0006.jpg",
+      "xml_path": "data\\corpora_htr\\s13_syriac_alqosh65\\pagexml\\alqosh-65_0006.xml",
+      "format": "page",
+      "stem": "alqosh-65_0006",
+      "ms_group": "alqosh",
+      "n_lines": 20,
+      "n_chars": 933,
+      "width": 2550,
+      "height": 3300,
+      "sort_bucket": "mixed_script",
+      "sort_action": "ROUTE_MULTILINGUAL",
+      "recommended_route": "syriac_codex",
+      "confidence": 0.639,
+      "dominant_language": "syriac",
+      "warnings": [
+        "TWO_COLUMN_BILINGUAL_DETECTED"
+      ],
+      "decision": "ACCEPT",
+      "reason": "clean_two_column_single_script"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "corpus_id": "s13_bullinger_16c_la",
+  "generated_at": "2026-12-03T11:42:22.245911+00:00",
+  "elapsed_sec": 45.73,
+  "dry_run": false,
+  "target_lines": 5000,
+  "max_per_letter": 18,
+  "staged_lines": 2294,
+  "staged_letters": 549,
+  "holdout_letters": 12,
+  "holdout_lines": 44,
+  "counts": {
+    "QUARANTINE_LINE_GERMAN": 12,
+    "QUARANTINE_TOO_SHORT": 24,
+    "QUARANTINE_LETTER_LANG(german_modern)": 3,
+    "QUARANTINE_LETTER_LANG(unknown)": 1,
+    "QUARANTINE_LETTER_LANG(german_enhg)": 10,
+    "QUARANTINE_LETTER_LANG(english)": 1,
+    "ACCEPT": 2294,
+    "QUARANTINE_PX_CHAR_OUTLIER": 7
+  }
+}

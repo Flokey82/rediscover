@@ -11,6 +11,13 @@ from rediscover.core.models import DocumentRecord, PassageRecord
 
 
 @dataclass
+class OcrChar:
+    char: str
+    confidence: float = 1.0
+    bbox: list[int] | None = None  # [x0, y0, x1, y1] in image pixels
+
+
+@dataclass
 class OcrWord:
     text: str
     confidence: float = 1.0
@@ -23,6 +30,7 @@ class OcrLine:
     confidence: float = 1.0
     bbox: list[int] | None = None  # [x0, y0, x1, y1]
     words: list[OcrWord] = field(default_factory=list)
+    chars: list[OcrChar] = field(default_factory=list)
 
 
 @dataclass
@@ -80,6 +88,15 @@ class OcrDocument:
                             bbox=w.get("bbox"),
                         )
                         for w in ln.get("words", [])
+                    ],
+                    chars=[
+                        OcrChar(
+                            char=str(c.get("char", c.get("c", ""))),
+                            confidence=float(c.get("confidence", c.get("conf", 1.0))),
+                            bbox=c.get("bbox"),
+                        )
+                        for c in ln.get("chars", [])
+                        if c.get("char") or c.get("c")
                     ],
                 )
                 for ln in p.get("lines", [])

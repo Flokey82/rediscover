@@ -287,6 +287,7 @@ class ProcedureFamilyAnalyzeRequest(BaseModel):
 
 class ProcedureExtractLLMRequest(BaseModel):
     domain: str = "arabic_premodern"
+    lens: str = "general_research"
     text: str = ""
     doc_id: str = ""
     doc_title: str = ""
@@ -298,9 +299,12 @@ class ProcedureExtractLLMRequest(BaseModel):
 
 class AgentRunRequest(BaseModel):
     domain: str = "arabic_premodern"
+    lens: str = "general_research"
+    playbook: str = "mystery_lexicon"
+    custom_instructions: str = ""
     goal: str = (
-        "Investigate top clean dictionary-unmatched medical/botanical terms, check corpus gaps, "
-        "rule out false positives, and identify corroborating external manuscripts."
+        "Investigate top clean dictionary-unmatched terms, protocols, or corpus gaps, "
+        "rule out false positives, and identify corroborating primary manuscripts."
     )
     max_steps: int = 8
     allow_fetch: bool = False
@@ -309,6 +313,28 @@ class AgentRunRequest(BaseModel):
     max_scan_cache_gb: float = 10.0
     max_fetches: int = 3
     model: str | None = None
+
+
+class CustomFolderImportRequest(BaseModel):
+    source_path: str
+    domain: str = ""
+    title: str = ""
+    language_profile: str = "multilingual_unicode"
+    default_lens: str = "general_research"
+    default_discipline: str = ""
+    min_docs: int = 2
+    reset_domain: bool = True
+
+
+class CustomTextsImportRequest(BaseModel):
+    domain: str = "custom_collection"
+    title: str = ""
+    language_profile: str = "multilingual_unicode"
+    default_lens: str = "general_research"
+    default_discipline: str = ""
+    min_docs: int = 1
+    reset_domain: bool = True
+    items: list[dict[str, Any]]
 
 
 class HypothesisStatusRequest(BaseModel):
@@ -1106,6 +1132,9 @@ def create_app(
                 max_steps=max(2, min(16, int(payload.get("max_steps", 8)))),
                 reports_dir=reports_dir,
                 on_progress=report,
+                playbook=str(payload.get("playbook") or "mystery_lexicon"),
+                lens=str(payload.get("lens") or "general_research"),
+                custom_instructions=str(payload.get("custom_instructions") or ""),
             )
         finally:
             s_local.close()
@@ -1266,6 +1295,7 @@ def create_app(
                         model=model,
                         store=s_local,
                         persist=True,
+                        lens=str(payload.get("lens") or "general_research"),
                     )
                     if res["procedure_count"] > 0:
                         passages_with_procs += 1
@@ -1691,6 +1721,29 @@ def create_app(
     ) -> dict[str, Any]:
         return get_cross_dataset_bridges(store, domain=active_domain, limit=limit)
 
+    @app.get("/api/lenses")
+    def api_lenses() -> dict[str, Any]:
+        from rediscover.core.lenses import list_research_lenses, list_term_categories
+
+        return {
+            "lenses": list_research_lenses(data_root=data_root),
+            "term_categories": list_term_categories(),
+        }
+
+    @app.get("/api/explorer/schema")
+    def api_explorer_schema(
+        active_domain: str = Query(domain, alias="domain"),
+        lens: str = Query("general_research"),
+    ) -> dict[str, Any]:
+        from rediscover.core.lenses import build_explorer_schema
+
+        return build_explorer_schema(
+            store=store,
+            domain=active_domain,
+            lens_id=lens,
+            data_root=data_root,
+        )
+
     @app.get("/api/disciplines")
     def api_disciplines(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
         return {
@@ -1830,6 +1883,93 @@ def create_app(
     @app.get("/api/collections")
     def api_list_collections(active_domain: str = Query(domain, alias="domain")) -> list[dict[str, Any]]:
         return store.list_collections(domain=active_domain)
+
+    @app.get("/api/collections/custom")
+    def api_list_custom_collections() -> dict[str, Any]:
+        from rediscover.domains.custom_collection import list_custom_collections
+
+        cols = list_custom_collections(data_root=data_root)
+        # Attach live document counts from rediscover.db
+        counts = {
+            str(r["domain"]): int(r["n_docs"])
+            for r in store.conn.execute("SELECT domain, COUNT(*) AS n_docs FROM documents GROUP BY domain").fetchall()
+        }
+        for c in cols:
+            c["documents_ingested"] = counts.get(c["domain"], 0)
+        return {"collections": cols}
+
+    @app.get("/api/collections/starter-packs")
+    def api_list_starter_packs() -> dict[str, Any]:
+        from rediscover.domains.custom_collection import STARTER_PACK_CATALOG
+
+        counts = {
+            str(r["domain"]): int(r["n_docs"])
+            for r in store.conn.execute("SELECT domain, COUNT(*) AS n_docs FROM documents GROUP BY domain").fetchall()
+        }
+        packs = []
+        for pid, meta in STARTER_PACK_CATALOG.items():
+            packs.append({**meta, "documents_ingested": counts.get(pid, 0)})
+        return {"starter_packs": packs}
+
+    @app.post("/api/collections/starter-packs/import")
+    def api_import_starter_packs(pack_id: str | None = Query(None)) -> dict[str, Any]:
+        from rediscover.domains.custom_collection import import_starter_packs
+
+        try:
+            res = import_starter_packs(
+                store=store,
+                pack_ids=[pack_id] if pack_id else None,
+                data_root=data_root,
+            )
+            return {"imported": res}
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Starter pack import failed: {exc}") from exc
+
+    @app.post("/api/collections/import-folder")
+    def api_import_custom_folder(req: CustomFolderImportRequest) -> dict[str, Any]:
+        from rediscover.domains.custom_collection import ingest_custom_collection
+
+        src_p = Path(req.source_path.strip())
+        if not src_p.exists():
+            raise HTTPException(status_code=400, detail=f"Path does not exist: {src_p}")
+        try:
+            return ingest_custom_collection(
+                source_path=src_p,
+                store=store,
+                domain=req.domain.strip() or None,
+                title=req.title.strip() or None,
+                language_profile=req.language_profile,
+                default_lens=req.default_lens,
+                default_discipline=req.default_discipline,
+                min_docs=req.min_docs,
+                reset_domain=req.reset_domain,
+                build_networks=True,
+                data_root=data_root,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Custom folder import failed: {exc}") from exc
+
+    @app.post("/api/collections/import-texts")
+    def api_import_custom_texts(req: CustomTextsImportRequest) -> dict[str, Any]:
+        from rediscover.domains.custom_collection import ingest_inline_texts
+
+        if not req.items:
+            raise HTTPException(status_code=400, detail="Provide at least one source text item.")
+        try:
+            return ingest_inline_texts(
+                items=req.items,
+                store=store,
+                domain=req.domain,
+                title=req.title,
+                language_profile=req.language_profile,
+                default_lens=req.default_lens,
+                default_discipline=req.default_discipline,
+                min_docs=req.min_docs,
+                reset_domain=req.reset_domain,
+                data_root=data_root,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Custom text import failed: {exc}") from exc
 
     @app.post("/api/collections")
     def api_add_bookmark(req: BookmarkRequest) -> dict[str, Any]:
@@ -3000,6 +3140,22 @@ def create_app(
             "families": fams[:limit],
         }
 
+    @app.get("/api/procedures/diff")
+    def api_procedure_pair_diff(
+        proc_a: str = Query(..., description="First proc_id (doc_id:seq_idx)"),
+        proc_b: str = Query(..., description="Second proc_id (doc_id:seq_idx)"),
+        active_domain: str = Query(domain, alias="domain"),
+    ) -> dict[str, Any]:
+        from rediscover.core.procedures import compute_protocol_pair_diff
+
+        idx = build_procedure_index(store, domain=active_domain)
+        by_pid = {p["proc_id"]: p for p in idx.get("procedures", [])}
+        va = by_pid.get(proc_a)
+        vb = by_pid.get(proc_b)
+        if not va or not vb:
+            raise HTTPException(status_code=404, detail="One or both proc_ids not found in domain procedure index.")
+        return {"domain": active_domain, "diff": compute_protocol_pair_diff(va, vb)}
+
     @app.get("/api/procedures/family/{family_id}")
     def api_procedure_family_detail(
         family_id: int,
@@ -3094,6 +3250,7 @@ def create_app(
                 model=req.model,
                 store=store,
                 persist=req.persist,
+                lens=req.lens,
             )
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"LLM procedure extraction failed: {exc}") from exc
@@ -3311,6 +3468,18 @@ def create_app(
 
         return find_corpus_gaps(store, syriac_index=syriac_index, domain=active_domain, limit=limit)
 
+    @app.get("/api/agent/playbooks")
+    def api_agent_playbooks() -> dict[str, Any]:
+        from rediscover.core.research_playbooks import (
+            list_external_source_catalog,
+            list_research_playbooks,
+        )
+
+        return {
+            "playbooks": list_research_playbooks(data_root=data_root),
+            "external_catalog": list_external_source_catalog(data_root=data_root),
+        }
+
     @app.post("/api/agent/run")
     def api_agent_run(req: AgentRunRequest) -> dict[str, Any]:
         sk_tag = " + Skeptic" if req.enable_skeptic else ""
@@ -3318,9 +3487,12 @@ def create_app(
         short_goal = req.goal.strip()[:48]
         return job_manager.enqueue(
             job_type="agentic_research",
-            title=f"🤖 Agentic Researcher{sk_tag}{fetch_tag}: {short_goal}",
+            title=f"🤖 Agentic [{req.playbook}]{sk_tag}{fetch_tag}: {short_goal}",
             payload={
                 "domain": req.domain,
+                "lens": req.lens,
+                "playbook": req.playbook,
+                "custom_instructions": req.custom_instructions,
                 "goal": req.goal,
                 "max_steps": req.max_steps,
                 "allow_fetch": req.allow_fetch,

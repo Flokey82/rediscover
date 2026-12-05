@@ -1,0 +1,840 @@
+{
+  "updated_at": "2026-12-03T21:41:26.661492+00:00",
+  "jobs": {
+    "greek_papyrus_v2": {
+      "title": "P1 Ancient Greek Papyri v2 (Fresh from PTA greek_minuscule on Zenon + Hell-Date 3rd-1st c. BCE)",
+      "preset": "greek_papyrus_ft",
+      "checkpoint": "best_0.6424.safetensors",
+      "train_min": 37.5,
+      "primary": {
+        "pack_id": "p2_greek_papyri_byz",
+        "base": {
+          "pack_id": "p2_greek_papyri_byz",
+          "preset": "greek_papyrus_ft",
+          "run_id": "s13_greek_papyrus_v2_base_p2_greek_papyri_byz",
+          "n": 4,
+          "tri_f1": 0.2454,
+          "median_tri_f1": 0.3214,
+          "skel_cer": 0.5817,
+          "word_prec": 0.0173,
+          "word_rec": 0.0163,
+          "gt_hits": 2,
+          "rho": 0.8,
+          "low_cert": 4
+        },
+        "cand": {
+          "pack_id": "p2_greek_papyri_byz",
+          "preset": "greek_papyrus_ft_s13_cand",
+          "run_id": "s13_greek_papyrus_v2_cand_p2_greek_papyri_byz",
+          "n": 4,
+          "tri_f1": 0.4421,
+          "median_tri_f1": 0.5344,
+          "skel_cer": 0.4528,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "rho": 0.4,
+          "low_cert": 4
+        },
+        "delta_tri_f1": 0.1967
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_greek_papyrus_helldate",
+          "base": {
+            "pack_id": "s13_eval_greek_papyrus_helldate",
+            "preset": "greek_papyrus_ft",
+            "run_id": "s13_greek_papyrus_v2_base_s13_eval_greek_papyrus_helldate",
+            "n": 8,
+            "tri_f1": 0.1329,
+            "median_tri_f1": 0.1062,
+            "skel_cer": 0.811,
+            "word_prec": 0.0019,
+            "word_rec": 0.0021,
+            "gt_hits": 1,
+            "rho": -0.429,
+            "low_cert": 8
+          },
+          "cand": {
+            "pack_id": "s13_eval_greek_papyrus_helldate",
+            "preset": "greek_papyrus_ft_s13_cand",
+            "run_id": "s13_greek_papyrus_v2_cand_s13_eval_greek_papyrus_helldate",
+            "n": 8,
+            "tri_f1": 0.2293,
+            "median_tri_f1": 0.2198,
+            "skel_cer": 0.7886,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "rho": -0.286,
+            "low_cert": 8
+          },
+          "delta_tri_f1": 0.0964
+        }
+      ],
+      "mean_exp_delta": 0.0964,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-02T22:50:35.569972+00:00"
+    },
+    "syriac_v3": {
+      "title": "P9 Classical Syriac v3 (Fresh from Sophro Mhiro on Serto + Expanded Estrangelo + East Syriac Alqosh 65)",
+      "preset": "syriac_codex_ft",
+      "checkpoint": "best_0.8938.safetensors",
+      "train_min": 78.2,
+      "primary": {
+        "pack_id": "gold24_syriac_serto_estrangelo",
+        "base": {
+          "pack_id": "gold24_syriac_serto_estrangelo",
+          "preset": "syriac_codex_ft",
+          "run_id": "s13_syriac_v3_base_gold24_syriac_serto_estrangelo",
+          "n": 20,
+          "tri_f1": 0.7624,
+          "median_tri_f1": 0.7902,
+          "skel_cer": 0.3972,
+          "word_prec": 0.727,
+          "word_rec": 0.6521,
+          "gt_hits": 2328,
+          "rho": 0.962,
+          "low_cert": 0
+        },
+        "cand": {
+          "pack_id": "gold24_syriac_serto_estrangelo",
+          "preset": "syriac_codex_ft_s13_cand",
+          "run_id": "s13_syriac_v3_cand_gold24_syriac_serto_estrangelo",
+          "n": 20,
+          "tri_f1": 0.7731,
+          "median_tri_f1": 0.805,
+          "skel_cer": 0.4045,
+          "word_prec": 0.7514,
+          "word_rec": 0.6729,
+          "gt_hits": 2432,
+          "rho": 0.965,
+          "low_cert": 0
+        },
+        "delta_tri_f1": 0.0107
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_syriac_east_alqosh65",
+          "base": {
+            "pack_id": "s13_eval_syriac_east_alqosh65",
+            "preset": "syriac_codex_ft",
+            "run_id": "s13_syriac_v3_base_s13_eval_syriac_east_alqosh65",
+            "n": 2,
+            "tri_f1": 0.5197,
+            "median_tri_f1": 0.5444,
+            "skel_cer": 0.2087,
+            "word_prec": 0.2983,
+            "word_rec": 0.3164,
+            "gt_hits": 49,
+            "rho": null,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_syriac_east_alqosh65",
+            "preset": "syriac_codex_ft_s13_cand",
+            "run_id": "s13_syriac_v3_cand_s13_eval_syriac_east_alqosh65",
+            "n": 2,
+            "tri_f1": 0.8525,
+            "median_tri_f1": 0.9215,
+            "skel_cer": 0.0893,
+            "word_prec": 0.798,
+            "word_rec": 0.762,
+            "gt_hits": 119,
+            "rho": null,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.3328
+        }
+      ],
+      "mean_exp_delta": 0.3328,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-03T00:25:20.454427+00:00"
+    },
+    "greek_byz_v2": {
+      "title": "P7 Byzantine & Renaissance Greek v2 (Fresh from PTA greek_minuscule on 10c Palatine + Full EPARCHOS + Stavronikita + BnF 1360)",
+      "preset": "greek_byz_ren_ft",
+      "checkpoint": "best_0.9134.safetensors",
+      "train_min": 89.9,
+      "primary": {
+        "pack_id": "gold12_greek_byz_ren",
+        "base": {
+          "pack_id": "gold12_greek_byz_ren",
+          "preset": "greek_byz_ren_ft",
+          "run_id": "s13_greek_byz_v2_base_gold12_greek_byz_ren",
+          "n": 12,
+          "tri_f1": 0.9019,
+          "median_tri_f1": 0.901,
+          "skel_cer": 0.0689,
+          "word_prec": 0.6763,
+          "word_rec": 0.6859,
+          "gt_hits": 661,
+          "rho": 0.825,
+          "low_cert": 0
+        },
+        "cand": {
+          "pack_id": "gold12_greek_byz_ren",
+          "preset": "greek_byz_ren_ft_s13_cand",
+          "run_id": "s13_greek_byz_v2_cand_gold12_greek_byz_ren",
+          "n": 12,
+          "tri_f1": 0.9041,
+          "median_tri_f1": 0.9189,
+          "skel_cer": 0.0757,
+          "word_prec": 0.6573,
+          "word_rec": 0.6585,
+          "gt_hits": 641,
+          "rho": 0.825,
+          "low_cert": 0
+        },
+        "delta_tri_f1": 0.0022
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_greek_palatine_10c",
+          "base": {
+            "pack_id": "s13_eval_greek_palatine_10c",
+            "preset": "greek_byz_ren_ft",
+            "run_id": "s13_greek_byz_v2_base_s13_eval_greek_palatine_10c",
+            "n": 8,
+            "tri_f1": 0.7485,
+            "median_tri_f1": 0.7547,
+            "skel_cer": 0.408,
+            "word_prec": 0.404,
+            "word_rec": 0.4117,
+            "gt_hits": 617,
+            "rho": 0.357,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_greek_palatine_10c",
+            "preset": "greek_byz_ren_ft_s13_cand",
+            "run_id": "s13_greek_byz_v2_cand_s13_eval_greek_palatine_10c",
+            "n": 8,
+            "tri_f1": 0.8974,
+            "median_tri_f1": 0.9035,
+            "skel_cer": 0.3384,
+            "word_prec": 0.7054,
+            "word_rec": 0.7036,
+            "gt_hits": 1054,
+            "rho": 0.738,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.1489
+        }
+      ],
+      "mean_exp_delta": 0.1489,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-03T02:05:16.104637+00:00"
+    },
+    "german_kurrent_v2": {
+      "title": "P2 German Kurrent v2 (Fresh from McCATMuS V1 on Basel Grundbuch + Dresden 1673 + Swiss Federal Council 1848-1903)",
+      "preset": "german_kurrent_ft",
+      "checkpoint": "best_0.8615.safetensors",
+      "train_min": 76.1,
+      "primary": {
+        "pack_id": "gold12_german_kurrent",
+        "base": {
+          "pack_id": "gold12_german_kurrent",
+          "preset": "german_kurrent_ft",
+          "run_id": "s13_german_kurrent_v2_base_gold12_german_kurrent",
+          "n": 12,
+          "tri_f1": 0.6009,
+          "median_tri_f1": 0.633,
+          "skel_cer": 0.2568,
+          "word_prec": 0.3598,
+          "word_rec": 0.3763,
+          "gt_hits": 266,
+          "rho": 0.958,
+          "low_cert": 1
+        },
+        "cand": {
+          "pack_id": "gold12_german_kurrent",
+          "preset": "german_kurrent_ft_s13_cand",
+          "run_id": "s13_german_kurrent_v2_cand_gold12_german_kurrent",
+          "n": 12,
+          "tri_f1": 0.6224,
+          "median_tri_f1": 0.6447,
+          "skel_cer": 0.2459,
+          "word_prec": 0.3893,
+          "word_rec": 0.4139,
+          "gt_hits": 283,
+          "rho": 0.993,
+          "low_cert": 1
+        },
+        "delta_tri_f1": 0.0215
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_german_dresden_kurrent",
+          "base": {
+            "pack_id": "s13_eval_german_dresden_kurrent",
+            "preset": "german_kurrent_ft",
+            "run_id": "s13_german_kurrent_v2_base_s13_eval_german_dresden_kurrent",
+            "n": 4,
+            "tri_f1": 0.2841,
+            "median_tri_f1": 0.3096,
+            "skel_cer": 0.4259,
+            "word_prec": 0.1409,
+            "word_rec": 0.1293,
+            "gt_hits": 34,
+            "rho": 0.8,
+            "low_cert": 2
+          },
+          "cand": {
+            "pack_id": "s13_eval_german_dresden_kurrent",
+            "preset": "german_kurrent_ft_s13_cand",
+            "run_id": "s13_german_kurrent_v2_cand_s13_eval_german_dresden_kurrent",
+            "n": 4,
+            "tri_f1": 0.6043,
+            "median_tri_f1": 0.6203,
+            "skel_cer": 0.1951,
+            "word_prec": 0.3555,
+            "word_rec": 0.3705,
+            "gt_hits": 93,
+            "rho": 0.8,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.3202
+        }
+      ],
+      "mean_exp_delta": 0.3202,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-03T03:29:41.387096+00:00"
+    },
+    "western_em_v2": {
+      "title": "P8 Western Early Modern v2 (Fresh from McCATMuS V1 on Gwalther + Zero-Leakage CREMMA-17/18 + Italian EpiSearch 18c)",
+      "preset": "western_early_modern_ft",
+      "checkpoint": "best_0.9137.safetensors",
+      "train_min": 83.0,
+      "primary": {
+        "pack_id": "gold12_western_em_gwalther",
+        "base": {
+          "pack_id": "gold12_western_em_gwalther",
+          "preset": "western_early_modern_ft",
+          "run_id": "s13_western_em_v2_base_gold12_western_em_gwalther",
+          "n": 12,
+          "tri_f1": 0.9169,
+          "median_tri_f1": 0.9197,
+          "skel_cer": 0.0527,
+          "word_prec": 0.833,
+          "word_rec": 0.843,
+          "gt_hits": 1489,
+          "rho": 0.818,
+          "low_cert": 0
+        },
+        "cand": {
+          "pack_id": "gold12_western_em_gwalther",
+          "preset": "western_early_modern_ft_s13_cand",
+          "run_id": "s13_western_em_v2_cand_gold12_western_em_gwalther",
+          "n": 12,
+          "tri_f1": 0.8982,
+          "median_tri_f1": 0.8984,
+          "skel_cer": 0.0621,
+          "word_prec": 0.7936,
+          "word_rec": 0.8132,
+          "gt_hits": 1436,
+          "rho": 0.811,
+          "low_cert": 0
+        },
+        "delta_tri_f1": -0.0187
+      },
+      "expansions": [
+        {
+          "pack_id": "gold20_early_modern",
+          "base": {
+            "pack_id": "gold20_early_modern",
+            "preset": "western_early_modern_ft",
+            "run_id": "s13_western_em_v2_base_gold20_early_modern",
+            "n": 20,
+            "tri_f1": 0.3982,
+            "median_tri_f1": 0.3832,
+            "skel_cer": 0.4268,
+            "word_prec": 0.1284,
+            "word_rec": 0.1442,
+            "gt_hits": 208,
+            "rho": 0.611,
+            "low_cert": 8
+          },
+          "cand": {
+            "pack_id": "gold20_early_modern",
+            "preset": "western_early_modern_ft_s13_cand",
+            "run_id": "s13_western_em_v2_cand_gold20_early_modern",
+            "n": 20,
+            "tri_f1": 0.6329,
+            "median_tri_f1": 0.6438,
+            "skel_cer": 0.2618,
+            "word_prec": 0.3668,
+            "word_rec": 0.4186,
+            "gt_hits": 643,
+            "rho": 0.752,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.2347
+        },
+        {
+          "pack_id": "s13_eval_french_cremma18",
+          "base": {
+            "pack_id": "s13_eval_french_cremma18",
+            "preset": "western_early_modern_ft",
+            "run_id": "s13_western_em_v2_base_s13_eval_french_cremma18",
+            "n": 8,
+            "tri_f1": 0.584,
+            "median_tri_f1": 0.6188,
+            "skel_cer": 0.2454,
+            "word_prec": 0.2282,
+            "word_rec": 0.281,
+            "gt_hits": 355,
+            "rho": 0.976,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_french_cremma18",
+            "preset": "western_early_modern_ft_s13_cand",
+            "run_id": "s13_western_em_v2_cand_s13_eval_french_cremma18",
+            "n": 8,
+            "tri_f1": 0.8978,
+            "median_tri_f1": 0.9004,
+            "skel_cer": 0.0578,
+            "word_prec": 0.7013,
+            "word_rec": 0.7558,
+            "gt_hits": 934,
+            "rho": 0.905,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.3138
+        },
+        {
+          "pack_id": "s13_eval_italian_episearch_18c",
+          "base": {
+            "pack_id": "s13_eval_italian_episearch_18c",
+            "preset": "western_early_modern_ft",
+            "run_id": "s13_western_em_v2_base_s13_eval_italian_episearch_18c",
+            "n": 4,
+            "tri_f1": 0.3868,
+            "median_tri_f1": 0.3766,
+            "skel_cer": 0.5335,
+            "word_prec": 0.1297,
+            "word_rec": 0.1567,
+            "gt_hits": 45,
+            "rho": 0.8,
+            "low_cert": 1
+          },
+          "cand": {
+            "pack_id": "s13_eval_italian_episearch_18c",
+            "preset": "western_early_modern_ft_s13_cand",
+            "run_id": "s13_western_em_v2_cand_s13_eval_italian_episearch_18c",
+            "n": 4,
+            "tri_f1": 0.5944,
+            "median_tri_f1": 0.5769,
+            "skel_cer": 0.4458,
+            "word_prec": 0.3136,
+            "word_rec": 0.4314,
+            "gt_hits": 116,
+            "rho": 0.8,
+            "low_cert": 1
+          },
+          "delta_tri_f1": 0.2076
+        }
+      ],
+      "mean_exp_delta": 0.252,
+      "verdict": "HELD_AS_CANDIDATE",
+      "completed_at": "2026-12-03T05:15:41.795798+00:00"
+    },
+    "german_kanzlei_v2": {
+      "title": "P3 German Kanzleischrift v2 (Fresh from CATMuS 1.6 on Königsfelden + BBAW 15c + Water-Damaged ENHG + ICFHR 2016)",
+      "preset": "german_kanzlei_ft",
+      "checkpoint": "best_0.8841.safetensors",
+      "train_min": 240.9,
+      "primary": {
+        "pack_id": "gold12_german_kanzlei",
+        "base": {
+          "pack_id": "gold12_german_kanzlei",
+          "preset": "german_kanzlei_ft",
+          "run_id": "s13_german_kanzlei_v2_base_gold12_german_kanzlei",
+          "n": 12,
+          "tri_f1": 0.7483,
+          "median_tri_f1": 0.8702,
+          "skel_cer": 0.181,
+          "word_prec": 0.5326,
+          "word_rec": 0.5846,
+          "gt_hits": 1690,
+          "rho": 0.993,
+          "low_cert": 2
+        },
+        "cand": {
+          "pack_id": "gold12_german_kanzlei",
+          "preset": "german_kanzlei_ft_s13_cand",
+          "run_id": "s13_german_kanzlei_v2_cand_gold12_german_kanzlei",
+          "n": 12,
+          "tri_f1": 0.7531,
+          "median_tri_f1": 0.8775,
+          "skel_cer": 0.1802,
+          "word_prec": 0.5602,
+          "word_rec": 0.5991,
+          "gt_hits": 1723,
+          "rho": 0.993,
+          "low_cert": 2
+        },
+        "delta_tri_f1": 0.0048
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_german_bbaw_kanzlei",
+          "base": {
+            "pack_id": "s13_eval_german_bbaw_kanzlei",
+            "preset": "german_kanzlei_ft",
+            "run_id": "s13_german_kanzlei_v2_base_s13_eval_german_bbaw_kanzlei",
+            "n": 6,
+            "tri_f1": 0.6088,
+            "median_tri_f1": 0.6214,
+            "skel_cer": 0.2106,
+            "word_prec": 0.3441,
+            "word_rec": 0.4205,
+            "gt_hits": 448,
+            "rho": 0.429,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_german_bbaw_kanzlei",
+            "preset": "german_kanzlei_ft_s13_cand",
+            "run_id": "s13_german_kanzlei_v2_cand_s13_eval_german_bbaw_kanzlei",
+            "n": 6,
+            "tri_f1": 0.9613,
+            "median_tri_f1": 0.9642,
+            "skel_cer": 0.0598,
+            "word_prec": 0.9092,
+            "word_rec": 0.9271,
+            "gt_hits": 986,
+            "rho": 0.314,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.3525
+        },
+        {
+          "pack_id": "s13_eval_german_bbaw_waterdamaged",
+          "base": {
+            "pack_id": "s13_eval_german_bbaw_waterdamaged",
+            "preset": "german_kanzlei_ft",
+            "run_id": "s13_german_kanzlei_v2_base_s13_eval_german_bbaw_waterdamaged",
+            "n": 6,
+            "tri_f1": 0.617,
+            "median_tri_f1": 0.6209,
+            "skel_cer": 0.3035,
+            "word_prec": 0.3694,
+            "word_rec": 0.4116,
+            "gt_hits": 415,
+            "rho": -0.429,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_german_bbaw_waterdamaged",
+            "preset": "german_kanzlei_ft_s13_cand",
+            "run_id": "s13_german_kanzlei_v2_cand_s13_eval_german_bbaw_waterdamaged",
+            "n": 6,
+            "tri_f1": 0.8753,
+            "median_tri_f1": 0.8875,
+            "skel_cer": 0.1957,
+            "word_prec": 0.8723,
+            "word_rec": 0.8169,
+            "gt_hits": 826,
+            "rho": 0.143,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.2583
+        },
+        {
+          "pack_id": "s13_eval_german_icfhr2016",
+          "base": {
+            "pack_id": "s13_eval_german_icfhr2016",
+            "preset": "german_kanzlei_ft",
+            "run_id": "s13_german_kanzlei_v2_base_s13_eval_german_icfhr2016",
+            "n": 12,
+            "tri_f1": 0.1271,
+            "median_tri_f1": 0.1127,
+            "skel_cer": 0.6622,
+            "word_prec": 0.0167,
+            "word_rec": 0.0132,
+            "gt_hits": 8,
+            "rho": 0.063,
+            "low_cert": 12
+          },
+          "cand": {
+            "pack_id": "s13_eval_german_icfhr2016",
+            "preset": "german_kanzlei_ft_s13_cand",
+            "run_id": "s13_german_kanzlei_v2_cand_s13_eval_german_icfhr2016",
+            "n": 12,
+            "tri_f1": 0.6133,
+            "median_tri_f1": 0.6473,
+            "skel_cer": 0.3044,
+            "word_prec": 0.4353,
+            "word_rec": 0.4321,
+            "gt_hits": 265,
+            "rho": 0.399,
+            "low_cert": 1
+          },
+          "delta_tri_f1": 0.4862
+        }
+      ],
+      "mean_exp_delta": 0.3657,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-03T09:37:59.049712+00:00"
+    },
+    "arabic_v6": {
+      "title": "P4 Arabic Documentary & Regional v6 Clean (Fresh from Muharaf on PGP + RASAM + Muharaf + Agapet + HAAM)",
+      "preset": "arabic_documentary_ft",
+      "checkpoint": "best_0.8395.safetensors",
+      "train_min": 199.7,
+      "primary": {
+        "pack_id": "gold20_arabic_regional",
+        "base": {
+          "pack_id": "gold20_arabic_regional",
+          "preset": "arabic_documentary_ft",
+          "run_id": "s13_arabic_v6_base_gold20_arabic_regional",
+          "n": 20,
+          "tri_f1": 0.4685,
+          "median_tri_f1": 0.5728,
+          "skel_cer": 0.5241,
+          "word_prec": 0.2165,
+          "word_rec": 0.2288,
+          "gt_hits": 891,
+          "rho": 0.947,
+          "low_cert": 9
+        },
+        "cand": {
+          "pack_id": "gold20_arabic_regional",
+          "preset": "arabic_documentary_ft_s13_cand",
+          "run_id": "s13_arabic_v6_cand_gold20_arabic_regional",
+          "n": 20,
+          "tri_f1": 0.4657,
+          "median_tri_f1": 0.5696,
+          "skel_cer": 0.525,
+          "word_prec": 0.2081,
+          "word_rec": 0.2201,
+          "gt_hits": 850,
+          "rho": 0.955,
+          "low_cert": 7
+        },
+        "delta_tri_f1": -0.0028
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_arabic_agapet",
+          "base": {
+            "pack_id": "s13_eval_arabic_agapet",
+            "preset": "arabic_documentary_ft",
+            "run_id": "s13_arabic_v6_base_s13_eval_arabic_agapet",
+            "n": 12,
+            "tri_f1": 0.7554,
+            "median_tri_f1": 0.8072,
+            "skel_cer": 0.3805,
+            "word_prec": 0.3679,
+            "word_rec": 0.4094,
+            "gt_hits": 1283,
+            "rho": 0.916,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_arabic_agapet",
+            "preset": "arabic_documentary_ft_s13_cand",
+            "run_id": "s13_arabic_v6_cand_s13_eval_arabic_agapet",
+            "n": 12,
+            "tri_f1": 0.7776,
+            "median_tri_f1": 0.8301,
+            "skel_cer": 0.3715,
+            "word_prec": 0.4114,
+            "word_rec": 0.4486,
+            "gt_hits": 1420,
+            "rho": 0.944,
+            "low_cert": 0
+          },
+          "delta_tri_f1": 0.0222
+        }
+      ],
+      "mean_exp_delta": 0.0222,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-03T13:14:09.035723+00:00"
+    },
+    "western_humanist_16c_v2": {
+      "title": "P8a 16th-c. Humanist Latin Expert v2 (Fresh from McCATMuS V1 on Gwalther + Clean Multi-Hand Bullinger 16c Latin)",
+      "preset": "western_early_modern_ft",
+      "checkpoint": "best_0.8724.safetensors",
+      "train_min": 60.4,
+      "primary": {
+        "pack_id": "gold12_western_em_gwalther",
+        "base": {
+          "pack_id": "gold12_western_em_gwalther",
+          "preset": "western_early_modern_ft",
+          "run_id": "s13_western_humanist_16c_v2_base_gold12_western_em_gwalther",
+          "n": 12,
+          "tri_f1": 0.9169,
+          "median_tri_f1": 0.9197,
+          "skel_cer": 0.0527,
+          "word_prec": 0.833,
+          "word_rec": 0.843,
+          "gt_hits": 1489,
+          "rho": 0.818,
+          "low_cert": 0
+        },
+        "cand": {
+          "pack_id": "gold12_western_em_gwalther",
+          "preset": "western_early_modern_ft_s13_cand",
+          "run_id": "s13_western_humanist_16c_v2_cand_gold12_western_em_gwalther",
+          "n": 12,
+          "tri_f1": 0.9085,
+          "median_tri_f1": 0.91,
+          "skel_cer": 0.0565,
+          "word_prec": 0.8141,
+          "word_rec": 0.829,
+          "gt_hits": 1464,
+          "rho": 0.867,
+          "low_cert": 0
+        },
+        "delta_tri_f1": -0.0084
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_bullinger_16c_latin",
+          "base": {
+            "pack_id": "s13_eval_bullinger_16c_latin",
+            "preset": "western_early_modern_ft",
+            "run_id": "s13_western_humanist_16c_v2_base_s13_eval_bullinger_16c_latin",
+            "n": 9,
+            "tri_f1": 0.1014,
+            "median_tri_f1": 0.0732,
+            "skel_cer": 0.7931,
+            "word_prec": 0.0243,
+            "word_rec": 0.0181,
+            "gt_hits": 7,
+            "rho": 0.45,
+            "low_cert": 8
+          },
+          "cand": {
+            "pack_id": "s13_eval_bullinger_16c_latin",
+            "preset": "western_early_modern_ft_s13_cand",
+            "run_id": "s13_western_humanist_16c_v2_cand_s13_eval_bullinger_16c_latin",
+            "n": 9,
+            "tri_f1": 0.1395,
+            "median_tri_f1": 0.0843,
+            "skel_cer": 0.7764,
+            "word_prec": 0.0572,
+            "word_rec": 0.0436,
+            "gt_hits": 17,
+            "rho": 0.733,
+            "low_cert": 8
+          },
+          "delta_tri_f1": 0.0381
+        }
+      ],
+      "mean_exp_delta": 0.0381,
+      "verdict": "HELD_AS_CANDIDATE",
+      "completed_at": "2026-12-03T19:53:04.994731+00:00"
+    },
+    "european_vernacular_em_v1": {
+      "title": "P8b 17th-18th c. Western Vernacular Expert v1 (Fresh from McCATMuS V1 on Clean CREMMA-17 x2 + Full CREMMA-18 + EpiSearch Italian x3)",
+      "preset": "european_vernacular_em_ft",
+      "checkpoint": "best_0.9244.safetensors",
+      "train_min": 88.2,
+      "primary": {
+        "pack_id": "gold20_early_modern",
+        "base": {
+          "pack_id": "gold20_early_modern",
+          "preset": "european_mccatmus",
+          "run_id": "s13_european_vernacular_em_v1_base_gold20_early_modern",
+          "n": 20,
+          "tri_f1": 0.5995,
+          "median_tri_f1": 0.5757,
+          "skel_cer": 0.2819,
+          "word_prec": 0.3112,
+          "word_rec": 0.3568,
+          "gt_hits": 530,
+          "rho": 0.782,
+          "low_cert": 0
+        },
+        "cand": {
+          "pack_id": "gold20_early_modern",
+          "preset": "european_vernacular_em_ft_s13_cand",
+          "run_id": "s13_european_vernacular_em_v1_cand_gold20_early_modern",
+          "n": 20,
+          "tri_f1": 0.6582,
+          "median_tri_f1": 0.6783,
+          "skel_cer": 0.2464,
+          "word_prec": 0.3914,
+          "word_rec": 0.4416,
+          "gt_hits": 664,
+          "rho": 0.731,
+          "low_cert": 1
+        },
+        "delta_tri_f1": 0.0587
+      },
+      "expansions": [
+        {
+          "pack_id": "s13_eval_french_cremma18",
+          "base": {
+            "pack_id": "s13_eval_french_cremma18",
+            "preset": "european_mccatmus",
+            "run_id": "s13_european_vernacular_em_v1_base_s13_eval_french_cremma18",
+            "n": 8,
+            "tri_f1": 0.9248,
+            "median_tri_f1": 0.937,
+            "skel_cer": 0.0469,
+            "word_prec": 0.7678,
+            "word_rec": 0.8136,
+            "gt_hits": 1004,
+            "rho": 1.0,
+            "low_cert": 0
+          },
+          "cand": {
+            "pack_id": "s13_eval_french_cremma18",
+            "preset": "european_vernacular_em_ft_s13_cand",
+            "run_id": "s13_european_vernacular_em_v1_cand_s13_eval_french_cremma18",
+            "n": 8,
+            "tri_f1": 0.9059,
+            "median_tri_f1": 0.917,
+            "skel_cer": 0.0535,
+            "word_prec": 0.7222,
+            "word_rec": 0.7721,
+            "gt_hits": 952,
+            "rho": 0.905,
+            "low_cert": 0
+          },
+          "delta_tri_f1": -0.0189
+        },
+        {
+          "pack_id": "s13_eval_italian_episearch_18c",
+          "base": {
+            "pack_id": "s13_eval_italian_episearch_18c",
+            "preset": "european_mccatmus",
+            "run_id": "s13_european_vernacular_em_v1_base_s13_eval_italian_episearch_18c",
+            "n": 4,
+            "tri_f1": 0.44,
+            "median_tri_f1": 0.4379,
+            "skel_cer": 0.5441,
+            "word_prec": 0.1707,
+            "word_rec": 0.233,
+            "gt_hits": 64,
+            "rho": 1.0,
+            "low_cert": 1
+          },
+          "cand": {
+            "pack_id": "s13_eval_italian_episearch_18c",
+            "preset": "european_vernacular_em_ft_s13_cand",
+            "run_id": "s13_european_vernacular_em_v1_cand_s13_eval_italian_episearch_18c",
+            "n": 4,
+            "tri_f1": 0.6231,
+            "median_tri_f1": 0.5857,
+            "skel_cer": 0.4399,
+            "word_prec": 0.3475,
+            "word_rec": 0.4715,
+            "gt_hits": 130,
+            "rho": 0.8,
+            "low_cert": 1
+          },
+          "delta_tri_f1": 0.1831
+        }
+      ],
+      "mean_exp_delta": 0.0821,
+      "verdict": "PROMOTED",
+      "completed_at": "2026-12-03T21:40:41.876628+00:00"
+    }
+  }
+}

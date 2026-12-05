@@ -1,14 +1,16 @@
 """Cross-Language Linking, Unknown Translation Discovery & Cross-Cultural Propagation Timelines.
 
-Links actual ingested clusters across live domains in Rediscover (`greek_ancient` <-> `arabic_premodern`
-<-> Digital Syriac Corpus <-> Medieval Latin) via three complementary signals:
-  1. Exact Classical / Known Greco-Arabic-Latin Equivalence
-  2. Universal Mediterranean Consonant-Skeleton Alignment (discovers UNKNOWN / uncataloged loanwords!)
+Links actual ingested clusters across ALL live domains in Rediscover (`greek_ancient` <-> `arabic_premodern`
+<-> Digital Syriac Corpus <-> `latin_medieval` <-> `sanskrit_ayurveda` <-> any `custom_*` collection) via
+three complementary signals:
+  1. Exact Classical / Eurasian Equivalence (Greco-Arabic-Latin + Silk-Road / Indian-Ocean Sanskrit bridges)
+  2. Universal Eurasian Consonant-Skeleton Alignment (discovers UNKNOWN / uncataloged loanwords across scripts!)
   3. Cross-Lingual Recipe-Guild Anchor Projection (discovers potential NON-COGNATE translations / calques
      that share the same co-occurring anchor ingredients across cultures!)
 
 Also places every linked substance on a unified BCE/CE timeline to identify the First Mention by Culture
-and trace cross-cultural propagation (Greek -> Syriac -> Classical Arabic -> Cairo Genizah -> Cookbooks -> Latin).
+and trace cross-cultural propagation (Sanskrit -> Greek -> Syriac -> Classical Arabic -> Cairo Genizah ->
+Cookbooks -> Latin -> Custom Collections).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from rediscover.domains.arabic_premodern.rasm import normalize_arabic, romanize_
 from rediscover.domains.classical_etymons import lookup_classical_etymons
 from rediscover.domains.greek_ancient.normalizer import normalize_greek, romanize_greek
 from rediscover.domains.latin_medieval.normalizer import normalize_latin, to_latin_phonetic_key
+from rediscover.domains.sanskrit_ayurveda.normalizer import normalize_sanskrit, to_sanskrit_phonetic_key
 from rediscover.domains.syriac.corpus import SyriacEtymonIndex
 
 
@@ -49,42 +52,112 @@ GREEK_ENDING_RE = re.compile(r"(?:ion|ios|iou|iois|iwn|on|os|ou|ois|es|as|is|in|
 ARABIC_GREEK_LOAN_SUFFIX_RE = re.compile(r"(?:يون|ون|ين|وس|يس)$")
 # Common Latin declensional endings stripped lightly for cross-lingual loanword matching
 LATIN_ENDING_RE = re.compile(r"(?:orum|arum|ibus|ium|ius|ior|ea|ia|um|us|is|es|ae|am|em|as|os|a|e|i|o)$")
+# Common IAST Sanskrit nominal endings stripped lightly for cross-lingual consonant-skeleton alignment
+SANSKRIT_ENDING_RE = re.compile(r"(?:asya|ebhyah|anam|ena|ani|am|as|ah|a|i|u)$")
+
+# Curated Eurasian Silk-Road & Indian-Ocean Sanskrit <-> Arabic <-> Greek <-> Latin pharmacological/mineral bridges.
+# Tuple: (sanskrit_forms, arabic_forms_or_rom, greek_hints, latin_hints, english_meaning)
+EURASIAN_SANSKRIT_BRIDGES: tuple[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...], str], ...] = (
+    (("kuṣṭha", "kustha"), ("قسط", "qusṭ", "qust", "qst"), ("κόστος", "kostos"), ("costus", "costum"), "costus root (Saussurea costus)"),
+    (("śarkarā", "sarkara"), ("سكر", "sukkar", "skr"), ("σάκχαρον", "sakcharon"), ("saccharum", "zuccarum"), "cane sugar"),
+    (("pippalī", "pippala", "pippali"), ("فلفل", "دارفلفل", "fulful", "dārfulful", "flfl"), ("πέπερι", "peperi"), ("piper", "piperis"), "long pepper / pepper (Piper longum)"),
+    (("marica", "marīca"), ("فلفل", "fulful"), ("πέπερι",), ("piper",), "black pepper (Piper nigrum)"),
+    (("śṛṅgavera", "śuṇṭhī", "sunthi"), ("زنجبيل", "zanjabīl", "zanjabil", "znjbl"), ("ζιγγίβερις", "zingiberis"), ("zingiber", "zingiberis"), "ginger (Zingiber officinale)"),
+    (("karpūra", "karpura"), ("كافور", "kāfūr", "kafur", "kfr"), ("καφουρά", "kaphoura"), ("camphora", "caphura"), "camphor (Cinnamomum camphora)"),
+    (("candana",), ("صندل", "ṣandal", "sandal", "sndl"), ("σάνταλον", "santalon"), ("santalum", "sandalum"), "sandalwood (Santalum album)"),
+    (("triphalā", "triphala"), ("اطريفل", "إطريفل", "اطريفال", "iṭrīfal", "itrifal"), (), ("tryphera",), "triphala (three-myrobalan compound)"),
+    (("harītakī", "haritaki", "pathyā", "abhayā"), ("هليلج", "إهليلج", "اهليلج", "halīlaj", "halilaj"), ("μυροβάλανος",), ("myrobalanum", "mirabolani"), "chebulic myrobalan (Terminalia chebula)"),
+    (("āmalakī", "amalaki", "āmalaka", "dhātrī"), ("املج", "أملج", "amlaj"), (), ("emblica",), "emblic myrobalan / amla (Phyllanthus emblica)"),
+    (("vibhītaka", "bibhītaka", "vibhitaka", "akṣa"), ("بليلج", "balīlaj", "balilaj"), (), ("bellerica",), "belleric myrobalan (Terminalia bellirica)"),
+    (("tuttha", "tutthaka"), ("توتيا", "توتياء", "tūtiyā", "tutiya"), (), ("tutia", "tuthia"), "tutty / copper or zinc sulfate mineral"),
+    (("nīla", "nīlī", "nīlinī", "nila"), ("نيلج", "نيل", "nīlaj", "nilaj"), ("ἰνδικόν", "indikon"), ("indicum",), "indigo dye/plant (Indigofera tinctoria)"),
+    (("tāmbūla", "tambula"), ("تنبول", "تانبول", "tanbūl", "tanbul"), (), ("tambol",), "betel leaf (Piper betle)"),
+    (("elā", "sūkṣmailā", "ela"), ("قاقلة", "هال", "هيل", "qāqulla", "hal"), ("καρδάμωμον", "kardamomon"), ("cardamomum",), "cardamom (Elettaria cardamomum)"),
+    (("kuṅkuma", "kunkuma"), ("كركم", "زعفران", "kurkum", "zaʿfarān"), ("κρόκος", "krokos"), ("crocus", "curcuma"), "saffron / crocus / curcuma"),
+    (("haridrā", "haridra", "niśā", "rajanī"), ("كركم", "عروق", "kurkum"), (), ("curcuma",), "turmeric (Curcuma longa)"),
+    (("nārikela", "narikela"), ("نارجيل", "nārjīl", "narjil"), (), ("nux indica",), "coconut (Cocos nucifera)"),
+    (("nāraṅga", "naranga"), ("نارنج", "nāranj", "naranj"), (), ("arangia", "aurantium"), "bitter orange (Citrus aurantium)"),
+    (("kakkola", "kaṅkola", "kankola"), ("قاقلة", "كبابة", "qāqulla", "kabāba"), (), ("cubeba",), "cubeb / aromatic berry"),
+    (("hiṅgu", "hingu"), ("حلتيت", "انجدان", "ḥiltīt", "hiltit"), ("σίλφιον", "silphion"), ("asafoetida", "laserpitium"), "asafoetida resin (Ferula assa-foetida)"),
+    (("guggulu", "guggula"), ("مقل", "muql"), ("βδέλλιον", "bdellion"), ("bdellium",), "bdellium / guggul gum-resin (Commiphora)"),
+    (("aguru", "agaru"), ("عود", "العود", "ʿūd", "oud"), ("ἀγάλοχον", "agalochon"), ("agalochum", "lignum aloes"), "agarwood / aloeswood (Aquilaria)"),
+    (("lavaṅga", "lavanga"), ("قرنفل", "qaranful"), ("καρυόφυλλον",), ("caryophyllum", "gariofilum"), "clove (Syzygium aromaticum)"),
+    (("jātīphala", "jatiphala"), ("جوزبوا", "جوز بوا", "jawz buwwā"), (), ("nux muscata",), "nutmeg (Myristica fragrans)"),
+    (("vacā", "vaca"), ("وج", "wajj"), ("ἄκορον", "akoron"), ("acorum", "calamus"), "sweet flag (Acorus calamus)"),
+    (("bhaṅga", "bhanga", "vijayā"), ("بنج", "قنب", "banj", "qinnab"), ("κάνναβις", "kannabis"), ("cannabis",), "hemp / cannabis / henbane"),
+    (("śilājatu", "silajatu", "śilājita"), ("مومياء", "موميا", "mūmiyā"), (), ("mumia",), "shilajit / mineral pitch (bitumen)"),
+    (("gandhaka",), ("كبريت", "kibrīt"), ("θεῖον", "theion"), ("sulphur", "sulfur"), "sulfur"),
+    (("pārada", "rasa"), ("زئبق", "ziʾbaq"), ("ὑδράργυρος", "hydrargyros"), ("hydrargyrum", "argentum vivum"), "mercury / quicksilver"),
+    (("manaḥśilā", "manahsila"), ("زرنيخ احمر", "رهج", "rahj"), ("σανδαράχη", "sandarache"), ("sandaraca",), "realgar (red arsenic sulfide)"),
+    (("haritāla", "haritala"), ("زرنيخ", "zirnīkh", "zarnikh"), ("ἀρσενικόν", "arsenikon"), ("auripigmentum", "arsenicum"), "orpiment (yellow arsenic sulfide)"),
+    (("viḍaṅga", "vidanga"), ("برنج", "بيرنج", "bīranj", "biranj"), (), (), "embelia / false black pepper (Embelia ribes)"),
+    (("khadira",), ("كات", "قاقيا", "kāt"), ("ἀκακία", "akakia"), ("acacia",), "catechu / acacia heartwood (Senegalia catechu)"),
+    (("mañjiṣṭhā", "manjistha"), ("فوة", "fuwwa"), ("ἐρυθρόδανον",), ("rubia",), "Indian madder dye root (Rubia cordifolia)"),
+    (("yaṣṭimadhu", "madhuka", "yaṣṭī"), ("سوس", "عرق سوس", "sūs"), ("γλυκύρριζα", "glykyrrhiza"), ("glycyrrhiza", "liquiritia"), "licorice root (Glycyrrhiza glabra)"),
+    (("mustaka", "musta", "mustā"), ("سعد", "suʿd"), ("κύπειρος", "kypeiros"), ("cyperus",), "nut-grass rhizome (Cyperus rotundus)"),
+    (("karpāsa", "karpasa"), ("قطن", "قرباص", "quṭn"), ("κάρπασος", "karpasos"), ("carbasus",), "cotton (Gossypium)"),
+    (("patra", "tejapatra"), ("ساذج", "sādhaj"), ("μαλάβαθρον", "malabathron"), ("malabathrum",), "Indian bay leaf / malabathrum (Cinnamomum tamala)"),
+    (("tvak", "dārusitā"), ("دارصيني", "قرفة", "dārṣīnī"), ("κιννάμωμον", "kinnamomon"), ("cinnamomum",), "cinnamon bark"),
+)
 
 
 def universal_consonant_skeleton(
     text: str,
     domain: str = "arabic_premodern",
 ) -> str:
-    """Map Greek, Arabic, Syriac, or Latin terms into a shared Mediterranean consonant skeleton.
+    """Map Greek, Arabic, Syriac, Latin, Sanskrit, or custom-domain terms into a shared Eurasian consonant skeleton.
 
     Preserves strong consonantal identity while unifying well-attested historical sound shifts across
-    Greek -> Syriac -> Arabic -> Medieval Latin:
-      - Labials: p/ph/f/b -> P
-      - Velars/Uvulars: k/kh/ch/g/q/gh -> K
-      - Dentals: t/th/d/dh -> T
-      - Sibilants: s/sh/z/x -> S
+    Sanskrit <-> Greek <-> Syriac <-> Arabic <-> Medieval Latin:
+      - Labials: p/ph/f/b/bh/v -> P
+      - Velars/Uvulars/Palatals: k/kh/ch/c/g/gh/q/j/jh -> K
+      - Dentals/Retroflexes: t/th/d/dh/ṭ/ḍ -> T
+      - Sibilants: s/sh/ś/ṣ/z/x -> S
       - Liquids/Nasals: r, l, m, n stay distinct
     """
-    if domain == "greek_ancient":
-        rom = romanize_greek(text)
+    raw = text or ""
+    eff_domain = domain
+    # Auto-detect script for generic/custom domains so custom_* collections bridge seamlessly!
+    if domain not in {"greek_ancient", "latin_medieval", "arabic_premodern", "sanskrit_ayurveda"}:
+        if any("\u0600" <= ch <= "\u06FF" for ch in raw):
+            eff_domain = "arabic_premodern"
+        elif any("\u0370" <= ch <= "\u03FF" or "\u1F00" <= ch <= "\u1FFF" for ch in raw):
+            eff_domain = "greek_ancient"
+        elif any(ch in "āīūṛṝḷḹṅñṭḍṇśṣṃḥ" for ch in raw.lower()):
+            eff_domain = "sanskrit_ayurveda"
+
+    if eff_domain == "greek_ancient":
+        rom = romanize_greek(raw)
         # Peel common Greek declensional suffix when stem remains >= 4 chars
         stripped = GREEK_ENDING_RE.sub("", rom)
         if len(stripped) >= 4:
             rom = stripped
-    elif domain == "latin_medieval":
-        norm_la = normalize_latin(text)
+    elif eff_domain == "latin_medieval":
+        norm_la = normalize_latin(raw)
         stripped_la = LATIN_ENDING_RE.sub("", norm_la)
         rom = stripped_la if len(stripped_la) >= 4 else norm_la
-    elif domain == "arabic_premodern":
-        norm = normalize_arabic(text)
+    elif eff_domain == "arabic_premodern":
+        norm = normalize_arabic(raw)
         if norm.startswith("ال") and len(norm) >= 5:
             norm = norm[2:]
         stripped_ar = ARABIC_GREEK_LOAN_SUFFIX_RE.sub("", norm)
         if len(stripped_ar) >= 4:
             norm = stripped_ar
         rom = romanize_arabic(norm)
+    elif eff_domain == "sanskrit_ayurveda":
+        norm_sa = normalize_sanskrit(raw)
+        # Map Sanskrit vocalic r/l and diacritics cleanly to ASCII before suffix stripping
+        rom_sa = (
+            norm_sa.replace("ṛ", "r").replace("ṝ", "r").replace("ḷ", "l").replace("ḹ", "l")
+            .replace("ś", "s").replace("ṣ", "s").replace("ṭ", "t").replace("ḍ", "d")
+            .replace("ṇ", "n").replace("ṅ", "n").replace("ñ", "n").replace("ṃ", "m").replace("ḥ", "h")
+        )
+        rom_sa = unicodedata.normalize("NFKD", rom_sa)
+        rom_sa = "".join(ch for ch in rom_sa if not unicodedata.combining(ch))
+        stripped_sa = SANSKRIT_ENDING_RE.sub("", rom_sa)
+        rom = stripped_sa if len(stripped_sa) >= 4 else rom_sa
     else:
-        rom = text
+        rom = raw
 
     s = unicodedata.normalize("NFKD", rom or "").lower()
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
@@ -93,9 +166,11 @@ def universal_consonant_skeleton(
     # Multi-character digraphs first
     for src, dst in (
         ("ph", "P"),
+        ("bh", "P"),
         ("ch", "K"),
         ("kh", "K"),
         ("gh", "K"),
+        ("jh", "K"),
         ("th", "T"),
         ("dh", "T"),
         ("sh", "S"),
@@ -333,21 +408,40 @@ def compute_cross_lingual_bridges(
     limit_cognates: int = 60,
     limit_guild_candidates: int = 30,
 ) -> dict[str, Any]:
-    """Discover Greek <-> Syriac <-> Arabic/Genizah <-> Live Latin links, first mentions & unknown translations."""
+    """Discover N-way links across Greek <-> Syriac <-> Arabic/Genizah <-> Live Latin <-> Live Sanskrit <-> Custom domains."""
     ar_clusters = _load_domain_clusters_light(store, "arabic_premodern", limit=3500)
     gr_clusters = _load_domain_clusters_light(store, "greek_ancient", limit=4500)
     la_clusters = _load_domain_clusters_light(store, "latin_medieval", limit=5000)
+    sa_clusters = _load_domain_clusters_light(store, "sanskrit_ayurveda", limit=4500)
+
+    # Also detect any active custom_* collections for N-way bridging
+    custom_domains = [
+        str(r[0])
+        for r in store.conn.execute(
+            "SELECT DISTINCT domain FROM documents WHERE domain LIKE 'custom_%' ORDER BY domain"
+        ).fetchall()
+    ]
 
     if not ar_clusters or not gr_clusters:
         return {
             "arabic_clusters_scanned": len(ar_clusters),
             "greek_clusters_scanned": len(gr_clusters),
             "latin_clusters_scanned": len(la_clusters),
+            "sanskrit_clusters_scanned": len(sa_clusters),
+            "custom_domains_scanned": custom_domains,
             "anchor_pair_count": 0,
+            "latin_anchor_pair_count": 0,
+            "sanskrit_anchor_pair_count": 0,
             "cognate_bridge_count": 0,
             "trilingual_bridge_count": 0,
+            "quadrilingual_bridge_count": 0,
+            "sanskrit_linked_count": 0,
+            "nway_bridge_count": 0,
             "cognate_bridges": [],
+            "nway_bridges": [],
             "unknown_translation_candidates": [],
+            "unknown_latin_candidates": [],
+            "unknown_sanskrit_candidates": [],
             "first_mention_summary": {},
         }
 
@@ -374,6 +468,101 @@ def compute_cross_lingual_bridges(
             la_by_pkey[pk].append(lc)
         if len(lc["skeleton"]) >= 4:
             la_by_skel[lc["skeleton"]].append(lc)
+
+    # Index Live Sanskrit clusters by normalized IAST, Prakrit/MS phonetic key, universal skeleton & gloss heads
+    sa_by_norm: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    sa_by_pkey: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    sa_by_skel: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    sa_by_gloss_token: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for sc in sa_clusters:
+        sn = normalize_sanskrit(sc["canonical_form"])
+        if sn:
+            sa_by_norm[sn].append(sc)
+        spk = to_sanskrit_phonetic_key(sc["canonical_form"])
+        if spk:
+            sa_by_pkey[spk].append(sc)
+        if len(sc["skeleton"]) >= 4:
+            sa_by_skel[sc["skeleton"]].append(sc)
+        if sc["doc_count"] >= 2:
+            for t in _gloss_head_tokens(_cluster_meaning(sc)):
+                sa_by_gloss_token[t].append(sc)
+
+    def _find_sanskrit_cluster_by_hints(hints: tuple[str, ...]) -> dict[str, Any] | None:
+        for h in hints:
+            sn = normalize_sanskrit(h)
+            if sn in sa_by_norm:
+                return sa_by_norm[sn][0]
+            spk = to_sanskrit_phonetic_key(h)
+            if spk and spk in sa_by_pkey:
+                return sa_by_pkey[spk][0]
+        return None
+
+    def _match_live_sanskrit(
+        meaning: str,
+        gr_skel: str,
+        ar_skel: str,
+        ar_form: str = "",
+        ar_rom: str = "",
+        gr_form: str = "",
+        la_form: str = "",
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Match a Greco-Arabic(-Latin) bridge against live `sanskrit_ayurveda` clusters."""
+        if not sa_clusters:
+            return None, ""
+        ar_norm = normalize_arabic(ar_form) if ar_form else ""
+        ar_rom_low = (ar_rom or "").lower()
+        gr_norm = normalize_greek(gr_form) if gr_form else ""
+        la_norm = normalize_latin(la_form) if la_form else ""
+        # 1. Curated Eurasian Silk-Road Sanskrit bridge lookup
+        for sa_hints, ar_hints, gr_hints, la_hints, _eng in EURASIAN_SANSKRIT_BRIDGES:
+            hit = False
+            for ah in ar_hints:
+                an = normalize_arabic(ah) if any("\u0600" <= ch <= "\u06FF" for ch in ah) else ""
+                if (an and ar_norm and (an == ar_norm or ar_norm.lstrip("ال") == an)) or (
+                    not an and ar_rom_low and ah.lower() == ar_rom_low
+                ):
+                    hit = True
+                    break
+            if not hit and gr_norm:
+                for gh in gr_hints:
+                    gn = normalize_greek(gh)
+                    if gn and (gn == gr_norm or (len(gn) >= 5 and gr_norm.startswith(gn[:5]))):
+                        hit = True
+                        break
+            if not hit and la_norm:
+                for lh in la_hints:
+                    ln = normalize_latin(lh)
+                    if ln and (ln == la_norm or (len(ln) >= 5 and la_norm.startswith(ln[:5]))):
+                        hit = True
+                        break
+            if hit:
+                cand = _find_sanskrit_cluster_by_hints(sa_hints)
+                if cand is not None:
+                    return cand, "known_eurasian_bridge"
+        # 2. Universal Eurasian consonant-skeleton match (>= 5 consonants + gloss_compatible)
+        for sk in (gr_skel, ar_skel):
+            if len(sk) >= 5 and sk in sa_by_skel:
+                for cand in sa_by_skel[sk]:
+                    if gloss_compatible(meaning, _cluster_meaning(cand)):
+                        return cand, "skeleton"
+        # 3. English-gloss head-noun pivot (with semantic & botanical veto)
+        mhead = _gloss_head_tokens(meaning)
+        if mhead:
+            best, best_score = None, 0
+            for t in mhead:
+                for cand in sa_by_gloss_token.get(t, []):
+                    cgloss = _cluster_meaning(cand)
+                    if not cgloss or not gloss_compatible(meaning, f"{cand.get('canonical_form', '')} {cgloss}"):
+                        continue
+                    chead = _gloss_head_tokens(cgloss)
+                    if t not in chead:
+                        continue
+                    score = len(set(mhead) & set(chead)) * 10 + min(cand["doc_count"], 9)
+                    if score > best_score:
+                        best, best_score = cand, score
+            if best is not None:
+                return best, "english_pivot"
+        return None, ""
 
     LATIN_GENERIC_HINT_WORDS = {
         "vena", "aqua", "oleum", "herba", "pulvis", "radix", "semen", "cortex",
@@ -516,11 +705,15 @@ def compute_cross_lingual_bridges(
         )
     )
 
-    # Enrich top cognate bridges with Syriac cognates + LIVE Latin witnesses + Unified CE/BCE Propagation Timeline!
+    # Enrich top cognate bridges with Syriac cognates + LIVE Latin + LIVE Sanskrit witnesses + Unified CE/BCE Timeline!
     enriched_bridges: list[dict[str, Any]] = []
     first_culture_counts: dict[str, int] = defaultdict(int)
     anchor_ar_to_la: dict[int, int] = {}
+    anchor_ar_to_sa: dict[int, int] = {}
     trilingual_count = 0
+    quadrilingual_count = 0
+    sanskrit_linked_count = 0
+    seen_ar_sa_pairs: set[tuple[int, int]] = set()
 
     for p in cognate_pairs[:limit_cognates]:
         ac = p["arabic"]
@@ -543,6 +736,27 @@ def compute_cross_lingual_bridges(
         if lc:
             trilingual_count += 1
             anchor_ar_to_la.setdefault(ac["cluster_id"], lc["cluster_id"])
+
+        sc, sanskrit_match_kind = _match_live_sanskrit(
+            p["known_meaning"] or _cluster_meaning(ac),
+            gc["skeleton"],
+            ac["skeleton"],
+            ar_form=ac["canonical_form"],
+            ar_rom=ac["romanized"],
+            gr_form=gc["canonical_form"],
+            la_form=(lc["canonical_form"] if lc else p["latin_medieval"]),
+        )
+        sa_time = (
+            _earliest_attestation_for_cluster(store, sc["cluster_id"], "sanskrit_ayurveda")
+            if sc
+            else None
+        )
+        if sc:
+            sanskrit_linked_count += 1
+            anchor_ar_to_sa.setdefault(ac["cluster_id"], sc["cluster_id"])
+            seen_ar_sa_pairs.add((ac["cluster_id"], sc["cluster_id"]))
+            if lc:
+                quadrilingual_count += 1
 
         # Build unified chronological propagation chain (BCE -> CE)
         timeline: list[dict[str, Any]] = []
@@ -670,6 +884,43 @@ def compute_cross_lingual_bridges(
                 }
             )
 
+        if sc and sa_time:
+            added_live_sa = False
+            for st_key, st_label in (
+                ("dcs_ayurveda", "Sanskrit Ayurveda"),
+                ("dcs_nighantu", "Sanskrit Nighaṇṭu Lexicon"),
+                ("dcs_rasasastra", "Sanskrit Rasaśāstra (Alchemy)"),
+            ):
+                rec = sa_time["by_source"].get(st_key)
+                if rec:
+                    added_live_sa = True
+                    timeline.append(
+                        {
+                            "culture": st_label,
+                            "language": "Sanskrit",
+                            "form": sc["canonical_form"],
+                            "romanized": sc["romanized"],
+                            "year_ce": rec["year_ce"],
+                            "year_label": rec["year_label"],
+                            "witness": rec["doc_id"],
+                            "region": rec["region"] or "South Asia / India",
+                        }
+                    )
+            if not added_live_sa and sa_time["earliest"]:
+                se = sa_time["earliest"]
+                timeline.append(
+                    {
+                        "culture": "Sanskrit Ayurveda",
+                        "language": "Sanskrit",
+                        "form": sc["canonical_form"],
+                        "romanized": sc["romanized"],
+                        "year_ce": se["year_ce"],
+                        "year_label": se["year_label"],
+                        "witness": se["doc_id"],
+                        "region": se["region"] or "South Asia / India",
+                    }
+                )
+
         timeline.sort(key=lambda t: t["year_ce"] if t["year_ce"] is not None else 9999)
         dated_stops = [t for t in timeline if not t.get("is_estimate") and t["year_ce"] is not None]
         first_stop = dated_stops[0] if dated_stops else (timeline[0] if timeline else None)
@@ -686,7 +937,9 @@ def compute_cross_lingual_bridges(
                 "match_kind": p["match_kind"],
                 "is_unknown_discovery": p["is_unknown_discovery"],
                 "is_trilingual": bool(lc),
+                "is_quadrilingual": bool(lc and sc),
                 "latin_match_kind": latin_match_kind if lc else "",
+                "sanskrit_match_kind": sanskrit_match_kind if sc else "",
                 "similarity": p["similarity"],
                 "known_meaning": p["known_meaning"] or ac.get("english_gloss") or "",
                 "latin_medieval": p["latin_medieval"] or (lc["canonical_form"] if lc else ""),
@@ -714,6 +967,17 @@ def compute_cross_lingual_bridges(
                         "dict_gloss": lc.get("dict_gloss", ""),
                     }
                     if lc
+                    else None
+                ),
+                "sanskrit": (
+                    {
+                        "cluster_id": sc["cluster_id"],
+                        "canonical_form": sc["canonical_form"],
+                        "romanized": sc["romanized"],
+                        "doc_count": sc["doc_count"],
+                        "english_gloss": _cluster_meaning(sc),
+                    }
+                    if sc
                     else None
                 ),
                 "dated_strata": len([t for t in timeline if not t.get("is_estimate")]),
@@ -935,17 +1199,375 @@ def compute_cross_lingual_bridges(
                 )
         latin_unknown_candidates.sort(key=lambda x: (-x["shared_anchor_count"], -x["guild_cosine"]))
 
+    # 2c. Direct N-Way Bridges: Sanskrit <-> Arabic / Greek / Latin (Silk-Road & Indian-Ocean transfers that
+    #     bypassed Greek or connect directly) + Custom Collection (`custom_*`) <-> Classical Domains!
+    nway_bridges: list[dict[str, Any]] = []
+    ar_by_norm: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    ar_by_skel: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for ac in ar_clusters:
+        an = normalize_arabic(ac["canonical_form"])
+        if an:
+            ar_by_norm[an].append(ac)
+            if an.startswith("ال") and len(an) >= 5:
+                ar_by_norm[an[2:]].append(ac)
+        if len(ac["skeleton"]) >= 4:
+            ar_by_skel[ac["skeleton"]].append(ac)
+
+    def _build_nway_timeline(nodes: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        dom_meta = {
+            "sanskrit_ayurveda": ("Sanskrit Ayurveda", "Sanskrit", "South Asia / India"),
+            "greek_ancient": ("Ancient Greek", "Greek", "Eastern Mediterranean"),
+            "arabic_premodern": ("Classical Arabic / Genizah", "Arabic", "Islamic World"),
+            "latin_medieval": ("Classical & Medieval Latin", "Latin", "Western Europe"),
+        }
+        tl: list[dict[str, Any]] = []
+        for dom_k, cl in nodes.items():
+            tinfo = _earliest_attestation_for_cluster(store, cl["cluster_id"], dom_k)
+            ea = tinfo.get("earliest")
+            if not ea:
+                continue
+            cult, lang, default_reg = dom_meta.get(
+                dom_k, (dom_k.replace("custom_", "Custom: ").replace("_", " ").title(), dom_k, "")
+            )
+            tl.append(
+                {
+                    "culture": cult,
+                    "language": lang,
+                    "form": cl["canonical_form"],
+                    "romanized": cl["romanized"],
+                    "year_ce": ea["year_ce"],
+                    "year_label": ea["year_label"],
+                    "witness": ea["doc_id"],
+                    "region": ea["region"] or default_reg,
+                }
+            )
+        tl.sort(key=lambda t: t["year_ce"] if t["year_ce"] is not None else 9999)
+        return tl
+
+    seen_nway_keys: set[tuple[tuple[str, int], ...]] = set()
+    if sa_clusters:
+        # 2c-i. Curated Eurasian Silk-Road / Indian-Ocean Sanskrit bridges
+        for sa_hints, ar_hints, gr_hints, la_hints, eng_meaning in EURASIAN_SANSKRIT_BRIDGES:
+            sc = _find_sanskrit_cluster_by_hints(sa_hints)
+            if sc is None:
+                continue
+            nodes: dict[str, dict[str, Any]] = {"sanskrit_ayurveda": sc}
+            # Match Arabic
+            for ah in ar_hints:
+                if any("\u0600" <= ch <= "\u06FF" for ch in ah):
+                    an = normalize_arabic(ah)
+                    cands = ar_by_norm.get(an) or ar_by_norm.get(an.lstrip("ال")) or []
+                    if cands:
+                        nodes["arabic_premodern"] = cands[0]
+                        break
+            # Match Greek
+            for gh in gr_hints:
+                gn = normalize_greek(gh)
+                cands = gr_by_norm.get(gn, [])
+                if not cands and len(gn) >= 5:
+                    st = gn[: max(5, len(gn) - 2)]
+                    for k_gn, lst in gr_by_norm.items():
+                        if k_gn.startswith(st):
+                            cands = lst
+                            break
+                if cands:
+                    nodes["greek_ancient"] = cands[0]
+                    break
+            # Match Latin
+            for lh in la_hints:
+                ln = normalize_latin(lh)
+                cands = la_by_norm.get(ln) or la_by_pkey.get(to_latin_phonetic_key(ln) or "", [])
+                if cands:
+                    nodes["latin_medieval"] = cands[0]
+                    break
+            if len(nodes) < 2:
+                continue
+            if "arabic_premodern" in nodes:
+                ac = nodes["arabic_premodern"]
+                anchor_ar_to_sa.setdefault(ac["cluster_id"], sc["cluster_id"])
+                if (ac["cluster_id"], sc["cluster_id"]) in seen_ar_sa_pairs and "greek_ancient" in nodes:
+                    # Already featured inside the main 4-way Greco-Arabic-Latin-Sanskrit table
+                    continue
+                seen_ar_sa_pairs.add((ac["cluster_id"], sc["cluster_id"]))
+            sig_key = tuple(sorted((d, c["cluster_id"]) for d, c in nodes.items()))
+            if sig_key in seen_nway_keys:
+                continue
+            seen_nway_keys.add(sig_key)
+            tl = _build_nway_timeline(nodes)
+            dated_s = [t for t in tl if t["year_ce"] is not None]
+            first_s = dated_s[0] if dated_s else (tl[0] if tl else None)
+            span_y = (max(t["year_ce"] for t in dated_s) - min(t["year_ce"] for t in dated_s)) if len(dated_s) >= 2 else None
+            nway_bridges.append(
+                {
+                    "bridge_kind": "silk_road_sanskrit",
+                    "match_kind": "known_eurasian_bridge",
+                    "is_unknown_discovery": False,
+                    "known_meaning": eng_meaning or _cluster_meaning(sc),
+                    "domain_count": len(nodes),
+                    "domains": list(nodes.keys()),
+                    "nodes": {
+                        d: {
+                            "cluster_id": c["cluster_id"],
+                            "canonical_form": c["canonical_form"],
+                            "romanized": c["romanized"],
+                            "doc_count": c["doc_count"],
+                            "english_gloss": _cluster_meaning(c),
+                        }
+                        for d, c in nodes.items()
+                    },
+                    "first_mention_culture": first_s["culture"] if first_s else "Unknown",
+                    "first_mention_year": first_s["year_label"] if first_s else "undated",
+                    "propagation_span_years": span_y,
+                    "propagation_timeline": tl,
+                }
+            )
+
+        # 2c-ii. Discovered Sanskrit <-> Arabic / Latin Phonetic Consonant-Skeleton Loanwords (len >= 5 + gloss_compatible)
+        for sc in sa_clusters:
+            sk = sc["skeleton"]
+            if len(sk) < 5:
+                continue
+            sc_mean = _cluster_meaning(sc)
+            ar_hits = [a for a in ar_by_skel.get(sk, []) if gloss_compatible(sc_mean, _cluster_meaning(a))]
+            la_hits = [l for l in la_by_skel.get(sk, []) if gloss_compatible(sc_mean, _cluster_meaning(l))]
+            if not ar_hits and not la_hits:
+                continue
+            nodes = {"sanskrit_ayurveda": sc}
+            if ar_hits:
+                if (ar_hits[0]["cluster_id"], sc["cluster_id"]) in seen_ar_sa_pairs:
+                    continue
+                nodes["arabic_premodern"] = ar_hits[0]
+                seen_ar_sa_pairs.add((ar_hits[0]["cluster_id"], sc["cluster_id"]))
+                anchor_ar_to_sa.setdefault(ar_hits[0]["cluster_id"], sc["cluster_id"])
+            if la_hits:
+                nodes["latin_medieval"] = la_hits[0]
+            sig_key = tuple(sorted((d, c["cluster_id"]) for d, c in nodes.items()))
+            if sig_key in seen_nway_keys:
+                continue
+            seen_nway_keys.add(sig_key)
+            tl = _build_nway_timeline(nodes)
+            dated_s = [t for t in tl if t["year_ce"] is not None]
+            first_s = dated_s[0] if dated_s else (tl[0] if tl else None)
+            span_y = (max(t["year_ce"] for t in dated_s) - min(t["year_ce"] for t in dated_s)) if len(dated_s) >= 2 else None
+            nway_bridges.append(
+                {
+                    "bridge_kind": "discovered_sanskrit_phonetic",
+                    "match_kind": "discovered_phonetic_loanword",
+                    "is_unknown_discovery": True,
+                    "known_meaning": sc_mean or (ar_hits[0].get("english_gloss") if ar_hits else ""),
+                    "domain_count": len(nodes),
+                    "domains": list(nodes.keys()),
+                    "nodes": {
+                        d: {
+                            "cluster_id": c["cluster_id"],
+                            "canonical_form": c["canonical_form"],
+                            "romanized": c["romanized"],
+                            "doc_count": c["doc_count"],
+                            "english_gloss": _cluster_meaning(c),
+                        }
+                        for d, c in nodes.items()
+                    },
+                    "first_mention_culture": first_s["culture"] if first_s else "Unknown",
+                    "first_mention_year": first_s["year_label"] if first_s else "undated",
+                    "propagation_span_years": span_y,
+                    "propagation_timeline": tl,
+                }
+            )
+
+    # 2c-iii. Custom Collection (`custom_*`) <-> Classical Domains N-Way Bridges
+    for cdom in custom_domains:
+        c_clusters = _load_domain_clusters_light(store, cdom, limit=1500)
+        added_custom = 0
+        for cc in c_clusters:
+            cf = cc["canonical_form"]
+            sk = cc["skeleton"]
+            sk_lat = universal_consonant_skeleton(cf, domain="latin_medieval")
+            c_mean = _cluster_meaning(cc)
+            nodes = {cdom: cc}
+            # Exact normalized match (len >= 5) or universal consonant-skeleton match (len >= 5) + gloss guard
+            la_norm_cf = normalize_latin(cf)
+            if len(la_norm_cf) >= 5 and la_norm_cf in la_by_norm:
+                hits = [x for x in la_by_norm[la_norm_cf] if gloss_compatible(c_mean, _cluster_meaning(x))]
+                if hits:
+                    nodes["latin_medieval"] = hits[0]
+            for tgt_dom, sk_idx in (
+                ("latin_medieval", la_by_skel),
+                ("greek_ancient", gr_by_skel),
+                ("arabic_premodern", ar_by_skel),
+                ("sanskrit_ayurveda", sa_by_skel),
+            ):
+                if tgt_dom in nodes:
+                    continue
+                cand_sks = [s for s in (sk, sk_lat) if len(s) >= 5]
+                for csk in cand_sks:
+                    hits = [x for x in sk_idx.get(csk, []) if gloss_compatible(c_mean, _cluster_meaning(x))]
+                    if hits:
+                        nodes[tgt_dom] = hits[0]
+                        break
+            if len(nodes) < 2:
+                continue
+            sig_key = tuple(sorted((d, c["cluster_id"]) for d, c in nodes.items()))
+            if sig_key in seen_nway_keys:
+                continue
+            seen_nway_keys.add(sig_key)
+            tl = _build_nway_timeline(nodes)
+            dated_s = [t for t in tl if t["year_ce"] is not None]
+            first_s = dated_s[0] if dated_s else (tl[0] if tl else None)
+            span_y = (max(t["year_ce"] for t in dated_s) - min(t["year_ce"] for t in dated_s)) if len(dated_s) >= 2 else None
+            nway_bridges.append(
+                {
+                    "bridge_kind": "custom_collection_bridge",
+                    "match_kind": "discovered_phonetic_loanword",
+                    "is_unknown_discovery": True,
+                    "known_meaning": c_mean or next((_cluster_meaning(x) for d, x in nodes.items() if d != cdom and _cluster_meaning(x)), ""),
+                    "domain_count": len(nodes),
+                    "domains": list(nodes.keys()),
+                    "nodes": {
+                        d: {
+                            "cluster_id": c["cluster_id"],
+                            "canonical_form": c["canonical_form"],
+                            "romanized": c["romanized"],
+                            "doc_count": c["doc_count"],
+                            "english_gloss": _cluster_meaning(c),
+                        }
+                        for d, c in nodes.items()
+                    },
+                    "first_mention_culture": first_s["culture"] if first_s else "Unknown",
+                    "first_mention_year": first_s["year_label"] if first_s else "undated",
+                    "propagation_span_years": span_y,
+                    "propagation_timeline": tl,
+                }
+            )
+            added_custom += 1
+            if added_custom >= 20:
+                break
+
+    nway_bridges.sort(
+        key=lambda b: (
+            0 if not b["is_unknown_discovery"] else 1,
+            -b["domain_count"],
+            -sum(n["doc_count"] for n in b["nodes"].values()),
+        )
+    )
+
+    # 2d. Arabic <-> Sanskrit 2nd-Order Recipe-Guild Anchor Projection (discovers non-cognate Ayurvedic/Islamic equivalents!)
+    sanskrit_unknown_candidates: list[dict[str, Any]] = []
+    if len(anchor_ar_to_sa) >= 3:
+        anchor_ar_sa_ids = set(anchor_ar_to_sa.keys())
+        anchor_sa_to_ar = {v: k for k, v in anchor_ar_to_sa.items()}
+        anchor_sa_ids = set(anchor_sa_to_ar.keys())
+        ar_prof_sa: dict[int, dict[int, float]] = defaultdict(dict)
+        sa_prof: dict[int, dict[int, float]] = defaultdict(dict)
+
+        ph_ar_s = ",".join("?" for _ in anchor_ar_sa_ids)
+        for r in store.conn.execute(
+            f"""
+            SELECT src_cluster_id, dst_cluster_id, weight
+            FROM cluster_edges
+            WHERE domain = 'arabic_premodern'
+              AND (src_cluster_id IN ({ph_ar_s}) OR dst_cluster_id IN ({ph_ar_s}))
+            """,
+            [*anchor_ar_sa_ids, *anchor_ar_sa_ids],
+        ).fetchall():
+            u, v, w = int(r["src_cluster_id"]), int(r["dst_cluster_id"]), float(r["weight"])
+            if u in anchor_ar_sa_ids and v not in anchor_ar_sa_ids:
+                ar_prof_sa[v][u] = max(ar_prof_sa[v].get(u, 0.0), w)
+            if v in anchor_ar_sa_ids and u not in anchor_ar_sa_ids:
+                ar_prof_sa[u][v] = max(ar_prof_sa[u].get(v, 0.0), w)
+
+        ph_sa = ",".join("?" for _ in anchor_sa_ids)
+        for r in store.conn.execute(
+            f"""
+            SELECT src_cluster_id, dst_cluster_id, weight
+            FROM cluster_edges
+            WHERE domain = 'sanskrit_ayurveda'
+              AND (src_cluster_id IN ({ph_sa}) OR dst_cluster_id IN ({ph_sa}))
+            """,
+            [*anchor_sa_ids, *anchor_sa_ids],
+        ).fetchall():
+            u, v, w = int(r["src_cluster_id"]), int(r["dst_cluster_id"]), float(r["weight"])
+            if u in anchor_sa_ids and v not in anchor_sa_ids:
+                sa_prof[v][anchor_sa_to_ar[u]] = max(sa_prof[v].get(anchor_sa_to_ar[u], 0.0), w)
+            if v in anchor_sa_ids and u not in anchor_sa_ids:
+                sa_prof[u][anchor_sa_to_ar[v]] = max(sa_prof[u].get(anchor_sa_to_ar[v], 0.0), w)
+
+        ar_by_id = {c["cluster_id"]: c for c in ar_clusters}
+        sa_by_id = {c["cluster_id"]: c for c in sa_clusters}
+        ar_rich_sa = [
+            (cid, prof, math.sqrt(sum(v * v for v in prof.values())))
+            for cid, prof in ar_prof_sa.items()
+            if len(prof) >= 2 and cid in ar_by_id
+        ][:200]
+        sa_rich = [
+            (cid, prof, math.sqrt(sum(v * v for v in prof.values())))
+            for cid, prof in sa_prof.items()
+            if len(prof) >= 2 and cid in sa_by_id
+        ][:200]
+        for acid, aprof, anorm in ar_rich_sa:
+            if anorm <= 0:
+                continue
+            best_m = None
+            best_s = 0.0
+            best_sh: list[int] = []
+            for scid, sprof, snorm in sa_rich:
+                if snorm <= 0:
+                    continue
+                sh = [k for k in aprof if k in sprof]
+                if len(sh) < 2:
+                    continue
+                sim = sum(aprof[k] * sprof[k] for k in sh) / (anorm * snorm)
+                if sim > best_s:
+                    best_s, best_m, best_sh = sim, scid, sh
+            if best_m is not None and best_s >= 0.45:
+                ac = ar_by_id[acid]
+                sc = sa_by_id[best_m]
+                sanskrit_unknown_candidates.append(
+                    {
+                        "pair_domains": "arabic_sanskrit",
+                        "arabic": {
+                            "cluster_id": ac["cluster_id"],
+                            "canonical_form": ac["canonical_form"],
+                            "romanized": ac["romanized"],
+                            "doc_count": ac["doc_count"],
+                            "english_gloss": ac["english_gloss"],
+                            "dict_status": ac["dict_status"],
+                        },
+                        "sanskrit": {
+                            "cluster_id": sc["cluster_id"],
+                            "canonical_form": sc["canonical_form"],
+                            "romanized": sc["romanized"],
+                            "doc_count": sc["doc_count"],
+                            "english_gloss": _cluster_meaning(sc),
+                        },
+                        "guild_cosine": round(best_s, 3),
+                        "shared_anchor_count": len(best_sh),
+                        "shared_anchors": [
+                            ar_by_id[k]["romanized"] for k in best_sh[:5] if k in ar_by_id
+                        ],
+                        "hypothesis_kind": "non_cognate_arabic_sanskrit_equivalent",
+                    }
+                )
+        sanskrit_unknown_candidates.sort(key=lambda x: (-x["shared_anchor_count"], -x["guild_cosine"]))
+
     return {
         "arabic_clusters_scanned": len(ar_clusters),
         "greek_clusters_scanned": len(gr_clusters),
         "latin_clusters_scanned": len(la_clusters),
+        "sanskrit_clusters_scanned": len(sa_clusters),
+        "custom_domains_scanned": custom_domains,
         "anchor_pair_count": len(anchor_ar_to_gr),
         "latin_anchor_pair_count": len(anchor_ar_to_la),
+        "sanskrit_anchor_pair_count": len(anchor_ar_to_sa),
         "cognate_bridge_count": len(cognate_pairs),
         "trilingual_bridge_count": trilingual_count,
+        "quadrilingual_bridge_count": quadrilingual_count,
+        "sanskrit_linked_count": sanskrit_linked_count,
+        "nway_bridge_count": len(nway_bridges),
         "cognate_bridges": enriched_bridges,
+        "nway_bridges": nway_bridges[:limit_cognates],
         "unknown_translation_candidates": unknown_candidates[:limit_guild_candidates],
         "unknown_latin_candidates": latin_unknown_candidates[:limit_guild_candidates],
+        "unknown_sanskrit_candidates": sanskrit_unknown_candidates[:limit_guild_candidates],
         "first_mention_summary": dict(first_culture_counts),
     }
 
@@ -955,13 +1577,23 @@ def find_cross_lingual_for_cluster(
     cluster_id: int,
     syriac_index: SyriacEtymonIndex | None = None,
 ) -> dict[str, Any]:
-    """Build live 3-way cross-language links + First Mention timeline for any Arabic, Greek, or Latin cluster."""
+    """Build live N-way cross-language links + First Mention timeline for any classical, Sanskrit, or custom cluster."""
     detail = store.cluster_detail(cluster_id)
     if not detail:
         return {"matches": [], "propagation_timeline": []}
 
     dom = detail["domain"]
-    other_domains = [d for d in ("greek_ancient", "arabic_premodern", "latin_medieval") if d != dom]
+    active_domains = [
+        str(r[0])
+        for r in store.conn.execute(
+            "SELECT DISTINCT domain FROM clusters ORDER BY domain"
+        ).fetchall()
+    ]
+    preferred_order = ["sanskrit_ayurveda", "greek_ancient", "arabic_premodern", "latin_medieval"]
+    ordered_domains = [d for d in preferred_order if d in active_domains] + [
+        d for d in active_domains if d not in preferred_order
+    ]
+    other_domains = [d for d in ordered_domains if d != dom]
     own_skel = universal_consonant_skeleton(detail["canonical_form"], domain=dom)
     own_time = _earliest_attestation_for_cluster(store, cluster_id, dom)
     own_meaning = (
@@ -970,18 +1602,89 @@ def find_cross_lingual_for_cluster(
     )
 
     domain_labels = {
+        "sanskrit_ayurveda": "Sanskrit Ayurveda",
         "greek_ancient": "Ancient Greek",
         "arabic_premodern": "Classical Arabic / Genizah",
         "latin_medieval": "Classical & Medieval Latin",
     }
+    for d in active_domains:
+        if d not in domain_labels:
+            domain_labels[d] = d.replace("custom_", "Custom: ").replace("_", " ").title()
 
     matches: list[dict[str, Any]] = []
     seen: set[int] = set()
+
+    # Check curated Eurasian Sanskrit bridge hints when either side is Sanskrit/Arabic/Greek/Latin
+    eurasian_targets: dict[str, set[str]] = defaultdict(set)
+    if dom in {"sanskrit_ayurveda", "arabic_premodern", "greek_ancient", "latin_medieval"}:
+        own_cf = detail["canonical_form"]
+        own_rom = (detail.get("romanized") or "").lower()
+        for sa_h, ar_h, gr_h, la_h, _eng in EURASIAN_SANSKRIT_BRIDGES:
+            hit = False
+            if dom == "sanskrit_ayurveda":
+                sn = normalize_sanskrit(own_cf)
+                spk = to_sanskrit_phonetic_key(own_cf)
+                hit = any(normalize_sanskrit(h) == sn or (spk and to_sanskrit_phonetic_key(h) == spk) for h in sa_h)
+            elif dom == "arabic_premodern":
+                an = normalize_arabic(own_cf)
+                hit = any(
+                    (normalize_arabic(h) in (an, an.lstrip("ال")) if any("\u0600" <= c <= "\u06FF" for c in h) else h.lower() == own_rom)
+                    for h in ar_h
+                )
+            elif dom == "greek_ancient":
+                gn = normalize_greek(own_cf)
+                hit = any(normalize_greek(h) == gn for h in gr_h)
+            elif dom == "latin_medieval":
+                ln = normalize_latin(own_cf)
+                hit = any(normalize_latin(h) == ln for h in la_h)
+            if hit:
+                eurasian_targets["sanskrit_ayurveda"].update(sa_h)
+                eurasian_targets["arabic_premodern"].update(ar_h)
+                eurasian_targets["greek_ancient"].update(gr_h)
+                eurasian_targets["latin_medieval"].update(la_h)
 
     for other_dom in other_domains:
         other_clusters = _load_domain_clusters_light(store, other_dom, limit=4500)
         if not other_clusters:
             continue
+
+        # 0. Curated Eurasian Silk-Road / Indian-Ocean bridge lookup
+        if eurasian_targets.get(other_dom):
+            hints = eurasian_targets[other_dom]
+            for oc in other_clusters:
+                if oc["cluster_id"] in seen:
+                    continue
+                matched_eur = False
+                if other_dom == "sanskrit_ayurveda":
+                    sn = normalize_sanskrit(oc["canonical_form"])
+                    spk = to_sanskrit_phonetic_key(oc["canonical_form"])
+                    matched_eur = any(normalize_sanskrit(h) == sn or (spk and to_sanskrit_phonetic_key(h) == spk) for h in hints)
+                elif other_dom == "arabic_premodern":
+                    an = normalize_arabic(oc["canonical_form"])
+                    matched_eur = any(
+                        normalize_arabic(h) in (an, an.lstrip("ال"))
+                        for h in hints
+                        if any("\u0600" <= c <= "\u06FF" for c in h)
+                    )
+                elif other_dom == "greek_ancient":
+                    gn = normalize_greek(oc["canonical_form"])
+                    matched_eur = any(normalize_greek(h) == gn for h in hints)
+                elif other_dom == "latin_medieval":
+                    ln = normalize_latin(oc["canonical_form"])
+                    matched_eur = any(normalize_latin(h) == ln for h in hints)
+                if matched_eur:
+                    seen.add(oc["cluster_id"])
+                    ot = _earliest_attestation_for_cluster(store, oc["cluster_id"], other_dom)
+                    matches.append(
+                        {
+                            **oc,
+                            "match_kind": "known_eurasian_bridge",
+                            "similarity": 1.0,
+                            "latin_medieval": oc["canonical_form"] if other_dom == "latin_medieval" else "",
+                            "earliest": ot["earliest"],
+                        }
+                    )
+                    break
 
         # 1. Known classical etymon lookup (Arabic -> Greek or Latin)
         if dom == "arabic_premodern":

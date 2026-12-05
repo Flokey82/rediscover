@@ -96,9 +96,24 @@
 - [x] **Agentic Auto-Researcher + Skeptic Philologist Gate + OCR Preprocessing Suite:**
   - Built multi-step `AgenticResearcher` (defaulting to heavyweight `Gemma-4-31B-it-MTP-GGUF`, `T=0.15`), adversarial **Skeptic Philologist** audit, rebuild-proof `research_hypotheses` memory, disk-space guards, and full Mission Control UI + SSE tracking.
   - Built OpenCV manuscript preprocessing recipes (`red_channel`, `bg_div_red_clahe`, `sauvola_hybrid`), dual-view Gemini Vision escalation, and automated PGP ground-truth `rediscover bench-ocr` evaluation.
+- [x] **True N-Way Eurasian Cross-Lingual Engine (Sanskrit + Custom Collections), Non-Medical Starter Packs & Protocol Evolution Diffs:**
+  - Upgraded `cross_lingual.py` to bridge **Sanskrit Ayurveda** (`30` works, `978` dossiers) and any `custom_*` collection alongside Greek, Syriac, Arabic/Genizah, and Latin — immediately surfacing **10 live 4-way (Sanskrit+Greek+Arabic+Latin) bridges**, **83 Silk-Road & custom N-way bridges** (e.g., *triphalā ↔ iṭrīfal*, *harītakī ↔ halīlaj*, *manaḥśilā ↔ sandaraca*, *nīlī ↔ indicum*, *kuṅkuma ↔ krokos ↔ qrqs ↔ croco*), and **30 Arabic↔Sanskrit non-cognate recipe-guild equivalents**.
+  - Packaged & ingested 3 open-license non-medical starter packs (`rediscover import-starter-packs`: `custom_assyrian_rituals` from ORACC SAA 10, `custom_civic_festivals`, `custom_alchemy_crafts`) and added interactive **Protocol Flowcharts** + **Side-by-Side Protocol Evolution Diffs** across manuscripts and centuries.
 
 ### Open Mysteries & Candidate Discoveries to Investigate Next
 - [ ] **Arabic `★ Not in Official Dictionaries` (`1,622` clean clusters):** Top terms are now concentrated Greek & Persian pharmacological loanwords (`قلقند`, `رشياوشان`, `ماساريقا`, `شيرخشك`, `سقولوقندريون`, `خامالاون`, `خشكريشات`) — ready for Rapid Triage & Sanskrit/Persian bridging!
 - [ ] **Greek `★ Not in LSJ/Morpheus` (`803` clusters) & `★ Unrecorded Iotacism Variants` (`157` clusters):** Queue top clean unmatched Greek clusters for Lemonade to surface genuine papyrus & specialized medical mysteries.
 - [ ] **Latin `★ Not in Lewis & Short/Wiktionary` (`466` clusters) & Medieval Drift (`60` variants):** Queue top Latin clusters for Lemonade (currently `0` dossiers) and inspect medieval plant/mineral spellings across Palladius, Isidore, Hrabanus, Macer, Albertus & Agricola.
 - [ ] **Validate Top 8 Non-Cognate Translation Candidates:** Use Lemonade `Translate` & `📋 Recipe Card` side-by-side on the Greek and Arabic passages of our top guild-projected pairs to verify which are true translations/calques vs. shared dosage roles.
+
+---
+
+## 4. Scientific Standards & Research Best Practices
+
+To ensure every finding, FAIR export, and published model meets scholarly standards (kept in sync with [README.md](README.md), [PROJECT.md](PROJECT.md), [OCR_ROADMAP.md](OCR_ROADMAP.md), and [AGENTS.md](AGENTS.md)):
+
+- **Strict Evidence Provenance:** Keep primary manuscript witness attestations strictly distinct from AI-generated working hypotheses (`human_verified: false`). Only mark a discovery as verified after inspecting primary passages in context.
+- **No Dictionary-to-Corpus Contamination:** Official lexicons (LSJ, Lewis & Short, *Lisān al-ʿArab*, Dozy, Wiktionary, Morpheus) are strictly read-only reference filters — never merge external dictionary entries into corpus attestation counts. Record external lookups as metadata (`found externally` + dictionary name & URL).
+- **Zero OCR Feedback Loop & Diplomatic Fidelity:** Lacuna restoration and historical LMs train exclusively on human-transcribed corpora. VLM OCR must transcribe diplomatically without silently "correcting" rare words, and sharable model weights are never distilled from proprietary cloud APIs.
+- **Transparent Model Attribution & Meaningful History:** Every LLM dossier, protocol extraction, and dictionary audit records which model produced it (including when a model did not recognize a term). Re-analyses preserve manual passage translations and record prior interpretations in `dossier_revisions` only when a substantive factual or nuance shift occurs.
+- **Multi-Discipline & Accessible Outputs:** Present historical scripts alongside Latin romanization and plain-English translations/glosses, and keep research lenses, playbooks, and evaluation rubrics adaptable across medicine, chemistry/alchemy, rituals/magic, civic/festival protocols, law/charters, crafts, and custom user collections.

@@ -2196,6 +2196,11 @@ class RediscoverStore:
             return romanize_arabic(text)
         if domain == "greek_ancient":
             return romanize_greek(text)
+        if domain.startswith("custom_"):
+            if any("\u0600" <= ch <= "\u06FF" for ch in text):
+                return romanize_arabic(text)
+            if any("\u0370" <= ch <= "\u03FF" or "\u1F00" <= ch <= "\u1FFF" for ch in text):
+                return romanize_greek(text)
         return text
 
     def top_clusters(

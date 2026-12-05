@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from rediscover.ocr.schema import OcrLine, OcrPage, OcrWord
+from rediscover.ocr.schema import OcrChar, OcrLine, OcrPage, OcrWord
 
 # Configurable WSL2 / Linux Kraken paths (override via env vars; zero hardcoded local usernames!)
 KRAKEN_MODELS_DIR: str = os.environ.get("REDISCOVER_KRAKEN_MODELS_DIR", "~/kraken-models").rstrip("/")
@@ -36,7 +36,28 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("arabic_documentary_ft.mlmodel"),
         "script": "arabic",
         "rtl": True,
+        "synthetic_augmented": False,
         "description": "Muharaf fine-tuned on rasm-aligned PGP Egyptian documentary Arabic petitions & letters.",
+    },
+    "arabic_documentary_ft_synth_v2": {
+        "id": "arabic_documentary_ft_synth_v2",
+        "label": "Arabic Documentary & Medical (Phase 5.3e Synthetic-Hardened V2)",
+        "path": _mpath("arabic_documentary_ft_synth_v2.mlmodel"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "arabic_documentary_ft",
+        "description": "Clean arabic_documentary_ft v5 adapted with ~25% Phase 5.3e curriculum synthetic shards (separate from clean checkpoint).",
+    },
+    "arabic_documentary_ft_synth_v3": {
+        "id": "arabic_documentary_ft_synth_v3",
+        "label": "Arabic Documentary & Christian Arabic (Wave 3 Fresh Joint Synthetic V3)",
+        "path": _mpath("arabic_documentary_ft_synth_v3.mlmodel"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "arabic_documentary_ft",
+        "description": "Fresh from Muharaf base on v6 clean GT (PGP+RASAM+Muharaf+Agapet) + ~25% Phase 5.3e curriculum synthetic shards.",
     },
     "hebrew_biblia": {
         "id": "hebrew_biblia",
@@ -52,7 +73,18 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("hebrew_genizah_ft.mlmodel"),
         "script": "hebrew",
         "rtl": True,
+        "synthetic_augmented": False,
         "description": "BiblIA fine-tuned on aligned PGP Genizah lines (~2x exact GT word matches on held-out Genizah letters/contracts).",
+    },
+    "hebrew_genizah_ft_synth_v2": {
+        "id": "hebrew_genizah_ft_synth_v2",
+        "label": "Cairo Genizah Hebrew / Judaeo-Arabic (Phase 5.3e Synthetic-Hardened V2)",
+        "path": _mpath("hebrew_genizah_ft_synth_v2.mlmodel"),
+        "script": "hebrew",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "hebrew_genizah_ft",
+        "description": "Clean hebrew_genizah_ft v4 adapted with 25% Phase 5.3e curriculum synthetic shards (separate from clean checkpoint).",
     },
     "hebrew_sephardi": {
         "id": "hebrew_sephardi",
@@ -92,23 +124,75 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("german_kanzlei_ft.mlmodel"),
         "script": "european",
         "rtl": False,
-        "description": "CATMuS fine-tuned on Early New High German Kanzleischrift charters (Königsfelden post-1500).",
+        "synthetic_augmented": False,
+        "description": "CATMuS fine-tuned on Early New High German Kanzleischrift charters (Königsfelden + BBAW 15c + Water-Damaged ENHG + ICFHR 2016).",
+    },
+    "german_kanzlei_ft_synth_v2": {
+        "id": "german_kanzlei_ft_synth_v2",
+        "label": "Historic German Kanzleischrift 15th-17th c. (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("german_kanzlei_ft_synth_v2.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "german_kanzlei_ft",
+        "description": "Fresh from CATMuS 1.6 base on German Kanzlei v2 clean GT + ~25% Phase 5.3e curriculum synthetic shards.",
     },
     "german_kurrent_ft": {
         "id": "german_kurrent_ft",
-        "label": "Historic German Kurrent 18th-20th c. (McCATMuS Fine-Tuned)",
+        "label": "Historic German Kurrent 17th-20th c. (McCATMuS Fine-Tuned)",
         "path": _mpath("german_kurrent_ft.mlmodel"),
         "script": "european",
         "rtl": False,
-        "description": "McCATMuS fine-tuned on 19th-c. Basel Historisches Grundbuch German Kurrent script.",
+        "synthetic_augmented": False,
+        "description": "McCATMuS fine-tuned on German Kurrent script (Basel Grundbuch + Dresden 1673 + Swiss 1848-1903).",
+    },
+    "german_kurrent_ft_synth_v2": {
+        "id": "german_kurrent_ft_synth_v2",
+        "label": "Historic German Kurrent 17th-20th c. (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("german_kurrent_ft_synth_v2.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "german_kurrent_ft",
+        "description": "Fresh from McCATMuS V1 base on German Kurrent v2 clean GT + ~25% Phase 5.3e curriculum synthetic shards.",
     },
     "western_early_modern_ft": {
         "id": "western_early_modern_ft",
-        "label": "Early Modern Western European 16th-18th c. (McCATMuS Fine-Tuned)",
+        "label": "16th-c. Western Humanist Latin (McCATMuS Fine-Tuned)",
         "path": _mpath("western_early_modern_ft.mlmodel"),
         "script": "european",
         "rtl": False,
-        "description": "McCATMuS fine-tuned on 16th-18th c. Western European Humanist & correspondence hands (Gwalther + CATMuS/modern).",
+        "synthetic_augmented": False,
+        "description": "McCATMuS fine-tuned on 16th-c. Western Humanist Latin hands (Gwalther + Bullinger).",
+    },
+    "western_early_modern_ft_synth_v2": {
+        "id": "western_early_modern_ft_synth_v2",
+        "label": "16th-c. Western Humanist Latin (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("western_early_modern_ft_synth_v2.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "western_early_modern_ft",
+        "description": "Fresh from McCATMuS V1 base on 16th-c. Humanist Latin clean GT (Gwalther + Bullinger) + ~25% Phase 5.3e curriculum synthetic shards.",
+    },
+    "european_vernacular_em_ft": {
+        "id": "european_vernacular_em_ft",
+        "label": "Early Modern European Vernacular 17th-18th c. (McCATMuS Fine-Tuned)",
+        "path": _mpath("european_vernacular_em_ft.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "description": "McCATMuS fine-tuned on 17th-18th c. Western European vernacular correspondence (CREMMA-17/18 French + EpiSearch Italian).",
+    },
+    "european_vernacular_em_ft_synth_v2": {
+        "id": "european_vernacular_em_ft_synth_v2",
+        "label": "Early Modern European Vernacular 17th-18th c. (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("european_vernacular_em_ft_synth_v2.mlmodel"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "european_vernacular_em_ft",
+        "description": "Fresh from McCATMuS V1 base on CREMMA-17/18 French + EpiSearch Italian clean GT + ~25% Phase 5.3e curriculum synthetic shards.",
     },
     "greek_minuscule": {
         "id": "greek_minuscule",
@@ -120,27 +204,70 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
     },
     "greek_byz_ren_ft": {
         "id": "greek_byz_ren_ft",
-        "label": "Byzantine & Renaissance Greek 14th-16th c. (PTA Fine-Tuned)",
+        "label": "Byzantine & Renaissance Greek 10th-16th c. (PTA Fine-Tuned)",
         "path": _mpath("greek_byz_ren_ft.mlmodel"),
         "script": "greek",
         "rtl": False,
-        "description": "PTA Greek minuscule fine-tuned on 14th-16th c. Byzantine & Renaissance codices (EPARCHOS + Stavronikita + Barocci).",
+        "synthetic_augmented": False,
+        "description": "PTA Greek minuscule fine-tuned on 10th-16th c. Byzantine & Renaissance codices (Palatine 10c + EPARCHOS + Stavronikita + BnF 1360).",
+    },
+    "greek_byz_ren_ft_synth_v2": {
+        "id": "greek_byz_ren_ft_synth_v2",
+        "label": "Byzantine & Renaissance Greek 10th-16th c. (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("greek_byz_ren_ft_synth_v2.mlmodel"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "greek_byz_ren_ft",
+        "description": "Fresh from PTA Greek minuscule base on Byzantine/Renaissance v2 clean GT + ~25% Phase 5.3e curriculum synthetic shards.",
     },
     "greek_papyrus_ft": {
         "id": "greek_papyrus_ft",
-        "label": "Ancient Greek Papyri (Ptolemaic Zenon Fine-Tuned)",
+        "label": "Ancient Greek Papyri (Zenon + Hell-Date Fine-Tuned)",
         "path": _mpath("greek_papyrus_ft.mlmodel"),
         "script": "greek",
         "rtl": False,
-        "description": "Greek minuscule model fine-tuned on 3rd-c. BCE Ptolemaic Zenon Greek papyri (PAGE-XML).",
+        "synthetic_augmented": False,
+        "description": "Greek minuscule model fine-tuned on Ptolemaic Zenon + Hell-Date Greek papyri (PAGE-XML).",
+    },
+    "greek_papyrus_ft_synth_v2": {
+        "id": "greek_papyrus_ft_synth_v2",
+        "label": "Ancient Greek Papyri (Phase 5.3e Synthetic-Hardened V2)",
+        "path": _mpath("greek_papyrus_ft_synth_v2.mlmodel"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "greek_papyrus_ft",
+        "description": "Clean greek_papyrus_ft v1 adapted with 30% Phase 5.3e curriculum papyrus synthetic shards (separate from clean checkpoint).",
+    },
+    "greek_papyrus_ft_synth_v3": {
+        "id": "greek_papyrus_ft_synth_v3",
+        "label": "Ancient Greek Papyri (Wave 3 Fresh Joint Synthetic V3)",
+        "path": _mpath("greek_papyrus_ft_synth_v3.mlmodel"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "greek_papyrus_ft",
+        "description": "Fresh from PTA Greek minuscule base on Zenon + Hell-Date clean GT + ~25% Phase 5.3e curriculum papyrus synthetic shards.",
     },
     "syriac_codex_ft": {
         "id": "syriac_codex_ft",
-        "label": "Classical Syriac Manuscripts (Serto / Estrangelo Fine-Tuned)",
+        "label": "Classical Syriac Manuscripts (Serto / Estrangelo / East Syriac Fine-Tuned)",
         "path": _mpath("syriac_codex_ft.mlmodel"),
         "script": "syriac",
         "rtl": True,
-        "description": "Classical Syriac HTR model trained on gold PAGE-XML codices (Serto + Estrangelo).",
+        "synthetic_augmented": False,
+        "description": "Sophro Mhiro fine-tuned on gold PAGE-XML codices (Serto + Estrangelo + East Syriac Alqosh 65).",
+    },
+    "syriac_codex_ft_synth_v2": {
+        "id": "syriac_codex_ft_synth_v2",
+        "label": "Classical Syriac Manuscripts (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("syriac_codex_ft_synth_v2.mlmodel"),
+        "script": "syriac",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "syriac_codex_ft",
+        "description": "Fresh from Sophro Mhiro base on Syriac v3 clean GT (Serto + Estrangelo + East Syriac) + ~25% Phase 5.3e curriculum synthetic shards.",
     },
     "syriac_sophro_mhiro": {
         "id": "syriac_sophro_mhiro",
@@ -188,7 +315,18 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("ethiopic_geez_ft.mlmodel"),
         "script": "ethiopic",
         "rtl": False,
-        "description": "CATMuS fine-tuned on balanced B&W + parchment-augmented HHD-Ethiopic (80.7% val acc; halves CER on 18th-c. B&W scans vs stock PP-OCRv6).",
+        "synthetic_augmented": False,
+        "description": "CATMuS fine-tuned on 15,000 balanced B&W + parchment-augmented HHD-Ethiopic lines (22.79% test_18th CER, 18.03% test_rand CER).",
+    },
+    "ethiopic_geez_ft_synth_v2": {
+        "id": "ethiopic_geez_ft_synth_v2",
+        "label": "Historical Ethiopic / Ge'ez (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("ethiopic_geez_ft_synth_v2.mlmodel"),
+        "script": "ethiopic",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "ethiopic_geez_ft",
+        "description": "Fresh from CATMuS 1.6 base on 15,000 HHD-Ethiopic clean lines + ~25% Phase 5.3e frontier_codex_pothi synthetic lines.",
     },
     "sanskrit_devanagari_ft": {
         "id": "sanskrit_devanagari_ft",
@@ -196,7 +334,18 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("sanskrit_devanagari_ft.mlmodel"),
         "script": "sanskrit",
         "rtl": False,
+        "synthetic_augmented": False,
         "description": "CATMuS fine-tuned on line-aligned historical Sanskrit Devanagari pothi manuscripts (MIDF/eGangotri).",
+    },
+    "sanskrit_devanagari_ft_synth_v2": {
+        "id": "sanskrit_devanagari_ft_synth_v2",
+        "label": "Historical Sanskrit Devanagari Pothi (Wave 3 Fresh Joint Synthetic V2)",
+        "path": _mpath("sanskrit_devanagari_ft_synth_v2.mlmodel"),
+        "script": "sanskrit",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "sanskrit_devanagari_ft",
+        "description": "Fresh from CATMuS 1.6 base on 11,001 eGangotri Sanskrit clean lines + ~25% Phase 5.3e frontier_codex_pothi synthetic lines.",
     },
     "ppocrv6_multilingual": {
         "id": "ppocrv6_multilingual",
@@ -215,6 +364,10 @@ _WSL_MODEL_EXISTS_CACHE: dict[str, bool] = {}
 def is_wsl_kraken_model_installed(preset: str, distro: str | None = None) -> bool:
     """Cached check whether a KRAKEN_MODELS preset file exists inside WSL2."""
     info = KRAKEN_MODELS.get(preset)
+    if not info and preset.endswith("_s13_cand"):
+        base_key = preset[: -len("_s13_cand")]
+        if base_key in KRAKEN_MODELS:
+            info = {"path": _mpath(f"{preset}.mlmodel")}
     if not info:
         return False
     key = f"{distro or ''}:{preset}"
@@ -318,6 +471,14 @@ def resolve_kraken_model(
     p = (preset or "").strip().lower()
     if p in KRAKEN_MODELS:
         return dict(KRAKEN_MODELS[p])
+    if p.endswith("_s13_cand"):
+        base_key = p[: -len("_s13_cand")]
+        if base_key in KRAKEN_MODELS:
+            cand = dict(KRAKEN_MODELS[base_key])
+            cand["id"] = p
+            cand["label"] = f"{cand['label']} [Section 13 Candidate]"
+            cand["path"] = _mpath(f"{p}.mlmodel")
+            return cand
 
     lang_hint = f"{languages} {script_guess}".lower()
     title_hint = (title or "").lower()
@@ -397,6 +558,7 @@ def parse_alto_xml(alto_xml: str, image_path: Path, page_num: int, model_name: s
         line_bbox = [lh, lv, lh + lw, lv + lht] if lw > 0 and lht > 0 else None
 
         words: list[OcrWord] = []
+        chars: list[OcrChar] = []
         word_confs: list[float] = []
         for st in tl.findall(f"{ns}String"):
             content = (st.attrib.get("CONTENT") or "").strip()
@@ -411,11 +573,23 @@ def parse_alto_xml(alto_xml: str, image_path: Path, page_num: int, model_name: s
             words.append(OcrWord(text=content, confidence=wc, bbox=wbbox))
             word_confs.append(wc)
             all_confs.append(wc)
+            # Parse ALTO v4 <Glyph> character spans when present!
+            for gl in st.findall(f"{ns}Glyph"):
+                gc_txt = (gl.attrib.get("CONTENT") or "").strip()
+                if not gc_txt:
+                    continue
+                gh = int(float(gl.attrib.get("HPOS", 0)))
+                gv = int(float(gl.attrib.get("VPOS", wv)))
+                gw = int(float(gl.attrib.get("WIDTH", 0)))
+                ght = int(float(gl.attrib.get("HEIGHT", wht)))
+                gconf = float(gl.attrib.get("GC", wc))
+                if gw > 0 and ght > 0:
+                    chars.append(OcrChar(char=gc_txt, confidence=gconf, bbox=[gh, gv, gh + gw, gv + ght]))
 
         if words:
             line_text = " ".join(w.text for w in words)
             line_conf = round(sum(word_confs) / len(word_confs), 4)
-            lines.append(OcrLine(text=line_text, confidence=line_conf, bbox=line_bbox, words=words))
+            lines.append(OcrLine(text=line_text, confidence=line_conf, bbox=line_bbox, words=words, chars=chars))
 
     mean_conf = round(sum(all_confs) / len(all_confs), 4) if all_confs else 0.0
     return OcrPage(

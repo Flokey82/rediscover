@@ -1,0 +1,33 @@
+{
+  "corpus_id": "s13_sanskrit_egangotri_v2",
+  "generated_at": "2026-12-03T22:06:10.720564+00:00",
+  "shards_used": 24,
+  "staged_lines": 11001,
+  "counts": {
+    "ACCEPT_PAGE": 975,
+    "SKIP_LINE_COUNT_MISMATCH": 793,
+    "QUARANTINE_TOO_FEW_LINES": 7,
+    "SKIP_MS_CAP": 531,
+    "EXCLUDED_EVAL_LEAKAGE": 2
+  },
+  "lines_per_ms": {
+    "M00638": 1104,
+    "M00637": 1110,
+    "M00624": 1104,
+    "M00663": 1104,
+    "M00641": 97,
+    "M00668": 248,
+    "M00636": 1105,
+    "M00628": 1085,
+    "M00627": 224,
+    "M00639": 119,
+    "M00629": 986,
+    "M00632": 118,
+    "M00623": 299,
+    "M00665": 156,
+    "M00667": 30,
+    "M00625": 1106,
+    "M00626": 93,
+    "M00622": 913
+  }
+}

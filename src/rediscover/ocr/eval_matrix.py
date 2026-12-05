@@ -508,11 +508,12 @@ def _run_single_engine(
         from rediscover.ocr.adapters.kraken_wsl import (
             KRAKEN_MODELS,
             default_kraken_preset_for_script,
+            resolve_kraken_model,
             transcribe_page_kraken_wsl,
         )
 
         preset = kraken_preset or default_kraken_preset_for_script(script)
-        minfo = KRAKEN_MODELS.get(preset) or KRAKEN_MODELS["hebrew_biblia"]
+        minfo = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
         pg = transcribe_page_kraken_wsl(image_path, page_num=1, model_path=minfo["path"], rtl=bool(minfo.get("rtl", rtl)))
         return {
             "text": pg.text or "",

@@ -1,0 +1,93 @@
+{
+  "pack_id": "s13_eval_german_bbaw_waterdamaged",
+  "description": "Section 13 strictly held-out pack from s13_german_bbaw_waterdamaged (sorted & hand/MS-disjoint)",
+  "created_at": "2026-12-02T20:16:16.194093+00:00",
+  "script": "european",
+  "item_count": 6,
+  "items": [
+    {
+      "item_id": "s13_eval_german_bbaw_waterdamaged_00_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_208v",
+      "source_corpus": "s13_german_bbaw_waterdamaged",
+      "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_208v",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_waterdamaged/imgs/s13_eval_german_bbaw_waterdamaged_00_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_208v.jpg",
+      "gt_text": "ʒinbuꝛg ſein\neꝛbn̅ noch\nnyemant\nandeꝛn von\nchſn̅ ſein/ ʒwiſchn̅/ hin vnd dem kunfftign̅ ſand M#\ntag/ wer aber ſach das der Salcʒpuꝛgeꝛ den benan#\nvon ʒinbuꝛg dy eg#meltn̅ Cᵒ gulđ mit moſt odeꝛ\nmit gulđ ʒwiſ#n̅ hin vnd ſand Meꝛttn̅ tag als voꝛ\nſtet nicht genncʒleich becʒalett ſo ſulln̅ demſelbm̅\nvon ʒinbuꝛgk ſein baid weingaꝛtn̅ mitſambt alln̅\nfruchtn̅ genncʒlich ledig vnd muſſig ſein/ vnd ſol der\nSalcʒpuꝛgeꝛ ſein Tochter vnd aydn̅ noch andeꝛ nyemand\nIren\nandeꝛn von ſeinen wegn̅ \" kain ʒuſpꝛuch weder vmb\n\" ʒu dem von\nſeinen wegn̅\nkawff beſtannd paw noch frucht nymer habn̅ noch\ngewynnen deſgeleichn̅ ſol der von ʒinbuꝛgk auch\nkain ʒuſpruch ʒu In vnd Iren erben/ weder von ſchadn̅\nnoch aller ander veꝛganngn̅ ſachn̅ wegn̅ nicht\nmer habn̅ Tuet aber deꝛ Salcʒpuꝛgeꝛ ſolh ʒallung\nmit moſt oder gulđ ſo ſol er von ſtund daꝛnach an dy\ngewer mit brief vnd ein ſchreibn̅/ auch vmb denn\nbeſtanndt/ mit ainem beſtandtbꝛief geueꝛtigt vnd\nverſoꝛigt weꝛden/ ſy ſulln̅ auch daengegen ain\ngegenbrief gebn̅ nach notduꝛfft als beſtanndts Recht\niſt alles tꝛewlich vnd vngeueꝛlich vnd das dy\nobgemeltn̅ ſachn̅ alſo mit mein voꝛgemeltn̅ vlr*\nvon ʒinbuꝛgk alſo beredt iſt/ das Bekenn Ich vnd\ngelob das alles ſtettʒehaltn̅ mit vꝛkund der\nberedʒedl mit meinem aufgedrukchtn̅ betſchad\ngeſchehn̅ vnd Geben ʒu wienn an Suntag ‧n‧ Anno\nAin abſagbrief vmb vennkchnús\nDen Erwirdign̅ wolgeborn̅ Edln̅ veſten pꝛelatn̅\nGrauen hern̅ Rittern vnd knechtn̅ des furſtentumbs\nOſterreich Tun wir n n‧ ʒu wiſſen/ als deꝛ hochgebeb#\nfuꝛſt her Maxſimilian hercʒog ʒu Oſter* hannſen den\nʒeiner nach dem Edln̅ herrn̅ hrn̅ wolfganngen\nvon ꝛc' vnſeꝛm vetteꝛn geſchikcht den Betten vnd\nan In begeꝛt hat ʒu ſein gnaden ʒekomen auf ſolh\ndes hannſen weribung vnd begeꝛn der bemelt\nvnſer vetter willigklichen ʒu ſein gnaden komen\niſt/ daſelbs ſein gnad vnſeꝛn vetteꝛn wideꝛ got vnd\nRecht/ auf ſolh potſchafft vnd getrawn In vennkchnúſs\n416\ngewachſn̅ ſein Tewꝛer dan ain emer vmb g#t ph#\nveꝛkawffn̅ móchte/ das mag er tůn/ doch das eꝛ da#\nden von/ ʒinbuꝛgk mit gutn̅ gulđ becʒall auf den\nhalbn̅ tail der frucht dy In baidn̅ weingaꝛtn̅ #",
+      "line_count": 49,
+      "language": "Early New High German (Water-Damaged Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_waterdamaged_01_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_209r",
+      "source_corpus": "s13_german_bbaw_waterdamaged",
+      "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209r",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_waterdamaged/imgs/s13_eval_german_bbaw_waterdamaged_01_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_209r.jpg",
+      "gt_text": "genomen hat/ vnd an dem xii tag nagſt nach deſſelben\nvnſers vetteꝛs Innemen ſeiner vennkchnúſs hat vnſeꝛ\nher heꝛcʒog Maxſimilian In der puꝛgk ʒu wienn\nvoꝛmenigklichn̅ offennlich fuꝛbꝛingen laſſen das eꝛ\nvnſeꝛn vetteꝛn weder vmb ſein leib noch guet nicht\ngefanngen hab/ daꝛauf dan ſein gnad Ingeſchrifft\nangerufft vnd gebetn̅ haben den benantn̅ vnſeꝛn\nvetteꝛn genedigkleich ledig odeꝛ abeꝛ doch ʒu Recht\nkomen laſſen was dann ſein gnad veꝛmain ʒu Im\nʒeſpꝛechen haben Es treff an ſein er leib odeꝛ guet\ndarvmb ſol ſein gnad genúgſamlich mit poꝛigſchafft\nverſaꝛigt weꝛden das er ſein gnadn̅ daꝛvmb ʒu Recht\nſtill ſten ſol/ daꝛauf Ich In aber von ſein gnaden kain\nannttwuꝛt woꝛden iſt/ Nu haben ſew ſuꝛbas mer\ngelymphen vnd guetigkait geſuecht vnd euch\ngeſchriben vnd gebetn̅ auf ain tag gen Tulln̅ ʒu In\nʒekomen daſelbs Sy geꝛn ewꝛs Rats gephlegen vnd\ngehabt hietn̅/ daduꝛich vnſeꝛ vetter ſeineꝛ venkchnús\ngeledigt vnd ʒu ſolhem Rechtpot komen wáꝛe/ damit\nſew wideꝛ vnſeꝛ herſchafft von Oſteꝛ* nicht tátn̅\nvnd lanndt vnd lewt nicht veꝛboꝛichten/ des ſew\nnoch wiꝛ an euch den mereꝛn tail nicht haben\nerlanngen mugen/ vnd doch gehofft hietn̅ daʒ Ir\neuch In vnd vns des als lanndtlewtn̅ wol ſchuldig\nʒetun geweſen wáꝛt/ deſgleichn̅ ſo habn̅ ſy auf den\nnagſtuerganngen lanndtag die vennkchnús vnſeꝛs\nvetteꝛs nach ewꝛ ettlicher Rat vnd vnderweiſung\nguettlichen ſteen laſſen/ vnd glaits ʒu demſelben\nlanntag begeꝛt/ daduꝛich ſy vnſeꝛs vetteꝛs notduꝛfft\nhiettn̅ geoffen vnd hanndln̅ múgen/ vnd das ſich\ndarvmb Recht eꝛganngen hiet/ vnd euch duꝛich Ir\npotſchafft gebetn̅ daꝛan ʒeſein/ das In ſolh glait gege-\nben wurde/ damit ſy als ander lanndtlewt ʒu dem\nlanndtag hietn̅ bewarlichen komen múgen/ des ſy\nauch nicht erlanngen haben múgen/ auch ſo haben\nSy nachmals euch duꝛich Ir geſchrifft vnd Múndliche\npotſchafft erſuechen vnd Bittn̅ laſſen gegen vnſeꝛm\nherrn̅ hercʒog Maxſimilian daꝛob vnd daꝛan ʒeſein\ndamit vnſer vetteꝛ ſolher ſeineꝛ vennkchnúſs ledig\ngelaſſen vnd múeſſig gemacht weꝛde/ vnd ſich\nnach ſeiner Ern̅ notduꝛfft ʒurecht veꝛanntwurttn̅\n209\n417",
+      "line_count": 43,
+      "language": "Early New High German (Water-Damaged Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_waterdamaged_02_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_209v",
+      "source_corpus": "s13_german_bbaw_waterdamaged",
+      "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209v",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_waterdamaged/imgs/s13_eval_german_bbaw_waterdamaged_02_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_209v.jpg",
+      "gt_text": "mocht/ des ſy vnd wir aber gehofft hiettn̅ das Ir da#\nvnſeꝛm vetteꝛn als aim trewn frwmen lanndt man\nvnd euch von lanndſrechts wegen alles wol pilleich\nʒetun ſchuldig geweſen wáꝛt Nu ſehen vnd enphund#\nwir vnd menigkleich das Iꝛ nicht ſolhn̅ vleis auf\ndem benantn̅ lanndtag ʒu vnſeꝛs vetteꝛs eꝛledigun#\ngehabt habt dadurich vnſeꝛ vetteꝛ ſein bꝛuedeꝛ vnd\nwir bey gleich vnd recht hietn̅ múgen gehaltn̅\nwerden/ damit lanndt vnd lewt In frid vnd gemach\nbelibn̅ wárn̅ dabey Nu wir vnd menigkleich veꝛſteen\nmúſſen/ das Ir an ſolher vnſeꝛs vetteꝛns vennkchnúſs\ngeuallen habt/ vnd hiettn̅ euch nicht getꝛawt das\nIr es hiet daꝛcʒu komen laſſen/ nachdew ſy vnd wiꝛ\nlanndt vnd lewtn̅ groſs vnd hoch dinſt getan habn̅\ndas ſew vnd wir hiettn̅ kainerlay hertigkait daꝛvumb\nʒu vnſeꝛs vetteꝛs eꝛledigung beduꝛfft fuꝛʒenemen\nnach ſolhn̅ Rechtpotn̅ So ſy doch getan haben wann\ngotwol wais was wiꝛ Nu fuꝛbas tun odeꝛ hanndln̅\nweꝛdn̅ das wir des ye geꝛn̅ waꝛn̅ veꝛtꝛagen geweſen\nvnd laſſen euch wiſſen/ das wir des hochgeboꝛn̅\nfuꝛſtn̅ herrn̅ Maxſimilian heꝛcʒogn̅ ʒu Oſter* vmb\ndas vnrecht vnd gwalt ſo er an vnſeꝛm vetteꝛn\ngetan vnd gehanndlt hat/ veint woꝛden ſein deſglei-\nchen der Stat ʒu ‧n‧ die ſolhs gwalts vnd vnrechts\nſeineꝛ vennkchnúſs an vnſeꝛm vetteꝛn bey In In deꝛ\nStat/ beganngen ʒugeſehen vnd geſtat haben nach-\ndem ʒu ſagen ſo duꝛich die von ‧n‧ Im vnd alleꝛ lannt\nſchafft beſchechn̅ iſt/ vnd ob daruber euch vnd den\newꝛn̅ von vns/ vnd allen den vnſeꝛn vnd vnſeꝛs\nhellffeꝛn helffeꝛs hellffeꝛ/ kaineꝛlay ſchad geſchech\nodeꝛ geſchechen wurd darvmb ſo welln̅ wir ew vnd\nalln̅ den ewꝛn̅ von Eren vnd Rechtens wegn̅ nichts\nſchuldig ſein/ vnd vnſeꝛ alleꝛ er daꝛInn gen ew vnd\nalln̅ den ewꝛn̅ bewart haben mit dem gegenbuꝛtigen\nbꝛief Beſiglt ꝛc'\nAin Gerichtſbrief von purkrichter\nICH hanns hawſhaimer von Obeꝛwellmynk Bekenn vnd\ntůn kund mit dem bꝛief/ das mich der Edel kriſtoꝛff aſchpeꝛigeꝛ\ngeſeſſn̅ ʒu lennteꝛſtoꝛff ʒu purkrichter erpetn̅ geſecʒt vnd\nmir ganncʒn̅ vnd vollign̅ Gwalt gegebn̅ hat/ Alſo\nkom an hewtign̅ tag/ das Ich ʒugericht Sas fur mich\n418",
+      "line_count": 42,
+      "language": "Early New High German (Water-Damaged Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_waterdamaged_03_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_210r",
+      "source_corpus": "s13_german_bbaw_waterdamaged",
+      "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210r",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_waterdamaged/imgs/s13_eval_german_bbaw_waterdamaged_03_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_210r.jpg",
+      "gt_text": "redner ʒuerkennen wie Im deꝛſelb aſchpeꝛg' von hannſn̅\npoſchn̅ von obeꝛ wall#nnkch wegn̅ als puꝛkcheꝛrn̅ ſein\nfrúcht vnd traid auf ſeinen Gꝛuntn̅ vnd akcher/ gelegn̅\nIm ecʒnpach verheft vnd veꝛpotn̅ vnd daduꝛich er das\nmenigeꝛmal Rechtns an In begeꝛt hiet/ vnd wolt ſolheꝛ\nſein gút damit aws dem ve# habn̅ ledig gemacht\nmit menigeꝛn heꝛkomen vnd vnderredn̅ deꝛ ſachn̅\nam Inngiſtn̅ hiet eꝛ die ſachn̅ mit Im laſſn̅/ Er wolt\ndem benantn̅ poſchn̅ ʒu Recht furpietn̅ vnd furwenntn̅\ndieſelbn̅ furpot hewt auſweꝛn vnd ſtund die bemelt\nſachn̅ hewt ʒu ennthafftn̅ Rechtn̅ daꝛvmb mocht Ich\nden obgenantn̅ aſchpeꝛger fragn̅/ das Ich tet/ der was\ndes In obgemelter maynug alſo anhellig daꝛauf\nbracht der voꝛgenant Michel duꝛich ſein Redner aber\nfur mich vnd gericht fur/ wie Im ſein frucht vnd getraid\nauf ſein Gꝛunt vnd akcher/ als voꝛ berurt wer vnpillich\nvnd vnrechtlich veꝛpotn̅ wer/ der er dan noch auſſtund\nvnd ſchadn̅ genomen hiet vnd nem/ doch mocht man\nden benantn̅ poſchn̅ nach der Schran Rechtn̅ In anntwuꝛt\nvordern vnd ſolt daꝛnach beſchehn̅ was Recht wär\ndeꝛ alſo berufft vnd geuoꝛdeꝛt waꝛdt/ vnd wann abeꝛ\ndeꝛ voꝛgenant poſch nach nyemandt von ſeinen wegn̅\nʒu Recht nicht furkom/ Begeꝛt ſich des egenantn̅ Micheln̅\nRedner ʒu fragn̅ was verrer Recht wer den fragt Ich\ndes Rechtns der ſprach ʒu Recht/ Seidmalln̅ dem poſchn̅\nvon der ſachn̅ vnd veꝛpots wegn̅ von dem obgenantn̅\npurkcherrn̅ ʒu Recht furpotn̅ furgeben vnd auf hewt\nain ennthaffteꝛ Rechttag gegn̅ dem egenantn̅ Michelln̅\ngeſecʒt wer/ vnd als der aſchpeꝛgeꝛ ſolhs veꝛpots\nfurpietens vnd furwentns anhelling vnd als auch\nder poſch noch nyemandt von ſein wegn̅ ʒu Recht\nnicht furkomen ſey/ So ſey deꝛſelb Michel ſolhs veꝛpots\nRechtlich ledig/ vnd múeſſig/ vnd der poſch ſey Im\nrechtlich ſolh ſein egemelt ſchedn̅ ſchuldig abʒetragn̅\ndes waꝛd Im/ von dem Erbeꝛn geding die bey mir\nan dem Rechtn̅ ſaſſn̅ mit Recht von Mann ʒu Mann\nveꝛvolligt ſolhs Gerichts vnd rechtſpꝛuchs pat der\nofftgenant Michel duꝛich ſein redner Im mein ge-\nrichtſbrief ʒugebn̅/ der Im auch mit Recht eꝛkannt iſt\n210\n419\nMichel pawr von hawſhann vnd gab mir duꝛich ſein",
+      "line_count": 42,
+      "language": "Early New High German (Water-Damaged Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_waterdamaged_04_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_210v",
+      "source_corpus": "s13_german_bbaw_waterdamaged",
+      "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210v",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_waterdamaged/imgs/s13_eval_german_bbaw_waterdamaged_04_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_210v.jpg",
+      "gt_text": "420\nvnd den Ich Im dann In obbemelter lewt gegenbuꝛ#\nkleich gib/ vnd wann Ich aign̅ Inſigl nicht enn#\nSo hab Ich mit vleis gepetn̅ den Edln̅ n das #\nAin Gerichtſbꝛief vmb abgangk deꝛ grunt\nICH Michel Fraiſſtain des Edln̅ herrn̅ hrn̅ n von li#\ntuſtain meins genedign̅ hrrn̅ Richter In der Stat ʒu n\nBekenn vnd tůn kund offnlich mit dem bꝛief Als mi#\ndie Erwirdigen vnd geiſtleichen hrrn̅ her Stephan\nabbt vnd der Conuent des kloſteꝛs ʒu Melkch auch\nmein genedig herrn̅ duꝛich den Erbeꝛn hannſn̅ eꝛpet#\nʒu Richter geſecʒt vnd von Irs guts wegen ʒu Recʒpa#\ngenant In den xvi lehen als ʒu Irm ambtman deſſelbn̅\nguts geſecʒt ʒu Richten vnd ʒu hanndln̅ beuolhn̅ habn̅\nals das die Gwaltbꝛief daꝛvmb auſgeganngn̅ anſweiſen\nvnd wann abeꝛ dieſelbn̅ herrn̅ von Melkch anſtat\nIr vnd Irs Gocʒhaws In dem bemeltn̅ Irm gut vnd Gruntn̅\nals ſy veꝛmain meꝛkchlichen Irrſail vnd abgangk gehabt\nhaben daduꝛich derſelb n ettlich puꝛklewt fur mich\nals fur ainen geſecʒten puꝛkrichter nach puꝛkrechts vnd\nlannds ʒu Oſter* Rechten furgewennt vnd geladn̅ hat\nda ſich dann an Suntag vor ſand ‧n‧ tag nachſtueꝛgangn̅\nRecht verganngen ſolt habn̅ demſelben Rechten der ‧n‧\nanſtat der herrn̅ von Melkch nachgeganngn̅ fuꝛ geꝛicht\nIn offner Schrann fur mich komen iſt/ vnd hincʒ ‧n‧ vnd\nfrawn̅ ‧n‧ auf yedn̅ tail In ſunderhait geclagt vnd\nabſchrifft ſchreibn̅ von Marichns/ meſſns vnd auſʒaig\nens wegen auch abſchrifft ladung daꝛauf auſgegan#\ngen hoꝛn̅ hat laſſen/ vnd Begeꝛt den n vnd die ‧n‧\ngegen Im In anntwuꝛt ʒu voꝛdeꝛn das Ich dann In offn#\nSchran als Recht iſt/ ʒu dꝛeinmalln̅ getan hab da ab#\nder ‧n‧ die ‧n‧ noch nyemant von Iꝛn wegn̅ In dem\nRechten nicht fuꝛkomen ſein/ auf das alles pat deꝛ ‧n‧ Re#\ndieſelben ſachen vnd Rechten die Recht Sicʒer So dacʒe\nmal bey mir an der Schrann ſaſſen In Irer bedechtnúſs\naufgehebt vnd auf hewtign̅ tag/ datum des briefs\nverlenngt vnd geſecʒt habent/ Alſo kam an hewligen\ntag da Ich In offner Schrann ʒugericht ſas/ fur mich\nder obgenant ‧n‧ anſtat meiner heꝛrn̅ von Melkch\nmit volligm̅ gwalt vnd klagt aber hincʒ den voꝛg#\nnantn̅ ‧n‧ vnd deꝛ ‧n‧ ʒu yedm̅ tail In ſundeꝛhait vnd",
+      "line_count": 41,
+      "language": "Early New High German (Water-Damaged Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    },
+    {
+      "item_id": "s13_eval_german_bbaw_waterdamaged_05_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_211r",
+      "source_corpus": "s13_german_bbaw_waterdamaged",
+      "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_211r",
+      "image_path": "data/eval/packs/s13_eval_german_bbaw_waterdamaged/imgs/s13_eval_german_bbaw_waterdamaged_05_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_211r.jpg",
+      "gt_text": "lichs da hoꝛn̅ abschrifft der schreibn̅ von der beſchaw\nmeſſns Marichns vnd ausꝛ#n̅ wegn̅ vnd lawttet\nvon wart ʒu wart alle jah Michel ꝛc'  vnd deꝛ ‧n‧\nvormeldet dabey das In sohler lawtt der benant ‧n‧\nauch alſo wer geſchribn̅ als dann da vor gericht\ngehoꝛt waꝛdt/ eꝛ lies auch darauf hoꝛn̅ abschꝛifft deꝛ\nladung die nemlich berur# dar Ich In mitſambt andeꝛn\ndes guts puꝛklewtn̅ geſchribn̅ vnd ʒu aineꝛ gemain\nbeſchaw vnd auſʒaigns von ettweuil gꝛunt Iꝛrſail wegn̅\nIn den xvi lehen ʒekomen begeꝛt hab Alſo hiet der\nn‧ anſtat meiner hern̅ von Melk# nach ettweuil\ngrunten wiſen vnd ekchneꝛ die menigeꝛn gueteꝛn\nhalben lehn̅ viꝛtail lehn̅ achtail lehn̅ vnd halb\nachtail lehn̅ die dem kloſter In Sundeꝛhait ʒugehorn̅\nabgen freflich enncʒogen ſind/ auf der beſchaw aignlich\ngeaiſcht hiet/ das Sy der ettweuil mer wenn Rechtlich\nʒu Iꝛn erbn̅ gehoꝛet freflich Innhietn̅ das ſich noch\nRechtlich mit auſʒaign̅ meſſen vnd In andeꝛn wegn̅\nerfindn̅ wuꝛd vnd hiet kains meſſns auſʒaigns noch\nabtretns an gerichts hanndt nicht von In bekomen\nmúgn̅ des das Gocʒhaws an Iꝛn Gꝛuntn̅ vnd In andeꝛn\nwegn̅ merkchlichn̅ ſchadn̅ genomen hiet/ vnd nem\nmit mer wartn̅ Innhallt derſelbn̅ ladungn̅ vnd deꝛ\nobgemeltn̅ ſchꝛeibn̅ vnd gab dabey ʒueꝛkennen das\nweꝛn die gꝛunt die man dem kloſter voꝛ lanngeꝛ\nʒeit vmb den dienſt aufgebn̅ vnd ligen hiet laſſen\nvnd der er auch ettweuil anſtat des kloſteꝛs vmb\nveꝛſeſſen dienſt vnd wenndl mit Recht eincʒogen\nhiet/ vnd pat auf ſolh oberurt ſein clag vnd furbrinngen\nRechtns daꝛvmb fragt Ich ainen an dem erbeꝛn geding\ndes Rechtns der bedacht ſich mit den andeꝛn vnd\nſprachn̅ ainhelliklich ʒu Recht man ſolt den ‧n‧ vnd\ndie ‧n‧ noch von gerichts wegn̅ gegen Im In anntwuꝛt\nvordeꝛn vnd das daꝛnach geſchech was Recht wer\ndas Ich alſo tet/ vnd yeden tail In ſundeꝛhait In offner\nSchrann ʒu dreinmalln̅ eruoꝛdeꝛt ob ſy ſy odeꝛ yemandt\nvon Irn wegn̅ vmb die ſachn̅ mit Recht veꝛanntwuꝛtn̅\nwolltn̅/ vnd wann abeꝛ ſy noch nyemant von Irn̅\nwegn̅ In dem Rechten nicht furkomen ſein/ daꝛauf\nbegert deꝛ ‧n‧ veꝛrer ʒu fragn̅ was Recht wer/ da\n211\n421",
+      "line_count": 42,
+      "language": "Early New High German (Water-Damaged Chancery)",
+      "script": "european",
+      "region": "Bavaria / Imperial Chancery",
+      "century": "15th c.",
+      "genre": "Archival Codex / Manuscript",
+      "condition": "standard"
+    }
+  ]
+}

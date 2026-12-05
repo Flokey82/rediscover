@@ -3,10 +3,15 @@ let missionPlanDocId = "";
 let missionHypFilter = "";
 
 const AGENT_GOAL_PRESETS = {
-  mysteries: "Investigate top clean dictionary-unmatched medical/botanical terms, rule out morphological or OCR false positives, check explicit multilingual synonyms, and locate corroborating untranscribed Wellcome or Genizah IIIF manuscripts.",
-  corpus_gaps: "Use find_corpus_gaps and query_external_catalogs to identify missing 4th-8th c. temporal bridges and encyclopedia-only drugs missing from everyday practice, then propose specific open primary sources to ingest next.",
-  verify_hyps: "Review open hypotheses in hypothesis memory (list_hypotheses), test each against current witnesses, explicit synonyms, and cross-lingual links, and update or falsify them rigorously.",
+  mystery_lexicon: "Investigate top clean dictionary-unmatched terms, rule out morphological or OCR false positives, check guild neighbors and explicit multilingual synonyms, and locate corroborating primary manuscripts.",
+  protocol_evolution: "Find and compare multi-step procedures or protocols across manuscripts (recipes, chemistry/alchemy, rituals, festivals, or craft methods), extract structured steps/roles/materials, and trace substitutions over time.",
+  ritual_civic_inquiry: "Investigate multi-step ritual, liturgical, festival, or civic-administrative protocols in the corpus: map officials/roles, calendar/astrological timing, venues, provisions, and spoken formulas or clauses.",
+  corpus_gap_hunter: "Use find_corpus_gaps and query_external_catalogs to identify missing temporal/regional bridges and encyclopedia-only terms missing from everyday practice, then propose specific open primary sources to ingest next.",
+  hypothesis_verification: "Review open hypotheses in hypothesis memory (list_hypotheses), test each against current witnesses, explicit synonyms, and cross-lingual links, and update or falsify them rigorously.",
+  social_institution_audit: "Cross-reference actors, officials, merchants, or cited authorities in query_social_graph with primary-source passages and protocols to map social ties and institutional roles.",
+  custom_brief: "",
 };
+let agentPlaybooksCache = [];
 
 async function renderMissionControl() {
   document.getElementById("cy").style.display = "none";
@@ -170,15 +175,25 @@ async function renderMissionControl() {
         <span id="agentDiskBadge" class="chip" style="font-size:0.72rem;border-color:#3fb95066">💾 Checking disk budget...</span>
       </div>
       <div style="font-size:0.77rem;color:var(--muted);margin-bottom:0.5rem">
-        Iteratively reasons with tools (concordance search, witness diff, explicit synonyms, Corpus-Gap Planner, Wellcome/Genizah IIIF catalogs, and optional live OCR), then runs an adversarial <b>Skeptic Philologist</b> pass before saving to Hypothesis Memory.
+        Iteratively reasons with tools (concordance &amp; semantic search, witness diff, guild neighbors, multi-step protocol extraction, social graph, Corpus-Gap Planner, and archival IIIF catalogs), then runs an adversarial <b>Skeptic Critique</b> pass tuned to your active playbook &amp; lens (<code>${escapeHtml(activeLens || "general_research")}</code>).
       </div>
-      <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.45rem">
-        <button class="btn" data-agent-preset="mysteries" style="font-size:0.72rem;padding:0.18rem 0.5rem">🔍 Top Mysteries</button>
-        <button class="btn" data-agent-preset="corpus_gaps" style="font-size:0.72rem;padding:0.18rem 0.5rem">🌉 Corpus Gaps &amp; External Sources</button>
-        <button class="btn" data-agent-preset="verify_hyps" style="font-size:0.72rem;padding:0.18rem 0.5rem">🧪 Re-Test Open Hypotheses</button>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin-bottom:0.45rem;font-size:0.75rem">
+        <label style="display:flex;align-items:center;gap:0.3rem;color:var(--muted)">
+          Playbook:
+          <select id="agentPlaybookSel" style="width:auto;max-width:290px;font-size:0.74rem;padding:0.16rem 0.35rem">
+            <option value="mystery_lexicon">🔍 Unattested Lexicon &amp; Loanword Hunt</option>
+            <option value="protocol_evolution">🧬 Multi-Step Protocol, Recipe &amp; Ritual Evolution</option>
+            <option value="ritual_civic_inquiry">🏛️ Ritual, Festival &amp; Civic Protocol Audit</option>
+            <option value="corpus_gap_hunter">🌉 Corpus Gaps &amp; External Archive Planner</option>
+            <option value="hypothesis_verification">🧪 Adversarial Hypothesis Re-Testing</option>
+            <option value="social_institution_audit">✉️ Actors, Correspondence &amp; Institutional Network</option>
+            <option value="custom_brief">📝 Custom Research Brief (Free-Form)</option>
+          </select>
+        </label>
         <button class="btn" id="previewGapsBtn" style="font-size:0.72rem;padding:0.18rem 0.5rem;border-color:#58a6ff88;color:#79c0ff">📋 Preview Corpus Gaps Now</button>
       </div>
-      <textarea id="agentGoalInput" rows="2" style="width:100%;margin-bottom:0.5rem;font-size:0.79rem;resize:vertical">${escapeHtml(AGENT_GOAL_PRESETS.mysteries)}</textarea>
+      <textarea id="agentGoalInput" rows="2" placeholder="Research goal / question..." style="width:100%;margin-bottom:0.4rem;font-size:0.79rem;resize:vertical">${escapeHtml(AGENT_GOAL_PRESETS.mystery_lexicon)}</textarea>
+      <textarea id="agentCustomInstrInput" rows="2" placeholder="Optional custom research instructions / guardrails (e.g. 'Focus on blue pigments lapis vs indigo', 'Compare festival officials across centuries', 'Extract spoken ritual formulas')..." style="width:100%;margin-bottom:0.5rem;font-size:0.76rem;resize:vertical"></textarea>
       <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;margin-bottom:0.55rem;font-size:0.75rem">
         <label style="display:flex;align-items:center;gap:0.25rem;color:var(--muted)" title="Auto picks your heavyweight dense reasoner (Gemma-4-31B-it-MTP / Qwen3.6-27B-MTP)">
           Model:
@@ -260,6 +275,68 @@ async function renderMissionControl() {
       </div>
     </div>
 
+    <div class="occ-card" style="margin-bottom:1.1rem;border-color:#3fb95055">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem">
+        <b style="color:#7ee787;font-size:0.95rem">📂 Bring Your Own Source Material (Custom Collection Importer)</b>
+        <span style="font-size:0.72rem;color:var(--muted)">Import any folder (.txt, .md, .csv, .jsonl, .xml/TEI, .ocr.json) or paste raw sources → live Explorer domain</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0.4rem;margin-bottom:0.45rem;font-size:0.75rem">
+        <input id="byosDomainIn" placeholder="Collection slug (e.g. custom_festivals)" value="custom_research" />
+        <input id="byosTitleIn" placeholder="Display title (e.g. Festival Ordinances)" />
+        <select id="byosLangSel">
+          <option value="multilingual_unicode" selected>🌐 Multilingual / Unicode (Auto)</option>
+          <option value="english_historical">🇬🇧 Historical English</option>
+          <option value="latin">🏛️ Classical / Medieval Latin</option>
+          <option value="greek">🏺 Ancient / Byzantine Greek</option>
+          <option value="arabic">📜 Classical Arabic</option>
+          <option value="sanskrit">🪷 Sanskrit (IAST)</option>
+        </select>
+        <select id="byosLensSel">
+          <option value="general_research" selected>🌐 General Research</option>
+          <option value="ritual_magic_liturgy">🕯️ Ritual, Magic &amp; Liturgy</option>
+          <option value="civic_festival_admin">🏛️ Festivals, Civic &amp; Logistics</option>
+          <option value="chemistry_alchemy">⚗️ Chemistry &amp; Alchemy</option>
+          <option value="legal_diplomatic">📜 Law, Charters &amp; Diplomacy</option>
+          <option value="crafts_cookery_agronomy">🍲 Cookery, Agronomy &amp; Crafts</option>
+          <option value="medicine_pharmacology">🧪 Medicine &amp; Pharmacology</option>
+        </select>
+        <select id="byosDiscSel">
+          <option value="" selected>Auto-detect discipline</option>
+          <option value="ritual_magic_liturgy">🕯️ Ritual / Magic / Liturgy</option>
+          <option value="civic_festival_admin">🏛️ Civic / Festival Admin</option>
+          <option value="alchemy_chemistry">⚗️ Alchemy / Chemistry</option>
+          <option value="legal_diplomatic">📜 Legal / Diplomatic</option>
+          <option value="astronomy_calendar_math">🌙 Astronomy / Calendar / Math</option>
+          <option value="crafts_manufacturing">🎨 Crafts / Metals / Pigments</option>
+          <option value="cooking">🍲 Cooking / Dietetics</option>
+          <option value="medicine">🧪 Medicine</option>
+          <option value="general_humanities">📚 General Humanities</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:0.65rem">
+        <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0.55rem">
+          <div style="font-size:0.77rem;font-weight:700;color:#c9d6e8;margin-bottom:0.35rem">Option A: Import Local Folder / File</div>
+          <input id="byosFolderIn" placeholder="Local path e.g. data/my_sources/pgm_rituals" style="width:100%;margin-bottom:0.4rem" />
+          <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+            <label style="font-size:0.72rem;color:var(--muted)">Min docs: <input id="byosMinDocsIn" type="number" value="2" min="1" max="10" style="width:48px;font-size:0.73rem;padding:0.12rem 0.25rem" /></label>
+            <button class="btn primary" id="byosImportFolderBtn" style="font-size:0.74rem">📁 Import Folder &amp; Build Graph</button>
+          </div>
+        </div>
+        <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0.55rem">
+          <div style="font-size:0.77rem;font-weight:700;color:#c9d6e8;margin-bottom:0.35rem">Option B: Paste Source Texts Directly (separate multiple docs with <code>===</code>)</div>
+          <textarea id="byosPasteIn" rows="3" placeholder="Title: Solstice Festival Decree&#10;Date: 140 CE&#10;&#10;On the eve of the solstice, the magistrates assemble...&#10;===&#10;Title: Autumn Procession Charter&#10;..." style="width:100%;font-size:0.75rem;margin-bottom:0.35rem;resize:vertical"></textarea>
+          <button class="btn primary" id="byosImportPasteBtn" style="font-size:0.74rem">📝 Import Pasted Sources</button>
+        </div>
+      </div>
+      <div style="margin-top:0.5rem;padding-top:0.45rem;border-top:1px solid #263244;display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;font-size:0.74rem">
+        <span style="color:#ffd866;font-weight:700">✨ 1-Click Non-Medical Starter Packs:</span>
+        <button class="btn" data-starter-pack="custom_assyrian_rituals" style="font-size:0.71rem;padding:0.15rem 0.5rem;border-color:#d2a8ff66;color:#d2a8ff">🕯️ Assyrian Rituals &amp; Omens (SAA 10)</button>
+        <button class="btn" data-starter-pack="custom_civic_festivals" style="font-size:0.71rem;padding:0.15rem 0.5rem;border-color:#e3b34166;color:#ffd866">🏛️ Civic Festivals &amp; Pageants</button>
+        <button class="btn" data-starter-pack="custom_alchemy_crafts" style="font-size:0.71rem;padding:0.15rem 0.5rem;border-color:#bc8cff66;color:#bc8cff">⚗️ Alchemy, Pigments &amp; Crafts</button>
+      </div>
+      <div id="byosStatusSlot" style="font-size:0.75rem;color:var(--muted);margin-top:0.45rem"></div>
+    </div>
+
     <div class="grid-2-auto">
       <div style="min-width:0">
         <div class="section-title">Saved Autonomous &amp; Agentic Lab Reports</div>
@@ -287,13 +364,132 @@ async function renderMissionControl() {
   updateLiveJobsPane();
   refreshMissionSecondary();
 
-  pane.querySelectorAll("[data-agent-preset]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.agentPreset;
+  // Hydrate playbooks dynamically (including any user-defined playbooks in data/playbooks/)
+  fetchJSON("/api/agent/playbooks").then(pbRes => {
+    const pbs = (pbRes && pbRes.playbooks) || [];
+    if (!pbs.length) return;
+    agentPlaybooksCache = pbs;
+    const sel = document.getElementById("agentPlaybookSel");
+    if (sel) {
+      const cur = sel.value;
+      sel.innerHTML = pbs
+        .map(p => `<option value="${escapeHtml(p.id)}">${p.icon || "🧭"} ${escapeHtml(p.label)}</option>`)
+        .join("");
+      if (cur && pbs.some(p => p.id === cur)) sel.value = cur;
+    }
+    for (const p of pbs) {
+      if (p.default_goal) AGENT_GOAL_PRESETS[p.id] = p.default_goal;
+    }
+  }).catch(() => {});
+
+  const pbSel = document.getElementById("agentPlaybookSel");
+  if (pbSel) {
+    pbSel.addEventListener("change", () => {
+      const key = pbSel.value;
       const box = document.getElementById("agentGoalInput");
-      if (box && AGENT_GOAL_PRESETS[key]) box.value = AGENT_GOAL_PRESETS[key];
+      if (box && AGENT_GOAL_PRESETS[key] !== undefined && AGENT_GOAL_PRESETS[key]) {
+        box.value = AGENT_GOAL_PRESETS[key];
+      }
     });
-  });
+  }
+
+  // Bring-Your-Own-Source-Material (BYOS) Custom Collection Importer handlers
+  const _byosSuccess = async (res) => {
+    const slot = document.getElementById("byosStatusSlot");
+    const dom = res.domain;
+    const nDocs = (res.pipeline && res.pipeline.documents) || res.files_ingested || 0;
+    const nCl = (res.pipeline && (res.pipeline.clusters_clean ?? res.pipeline.clusters_total)) || 0;
+    if (slot) {
+      slot.innerHTML = `<span style="color:#7ee787">✓ Imported <b>${escapeHtml(res.title || dom)}</b> into <code>${escapeHtml(dom)}</code> (${nDocs} docs, ${nCl} clusters).</span> <button class="btn primary" id="byosOpenDomBtn" style="padding:0.12rem 0.5rem;font-size:0.72rem;margin-left:0.4rem">Open in Explorer →</button>`;
+      const openBtn = document.getElementById("byosOpenDomBtn");
+      if (openBtn) {
+        openBtn.addEventListener("click", async () => {
+          await loadDomains();
+          activeDomain = dom;
+          if (res.default_lens) activeLens = res.default_lens;
+          const dsel = document.getElementById("domainSelect");
+          if (dsel) dsel.value = dom;
+          syncDomainChrome();
+          await loadExplorerSchema();
+          resetSidebarFilters();
+          await loadStats();
+          await loadClusters();
+          switchView("texts");
+        });
+      }
+    }
+    await loadDomains();
+  };
+
+  const byosFolderBtn = document.getElementById("byosImportFolderBtn");
+  if (byosFolderBtn) {
+    byosFolderBtn.addEventListener("click", async () => {
+      const folderPath = (document.getElementById("byosFolderIn").value || "").trim();
+      const slot = document.getElementById("byosStatusSlot");
+      if (!folderPath) {
+        if (slot) slot.innerHTML = `<span style="color:var(--red)">Enter a local folder or file path first.</span>`;
+        return;
+      }
+      byosFolderBtn.disabled = true;
+      if (slot) slot.textContent = "Importing source files and building manuscript/material networks...";
+      try {
+        const res = await fetchJSON("/api/collections/import-folder", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_path: folderPath,
+            domain: (document.getElementById("byosDomainIn").value || "").trim(),
+            title: (document.getElementById("byosTitleIn").value || "").trim(),
+            language_profile: document.getElementById("byosLangSel").value,
+            default_lens: document.getElementById("byosLensSel").value,
+            default_discipline: document.getElementById("byosDiscSel").value,
+            min_docs: Number(document.getElementById("byosMinDocsIn").value || 2),
+          }),
+        });
+        await _byosSuccess(res);
+      } catch (err) {
+        if (slot) slot.innerHTML = `<span style="color:var(--red)">${escapeHtml(err.message)}</span>`;
+      } finally {
+        byosFolderBtn.disabled = false;
+      }
+    });
+  }
+
+  const byosPasteBtn = document.getElementById("byosImportPasteBtn");
+  if (byosPasteBtn) {
+    byosPasteBtn.addEventListener("click", async () => {
+      const raw = (document.getElementById("byosPasteIn").value || "").trim();
+      const slot = document.getElementById("byosStatusSlot");
+      if (!raw) {
+        if (slot) slot.innerHTML = `<span style="color:var(--red)">Paste at least one source text first.</span>`;
+        return;
+      }
+      const chunks = raw.split(/\n\s*===\s*\n/).map(s => s.trim()).filter(Boolean);
+      const items = chunks.map((txt, idx) => ({ doc_id: `pasted_${idx + 1}`, text: txt }));
+      byosPasteBtn.disabled = true;
+      if (slot) slot.textContent = `Importing ${items.length} pasted source(s) and building graphs...`;
+      try {
+        const res = await fetchJSON("/api/collections/import-texts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            domain: (document.getElementById("byosDomainIn").value || "custom_research").trim(),
+            title: (document.getElementById("byosTitleIn").value || "").trim(),
+            language_profile: document.getElementById("byosLangSel").value,
+            default_lens: document.getElementById("byosLensSel").value,
+            default_discipline: document.getElementById("byosDiscSel").value,
+            min_docs: items.length >= 2 ? 2 : 1,
+            items,
+          }),
+        });
+        await _byosSuccess(res);
+      } catch (err) {
+        if (slot) slot.innerHTML = `<span style="color:var(--red)">${escapeHtml(err.message)}</span>`;
+      } finally {
+        byosPasteBtn.disabled = false;
+      }
+    });
+  }
 
   document.getElementById("previewGapsBtn").addEventListener("click", async () => {
     const slot = document.getElementById("agentGapsSlot");
@@ -320,7 +516,9 @@ async function renderMissionControl() {
 
   document.getElementById("launchAgentBtn").addEventListener("click", async () => {
     const btn = document.getElementById("launchAgentBtn");
-    const goal = (document.getElementById("agentGoalInput").value || "").trim() || AGENT_GOAL_PRESETS.mysteries;
+    const playbook = (document.getElementById("agentPlaybookSel") && document.getElementById("agentPlaybookSel").value) || "mystery_lexicon";
+    const goal = (document.getElementById("agentGoalInput").value || "").trim() || AGENT_GOAL_PRESETS[playbook] || AGENT_GOAL_PRESETS.mystery_lexicon;
+    const customInstructions = (document.getElementById("agentCustomInstrInput") && document.getElementById("agentCustomInstrInput").value || "").trim();
     const maxSteps = Number(document.getElementById("agentMaxStepsSel").value || 8);
     const minFreeGb = Number(document.getElementById("agentMinFreeGbIn").value || 20);
     const enableSkeptic = Boolean(document.getElementById("agentSkepticCb").checked);
@@ -337,6 +535,9 @@ async function renderMissionControl() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           domain: activeDomain,
+          lens: activeLens || "general_research",
+          playbook,
+          custom_instructions: customInstructions,
           goal,
           max_steps: maxSteps,
           allow_fetch: allowFetch,
@@ -776,5 +977,35 @@ async function renderMissionControl() {
   });
   document.getElementById("publishSiteBtn").addEventListener("click", async () => {
     await fetchJSON(`/api/site/publish?domain=${encodeURIComponent(activeDomain)}`, { method: "POST" });
+  });
+
+  pane.querySelectorAll("[data-starter-pack]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.dataset.starterPack;
+      const statusEl = document.getElementById("byosStatusSlot");
+      btn.disabled = true;
+      if (statusEl) statusEl.innerHTML = `<span style="color:#ffd866">Importing starter pack <b>${escapeHtml(pid)}</b>...</span>`;
+      try {
+        const res = await fetchJSON(`/api/collections/starter-packs/import?pack_id=${encodeURIComponent(pid)}`, { method: "POST" });
+        const item = (res.imported || [])[0] || {};
+        const pipe = item.pipeline || {};
+        const nCl = pipe.clusters_clean ?? pipe.clusters_total ?? 0;
+        if (statusEl) {
+          statusEl.innerHTML = `<span style="color:#7ee787">✓ Loaded <b>${escapeHtml(pid)}</b> (${pipe.documents || 0} docs, ${nCl} clusters). Switching domain...</span>`;
+        }
+        if (typeof loadDomains === "function") await loadDomains();
+        if (typeof jumpToDomainCluster === "function") {
+          activeDomain = pid;
+          const sel = document.getElementById("domainSelect");
+          if (sel) sel.value = pid;
+          await loadStats();
+          await loadClusters();
+        }
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = `<span style="color:var(--red)">Starter pack import failed: ${escapeHtml(err.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
   });
 }
