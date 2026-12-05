@@ -16,6 +16,7 @@ DEFAULT_LEMONADE_URL = os.environ.get("LEMONADE_BASE_URL", "http://192.168.86.20
 ROLE_PREFERENCES: dict[str, tuple[str, ...]] = {
     "triage": (
         "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "Qwen4-35B-A3B-GGUF-UD-Q4_K_XL",
         "Qwen3.6-35B-A3B-MTP-GGUF",
         "Gemma-4-26B-A4B-it-GGUF",
         "Qwen3-30B-A3B-GGUF",
@@ -24,6 +25,7 @@ ROLE_PREFERENCES: dict[str, tuple[str, ...]] = {
     ),
     "dossier": (
         "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "Qwen4-35B-A3B-GGUF-UD-Q4_K_XL",
         "Qwen3.6-35B-A3B-MTP-GGUF",
         "Qwen3.6-27B-MTP-GGUF",
         "Gemma-4-31B-it-MTP-GGUF",
@@ -32,6 +34,7 @@ ROLE_PREFERENCES: dict[str, tuple[str, ...]] = {
     ),
     "agent": (
         "Gemma-4-31B-it-MTP-GGUF",
+        "Qwen4-35B-A3B-GGUF-UD-Q4_K_XL",
         "Qwen3.6-27B-MTP-GGUF",
         "Qwen3-Next-80B-A3B-Instruct-GGUF",
         "Qwen3.6-35B-A3B-MTP-GGUF",
@@ -44,6 +47,7 @@ ROLE_PREFERENCES: dict[str, tuple[str, ...]] = {
     ),
     "vision": (
         "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "Qwen4-35B-A3B-GGUF-UD-Q4_K_XL",
         "Gemma-4-31B-it-MTP-GGUF",
         "Qwen3.6-27B-MTP-GGUF",
         "Qwen3-VL-8B-Instruct-GGUF",
