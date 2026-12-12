@@ -225,29 +225,35 @@ AMD Ryzen AI 9 HX 370 (Radeon 890M / gfx1150) — Isolated ROCm Setup Guide
 Keep your working CPU venv (~/kraken-venv) untouched and test ROCm inside a
 separate venv ({rocm_venv}) once active training finishes.
 
-Path A — WSL2 with AMD ROCDXG (recommended; keeps CoreML export in WSL2)
+Path A — WSL2 with AMD ROCDXG (VERIFIED on Debian 13 / WSL2 + Adrenalin 26.11.2)
 ---------------------------------------------------------------------------
 Requires Windows Adrenalin >= 26.2.2 (yours is verified via --check-driver).
-Inside WSL2 (Ubuntu 24.04 recommended for AMD apt packages; Debian can use
-wheel-based ROCm SDK / Docker):
+Tested & verified on Radeon 890M (gfx1150): 2.84x faster on 2D-Conv BLLA
+segmentation (180.6 ms/page vs 513.3 ms/page CPU), while Zen 5 AVX-512 CPU
+remains faster for sequential 1D BiLSTM HTR (58.5 vs 26.9-49.1 lines/s).
 
   1) Verify Windows GPU bridge is exposed inside WSL2:
        ls -la /dev/dxg
 
-  2) Install AMD ROCm >= 7.2.1 runtime + librocdxg per:
-       https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/wsl/install-radeon.html
+  2) Install AMD ROCm librocdxg v1.2.2 inside WSL2 (root):
+       curl -fsSL -o /root/rocdxg-roct_1.2.2_amd64.deb \\
+         https://github.com/ROCm/librocdxg/releases/download/v1.2.2/rocdxg-roct_1.2.2_amd64.deb
+       dpkg -i /root/rocdxg-roct_1.2.2_amd64.deb && ldconfig
 
-  3) Create isolated venv & install PyTorch ROCm + Kraken:
+  3) Create isolated venv & install self-contained gfx1150 ROCm 7.13.0rc2 wheels
+     (avoid 7.14.0a nightlies which hit GpuAgent::InitDma segfault on librocdxg v1.2.2)
+     + Kraken/CoreMLTools with version constraints preserving ROCm PyTorch:
        python3 -m venv {rocm_venv}
-       source {rocm_venv}/bin/activate
-       pip install --upgrade pip wheel
-       # Install AMD ROCm PyTorch wheels matching your installed ROCm version
-       # from https://repo.radeon.com/rocm/manylinux/ (check latest 7.2.x wheel)
-       pip install kraken coremltools
+       {rocm_venv}/bin/pip install --upgrade pip
+       {rocm_venv}/bin/pip install --pre --index-url https://rocm.prereleases.amd.com/whl/gfx1150/ \\
+         "rocm[libraries,devel]==7.13.0rc2" "torch==2.9.1+rocm7.13.0rc2" "torchvision==0.24.0+rocm7.13.0rc2"
+       printf "torch==2.9.1+rocm7.13.0rc2\\ntorchvision==0.24.0+rocm7.13.0rc2\\ntriton==3.5.1+rocm7.13.0rc2\\n" > /tmp/rocm_c.txt
+       {rocm_venv}/bin/pip install -c /tmp/rocm_c.txt kraken coremltools
 
-  4) Verify Radeon 890M detection (include HSA_TOOLS_DISABLE_REGISTER=1 if
-     gfx1150 hits a rocprofiler abort on first probe):
-       HSA_TOOLS_DISABLE_REGISTER=1 {rocm_venv}/bin/python -c \\
+  4) Always pass these 3 env vars when running on gfx1150 (MIOPEN_FIND_MODE=FAST
+     is mandatory so MIOpen does not re-tune Conv2d kernels per variable image width):
+       HSA_ENABLE_DXG_DETECTION=1 HSA_TOOLS_DISABLE_REGISTER=1 MIOPEN_FIND_MODE=FAST \\
+         {rocm_venv}/bin/python -c \\
          "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 
 Path B — Native Windows Python 3.12 (official AMD Windows ROCm wheels)
@@ -320,7 +326,15 @@ def _build_single_cmd(
             ]
         )
     if prof.device.startswith("cuda"):
-        env_parts.append("HSA_TOOLS_DISABLE_REGISTER=1")
+        # MIOPEN_FIND_MODE=FAST prevents MIOpen from re-tuning Conv2d kernels on
+        # every variable-width Kraken VGSL line batch (critical for gfx1150!).
+        env_parts.extend(
+            [
+                "HSA_ENABLE_DXG_DETECTION=1",
+                "HSA_TOOLS_DISABLE_REGISTER=1",
+                "MIOPEN_FIND_MODE=FAST",
+            ]
+        )
     env_prefix = (" ".join(env_parts) + " ") if env_parts else ""
 
     run_root = f"/dev/shm/kraken_bench_{prof.name}_{slot_idx}" if prof.use_shm else f"{mntc_scratch_wsl}/{prof.name}_{slot_idx}"
@@ -533,13 +547,23 @@ def main() -> int:
         )
 
     if not args.dry_run:
+        merged_results = list(results)
+        if REPORT_JSON.exists():
+            try:
+                prev = json.loads(REPORT_JSON.read_text(encoding="utf-8"))
+                if prev.get("arrow") == str(arrow) and prev.get("epochs") == args.epochs:
+                    new_names = {r["profile"] for r in results}
+                    kept = [r for r in prev.get("results", []) if r.get("profile") not in new_names]
+                    merged_results = kept + list(results)
+            except Exception:
+                pass
         payload = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "arrow": str(arrow),
             "base_model": args.base_model,
             "epochs": args.epochs,
             "driver": driver,
-            "results": results,
+            "results": merged_results,
         }
         write_reports(payload)
         print(f"\nSaved benchmark report -> {REPORT_MD} and {REPORT_JSON}")

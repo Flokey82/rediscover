@@ -41,8 +41,10 @@ class StudioContrastSweepReq(BaseModel):
 
 class StudioOcrBlocksReq(BaseModel):
     local_path: str
-    engine: str = "auto"  # auto | kraken_hebrew_genizah_ft | kraken_arabic_tarima | kraken_arabic_documentary_ft | kraken_latin_catmus | kraken_european_mccatmus | kraken_greek_papyrus_ft | lemonade_vision
+    engine: str = "auto"  # auto | kraken_<preset> | lemonade_vision
     model: str | None = None
+    model_variant: str = "clean"  # clean | synth | auto_stage0
+    seg_model: str = "stock_blla"  # stock_blla | blla_wave4_archival | auto_stage0
     language_hint: str = ""
     rtl: bool = True
     use_straightened_for_curved: bool = False
@@ -57,6 +59,21 @@ class StudioOcrBlocksReq(BaseModel):
     #   "layers"   = glyph-level orientation layers only (Stage 0+1)
     #   "blocks"   = legacy patch-grid directional blocks
     layout_method: str = "escalate"
+
+
+class StudioDamageProbeReq(BaseModel):
+    local_path: str
+    engine: str = "auto"
+    language_hint: str = ""
+
+
+class StudioCompareCleanSynthReq(BaseModel):
+    local_path: str
+    engine: str = "auto"
+    language_hint: str = ""
+    seg_model: str = "stock_blla"  # stock_blla | blla_wave4_archival
+    decode_mode: str = "greedy"  # greedy | beam
+    clean_mat: bool = True
 
 
 class StudioLacunaReq(BaseModel):
@@ -142,6 +159,8 @@ class StudioWordBoundaryReq(BaseModel):
 class StudioBeamOcrReq(BaseModel):
     local_path: str
     engine: str = "auto"
+    model_variant: str = "clean"  # clean | synth | auto_stage0
+    seg_model: str = "stock_blla"  # stock_blla | blla_wave4_archival | auto_stage0
     language_hint: str = ""
     beam_width: int = 16
     alpha_word: float = 0.50
@@ -275,13 +294,49 @@ def create_ocr_studio_app(
 
     @app.get("/api/studio/models")
     def api_models() -> dict[str, Any]:
+        from rediscover.ocr.adapters.kraken_wsl import (
+            KRAKEN_MODELS,
+            list_kraken_seg_models,
+            resolve_clean_synth_pair,
+        )
+
+        kraken_catalog: list[dict[str, Any]] = []
+        for mid, info in KRAKEN_MODELS.items():
+            pair = resolve_clean_synth_pair(mid)
+            kraken_catalog.append(
+                {
+                    "id": mid,
+                    "label": info.get("label") or mid,
+                    "script": info.get("script") or "hebrew",
+                    "rtl": bool(info.get("rtl", False)),
+                    "synthetic_augmented": bool(info.get("synthetic_augmented", False)),
+                    "base_clean_model": str(info.get("base_clean_model") or mid),
+                    "has_synth_pair": bool(pair["has_synth_pair"]),
+                    "paired_clean_preset": pair["clean_preset"],
+                    "paired_synth_preset": pair["synth_preset"],
+                    "description": info.get("description") or "",
+                }
+            )
+        seg_catalog = list_kraken_seg_models()
+
         try:
             dl = router.list_downloaded_models()
             vis = [m["id"] for m in dl if "vision" in (m.get("labels") or [])]
             best = router.pick_best_model(role="vision")
-            return {"vision_models": vis, "default_vision": best}
+            return {
+                "vision_models": vis,
+                "default_vision": best,
+                "kraken_models": kraken_catalog,
+                "seg_models": seg_catalog,
+            }
         except Exception as exc:
-            return {"vision_models": [], "default_vision": "", "error": str(exc)}
+            return {
+                "vision_models": [],
+                "default_vision": "",
+                "kraken_models": kraken_catalog,
+                "seg_models": seg_catalog,
+                "error": str(exc),
+            }
 
     @app.get("/api/studio/scans")
     def api_scans(pool: str = Query("all")) -> dict[str, Any]:
@@ -393,14 +448,245 @@ def create_ocr_studio_app(
             "variants": variants_out,
         }
 
+    def _infer_kraken_preset_from_meta(
+        eng: str, meta: dict[str, Any], language_hint: str, local_path: str
+    ) -> tuple[str, bool]:
+        """Resolve `(kraken_preset, use_kraken)` from engine string & scan metadata."""
+        from rediscover.ocr.adapters.kraken_wsl import (
+            KRAKEN_MODELS,
+            default_hebrew_kraken_preset,
+            is_wsl_kraken_model_installed,
+        )
+
+        e = (eng or "auto").strip().lower()
+        if e == "auto":
+            lang_blob = f"{meta.get('languages', '')} {meta.get('shelfmark', '')} {language_hint} {local_path}".lower()
+            has_heb = any(k in lang_blob for k in ("judaeo", "judeo", "hebrew", "aramaic", "heb.", "genizah_hebrew"))
+            has_ar_path = any(k in lang_blob for k in ("arabic", "rasam", "bulac", "ms_ara", "maghreb", "dent_ar_"))
+            if any(k in lang_blob for k in ("latin", "cremma-medieval-lat", "medieval_latin", "dent_lat_")):
+                e = "kraken_latin_catmus"
+            elif any(k in lang_blob for k in ("early modern", "early_modern", "european", "french", "cremma-mss-17", "prize")):
+                e = "kraken_european_vernacular_em_ft" if is_wsl_kraken_model_installed("european_vernacular_em_ft") else "kraken_european_mccatmus"
+            elif any(k in lang_blob for k in ("greek", "p.cair.zen", "zenon", "byz", "dent_grk_")):
+                e = "kraken_greek_papyrus_ft" if is_wsl_kraken_model_installed("greek_papyrus_ft") else "kraken_greek_minuscule"
+            elif any(k in lang_blob for k in ("syriac", "serto", "estrang")):
+                e = "kraken_syriac_codex_ft"
+            elif any(k in lang_blob for k in ("sanskrit", "devanagari", "pothi")):
+                e = "kraken_sanskrit_devanagari_ft"
+            elif any(k in lang_blob for k in ("ethiopic", "geez", "ge'ez")):
+                e = "kraken_ethiopic_geez_ft"
+            elif any(k in lang_blob for k in ("bulac", "rasam", "maghreb", "ms_ara")) and not has_heb:
+                e = "kraken_arabic_documentary_ft" if is_wsl_kraken_model_installed("arabic_documentary_ft") else "kraken_arabic_tarima"
+            elif "dent_ar_" in lang_blob and not has_heb:
+                e = "kraken_arabic_documentary_ft" if is_wsl_kraken_model_installed("arabic_documentary_ft") else "kraken_arabic_muharaf"
+            elif has_ar_path and not has_heb:
+                e = "kraken_arabic_documentary_ft" if is_wsl_kraken_model_installed("arabic_documentary_ft") else "lemonade_vision"
+            elif has_heb or any(k in lang_blob for k in ("t-s", "or.1080", "ena ", "bodl", "dent_med_pgp_", "pgp_")):
+                e = f"kraken_{default_hebrew_kraken_preset()}"
+            else:
+                e = "lemonade_vision"
+
+        use_krk = e.startswith("kraken_")
+        preset = e[len("kraken_") :] if use_krk else "hebrew_biblia"
+        if use_krk and preset not in KRAKEN_MODELS:
+            preset = default_hebrew_kraken_preset()
+        return preset, use_krk
+
+    @app.post("/api/studio/damage-probe")
+    def api_damage_probe(req: StudioDamageProbeReq) -> dict[str, Any]:
+        from rediscover.ocr.adapters.kraken_wsl import resolve_clean_synth_pair
+        from rediscover.ocr.escalation import probe_stage0_damage_for_image
+
+        p = _resolve_scan(req.local_path)
+        meta = _load_meta(p.parent)
+        base_preset, use_krk = _infer_kraken_preset_from_meta(req.engine, meta, req.language_hint, req.local_path)
+        pair = resolve_clean_synth_pair(base_preset) if use_krk else {
+            "clean_preset": base_preset,
+            "synth_preset": "",
+            "has_synth_pair": False,
+        }
+        probe = probe_stage0_damage_for_image(p)
+        probe["local_path"] = req.local_path
+        probe["base_clean_preset"] = pair.get("clean_preset", "")
+        probe["paired_synth_preset"] = pair.get("synth_preset", "")
+        probe["has_synth_pair"] = bool(pair.get("has_synth_pair", False))
+        if not probe["has_synth_pair"] and probe["recommended_variant"] == "synth":
+            probe["recommended_variant"] = "clean"
+            probe["recommended_synthetic_augmented"] = False
+            probe["summary"] += " (No Wave 3 synthetic partner registered for this preset; staying on Clean model.)"
+        return probe
+
+    @app.post("/api/studio/compare-clean-synth")
+    def api_compare_clean_synth(req: StudioCompareCleanSynthReq) -> dict[str, Any]:
+        from difflib import SequenceMatcher
+        from rediscover.ocr.adapters.kraken_wsl import (
+            KRAKEN_MODELS,
+            resolve_clean_synth_pair,
+            resolve_kraken_seg_model,
+            transcribe_page_kraken_wsl,
+        )
+        from rediscover.ocr.escalation import probe_stage0_damage_for_image
+        from rediscover.ocr.layout import (
+            _load_bgr,
+            detect_and_level_tilted_scrap,
+            erase_non_parchment_mat,
+            isolate_parchment_clean,
+        )
+        from rediscover.ocr.lexicon import lexicon_hits
+
+        p = _resolve_scan(req.local_path)
+        meta = _load_meta(p.parent)
+        base_preset, use_krk = _infer_kraken_preset_from_meta(req.engine, meta, req.language_hint, req.local_path)
+        if not use_krk:
+            raise HTTPException(status_code=400, detail="Clean vs. Wave 3 Synthetic comparison requires a Kraken HTR specialist.")
+
+        pair = resolve_clean_synth_pair(base_preset)
+        if not pair["has_synth_pair"]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Preset '{pair['clean_preset']}' has no paired Wave 3 synthetic variant yet.",
+            )
+
+        clean_id = pair["clean_preset"]
+        synth_id = pair["synth_preset"]
+        clean_meta = KRAKEN_MODELS[clean_id]
+        synth_meta = KRAKEN_MODELS[synth_id]
+        script = str(clean_meta.get("script") or "hebrew")
+        rtl = bool(clean_meta.get("rtl", script in {"hebrew", "arabic", "syriac"}))
+
+        stage0_probe = probe_stage0_damage_for_image(p)
+        seg_id = req.seg_model
+        if seg_id == "auto_stage0":
+            seg_id = stage0_probe.get("recommended_seg_model", "stock_blla")
+        seg_info = resolve_kraken_seg_model(seg_id)
+        seg_path = seg_info["path"] or None
+
+        tmp_img: Path | None = None
+        try:
+            run_img = p
+            if req.clean_mat:
+                bgr = _load_bgr(p)
+                p0, m0, _ = isolate_parchment_clean(bgr)
+                p1 = erase_non_parchment_mat(p0, m0)
+                p2, _, _ = detect_and_level_tilted_scrap(p1, m0)
+                fd_i, iname = tempfile.mkstemp(suffix=".jpg", prefix="studio_cmp_")
+                os.close(fd_i)
+                tmp_img = Path(iname)
+                cv2.imwrite(str(tmp_img), p2, [int(cv2.IMWRITE_JPEG_QUALITY), 93])
+                run_img = tmp_img
+
+            def _run_one(model_id: str, m_meta: dict[str, Any]) -> dict[str, Any]:
+                t0 = time.perf_counter()
+                try:
+                    from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
+
+                    pg = transcribe_page_kraken_warm(
+                        run_img,
+                        page_num=1,
+                        model_path=m_meta["path"],
+                        seg_model_path=seg_path,
+                        script=script,
+                        rtl=rtl,
+                        decode_mode="beam" if req.decode_mode == "beam" else "greedy",
+                        data_root=data_root,
+                    )
+                except Exception:
+                    pg = transcribe_page_kraken_wsl(
+                        run_img,
+                        page_num=1,
+                        model_path=m_meta["path"],
+                        rtl=rtl,
+                        seg_model_path=seg_path,
+                    )
+                sec = round(time.perf_counter() - t0, 2)
+                lx = lexicon_hits(pg.text, script)
+                words = [w for w in (pg.text or "").split() if w.strip()]
+                lines = [ln.text for ln in pg.lines] if pg.lines else [x for x in (pg.text or "").splitlines() if x.strip()]
+                return {
+                    "preset": model_id,
+                    "label": m_meta.get("label") or model_id,
+                    "synthetic_augmented": bool(m_meta.get("synthetic_augmented", False)),
+                    "base_clean_model": str(m_meta.get("base_clean_model") or model_id),
+                    "text": pg.text or "",
+                    "lines": lines,
+                    "line_count": len(lines),
+                    "word_count": len(words),
+                    "confidence": round(float(pg.confidence or 0.0), 4),
+                    "lex3": int(lx.get("lex3", 0)),
+                    "unique_lex3": int(lx.get("unique_lex3", 0)),
+                    "lex3_ratio": float(lx.get("lex3_ratio", 0.0)),
+                    "sec": sec,
+                }
+
+            clean_res = _run_one(clean_id, clean_meta)
+            synth_res = _run_one(synth_id, synth_meta)
+        finally:
+            if tmp_img is not None:
+                tmp_img.unlink(missing_ok=True)
+
+        # Build aligned line-by-line diff rows for side-by-side inspection
+        c_lines = clean_res["lines"]
+        s_lines = synth_res["lines"]
+        n_rows = max(len(c_lines), len(s_lines))
+        diff_rows: list[dict[str, Any]] = []
+        changed_lines = 0
+        for idx in range(min(n_rows, 80)):
+            cl = c_lines[idx] if idx < len(c_lines) else ""
+            sl = s_lines[idx] if idx < len(s_lines) else ""
+            same = cl.strip() == sl.strip()
+            if not same:
+                changed_lines += 1
+            sim = round(SequenceMatcher(None, cl, sl).ratio(), 3) if (cl or sl) else 1.0
+            diff_rows.append(
+                {
+                    "line_num": idx + 1,
+                    "clean": cl,
+                    "synth": sl,
+                    "changed": not same,
+                    "similarity": sim,
+                }
+            )
+
+        delta_lex3 = synth_res["lex3"] - clean_res["lex3"]
+        delta_conf = round(synth_res["confidence"] - clean_res["confidence"], 4)
+        delta_words = synth_res["word_count"] - clean_res["word_count"]
+        if delta_lex3 >= 2 or (delta_lex3 >= 0 and delta_conf >= 0.03):
+            winner_hint = "synth"
+        elif delta_lex3 <= -2 or (delta_lex3 <= 0 and delta_conf <= -0.03):
+            winner_hint = "clean"
+        else:
+            winner_hint = "tie"
+
+        return {
+            "mode": "clean_vs_synth_comparison",
+            "local_path": req.local_path,
+            "detected_script": script,
+            "rtl": rtl,
+            "seg_model_id": seg_info["id"],
+            "seg_model_label": seg_info["label"],
+            "seg_synthetic_augmented": bool(seg_info["synthetic_augmented"]),
+            "stage0_damage_recommendation": stage0_probe,
+            "clean": clean_res,
+            "synth": synth_res,
+            "delta_lex3": delta_lex3,
+            "delta_conf": delta_conf,
+            "delta_words": delta_words,
+            "changed_lines": changed_lines,
+            "total_compared_lines": n_rows,
+            "winner_hint": winner_hint,
+            "diff_rows": diff_rows,
+        }
+
     @app.post("/api/studio/ocr-blocks")
     def api_ocr_blocks(req: StudioOcrBlocksReq) -> dict[str, Any]:
         from rediscover.ocr.adapters.kraken_wsl import (
             KRAKEN_MODELS,
-            default_hebrew_kraken_preset,
+            resolve_kraken_seg_model,
+            resolve_preset_for_variant,
             transcribe_page_kraken_wsl,
         )
         from rediscover.ocr.adapters.lemonade_vision import transcribe_page_lemonade
+        from rediscover.ocr.escalation import probe_stage0_damage_for_image
         from rediscover.ocr.layout import (
             _load_bgr,
             _rotate_image_bound,
@@ -415,35 +701,38 @@ def create_ocr_studio_app(
 
         p = _resolve_scan(req.local_path)
         meta = _load_meta(p.parent)
-        eng = (req.engine or "auto").strip().lower()
-        # Smart auto-routing grounded directly in our Phase 2/3/4 Eval Matrix winners:
-        if eng == "auto":
-            lang_blob = f"{meta.get('languages', '')} {meta.get('shelfmark', '')} {req.language_hint} {req.local_path}".lower()
-            has_heb = any(k in lang_blob for k in ("judaeo", "judeo", "hebrew", "aramaic", "heb.", "genizah_hebrew"))
-            has_ar_path = any(k in lang_blob for k in ("arabic", "rasam", "bulac", "ms_ara", "maghreb", "dent_ar_"))
-            if any(k in lang_blob for k in ("latin", "cremma-medieval-lat", "medieval_latin", "dent_lat_")):
-                eng = "kraken_latin_catmus"
-            elif any(k in lang_blob for k in ("early modern", "early_modern", "european", "french", "cremma-mss-17", "prize")):
-                eng = "kraken_european_mccatmus"
-            elif any(k in lang_blob for k in ("greek", "p.cair.zen", "zenon", "byz", "dent_grk_")):
-                from rediscover.ocr.adapters.kraken_wsl import is_wsl_kraken_model_installed
+        base_preset, use_kraken = _infer_kraken_preset_from_meta(req.engine, meta, req.language_hint, req.local_path)
 
-                eng = "kraken_greek_papyrus_ft" if is_wsl_kraken_model_installed("greek_papyrus_ft") else "kraken_greek_minuscule"
-            elif any(k in lang_blob for k in ("bulac", "rasam", "maghreb", "ms_ara")) and not has_heb:
-                eng = "kraken_arabic_tarima"
-            elif "dent_ar_" in lang_blob and not has_heb:
-                eng = "kraken_arabic_muharaf"
-            elif has_ar_path and not has_heb:
-                eng = "lemonade_vision"
-            elif has_heb or any(k in lang_blob for k in ("t-s", "or.1080", "ena ", "bodl", "dent_med_pgp_", "pgp_")):
-                eng = f"kraken_{default_hebrew_kraken_preset()}"
+        stage0_rec: dict[str, Any] | None = None
+        eff_variant = (req.model_variant or "clean").strip().lower()
+        eff_seg_id = (req.seg_model or "stock_blla").strip().lower()
+        if use_kraken and (eff_variant == "auto_stage0" or eff_seg_id == "auto_stage0"):
+            stage0_rec = probe_stage0_damage_for_image(p)
+            if eff_variant == "auto_stage0":
+                eff_variant = stage0_rec.get("recommended_variant", "clean")
+            if eff_seg_id == "auto_stage0":
+                eff_seg_id = stage0_rec.get("recommended_seg_model", "stock_blla")
+
+        seg_info = resolve_kraken_seg_model(eff_seg_id)
+        seg_path = seg_info["path"] or None
+
+        if use_kraken:
+            # If user explicitly picked a `_synth_v*` preset in engine dropdown and left variant=clean, honor explicit preset unless switched
+            if bool((KRAKEN_MODELS.get(base_preset) or {}).get("synthetic_augmented")) and (req.model_variant or "clean").strip().lower() == "clean":
+                var_info = resolve_preset_for_variant(base_preset, variant="synth")
             else:
-                eng = "lemonade_vision"
-
-        use_kraken = eng.startswith("kraken_")
-        kraken_preset = eng.replace("kraken_", "") if use_kraken else "hebrew_biblia"
-        if kraken_preset not in KRAKEN_MODELS:
-            kraken_preset = "hebrew_biblia"
+                var_info = resolve_preset_for_variant(base_preset, variant=eff_variant)
+            kraken_preset = var_info["preset"]
+            eng = f"kraken_{kraken_preset}"
+        else:
+            var_info = {
+                "preset": base_preset,
+                "synthetic_augmented": False,
+                "base_clean_model": base_preset,
+                "has_synth_pair": False,
+            }
+            kraken_preset = base_preset
+            eng = (req.engine or "lemonade_vision").strip().lower()
 
         chosen = (req.model or "").strip() or (router.pick_best_model(role="vision") if not use_kraken else kraken_preset)
         if not use_kraken and not chosen:
@@ -469,7 +758,13 @@ def create_ocr_studio_app(
             try:
                 cv2.imwrite(str(tp), crop, [int(cv2.IMWRITE_JPEG_QUALITY), 93])
                 if use_kraken:
-                    page = transcribe_page_kraken_wsl(tp, page_num=1, model_path=KRAKEN_MODELS[kraken_preset]["path"], rtl=req.rtl)
+                    page = transcribe_page_kraken_wsl(
+                        tp,
+                        page_num=1,
+                        model_path=KRAKEN_MODELS[kraken_preset]["path"],
+                        rtl=req.rtl,
+                        seg_model_path=seg_path,
+                    )
                 else:
                     page = transcribe_page_lemonade(
                         image_path=tp,
@@ -489,6 +784,12 @@ def create_ocr_studio_app(
                 "mode": "targeted_roi",
                 "engine": eng,
                 "model_used": page.model_used or chosen,
+                "kraken_preset": kraken_preset if use_kraken else "",
+                "synthetic_augmented": bool(var_info.get("synthetic_augmented", False)),
+                "base_clean_model": str(var_info.get("base_clean_model") or ""),
+                "seg_model_id": seg_info["id"] if use_kraken else "",
+                "seg_synthetic_augmented": bool(seg_info["synthetic_augmented"]) if use_kraken else False,
+                "stage0_damage_recommendation": stage0_rec,
                 "contrast_variant": req.contrast_variant or "dual_view",
                 "confidence": page.confidence,
                 "score": round(score_ocr_page_unsupervised(page, script="auto"), 3),
@@ -516,13 +817,18 @@ def create_ocr_studio_app(
             if lm == "escalate" and not req.contrast_variant:
                 from rediscover.ocr.escalation import escalate_ocr_page
 
-                return escalate_ocr_page(
+                out = escalate_ocr_page(
                     p,
                     script=inferred_script,
                     kraken_preset=kraken_preset,
                     rtl=effective_rtl,
                     investigation_log_path=data_root / "eval" / "ocr_needs_investigation.jsonl",
+                    seg_model_path=seg_path,
+                    seg_model_id=seg_info["id"],
                 )
+                if stage0_rec is not None:
+                    out["stage0_damage_recommendation"] = stage0_rec
+                return out
             if lm in {"layers", "escalate"}:
                 from rediscover.ocr.layout import ocr_orientation_layers_kraken
 
@@ -547,6 +853,12 @@ def create_ocr_studio_app(
                     "mode": "orientation_layers",
                     "engine": lr["engine"],
                     "model_used": f"Kraken ({kraken_preset})",
+                    "kraken_preset": kraken_preset,
+                    "synthetic_augmented": bool(var_info.get("synthetic_augmented", False)),
+                    "base_clean_model": str(var_info.get("base_clean_model") or kraken_preset),
+                    "seg_model_id": seg_info["id"],
+                    "seg_synthetic_augmented": bool(seg_info["synthetic_augmented"]),
+                    "stage0_damage_recommendation": stage0_rec,
                     "multi_directional": len(blocks) > 1,
                     "block_count": len(blocks),
                     "blocks": blocks,
@@ -564,6 +876,12 @@ def create_ocr_studio_app(
             )
             res["mode"] = "multi_block"
             res["model_used"] = f"Kraken ({kraken_preset})"
+            res["kraken_preset"] = kraken_preset
+            res["synthetic_augmented"] = bool(var_info.get("synthetic_augmented", False))
+            res["base_clean_model"] = str(var_info.get("base_clean_model") or kraken_preset)
+            res["seg_model_id"] = seg_info["id"]
+            res["seg_synthetic_augmented"] = bool(seg_info["synthetic_augmented"])
+            res["stage0_damage_recommendation"] = stage0_rec
             return res
 
         res = ocr_layout_blocks_lemonade(
@@ -579,6 +897,7 @@ def create_ocr_studio_app(
         )
         res["mode"] = "multi_block"
         res["model_used"] = chosen
+        res["synthetic_augmented"] = False
         return res
 
     @app.post("/api/studio/restore-lacuna")
@@ -1193,8 +1512,11 @@ def create_ocr_studio_app(
             KRAKEN_MODELS,
             default_hebrew_kraken_preset,
             is_wsl_kraken_model_installed,
+            resolve_kraken_seg_model,
+            resolve_preset_for_variant,
             windows_to_wsl_path,
         )
+        from rediscover.ocr.escalation import probe_stage0_damage_for_image
         from rediscover.ocr.layout import (
             _load_bgr,
             detect_and_level_tilted_scrap,
@@ -1205,25 +1527,27 @@ def create_ocr_studio_app(
 
         p = _resolve_scan(req.local_path)
         meta = _load_meta(p.parent)
-        eng = (req.engine or "auto").strip().lower()
-        if eng == "auto" or not eng.startswith("kraken_"):
-            lang_blob = f"{meta.get('languages', '')} {meta.get('shelfmark', '')} {req.language_hint} {req.local_path}".lower()
-            has_heb = any(k in lang_blob for k in ("judaeo", "judeo", "hebrew", "aramaic", "heb.", "genizah_hebrew"))
-            has_ar = any(k in lang_blob for k in ("arabic", "rasam", "bulac", "ms_ara", "maghreb", "dent_ar_"))
-            if any(k in lang_blob for k in ("latin", "cremma-medieval-lat", "medieval_latin", "dent_lat_")):
-                preset = "latin_catmus"
-            elif any(k in lang_blob for k in ("early modern", "early_modern", "european", "french", "cremma-mss-17", "prize")):
-                preset = "european_mccatmus"
-            elif any(k in lang_blob for k in ("greek", "p.cair.zen", "zenon", "byz", "dent_grk_")):
-                preset = "greek_papyrus_ft" if is_wsl_kraken_model_installed("greek_papyrus_ft") else "greek_minuscule"
-            elif has_ar and not has_heb:
-                preset = "arabic_documentary_ft" if is_wsl_kraken_model_installed("arabic_documentary_ft") else "arabic_muharaf"
-            else:
-                preset = default_hebrew_kraken_preset()
+        base_preset, use_krk = _infer_kraken_preset_from_meta(req.engine, meta, req.language_hint, req.local_path)
+        if not use_krk:
+            base_preset = default_hebrew_kraken_preset()
+
+        stage0_rec: dict[str, Any] | None = None
+        eff_variant = (req.model_variant or "clean").strip().lower()
+        eff_seg_id = (req.seg_model or "stock_blla").strip().lower()
+        if eff_variant == "auto_stage0" or eff_seg_id == "auto_stage0":
+            stage0_rec = probe_stage0_damage_for_image(p)
+            if eff_variant == "auto_stage0":
+                eff_variant = stage0_rec.get("recommended_variant", "clean")
+            if eff_seg_id == "auto_stage0":
+                eff_seg_id = stage0_rec.get("recommended_seg_model", "stock_blla")
+
+        if bool((KRAKEN_MODELS.get(base_preset) or {}).get("synthetic_augmented")) and (req.model_variant or "clean").strip().lower() == "clean":
+            var_info = resolve_preset_for_variant(base_preset, variant="synth")
         else:
-            preset = eng.replace("kraken_", "")
-            if preset not in KRAKEN_MODELS:
-                preset = default_hebrew_kraken_preset()
+            var_info = resolve_preset_for_variant(base_preset, variant=eff_variant)
+        preset = var_info["preset"]
+        seg_info = resolve_kraken_seg_model(eff_seg_id)
+        seg_path = seg_info["path"] or None
 
         m_info = KRAKEN_MODELS[preset]
         script = str(m_info.get("script") or "hebrew")
@@ -1259,6 +1583,7 @@ def create_ocr_studio_app(
                 run_img,
                 page_num=1,
                 model_path=m_info["path"],
+                seg_model_path=seg_path,
                 script=script,
                 rtl=rtl,
                 decode_mode="beam",
@@ -1276,6 +1601,12 @@ def create_ocr_studio_app(
                 "mode": "ctc_beam",
                 "engine": f"kraken_{preset}",
                 "model_used": f"Kraken CTC Beam ({preset})",
+                "kraken_preset": preset,
+                "synthetic_augmented": bool(var_info.get("synthetic_augmented", False)),
+                "base_clean_model": str(var_info.get("base_clean_model") or preset),
+                "seg_model_id": seg_info["id"],
+                "seg_synthetic_augmented": bool(seg_info["synthetic_augmented"]),
+                "stage0_damage_recommendation": stage0_rec,
                 "detected_script": script,
                 "highest_stage": f"CTC Beam + Bigrams (K={req.beam_width})",
                 "combined_text": pg.text or "",

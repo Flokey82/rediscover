@@ -237,12 +237,48 @@ def build_dossier_prompt(detail: dict[str, Any], max_passages: int = 10) -> str:
     if dict_gloss:
         dict_line += f" — lexicon gloss: \"{dict_gloss}\""
 
+    ext_check = detail.get("external_dict_check") or {}
+    ext_sig = str(ext_check.get("external_dict_signal") or "").strip()
+    ext_line = ""
+    if ext_sig and ext_sig != "unchecked":
+        top_src = str(ext_check.get("external_top_source") or "").strip()
+        top_title = str(ext_check.get("external_top_title") or "").strip()
+        top_gloss = str(ext_check.get("external_top_gloss") or "").strip()[:200]
+        provs = ", ".join(ext_check.get("external_checked_providers") or [])
+        if ext_sig == "exact_headword_hit":
+            ext_line = (
+                f"Online dictionary pre-check (read-only external reference): EXACT HEADWORD HIT in {top_src or 'online lexicon'}"
+                + (f" ({top_title})" if top_title else "")
+                + (f' — "{top_gloss}"' if top_gloss else "")
+                + " [verify whether manuscript passages match this known meaning or show a specialized sense].\n"
+            )
+        elif ext_sig == "fuzzy_or_proper_hit":
+            ext_line = (
+                f"Online dictionary pre-check (read-only external reference): FUZZY/PROPER-NOUN HIT in {top_src or 'web reference'}"
+                + (f" ({top_title})" if top_title else "")
+                + (f' — "{top_gloss}"' if top_gloss else "")
+                + " [could be a proper noun, toponym, or spelling variant].\n"
+            )
+        elif ext_sig == "zero_external_hits":
+            ext_line = (
+                f"Online dictionary pre-check (read-only external reference): ZERO HITS across online dictionaries"
+                + (f" ({provs})" if provs else "")
+                + " [strong unknown-word or scribal/OCR variant candidate — stay cautious and set is_mystery=true if contexts are thin].\n"
+            )
+        elif ext_sig == "confirmed_external_manual":
+            ext_line = (
+                f"Online dictionary pre-check (human-verified external reference): CONFIRMED in {ext_check.get('external_found_source') or top_src}"
+                + (f' — "{ext_check.get("external_found_note") or top_gloss}"' if (ext_check.get("external_found_note") or top_gloss) else "")
+                + ".\n"
+            )
+
     return (
         f"Domain: {dom} ({p['language_label']})\n"
         f"Canonical form: {detail['canonical_form']} (approx romanization: {detail.get('romanized', '')})\n"
         f"{p['key_label']}: {detail['variant_key']}\n"
         f"Observed variants: {variants}\n"
         f"{dict_line}\n"
+        f"{ext_line}"
         f"Attested in {detail['doc_count']} manuscripts ({detail['total_occurrences']} total occurrences, "
         f"attestation_kind={detail['attestation_kind']})\n"
         f"Manuscript timeline: {docs_summary}\n"
@@ -312,6 +348,7 @@ def analyze_cluster(
     role: str = "dossier",
     include_embeddings: bool = False,
     judge_evolution: bool = True,
+    auto_online_check: bool = True,
 ) -> dict[str, Any]:
     """Generate and cache a grounded English Philological Dossier + passage translations.
 
@@ -320,6 +357,7 @@ def analyze_cluster(
     meaningfully evolved (discarding mere stylistic rephrasings).
     """
     from rediscover.core.evolution import evaluate_dossier_evolution
+    from rediscover.core.lexicon_audit import get_cluster_audit, lookup_word_online
     from rediscover.core.memory import compute_cluster_evidence
     from rediscover.core.synonyms import list_explicit_synonyms
 
@@ -333,6 +371,40 @@ def analyze_cluster(
         detail["explicit_synonyms"] = list_explicit_synonyms(store, cluster_id=cluster_id, limit=10)
     except Exception:
         detail["explicit_synonyms"] = []
+
+    # Read-only external online dictionary check (cached in lexicon_audit.sqlite; zero corpus pollution)
+    ext_check: dict[str, Any] = {}
+    try:
+        audit_db = store.db_path.parent / "vocabs" / "lexicon_audit.sqlite"
+        if audit_db.exists():
+            aud_row = get_cluster_audit(audit_db, cluster_id)
+            if aud_row and aud_row.get("external_dict_signal") not in (None, "", "unchecked"):
+                ext_check = aud_row
+            elif auto_online_check and detail.get("dict_status") in ("unattested", "unrecorded_variant", "dozy_only"):
+                raw_sf = list((detail.get("variant_forms") or {}).keys())[:6]
+                res_on = lookup_word_online(
+                    audit_db_path=audit_db,
+                    domain=dom,
+                    canonical_form=str(detail.get("canonical_form") or ""),
+                    cluster_id=cluster_id,
+                    romanized=str(detail.get("romanized") or ""),
+                    raw_surface_forms=raw_sf,
+                    force_refresh=False,
+                    rediscover_db_path=store.db_path,
+                )
+                top_h = res_on.get("top_hit") or {}
+                ext_check = {
+                    "external_dict_signal": res_on.get("external_dict_signal", "unchecked"),
+                    "external_hit_count": res_on.get("hit_count", 0),
+                    "external_top_source": top_h.get("source", ""),
+                    "external_top_title": top_h.get("title", ""),
+                    "external_top_url": top_h.get("url", ""),
+                    "external_top_gloss": top_h.get("gloss", ""),
+                    "external_checked_providers": res_on.get("checked_providers") or [],
+                }
+    except Exception:
+        ext_check = {}
+    detail["external_dict_check"] = ext_check
 
     evidence_snapshot = compute_cluster_evidence(store, cluster_id)
     user_prompt = build_dossier_prompt(detail)
@@ -415,6 +487,8 @@ def analyze_cluster(
 
     res = store.get_dossier(cluster_id) or dossier_record
     res["evolution"] = evolution
+    if ext_check:
+        res["external_dict_check"] = ext_check
     return res
 
 

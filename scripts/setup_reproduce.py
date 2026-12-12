@@ -61,6 +61,7 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
 )
 
 KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
+    ("blla_wave4_archival.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave4_archival.mlmodel"),
     ("arabic_documentary_ft_synth_v3.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_documentary_ft_synth_v3.mlmodel"),
     ("german_kanzlei_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft_synth_v2.mlmodel"),
     ("german_kurrent_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft_synth_v2.mlmodel"),

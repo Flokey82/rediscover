@@ -358,6 +358,128 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
 }
 
 
+# Pre-installed WSL2 Kraken BLLA layout segmentation models (stock + Wave 4 archival winner)
+KRAKEN_SEG_MODELS: dict[str, dict[str, Any]] = {
+    "stock_blla": {
+        "id": "stock_blla",
+        "label": "Stock Kraken BLLA (Default Baseline Segmenter)",
+        "path": "",
+        "synthetic_augmented": False,
+        "description": "Untouched stock Kraken blla.mlmodel baseline & region segmenter.",
+    },
+    "blla_wave4_archival": {
+        "id": "blla_wave4_archival",
+        "label": "Wave 4 Archival BLLA (Multi-Zone + Synthetic-Calibrated)",
+        "path": _mpath("blla_wave4_archival.mlmodel"),
+        "synthetic_augmented": True,
+        "base_clean_model": "stock_blla",
+        "description": (
+            "Fresh 4-channel (--resize fail) BLLA trained on 6 human-annotated scripts + 30.8% calibrated "
+            "Wave 4 multi-zone synthetic layouts (marginalia, CUDL blue mats, JTS grids, tables). "
+            "3/3 zero-leakage A/B winner (+0.0190 Arabic, +0.0064 zero-shot Hebrew, +0.0162 water-damaged German)."
+        ),
+    },
+}
+
+
+def resolve_kraken_seg_model(seg_model_id: str | None = None) -> dict[str, Any]:
+    """Resolve a Kraken segmentation model preset (`stock_blla` or `blla_wave4_archival`)."""
+    sid = (seg_model_id or "stock_blla").strip().lower()
+    if sid in KRAKEN_SEG_MODELS:
+        return dict(KRAKEN_SEG_MODELS[sid])
+    return dict(KRAKEN_SEG_MODELS["stock_blla"])
+
+
+def list_kraken_seg_models() -> list[dict[str, Any]]:
+    """Return ordered list of configured Kraken layout segmentation models."""
+    return [dict(v) for v in KRAKEN_SEG_MODELS.values()]
+
+
+def _synth_version_rank(preset_id: str) -> int:
+    """Rank `_synth_v3` > `_synth_v2` > `_synth` so clean->synth pairing picks the newest Wave 3 model."""
+    import re
+
+    m = re.search(r"_synth_v(\d+)$", preset_id)
+    if m:
+        return int(m.group(1))
+    return 1 if "_synth" in preset_id else 0
+
+
+def resolve_clean_synth_pair(preset: str) -> dict[str, Any]:
+    """Resolve the paired Clean Human-GT specialist and latest Wave 3 Synthetic-Hardened variant.
+
+    Accepts either a clean preset ID (e.g. `arabic_documentary_ft`) or a synthetic preset ID
+    (e.g. `arabic_documentary_ft_synth_v3`), returning both paired models and transparent metadata.
+    """
+    pid = (preset or "").strip()
+    if pid.startswith("kraken_"):
+        pid = pid[len("kraken_") :]
+    meta = KRAKEN_MODELS.get(pid)
+    if not meta:
+        return {
+            "selected_preset": pid,
+            "clean_preset": pid,
+            "synth_preset": "",
+            "has_synth_pair": False,
+            "synthetic_augmented": False,
+            "clean_meta": None,
+            "synth_meta": None,
+        }
+
+    is_synth = bool(meta.get("synthetic_augmented"))
+    clean_id = str(meta.get("base_clean_model") or pid) if is_synth else pid
+    if clean_id not in KRAKEN_MODELS:
+        clean_id = pid
+
+    # Find all synthetic variants pointing at `clean_id` and prefer the highest Wave version (v3 > v2)
+    synth_cands = [
+        k
+        for k, v in KRAKEN_MODELS.items()
+        if bool(v.get("synthetic_augmented")) and str(v.get("base_clean_model") or "") == clean_id
+    ]
+    synth_cands.sort(key=_synth_version_rank, reverse=True)
+    synth_id = pid if (is_synth and pid in KRAKEN_MODELS) else (synth_cands[0] if synth_cands else "")
+
+    return {
+        "selected_preset": pid,
+        "clean_preset": clean_id,
+        "synth_preset": synth_id,
+        "has_synth_pair": bool(synth_id and clean_id and synth_id != clean_id),
+        "synthetic_augmented": is_synth,
+        "clean_meta": dict(KRAKEN_MODELS[clean_id]) if clean_id in KRAKEN_MODELS else None,
+        "synth_meta": dict(KRAKEN_MODELS[synth_id]) if synth_id in KRAKEN_MODELS else None,
+    }
+
+
+def resolve_preset_for_variant(preset: str, variant: str = "clean") -> dict[str, Any]:
+    """Switch a Kraken preset between `clean` (Human-GT only) and `synth` (Wave 3 Synthetic-Hardened)."""
+    pair = resolve_clean_synth_pair(preset)
+    v = (variant or "clean").strip().lower()
+    if v in {"synth", "synthetic", "wave3", "wave3_synth"} and pair["synth_preset"]:
+        chosen = pair["synth_preset"]
+        meta = KRAKEN_MODELS[chosen]
+        return {
+            "preset": chosen,
+            "synthetic_augmented": True,
+            "base_clean_model": pair["clean_preset"],
+            "has_synth_pair": pair["has_synth_pair"],
+            "paired_clean_preset": pair["clean_preset"],
+            "paired_synth_preset": pair["synth_preset"],
+            "meta": dict(meta),
+        }
+    chosen = pair["clean_preset"] or pair["selected_preset"]
+    meta = KRAKEN_MODELS.get(chosen) or {}
+    return {
+        "preset": chosen,
+        "synthetic_augmented": bool(meta.get("synthetic_augmented", False)),
+        "base_clean_model": str(meta.get("base_clean_model") or chosen),
+        "has_synth_pair": pair["has_synth_pair"],
+        "paired_clean_preset": pair["clean_preset"],
+        "paired_synth_preset": pair["synth_preset"],
+        "meta": dict(meta),
+    }
+
+
 _WSL_MODEL_EXISTS_CACHE: dict[str, bool] = {}
 
 
@@ -623,6 +745,7 @@ def transcribe_page_kraken_wsl(
     kraken_bin: str = "kraken",
     rtl: bool = True,
     legacy_segment: bool = False,
+    seg_model_path: str | None = None,
 ) -> OcrPage:
     """Invoke Kraken inside WSL2 on a manuscript image and return bbox-aligned OcrPage.
 
@@ -632,7 +755,8 @@ def transcribe_page_kraken_wsl(
     wsl_img = windows_to_wsl_path(image_path)
     resolved_bin = resolve_wsl_kraken_bin(distro=distro, kraken_bin=kraken_bin)
     resolved_model = model_path
-    if model_path.startswith("~/"):
+    resolved_seg = (seg_model_path or "").strip()
+    if model_path.startswith("~/") or resolved_seg.startswith("~/"):
         hres = subprocess.run(
             ["wsl.exe"] + (["-d", distro] if distro else []) + ["--", "bash", "-lc", "getent passwd $(whoami) | cut -d: -f6"],
             capture_output=True,
@@ -641,12 +765,16 @@ def transcribe_page_kraken_wsl(
         )
         home = hres.stdout.strip().splitlines()[-1] if hres.stdout.strip() else ""
         if home:
-            resolved_model = f"{home}/{model_path[2:]}"
-    seg_args = (
-        ["binarize", "segment", "-d", "horizontal-rl" if rtl else "horizontal-lr"]
-        if legacy_segment
-        else ["segment", "-bl", "-d", "horizontal-rl" if rtl else "horizontal-lr"]
-    )
+            if model_path.startswith("~/"):
+                resolved_model = f"{home}/{model_path[2:]}"
+            if resolved_seg.startswith("~/"):
+                resolved_seg = f"{home}/{resolved_seg[2:]}"
+    if legacy_segment:
+        seg_args = ["binarize", "segment", "-d", "horizontal-rl" if rtl else "horizontal-lr"]
+    else:
+        seg_args = ["segment", "-bl", "-d", "horizontal-rl" if rtl else "horizontal-lr"]
+        if resolved_seg:
+            seg_args.extend(["-i", resolved_seg])
     with tempfile.TemporaryDirectory() as td:
         out_xml = Path(td) / "page.alto.xml"
         wsl_out = windows_to_wsl_path(out_xml)

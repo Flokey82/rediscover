@@ -23,7 +23,10 @@ PGP_MEDICAL_RE = re.compile(
     r"\b(?:medicine|medical|prescription|prescriptions|pharmac|materia medica|druggist|apothecary|"
     r"recipe|recipes|remedy|remedies|herbal|botan|potion|ointment|eye salve|salve|laxative|"
     r"spice|spices|aromatics|camphor|saffron|myrobalan|scammony|aloes|incense|musk|ambergris|"
-    r"ginger|cinnamon|pepper|gum arabic|lac|brazilwood|indigo|sugar|honey|physician|doctor)\b",
+    r"ginger|cinnamon|pepper|gum arabic|lac|brazilwood|indigo|sugar|honey|physician|doctor|"
+    r"cloves|nutmeg|cardamom|coriander|cumin|frankincense|myrrh|mastic|resin|perfume|"
+    r"india trade|indian ocean|aden|malabar|silk|flax|coral|pearls|kohl|alum|borax|mercury|"
+    r"sulfur|arsenic|vitriol|verdigris|cinnabar|wax|olive oil|sesame|rosewater|syrup|electuary)\b",
     re.I,
 )
 

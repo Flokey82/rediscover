@@ -1,0 +1,975 @@
+{
+  "generated_at": "2026-12-06T21:07:32.607470+00:00",
+  "model_used": "Gemma-4-31B-it-MTP-GGUF",
+  "disable_thinking": true,
+  "human_verified": false,
+  "deterministic_cross_lingual_eval": {
+    "evaluated_at": "2026-12-06T21:57:37",
+    "bridges_total": 80,
+    "trilingual_total": 29,
+    "latin_attachment_precision": {
+      "exact_hint": {
+        "precision": 1.0,
+        "correct": 17
+      },
+      "ALL": {
+        "precision": 1.0,
+        "correct": 19,
+        "needs_review": 7,
+        "unverifiable": 3
+      },
+      "english_pivot": {
+        "precision": null,
+        "needs_review": 7
+      },
+      "stem_hint": {
+        "precision": 1.0,
+        "correct": 2,
+        "unverifiable": 3
+      }
+    },
+    "precision_method": "Lexicon-based: Latin cluster stem must match the curated Latin equivalent of the bridge's Greek term. Bridges whose Greek term has no curated Latin equivalent are 'unverifiable' (e.g. most english_pivot links) and need human review.",
+    "dictionary_gloss_agreement": {
+      "checked": 17,
+      "agree": 14,
+      "rate": 0.824,
+      "note": "Independent check on exact/phonetic lexicon hits: does Lewis & Short/Wiktionary's gloss agree with the known meaning?"
+    },
+    "english_pivot_samples_for_review": [
+      "phlegma ↔ pituita ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
+      "melancholikon ↔ turba ('turmoil, disorder, stir, disturbance, tu' ~ 'Melancholia / black-bile disorder')",
+      "mastiche ↔ lentisci ('The mastic-tree (Pistacia lentiscus)' ~ 'Mastic resin (Pistacia lentiscus)')",
+      "krokos ↔ croco ('crocus, saffron' ~ 'Saffron (Crocus sativus)')",
+      "diktamnou ↔ creta ('Crete (an island of Greece)' ~ 'Dittany of Crete (Origanum dictamnus)')"
+    ],
+    "gold_negatives_checked": 8,
+    "gold_negatives_hit": [],
+    "lexicon_trilingual_recall": {
+      "expected_in_db": 71,
+      "found_in_top_bridges": 14,
+      "recall": 0.197,
+      "note": "Recall is bounded by the top-N bridge cut (limit_cognates) shown in the UI."
+    },
+    "explicit_synonym_evidence": [
+      {
+        "domain": "arabic_premodern",
+        "language": "Amazigh (Berber)",
+        "statements": 127
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Andalusi",
+        "statements": 2
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Coptic",
+        "statements": 35
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Frankish",
+        "statements": 10
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Greek",
+        "statements": 1373
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Greek (Rūmī/Byzantine)",
+        "statements": 567
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Hebrew",
+        "statements": 27
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Indian (Sanskrit/Prakrit)",
+        "statements": 243
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Latin",
+        "statements": 52
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Nabataean (Aramaic)",
+        "statements": 325
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Persian",
+        "statements": 921
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Romance (ʿAjamiyya/Andalusi)",
+        "statements": 34
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Syriac",
+        "statements": 538
+      },
+      {
+        "domain": "arabic_premodern",
+        "language": "Turkish",
+        "statements": 12
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Arabic",
+        "statements": 1
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Armenian",
+        "statements": 1
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Cappadocian",
+        "statements": 3
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Egyptian",
+        "statements": 4
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Etruscan",
+        "statements": 1
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Gaulish",
+        "statements": 1
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Latin (Romans)",
+        "statements": 36
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Persian",
+        "statements": 1
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Punic (Africans)",
+        "statements": 6
+      },
+      {
+        "domain": "greek_ancient",
+        "language": "Syriac",
+        "statements": 4
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Barbarian (vernacular)",
+        "statements": 1
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Egyptian",
+        "statements": 1
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Gaulish",
+        "statements": 5
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Greek",
+        "statements": 253
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Hispanic",
+        "statements": 2
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Latin (vernacular)",
+        "statements": 11
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Punic (Africans)",
+        "statements": 1
+      },
+      {
+        "domain": "latin_medieval",
+        "language": "Syriac",
+        "statements": 1
+      }
+    ],
+    "incorrect_examples": []
+  },
+  "bridge_counts": {
+    "anchor_pairs": 125,
+    "cognate_bridges": 125,
+    "trilingual_bridges": 29,
+    "quadrilingual_bridges": 10,
+    "sanskrit_linked": 13,
+    "nway_bridges": 82
+  },
+  "verdict_counts": {
+    "COINCIDENTAL_OR_GENERIC": 12,
+    "SHARED_COMPOUNDING_GUILD": 1,
+    "TRUE_FUNCTIONAL_EQUIVALENT": 2
+  },
+  "elapsed_sec": 595.4,
+  "silk_road_trilingual_highlights": [
+    {
+      "known_meaning": "black pepper (Piper nigrum)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "marica",
+          "romanized": "marica",
+          "doc_count": 23
+        },
+        "greek_ancient": {
+          "canonical_form": "πεπερι",
+          "romanized": "peperi",
+          "doc_count": 19
+        },
+        "latin_medieval": {
+          "canonical_form": "piper",
+          "romanized": "piper",
+          "doc_count": 12
+        }
+      }
+    },
+    {
+      "known_meaning": "long pepper / pepper (Piper longum)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "pippalī",
+          "romanized": "pippalī",
+          "doc_count": 19
+        },
+        "greek_ancient": {
+          "canonical_form": "πεπερι",
+          "romanized": "peperi",
+          "doc_count": 19
+        },
+        "latin_medieval": {
+          "canonical_form": "piper",
+          "romanized": "piper",
+          "doc_count": 12
+        }
+      }
+    },
+    {
+      "known_meaning": "realgar (red arsenic sulfide)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "manaḥśilā",
+          "romanized": "manaḥśilā",
+          "doc_count": 22
+        },
+        "greek_ancient": {
+          "canonical_form": "σανδαραχησ",
+          "romanized": "sandaraches",
+          "doc_count": 7
+        },
+        "latin_medieval": {
+          "canonical_form": "sandaraca",
+          "romanized": "sandaraca",
+          "doc_count": 8
+        }
+      }
+    },
+    {
+      "known_meaning": "indigo dye/plant (Indigofera tinctoria)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "nīlī",
+          "romanized": "nīlī",
+          "doc_count": 14
+        },
+        "greek_ancient": {
+          "canonical_form": "ινδικησ",
+          "romanized": "indikes",
+          "doc_count": 8
+        },
+        "latin_medieval": {
+          "canonical_form": "indicum",
+          "romanized": "indicum",
+          "doc_count": 11
+        }
+      }
+    },
+    {
+      "known_meaning": "sweet flag (Acorus calamus)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "vacā",
+          "romanized": "vacā",
+          "doc_count": 17
+        },
+        "greek_ancient": {
+          "canonical_form": "ακορου",
+          "romanized": "akorou",
+          "doc_count": 8
+        },
+        "latin_medieval": {
+          "canonical_form": "calamus",
+          "romanized": "calamus",
+          "doc_count": 7
+        }
+      }
+    },
+    {
+      "known_meaning": "orpiment (yellow arsenic sulfide)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "haritāla",
+          "romanized": "haritāla",
+          "doc_count": 19
+        },
+        "greek_ancient": {
+          "canonical_form": "αρσενικον",
+          "romanized": "arsenikon",
+          "doc_count": 7
+        },
+        "latin_medieval": {
+          "canonical_form": "auripigmentum",
+          "romanized": "auripigmentum",
+          "doc_count": 6
+        }
+      }
+    },
+    {
+      "known_meaning": "chebulic myrobalan (Terminalia chebula)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "arabic_premodern"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "harītakī",
+          "romanized": "harītakī",
+          "doc_count": 17
+        },
+        "arabic_premodern": {
+          "canonical_form": "هليلج",
+          "romanized": "Halīlaj",
+          "doc_count": 43
+        }
+      }
+    },
+    {
+      "known_meaning": "triphala (three-myrobalan compound)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "arabic_premodern"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "triphalā",
+          "romanized": "triphalā",
+          "doc_count": 21
+        },
+        "arabic_premodern": {
+          "canonical_form": "اطريفل",
+          "romanized": "aṭrīfl",
+          "doc_count": 18
+        }
+      }
+    },
+    {
+      "known_meaning": "asafoetida resin (Ferula assa-foetida)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "hiṅgu",
+          "romanized": "hiṅgu",
+          "doc_count": 21
+        },
+        "greek_ancient": {
+          "canonical_form": "σιλφιον",
+          "romanized": "silphion",
+          "doc_count": 11
+        }
+      }
+    },
+    {
+      "known_meaning": "nutmeg (Myristica fragrans)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "arabic_premodern"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "jātīphala",
+          "romanized": "jātīphala",
+          "doc_count": 13
+        },
+        "arabic_premodern": {
+          "canonical_form": "جوزبوا",
+          "romanized": "jūzbūā",
+          "doc_count": 17
+        }
+      }
+    },
+    {
+      "known_meaning": "sulfur",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "latin_medieval"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "gandhaka",
+          "romanized": "gandhaka",
+          "doc_count": 20
+        },
+        "latin_medieval": {
+          "canonical_form": "sulfur",
+          "romanized": "sulfur",
+          "doc_count": 7
+        }
+      }
+    },
+    {
+      "known_meaning": "catechu / acacia heartwood (Senegalia catechu)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "khadira",
+          "romanized": "khadira",
+          "doc_count": 19
+        },
+        "greek_ancient": {
+          "canonical_form": "ακακια",
+          "romanized": "akakia",
+          "doc_count": 8
+        }
+      }
+    },
+    {
+      "known_meaning": "ginger (Zingiber officinale)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "śṛṅgavera",
+          "romanized": "śṛṅgavera",
+          "doc_count": 16
+        },
+        "greek_ancient": {
+          "canonical_form": "ζιγγιβερεωσ",
+          "romanized": "zingibereos",
+          "doc_count": 8
+        }
+      }
+    },
+    {
+      "known_meaning": "saffron / crocus / curcuma",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "greek_ancient"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "kuṅkuma",
+          "romanized": "kuṅkuma",
+          "doc_count": 15
+        },
+        "greek_ancient": {
+          "canonical_form": "κροκοσ",
+          "romanized": "krokos",
+          "doc_count": 7
+        }
+      }
+    },
+    {
+      "known_meaning": "betel leaf (Piper betle)",
+      "bridge_kind": "silk_road_sanskrit",
+      "domains": [
+        "sanskrit_ayurveda",
+        "arabic_premodern"
+      ],
+      "nodes": {
+        "sanskrit_ayurveda": {
+          "canonical_form": "tāmbūla",
+          "romanized": "tāmbūla",
+          "doc_count": 12
+        },
+        "arabic_premodern": {
+          "canonical_form": "تانبول",
+          "romanized": "tānbūl",
+          "doc_count": 8
+        }
+      }
+    }
+  ],
+  "validated_non_cognate_pairs": [
+    {
+      "rank": 1,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "شيطرج",
+      "arabic_cluster_id": 752963,
+      "sanskrit_form": "cūrṇay",
+      "sanskrit_cluster_id": 739337,
+      "similarity": null,
+      "shared_anchor_count": 5,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Aqāqiyā",
+        "qrdmānā",
+        "aṭrīfl",
+        "jūzbūā"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "shīṭrj",
+      "term_a_english": "likely a corruption of 'shatrij' (possibly referring to a specific plant or a misspelling of a textile/bandage material in context)",
+      "term_b_romanized": "cūrṇay",
+      "term_b_english": "to powder / powder form (imperative/verbal root)",
+      "shared_guild_theme": "None",
+      "rationale": "Term B is a generic Sanskrit pharmaceutical instruction for powdering (cūrṇa), whereas Term A appears in a context describing a topical application or poultice for leg inflammation. Despite the shared anchors, there is no functional or semantic equivalence between a generic preparation verb and a specific (though obscure) Arabic substance.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 46.63
+    },
+    {
+      "rank": 2,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "معاجين",
+      "arabic_cluster_id": 752932,
+      "sanskrit_form": "cūrṇay",
+      "sanskrit_cluster_id": 739337,
+      "similarity": null,
+      "shared_anchor_count": 5,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Aqāqiyā",
+        "qrdmānā",
+        "aṭrīfl",
+        "jūzbūā"
+      ],
+      "verdict": "SHARED_COMPOUNDING_GUILD",
+      "confidence": 0.92,
+      "term_a_romanized": "maʿājīn",
+      "term_a_english": "electuaries (paste-like medicinal preserves)",
+      "term_b_romanized": "cūrṇaya",
+      "term_b_english": "powdered preparations (chūrṇas)",
+      "shared_guild_theme": "Polypharmacy compounding of complex multi-ingredient powders and pastes",
+      "rationale": "While 'maʿājīn' refers to honey-based pastes and 'cūrṇaya' to dry powders, they share a concrete compounding guild characterized by the same materia medica anchors (e.g., Halīlaj/Haritaki). The contexts show both terms functioning as categories for complex polypharmaceuticals used for systemic clearance (kيموسات/kaphaja) and digestive regulation.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 46.1
+    },
+    {
+      "rank": 3,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "مطبوخه",
+      "arabic_cluster_id": 752893,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 5,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "aṭrīfl",
+        "qlqdīs"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "Maṭbūkha",
+      "term_a_english": "Cooked or boiled substance",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "Lac (insect resin/shellac)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A is a generic Arabic participle describing a state of preparation (cooked/boiled), while Term B is a specific Sanskrit noun for a resinous substance (lac). There is no functional or pharmacological equivalence between a preparation method and a specific raw material, and the shared anchors are likely noise from general polypharmacy lists.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 34.8
+    },
+    {
+      "rank": 4,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "روسختج",
+      "arabic_cluster_id": 753214,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "qlqdīs"
+      ],
+      "verdict": "TRUE_FUNCTIONAL_EQUIVALENT",
+      "confidence": 0.92,
+      "term_a_romanized": "rūskhtj",
+      "term_a_english": "lac / shellac (Arabic transliteration of Sanskrit lākṣā)",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "lac / resinous secretion of Laccifer lacca",
+      "shared_guild_theme": "Ophthalmic and wound-healing astringents",
+      "rationale": "The Arabic 'rūskhtj' is a phonetic adaptation of the Sanskrit 'lākṣā', appearing in Al-Razi's Al-Hawi specifically in complex kohl (eye-salve) and wound preparations alongside other mineral/botanical astringents. Both terms refer to the resinous lac used for its binding and styptic properties in the shared context of polypharmacy for ocular and cutaneous discharge.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 48.45
+    },
+    {
+      "rank": 5,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "باذروج",
+      "arabic_cluster_id": 752974,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "aṭrīfl"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 0.95,
+      "term_a_romanized": "Bādhrūj",
+      "term_a_english": "Broad-leaved basil (Ocimum basilicum)",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "Lac / Resin of Kerria lacca",
+      "shared_guild_theme": "None",
+      "rationale": "Term A is a fragrant aromatic herb used for cooling and inflammation, while Term B is a sticky insect-derived resin used primarily as a binding agent for wound dressings (vraṇa bandhana). The shared anchors (Halīlaj, aṭrīfl) are generic polypharmacy components that appear across thousands of recipes, providing no evidence of a specific functional or guild-based link between basil and lac.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 38.38
+    },
+    {
+      "rank": 6,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "مثروديطوس",
+      "arabic_cluster_id": 753209,
+      "sanskrit_form": "cūrṇay",
+      "sanskrit_cluster_id": 739337,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Aqāqiyā",
+        "qrdmānā",
+        "aṭrīfl",
+        "jūzbūā"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "mthrūdīṭūs",
+      "term_a_english": "Mithridatium (complex polypharmaceutical antidote)",
+      "term_b_romanized": "cūrṇay",
+      "term_b_english": "to powder / reduce to powder (imperative/verb)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A is a specific proper noun referring to the legendary Mithridatium antidote, whereas Term B is a generic Sanskrit verbal root (cūrṇa) meaning 'to powder' or 'make into a powder' used as a preparation instruction. The co-occurrence with materia medica anchors is a result of both terms appearing in general pharmacological recipe lists, not a functional or conceptual equivalence.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 38.96
+    },
+    {
+      "rank": 7,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "مرزنجوش",
+      "arabic_cluster_id": 752897,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "aṭrīfl"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "Marzanjūsh",
+      "term_a_english": "Marjoram (Origanum majorana)",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "Lac / Resin of Kerria lacca",
+      "shared_guild_theme": "None",
+      "rationale": "Term A is a volatile aromatic herb used for cephalalgia and respiratory issues, while Term B is a sticky insect-derived resin used as a binding agent for wound dressings (vraṇa bandhana). The shared anchors (Halīlaj, aṭrīfl) are common polypharmacy components that appear across thousands of recipes, making their co-occurrence here statistically insignificant and pharmacologically unrelated.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 38.72
+    },
+    {
+      "rank": 8,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "فوتنج",
+      "arabic_cluster_id": 753122,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "qlqdīs"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 0.95,
+      "term_a_romanized": "fūtnj",
+      "term_a_english": "likely a corrupted transliteration of a botanical (possibly related to 'fūtan' or a specific aromatic herb)",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "lac (insect resin)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A appears in Arabic contexts as a botanical ingredient for topical oils and head-treatments (alongside dill and hyssop), whereas Term B is a well-known resinous substance used in Ayurveda for wound binding and bleeding. There is no pharmacological or morphological overlap between a volatile aromatic herb and a sticky insect resin, and the shared anchors provided do not create a coherent compounding guild for these two specific terms.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 41.07
+    },
+    {
+      "rank": 9,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "جاوشير",
+      "arabic_cluster_id": 752972,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "qlqdīs"
+      ],
+      "verdict": "TRUE_FUNCTIONAL_EQUIVALENT",
+      "confidence": 0.92,
+      "term_a_romanized": "jāūshīr",
+      "term_a_english": "lac / shellac (resin)",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "lac / shellac (resin)",
+      "shared_guild_theme": "Resinous binding agents and astringent wound-dressings",
+      "rationale": "Jāūshīr is the Arabicized form of the Persian/Sanskrit term for lac (lākṣā), a resinous secretion used in both traditions as a binding agent and astringent. The contexts confirm its use in 'hot' resolving enemas and nasal powders in Arabic, and as a 'gāḍham' (thick/binding) agent for wound closure (vraṇa bandhana) in Sanskrit.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 42.55
+    },
+    {
+      "rank": 10,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "صنوبر",
+      "arabic_cluster_id": 752870,
+      "sanskrit_form": "lākṣā",
+      "sanskrit_cluster_id": 739151,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Bāqlāʾ",
+        "Aqāqiyā",
+        "qlqdīs"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 0.95,
+      "term_a_romanized": "Ṣnūbar",
+      "term_a_english": "Pine nut/Pine tree",
+      "term_b_romanized": "lākṣā",
+      "term_b_english": "Lac (insect resin)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A refers to a coniferous botanical (Pinus), while Term B refers to a resinous secretion from the lac insect (Kerria lacca). Despite the shared anchors, there is no pharmacological or botanical equivalence between a pine nut and lac resin in these contexts.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 31.96
+    },
+    {
+      "rank": 11,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "اسطوخودس",
+      "arabic_cluster_id": 753391,
+      "sanskrit_form": "cūrṇay",
+      "sanskrit_cluster_id": 739337,
+      "similarity": null,
+      "shared_anchor_count": 4,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Aqāqiyā",
+        "qrdmānā",
+        "jūzbūā"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "asṭūkhūds",
+      "term_a_english": "Lavender (Lavandula)",
+      "term_b_romanized": "cūrṇay",
+      "term_b_english": "to powder / pulverize (imperative/verb form)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A is a specific botanical noun (Lavender), whereas Term B is a generic pharmaceutical instruction (the verb 'to powder' or a reference to the powdering process) in the Caraka Saṃhitā. The shared anchors are irrelevant as they do not create a functional or semantic link between a specific plant and a general preparation method.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 34.51
+    },
+    {
+      "rank": 12,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "نشاستج",
+      "arabic_cluster_id": 753041,
+      "sanskrit_form": "siddha",
+      "sanskrit_cluster_id": 739303,
+      "similarity": null,
+      "shared_anchor_count": 3,
+      "shared_anchors_sample": [
+        "Aqāqiyā",
+        "aṭrīfl",
+        "jūzbūā"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 0.1,
+      "term_a_romanized": "nshāstj",
+      "term_a_english": "likely a technical term for a specific mineral precipitate or plaster (possibly related to alum/starchy binders)",
+      "term_b_romanized": "siddha",
+      "term_b_english": "perfected, accomplished, or a perfected sage/medicine",
+      "shared_guild_theme": "None",
+      "rationale": "Term A appears in contexts of mineral processing and Galenic plasters (associated with lead and opium), while Term B is used as a generic adjective for 'perfected' or as a title for a sage/practitioner in the Caraka Saṃhitā. There is no evidence of functional equivalence or a shared compounding guild, and the shared anchors provided do not appear in the provided text snippets to support a link.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 40.36
+    },
+    {
+      "rank": 13,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "ايارج",
+      "arabic_cluster_id": 752936,
+      "sanskrit_form": "vacā",
+      "sanskrit_cluster_id": 739335,
+      "similarity": null,
+      "shared_anchor_count": 3,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Aqāqiyā",
+        "aṭrīfl"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "Aiyāraj",
+      "term_a_english": "Electuary or medicinal paste",
+      "term_b_romanized": "vacā",
+      "term_b_english": "Alnus nepalensis (Indian Alder)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A is a generic pharmaceutical form (electuary), while Term B is a specific botanical ingredient (Alnus nepalensis) used in emetic and purgative formulations. The shared anchors are unrelated to the specific contexts provided, and there is no functional or linguistic equivalence between a preparation category and a plant species.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 33.46
+    },
+    {
+      "rank": 14,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "جوارشن",
+      "arabic_cluster_id": 753461,
+      "sanskrit_form": "kola",
+      "sanskrit_cluster_id": 739422,
+      "similarity": null,
+      "shared_anchor_count": 3,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "aṭrīfl",
+        "jūzbūā"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 1.0,
+      "term_a_romanized": "Juwārshun",
+      "term_a_english": "Spiced medicinal electuary",
+      "term_b_romanized": "kola",
+      "term_b_english": "A type of bean or legume (likely Cajanus cajan/pigeon pea)",
+      "shared_guild_theme": "None",
+      "rationale": "Term A refers to a complex pharmaceutical preparation class (electuary), while Term B in the provided Caraka Saṃhitā context refers to a specific botanical ingredient (a legume/pulse) listed alongside yava (barley) and kulattha (horse gram). There is no functional or conceptual equivalence between a finished medicinal paste and a raw legume, and the shared anchors are likely noise from broader polypharmacy lists.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 39.85
+    },
+    {
+      "rank": 15,
+      "pair_domains": "arabic_sanskrit",
+      "arabic_form": "قليميا",
+      "arabic_cluster_id": 753206,
+      "sanskrit_form": "viḍa",
+      "sanskrit_cluster_id": 739134,
+      "similarity": null,
+      "shared_anchor_count": 3,
+      "shared_anchors_sample": [
+        "Halīlaj",
+        "Aqāqiyā",
+        "qlqdīs"
+      ],
+      "verdict": "COINCIDENTAL_OR_GENERIC",
+      "confidence": 0.95,
+      "term_a_romanized": "qlīmīā",
+      "term_a_english": "calamine / zinc ore",
+      "term_b_romanized": "viḍa",
+      "term_b_english": "natural or processed salt",
+      "shared_guild_theme": "None",
+      "rationale": "Term A (qlīmīā) refers to a mineral ore (zinc/calamine) used for its astringent and drying properties in wound healing, whereas Term B (viḍa) refers to various types of salts (halites) used as dietary or therapeutic agents. Despite the shared anchors, there is no functional or chemical equivalence between a zinc mineral and a saline salt in these specific contexts.",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "human_verified": false,
+      "sec": 38.93
+    }
+  ]
+}

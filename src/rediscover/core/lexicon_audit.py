@@ -26,6 +26,7 @@ import json
 import re
 import sqlite3
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS lexicon_audits (
     external_hits_json TEXT NOT NULL DEFAULT '[]',
     external_checked_providers_json TEXT NOT NULL DEFAULT '[]',
     external_checked_at TEXT NOT NULL DEFAULT '',
+    external_dict_signal TEXT NOT NULL DEFAULT 'unchecked',
     external_found_source TEXT NOT NULL DEFAULT '',
     external_found_url TEXT NOT NULL DEFAULT '',
     external_found_note TEXT NOT NULL DEFAULT '',
@@ -96,6 +98,7 @@ ALL_DOMAINS = ("arabic_premodern", "greek_ancient", "latin_medieval", "sanskrit_
 _AUDIT_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("external_checked_providers_json", "TEXT NOT NULL DEFAULT '[]'"),
     ("external_checked_at", "TEXT NOT NULL DEFAULT ''"),
+    ("external_dict_signal", "TEXT NOT NULL DEFAULT 'unchecked'"),
     ("external_found_source", "TEXT NOT NULL DEFAULT ''"),
     ("external_found_url", "TEXT NOT NULL DEFAULT ''"),
     ("external_found_note", "TEXT NOT NULL DEFAULT ''"),
@@ -115,6 +118,7 @@ def open_audit_db(audit_db_path: Path) -> sqlite3.Connection:
         if col not in existing_cols:
             conn.execute(f"ALTER TABLE lexicon_audits ADD COLUMN {col} {spec}")
             migrated = True
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_dom_extsig ON lexicon_audits(domain, external_dict_signal)")
     if migrated:
         # Backfill llm_model_checked & llm_knows_word from existing tier2_llm:* rows
         conn.execute(
@@ -123,6 +127,20 @@ def open_audit_db(audit_db_path: Path) -> sqlite3.Connection:
             SET llm_model_checked = substr(audit_tier, 11),
                 llm_knows_word = CASE WHEN semantic_verdict = 'genuinely_unattested' THEN 0 ELSE 1 END
             WHERE audit_tier LIKE 'tier2_llm:%' AND llm_model_checked = ''
+            """
+        )
+        # Backfill external_dict_signal from existing manual marks or checked rows
+        conn.execute(
+            """
+            UPDATE lexicon_audits
+            SET external_dict_signal = CASE
+                WHEN external_found_source != '' THEN 'confirmed_external_manual'
+                WHEN external_checked_at != '' AND (external_hits_json = '[]' OR external_hits_json = '') THEN 'zero_external_hits'
+                WHEN external_checked_at != '' THEN 'fuzzy_or_proper_hit'
+                ELSE 'unchecked'
+            END
+            WHERE external_dict_signal = 'unchecked'
+              AND (external_found_source != '' OR external_checked_at != '')
             """
         )
         conn.commit()
@@ -881,12 +899,203 @@ def build_external_portal_links(domain: str, canonical_form: str, romanized: str
     ]
 
 
+_DICT_SOURCE_HINTS = ("wiktionary", "cologne cdsl", "wisdom library", "sefaria", "logeion", "lsj", "du cange", "perseus", "almaany", "lane")
+
+
+def _norm_headword_for_match(domain: str, text: str) -> str:
+    """Normalize a headword across scripts so accent/diacritic variants match cleanly."""
+    s = unicodedata.normalize("NFD", (text or "").strip().lower())
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    if domain == "greek_ancient":
+        s = s.replace("ς", "σ")
+    elif domain == "arabic_premodern":
+        s = s.replace("ـ", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ٱ", "ا").replace("ى", "ي").replace("ة", "ه")
+    elif domain == "latin_medieval":
+        s = s.replace("v", "u").replace("j", "i").replace("æ", "ae").replace("œ", "oe")
+    s = re.sub(r"[\s\-_'’`\"()\[\],.;:]+", "", s)
+    return s
+
+
+def _is_dictionary_source(source_label: str) -> bool:
+    sl = (source_label or "").strip().lower()
+    return any(tok in sl for tok in _DICT_SOURCE_HINTS)
+
+
+def classify_external_hits(
+    domain: str,
+    canonical_form: str,
+    hits: list[dict[str, Any]],
+    *,
+    checked_providers: list[str] | None = None,
+    external_found_source: str = "",
+) -> tuple[str, dict[str, Any]]:
+    """Classify online dictionary hits into a clear, actionable researcher indicator.
+
+    Returns `(signal, top_hit)` where `signal` is one of:
+      - `confirmed_external_manual`: human-verified external attestation already recorded
+      - `exact_headword_hit`: exact headword exists in an online dictionary (verify possible FP!)
+      - `fuzzy_or_proper_hit`: fuzzy search / Wikipedia / Wikidata match (possible variant or proper noun)
+      - `zero_external_hits`: checked online across domain providers with 0 hits (strong unknown candidate!)
+      - `unchecked`: not yet probed online
+    """
+    norm_q = _norm_headword_for_match(domain, canonical_form)
+    best_exact: dict[str, Any] | None = None
+    best_dict_fuzzy: dict[str, Any] | None = None
+    best_other: dict[str, Any] | None = None
+
+    for h in hits or []:
+        if not isinstance(h, dict) or not h.get("title"):
+            continue
+        src = str(h.get("source") or "")
+        title = str(h.get("title") or "")
+        strength = str(h.get("match_strength") or "")
+        is_dict = _is_dictionary_source(src)
+        norm_t = _norm_headword_for_match(domain, title)
+        is_exact = (
+            (strength == "exact_headword" and is_dict)
+            or (is_dict and bool(norm_q) and norm_t == norm_q)
+        )
+        if is_exact:
+            if h.get("match_strength") != "exact_headword":
+                h = {**h, "match_strength": "exact_headword"}
+            if best_exact is None:
+                best_exact = h
+        elif is_dict:
+            if best_dict_fuzzy is None:
+                best_dict_fuzzy = h
+        else:
+            if best_other is None:
+                best_other = h
+
+    top_hit = best_exact or best_dict_fuzzy or best_other or {}
+    if (external_found_source or "").strip():
+        return "confirmed_external_manual", top_hit
+    if best_exact is not None:
+        return "exact_headword_hit", best_exact
+    if top_hit:
+        return "fuzzy_or_proper_hit", top_hit
+    if checked_providers:
+        return "zero_external_hits", {}
+    return "unchecked", {}
+
+
+_DOMAIN_WIKT_LANG_HINTS: dict[str, tuple[str, ...]] = {
+    "arabic_premodern": ("arabic", "arabe", "persian", "persan", "ottoman", "syriac", "aramaic", "hebrew", "عرب", "فارس"),
+    "greek_ancient": ("ancient greek", "greek", "grec", "ελληνικ", "αρχαία"),
+    "latin_medieval": ("latin", "latine", "latina"),
+    "sanskrit_ayurveda": ("sanskrit", "pali", "prakrit", "संस्कृत"),
+}
+
+
+def _query_mediawiki_exact_titles(
+    client: httpx.Client,
+    host: str,
+    source_label: str,
+    titles: list[str],
+    *,
+    is_encyclopedia: bool = False,
+    target_lang_hints: tuple[str, ...] = (),
+) -> dict[str, list[dict[str, str]]]:
+    """Batched exact-title check (up to 50 titles per HTTP call) on MediaWiki with 429 backoff & lang filtering."""
+    clean_titles = [t.strip() for t in titles if (t or "").strip()]
+    out: dict[str, list[dict[str, str]]] = {}
+    if not clean_titles:
+        return out
+
+    strength = "encyclopedic" if is_encyclopedia else "exact_headword"
+    url = f"https://{host}/w/api.php"
+    for i in range(0, len(clean_titles), 50):
+        chunk = clean_titles[i : i + 50]
+        q: dict[str, Any] | None = None
+        for attempt in range(3):
+            try:
+                resp = client.get(
+                    url,
+                    params={
+                        "action": "query",
+                        "format": "json",
+                        "titles": "|".join(chunk),
+                        "redirects": "1",
+                        "prop": "info|categories",
+                        "inprop": "url",
+                        "cllimit": "500",
+                    },
+                )
+                if resp.status_code == 429:
+                    retry_after = min(10.0, float(resp.headers.get("Retry-After") or (2.0 * (attempt + 1))))
+                    time.sleep(retry_after)
+                    continue
+                if resp.status_code != 200:
+                    break
+                q = resp.json().get("query") or {}
+                break
+            except Exception:
+                time.sleep(1.0 * (attempt + 1))
+        if q is None:
+            continue
+
+        for raw_t in chunk:
+            out.setdefault(raw_t, [])
+
+        norm_map = {str(n.get("from") or ""): str(n.get("to") or "") for n in (q.get("normalized") or [])}
+        redir_map = {str(r.get("from") or ""): str(r.get("to") or "") for r in (q.get("redirects") or [])}
+        pages_by_title: dict[str, dict[str, Any]] = {}
+        for page in (q.get("pages") or {}).values():
+            if not isinstance(page, dict) or "missing" in page or int(page.get("pageid") or 0) <= 0:
+                continue
+            pt = str(page.get("title") or "").strip()
+            if pt:
+                pages_by_title[pt] = page
+
+        for raw_t in chunk:
+            cur = norm_map.get(raw_t, raw_t)
+            for _ in range(2):
+                nxt = redir_map.get(cur)
+                if not nxt or nxt == cur:
+                    break
+                cur = nxt
+            page = pages_by_title.get(cur)
+            if not page:
+                continue
+            raw_cats = [str(c.get("title") or "").split(":", 1)[-1] for c in (page.get("categories") or []) if isinstance(c, dict)]
+            # Target-language filter on multi-language Wiktionaries (prevents e.g. English 'aunt' matching Latin
+            # via etymology categories like 'English terms derived from Latin')
+            if target_lang_hints and not is_encyclopedia and raw_cats:
+                _etym_noise = ("derived from", "borrowed from", "translations", "descendants", "calques from")
+                matched_cats = [
+                    c
+                    for c in raw_cats
+                    if any(h in c.lower() for h in target_lang_hints)
+                    and not any(en in c.lower() for en in _etym_noise)
+                ]
+                if not matched_cats:
+                    continue
+                cat_summary = "; ".join(matched_cats[:3])
+            else:
+                cat_summary = "; ".join(raw_cats[:3])
+            pt = str(page.get("title") or cur)
+            extract = _clean_html_snippet(str(page.get("extract") or ""), max_len=240)
+            gloss_txt = extract or (f"[{cat_summary}]" if cat_summary else "")
+            fullurl = str(page.get("fullurl") or f"https://{host}/wiki/{quote(pt.replace(' ', '_'))}")
+            out[raw_t].append(
+                {
+                    "source": source_label,
+                    "title": pt,
+                    "gloss": gloss_txt,
+                    "url": fullurl,
+                    "match_strength": strength,
+                }
+            )
+    return out
+
+
 def _query_mediawiki_search(
     client: httpx.Client,
     host: str,
     source_label: str,
     query_term: str,
     limit: int = 2,
+    domain: str = "",
 ) -> list[dict[str, str]]:
     """Accent-insensitive MediaWiki search (Wiktionary / Wikipedia) returning clean title, snippet & URL."""
     url = f"https://{host}/w/api.php"
@@ -903,17 +1112,26 @@ def _query_mediawiki_search(
     if resp.status_code != 200:
         return []
     hits = []
+    norm_q = _norm_headword_for_match(domain, query_term) if domain else ""
+    is_dict = _is_dictionary_source(source_label)
     for item in ((resp.json().get("query") or {}).get("search") or [])[:limit]:
         title = str(item.get("title") or "").strip()
         if not title:
             continue
         snippet = _clean_html_snippet(str(item.get("snippet") or ""), max_len=240)
+        if is_dict and norm_q and _norm_headword_for_match(domain, title) == norm_q:
+            strength = "exact_headword"
+        elif is_dict:
+            strength = "fuzzy_search"
+        else:
+            strength = "encyclopedic"
         hits.append(
             {
                 "source": source_label,
                 "title": title,
                 "gloss": snippet,
                 "url": f"https://{host}/wiki/{quote(title.replace(' ', '_'))}",
+                "match_strength": strength,
             }
         )
     return hits
@@ -945,6 +1163,7 @@ def _query_wikidata(client: httpx.Client, query_term: str, lang: str = "en", lim
                 "title": f"{lbl} ({qid})",
                 "gloss": desc[:220],
                 "url": f"https://www.wikidata.org/wiki/{qid}",
+                "match_strength": "encyclopedic",
             }
         )
     return hits
@@ -975,12 +1194,13 @@ def _query_sefaria_lexicon(client: httpx.Client, word: str, limit: int = 2) -> l
                 "title": hw,
                 "gloss": "; ".join(d for d in defs if d)[:240],
                 "url": f"https://www.sefaria.org/search?q={quote(hw)}&tab=text",
+                "match_strength": "exact_headword",
             }
         )
     return hits
 
 
-def _query_cologne_cdsl(client: httpx.Client, iast_word: str, dicts: tuple[str, ...] = ("mw", "skd", "vcp", "pwg")) -> list[dict[str, str]]:
+def _query_cologne_cdsl(client: httpx.Client, iast_word: str, dicts: tuple[str, ...] = ("mw", "ap90", "pwg", "skd")) -> list[dict[str, str]]:
     """Query Cologne Digital Sanskrit Lexicon live API using SLP1 transliteration."""
     slp = iast_to_slp1(iast_word)
     if len(slp) < 2:
@@ -1004,11 +1224,64 @@ def _query_cologne_cdsl(client: httpx.Client, iast_word: str, dicts: tuple[str, 
                     "title": iast_word,
                     "gloss": cleaned,
                     "url": f"https://www.sanskrit-lexicon.uni-koeln.de/scans/csl-apidev/getword.php?dict={dcode}&key={quote(slp)}&input=slp1&output=utf8",
+                    "match_strength": "exact_headword",
                 }
             )
             if len(hits) >= 2:
                 break
     return hits
+
+
+def iast_to_wisdomlib_slug(iast_word: str, *, c_as_ch: bool = False) -> str:
+    """Convert IAST Sanskrit (e.g. 'vajramūṣā', 'chāyāśuṣka') to a Wisdom Library definition slug."""
+    s = (iast_word or "").strip().lower()
+    if c_as_ch:
+        s = re.sub(r"c(?!h)", "ch", s)
+    repl = (
+        ("ś", "sh"), ("ṣ", "sh"), ("ṛ", "ri"), ("ṝ", "ri"), ("ḷ", "li"),
+        ("ā", "a"), ("ī", "i"), ("ū", "u"), ("ṃ", "m"), ("ṁ", "m"),
+        ("ḥ", "h"), ("ṅ", "n"), ("ñ", "n"), ("ṭ", "t"), ("ḍ", "d"), ("ṇ", "n"),
+    )
+    for a, b in repl:
+        s = s.replace(a, b)
+    s = re.sub(r"[^a-z0-9]+", "", s)
+    return s
+
+
+def _query_wisdom_library(client: httpx.Client, iast_word: str) -> list[dict[str, str]]:
+    """Probe Wisdom Library's dedicated `/definition/<slug>` encyclopedia/lexicon page (HTTP 200 vs 404)."""
+    slugs = [iast_to_wisdomlib_slug(iast_word, c_as_ch=False)]
+    alt = iast_to_wisdomlib_slug(iast_word, c_as_ch=True)
+    if alt and alt != slugs[0]:
+        slugs.append(alt)
+
+    for slug in slugs:
+        if len(slug) < 3:
+            continue
+        url = f"https://www.wisdomlib.org/definition/{slug}"
+        resp = client.get(url)
+        if resp.status_code == 429:
+            time.sleep(2.0)
+            resp = client.get(url)
+        if resp.status_code != 200 or "/definition/" not in str(resp.url):
+            continue
+        html_txt = resp.text or ""
+        t_m = re.search(r"<title>(.*?)</title>", html_txt, re.S | re.I)
+        d_m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)', html_txt, re.I)
+        title = _clean_html_snippet(t_m.group(1), max_len=140) if t_m else iast_word
+        desc = _clean_html_snippet(d_m.group(1), max_len=240) if d_m else ""
+        if "page not found" in title.lower() or "welcome to wisdom library" in desc.lower():
+            continue
+        return [
+            {
+                "source": "Wisdom Library",
+                "title": iast_word,
+                "gloss": desc or title,
+                "url": str(resp.url),
+                "match_strength": "exact_headword",
+            }
+        ]
+    return []
 
 
 def lookup_word_online(
@@ -1049,6 +1322,7 @@ def lookup_word_online(
     elif domain == "sanskrit_ayurveda":
         provider_specs = [
             ("cdsl", "Cologne CDSL Live"),
+            ("wisdomlib", "Wisdom Library"),
             ("wikt_en", "EN Wiktionary"),
             ("wikidata", "Wikidata"),
         ]
@@ -1086,18 +1360,28 @@ def lookup_word_online(
                 else:
                     p_hits = []
                     try:
-                        if pkey == "wikt_el":
-                            p_hits = _query_mediawiki_search(client, "el.wiktionary.org", "Greek Wiktionary", q_term, limit=2)
-                        elif pkey == "wikt_en":
-                            p_hits = _query_mediawiki_search(client, "en.wiktionary.org", "EN Wiktionary", q_term, limit=2)
-                        elif pkey == "wikt_fr":
-                            p_hits = _query_mediawiki_search(client, "fr.wiktionary.org", "FR Wiktionary", q_term, limit=2)
-                        elif pkey == "wikt_la":
-                            p_hits = _query_mediawiki_search(client, "la.wiktionary.org", "LA Wiktionary", q_term, limit=2)
-                        elif pkey == "wikt_ar":
-                            p_hits = _query_mediawiki_search(client, "ar.wiktionary.org", "AR Wiktionary", q_term, limit=2)
-                        elif pkey == "wiki_ar":
-                            p_hits = _query_mediawiki_search(client, "ar.wikipedia.org", "AR Wikipedia", q_term, limit=2)
+                        _mw_map = {
+                            "wikt_el": ("el.wiktionary.org", "Greek Wiktionary", False),
+                            "wikt_en": ("en.wiktionary.org", "EN Wiktionary", False),
+                            "wikt_fr": ("fr.wiktionary.org", "FR Wiktionary", False),
+                            "wikt_la": ("la.wiktionary.org", "LA Wiktionary", False),
+                            "wikt_ar": ("ar.wiktionary.org", "AR Wiktionary", False),
+                            "wiki_ar": ("ar.wikipedia.org", "AR Wikipedia", True),
+                        }
+                        if pkey in _mw_map:
+                            mw_host, mw_label, is_enc = _mw_map[pkey]
+                            lang_hints = _DOMAIN_WIKT_LANG_HINTS.get(domain, ())
+                            exact_hits = _query_mediawiki_exact_titles(
+                                client,
+                                mw_host,
+                                mw_label,
+                                [q_term],
+                                is_encyclopedia=is_enc,
+                                target_lang_hints=lang_hints,
+                            ).get(q_term, [])
+                            p_hits = exact_hits or _query_mediawiki_search(
+                                client, mw_host, mw_label, q_term, limit=2, domain=domain
+                            )
                         elif pkey == "wikidata":
                             p_hits = _query_wikidata(client, romanized or q_term, lang="en", limit=2)
                         elif pkey == "wikidata_ar":
@@ -1106,6 +1390,8 @@ def lookup_word_online(
                             p_hits = _query_sefaria_lexicon(client, heb_form, limit=2)
                         elif pkey == "cdsl":
                             p_hits = _query_cologne_cdsl(client, q_term)
+                        elif pkey == "wisdomlib":
+                            p_hits = _query_wisdom_library(client, q_term)
                     except Exception:
                         p_hits = []
                     with aud:
@@ -1121,6 +1407,24 @@ def lookup_word_online(
                             seen_urls.add(u)
                             all_hits.append(h)
 
+        # Sort exact headwords first and classify external dictionary indicator signal
+        _strength_rank = {"exact_headword": 0, "fuzzy_search": 1, "encyclopedic": 2}
+        all_hits.sort(key=lambda h: _strength_rank.get(str(h.get("match_strength") or ""), 3))
+        ext_found_src = ""
+        if cluster_id is not None:
+            er = aud.execute(
+                "SELECT external_found_source FROM lexicon_audits WHERE cluster_id = ?", (int(cluster_id),)
+            ).fetchone()
+            if er:
+                ext_found_src = str(er["external_found_source"] or "")
+        ext_signal, top_hit = classify_external_hits(
+            domain,
+            term,
+            all_hits,
+            checked_providers=checked_labels,
+            external_found_source=ext_found_src,
+        )
+
         # Persist online check provenance onto lexicon_audits when cluster_id is given
         if cluster_id is not None:
             cid = int(cluster_id)
@@ -1133,6 +1437,7 @@ def lookup_word_online(
                         SET external_hits_json = ?,
                             external_checked_providers_json = ?,
                             external_checked_at = ?,
+                            external_dict_signal = ?,
                             updated_at = ?
                         WHERE cluster_id = ?
                         """,
@@ -1140,6 +1445,7 @@ def lookup_word_online(
                             json.dumps(all_hits[:10], ensure_ascii=False),
                             json.dumps(checked_labels, ensure_ascii=False),
                             now,
+                            ext_signal,
                             now,
                             cid,
                         ),
@@ -1173,16 +1479,16 @@ def lookup_word_online(
                         INSERT INTO lexicon_audits (
                             cluster_id, domain, canonical_form, variant_key, doc_count, total_occurrences,
                             old_dict_status, new_dict_status, dossier_gloss, dossier_summary, dossier_category, dossier_is_mystery,
-                            external_hits_json, external_checked_providers_json, external_checked_at,
+                            external_hits_json, external_checked_providers_json, external_checked_at, external_dict_signal,
                             semantic_verdict, audit_tier, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'online_lookup', ?)
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'online_lookup', ?)
                         """,
                         (
                             cid, domain, term, vk, dc, occ, old_ds, old_ds,
                             d_gloss, d_sum, d_cat, d_mys,
                             json.dumps(all_hits[:10], ensure_ascii=False),
                             json.dumps(checked_labels, ensure_ascii=False),
-                            now, now,
+                            now, ext_signal, now,
                         ),
                     )
     finally:
@@ -1194,6 +1500,8 @@ def lookup_word_online(
         "query_term": q_term,
         "hits": all_hits[:10],
         "hit_count": len(all_hits),
+        "external_dict_signal": ext_signal,
+        "top_hit": top_hit,
         "checked_providers": checked_labels,
         "checked_at": now,
         "portal_links": build_external_portal_links(domain, term, romanized=romanized),
@@ -1273,6 +1581,422 @@ def run_batch_online_lookup(
         "with_hits": total_hits,
         "domains": stats,
         "summary": f"Online dictionary check complete: {total_hits}/{total} clusters returned external hits across {len(domains)} domain(s)",
+    }
+
+
+def _candidate_exact_titles(domain: str, canonical_form: str) -> list[str]:
+    """Generate clean exact-headword candidates for a domain (e.g. final-sigma Greek, Arabic ة/ه)."""
+    term = (canonical_form or "").strip()
+    if not term:
+        return []
+    out: list[str] = []
+    if domain == "greek_ancient":
+        q = (term[:-1] + "ς") if term.endswith("σ") else term
+        out.append(q)
+    elif domain == "arabic_premodern":
+        out.append(term)
+        if term.endswith("ه") and len(term) >= 3:
+            out.append(term[:-1] + "ة")
+    elif domain == "latin_medieval":
+        low = term.lower()
+        out.append(low)
+        cap = low.capitalize()
+        if cap != low:
+            out.append(cap)
+    elif domain == "sanskrit_ayurveda":
+        out.append(term)
+        cap = term.capitalize()
+        if cap != term:
+            out.append(cap)
+    else:
+        out.append(term)
+    return list(dict.fromkeys(out))
+
+
+def run_fast_external_prescreen(
+    rediscover_db_path: Path,
+    audit_db_path: Path,
+    *,
+    domains: tuple[str, ...] = ALL_DOMAINS,
+    only_with_dossiers: bool = True,
+    only_unchecked: bool = True,
+    limit_per_domain: int | None = None,
+    include_cdsl: bool = True,
+    include_wisdomlib: bool = True,
+    include_greek_accent_search: bool = True,
+    include_sefaria: bool = True,
+    include_wikidata_fallback: bool = False,
+    delay_s: float = 0.12,
+    progress_cb: Callable[[float, str], None] | None = None,
+) -> dict[str, Any]:
+    """Fast 50x-batched 0%-GPU online dictionary prescreen separating likely FPs from true unknowns.
+
+    Strict Zero-Corpus-Pollution invariant: reads `rediscover.db` strictly read-only and persists
+    external dictionary hits + `external_dict_signal` ONLY into `lexicon_audit.sqlite`.
+    """
+    t0 = time.perf_counter()
+    src = sqlite3.connect(f"file:{rediscover_db_path}?mode=ro", uri=True, timeout=30.0)
+    src.row_factory = sqlite3.Row
+    aud = open_audit_db(audit_db_path)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    headers = {"User-Agent": "RediscoverPhilology/0.3 (https://github.com/Flokey82/rediscover; open scholarly philology project) python-httpx"}
+
+    domain_mw_providers: dict[str, list[tuple[str, str, str, bool]]] = {
+        "arabic_premodern": [
+            ("wikt_ar_exact", "ar.wiktionary.org", "AR Wiktionary", False),
+            ("wikt_en_exact", "en.wiktionary.org", "EN Wiktionary", False),
+            ("wiki_ar_exact", "ar.wikipedia.org", "AR Wikipedia", True),
+        ],
+        "greek_ancient": [
+            ("wikt_el_exact", "el.wiktionary.org", "Greek Wiktionary", False),
+            ("wikt_en_exact", "en.wiktionary.org", "EN Wiktionary", False),
+            ("wikt_fr_exact", "fr.wiktionary.org", "FR Wiktionary", False),
+        ],
+        "latin_medieval": [
+            ("wikt_en_exact", "en.wiktionary.org", "EN Wiktionary", False),
+            ("wikt_fr_exact", "fr.wiktionary.org", "FR Wiktionary", False),
+            ("wikt_la_exact", "la.wiktionary.org", "LA Wiktionary", False),
+            ("wiki_en_exact", "en.wikipedia.org", "EN Wikipedia", True),
+        ],
+        "sanskrit_ayurveda": [
+            ("wikt_en_exact", "en.wiktionary.org", "EN Wiktionary", False),
+            ("wiki_en_exact", "en.wikipedia.org", "EN Wikipedia", True),
+        ],
+    }
+
+    summary_by_dom: dict[str, dict[str, Any]] = {}
+    try:
+        already_checked: set[int] = set()
+        ext_found_map: dict[int, str] = {}
+        for r in aud.execute(
+            "SELECT cluster_id, external_dict_signal, external_found_source FROM lexicon_audits"
+        ).fetchall():
+            cid = int(r["cluster_id"])
+            if r["external_found_source"]:
+                ext_found_map[cid] = str(r["external_found_source"])
+            if only_unchecked and str(r["external_dict_signal"] or "unchecked") != "unchecked":
+                already_checked.add(cid)
+
+        with httpx.Client(timeout=18.0, follow_redirects=True, headers=headers) as client:
+            for d_idx, dom in enumerate(domains):
+                doss_join = "JOIN dossiers d ON d.cluster_id = c.cluster_id" if only_with_dossiers else "LEFT JOIN dossiers d ON d.cluster_id = c.cluster_id"
+                rows = src.execute(
+                    f"""
+                    SELECT c.cluster_id, c.canonical_form, c.variant_key, c.variant_forms_json,
+                           c.doc_count, c.total_occurrences, c.dict_status,
+                           COALESCE(d.english_gloss, '') AS dg,
+                           COALESCE(d.summary, '') AS ds,
+                           COALESCE(d.category, '') AS dc,
+                           COALESCE(d.is_mystery, 0) AS dm,
+                           COALESCE(d.transliteration, '') AS dtr
+                    FROM clusters c
+                    {doss_join}
+                    WHERE c.domain = ?
+                      AND c.dict_status IN ('unattested', 'unrecorded_variant', 'dozy_only')
+                    ORDER BY c.doc_count DESC, c.total_occurrences DESC
+                    """,
+                    (dom,),
+                ).fetchall()
+
+                targets = [dict(r) for r in rows if int(r["cluster_id"]) not in already_checked]
+                if limit_per_domain is not None and limit_per_domain > 0:
+                    targets = targets[:limit_per_domain]
+
+                if not targets:
+                    summary_by_dom[dom] = {"checked": 0, "signals": {}}
+                    continue
+
+                if progress_cb:
+                    progress_cb(d_idx / max(1, len(domains)), f"[{dom}] Prescreening {len(targets):,} clusters (batched 50/req)...")
+
+                # Gather hits + checked provider labels per cluster
+                hits_by_cid: dict[int, list[dict[str, Any]]] = {int(t["cluster_id"]): [] for t in targets}
+                seen_urls_by_cid: dict[int, set[str]] = {int(t["cluster_id"]): set() for t in targets}
+                checked_labels_by_cid: dict[int, list[str]] = {int(t["cluster_id"]): [] for t in targets}
+
+                def _add_hits(cid: int, new_hits: list[dict[str, Any]]) -> None:
+                    su = seen_urls_by_cid[cid]
+                    for h in new_hits:
+                        if not isinstance(h, dict) or not h.get("title"):
+                            continue
+                        u = str(h.get("url") or h.get("title"))
+                        if u not in su:
+                            su.add(u)
+                            hits_by_cid[cid].append(h)
+
+                # --- STAGE A: 50-word batched exact-title MediaWiki probing ---
+                cand_titles_by_cid = {
+                    int(t["cluster_id"]): _candidate_exact_titles(dom, str(t["canonical_form"])) for t in targets
+                }
+                all_unique_titles = list(dict.fromkeys(ct for cts in cand_titles_by_cid.values() for ct in cts))
+
+                for pkey, host, plabel, is_enc in domain_mw_providers.get(dom, []):
+                    for cid in hits_by_cid:
+                        checked_labels_by_cid[cid].append(plabel)
+                    # Check cache first
+                    cached_map: dict[str, list[dict[str, Any]]] = {}
+                    for i in range(0, len(all_unique_titles), 250):
+                        chunk = all_unique_titles[i : i + 250]
+                        qsql = (
+                            "SELECT query_term, result_json FROM external_lookup_cache "
+                            "WHERE domain=? AND provider=? AND query_term IN (" + ",".join("?" * len(chunk)) + ")"
+                        )
+                        for cr in aud.execute(qsql, [dom, pkey, *chunk]).fetchall():
+                            cached_map[str(cr["query_term"])] = json.loads(cr["result_json"] or "[]")
+
+                    missing_titles = [t for t in all_unique_titles if t not in cached_map]
+                    if missing_titles:
+                        fetched = _query_mediawiki_exact_titles(
+                            client,
+                            host,
+                            plabel,
+                            missing_titles,
+                            is_encyclopedia=is_enc,
+                            target_lang_hints=_DOMAIN_WIKT_LANG_HINTS.get(dom, ()),
+                        )
+                        with aud:
+                            aud.executemany(
+                                "INSERT OR REPLACE INTO external_lookup_cache (domain, query_term, provider, result_json, fetched_at) VALUES (?, ?, ?, ?, ?)",
+                                [
+                                    (dom, mt, pkey, json.dumps(fetched[mt], ensure_ascii=False), now)
+                                    for mt in missing_titles
+                                    if mt in fetched
+                                ],
+                            )
+                        cached_map.update(fetched)
+                        if delay_s > 0:
+                            time.sleep(delay_s)
+
+                    for cid, cts in cand_titles_by_cid.items():
+                        for ct in cts:
+                            _add_hits(cid, cached_map.get(ct, []))
+
+                # --- STAGE B: Domain-specific exact scholarly APIs ---
+                if dom == "sanskrit_ayurveda" and include_cdsl:
+                    for t in targets:
+                        cid = int(t["cluster_id"])
+                        if any(h.get("match_strength") == "exact_headword" for h in hits_by_cid[cid]):
+                            continue
+                        checked_labels_by_cid[cid].append("Cologne CDSL Live")
+                        cf = str(t["canonical_form"]).strip()
+                        crow = aud.execute(
+                            "SELECT result_json FROM external_lookup_cache WHERE domain=? AND query_term=? AND provider='cdsl'",
+                            (dom, cf),
+                        ).fetchone()
+                        if crow is not None:
+                            p_hits = json.loads(crow["result_json"] or "[]")
+                        else:
+                            try:
+                                p_hits = _query_cologne_cdsl(client, cf)
+                            except Exception:
+                                p_hits = []
+                            with aud:
+                                aud.execute(
+                                    "INSERT OR REPLACE INTO external_lookup_cache (domain, query_term, provider, result_json, fetched_at) VALUES (?, ?, 'cdsl', ?, ?)",
+                                    (dom, cf, json.dumps(p_hits, ensure_ascii=False), now),
+                                )
+                            if delay_s > 0:
+                                time.sleep(delay_s)
+                        _add_hits(cid, p_hits)
+
+                if dom == "sanskrit_ayurveda" and include_wisdomlib:
+                    for t in targets:
+                        cid = int(t["cluster_id"])
+                        if any(h.get("match_strength") == "exact_headword" for h in hits_by_cid[cid]):
+                            continue
+                        checked_labels_by_cid[cid].append("Wisdom Library")
+                        cf = str(t["canonical_form"]).strip()
+                        crow = aud.execute(
+                            "SELECT result_json FROM external_lookup_cache WHERE domain=? AND query_term=? AND provider='wisdomlib'",
+                            (dom, cf),
+                        ).fetchone()
+                        if crow is not None:
+                            p_hits = json.loads(crow["result_json"] or "[]")
+                        else:
+                            try:
+                                p_hits = _query_wisdom_library(client, cf)
+                            except Exception:
+                                p_hits = []
+                            with aud:
+                                aud.execute(
+                                    "INSERT OR REPLACE INTO external_lookup_cache (domain, query_term, provider, result_json, fetched_at) VALUES (?, ?, 'wisdomlib', ?, ?)",
+                                    (dom, cf, json.dumps(p_hits, ensure_ascii=False), now),
+                                )
+                            if delay_s > 0:
+                                time.sleep(delay_s)
+                        _add_hits(cid, p_hits)
+
+                if dom == "arabic_premodern" and include_sefaria:
+                    for t in targets:
+                        cid = int(t["cluster_id"])
+                        vforms = list((json.loads(t["variant_forms_json"] or "{}") or {}).keys())
+                        heb_form = next(
+                            (sf for sf in [str(t["canonical_form"]), *vforms] if any("\u05d0" <= ch <= "\u05ea" for ch in sf)),
+                            "",
+                        )
+                        if not heb_form:
+                            continue
+                        checked_labels_by_cid[cid].append("Sefaria (Jastrow/Klein/BDB)")
+                        crow = aud.execute(
+                            "SELECT result_json FROM external_lookup_cache WHERE domain=? AND query_term=? AND provider='sefaria'",
+                            (dom, heb_form),
+                        ).fetchone()
+                        if crow is not None:
+                            p_hits = json.loads(crow["result_json"] or "[]")
+                        else:
+                            try:
+                                p_hits = _query_sefaria_lexicon(client, heb_form, limit=2)
+                            except Exception:
+                                p_hits = []
+                            with aud:
+                                aud.execute(
+                                    "INSERT OR REPLACE INTO external_lookup_cache (domain, query_term, provider, result_json, fetched_at) VALUES (?, ?, 'sefaria', ?, ?)",
+                                    (dom, heb_form, json.dumps(p_hits, ensure_ascii=False), now),
+                                )
+                            if delay_s > 0:
+                                time.sleep(delay_s)
+                        _add_hits(cid, p_hits)
+
+                if dom == "greek_ancient" and include_greek_accent_search:
+                    # Greek corpus canonical forms are polytonic-stripped; search el/en Wiktionary to catch accented headwords!
+                    for t in targets:
+                        cid = int(t["cluster_id"])
+                        if any(h.get("match_strength") == "exact_headword" for h in hits_by_cid[cid]):
+                            continue
+                        q_term = _candidate_exact_titles(dom, str(t["canonical_form"]))[0]
+                        for pkey, host, plabel in (
+                            ("wikt_el", "el.wiktionary.org", "Greek Wiktionary"),
+                            ("wikt_en", "en.wiktionary.org", "EN Wiktionary"),
+                        ):
+                            crow = aud.execute(
+                                "SELECT result_json FROM external_lookup_cache WHERE domain=? AND query_term=? AND provider=?",
+                                (dom, q_term, pkey),
+                            ).fetchone()
+                            if crow is not None:
+                                p_hits = json.loads(crow["result_json"] or "[]")
+                            else:
+                                try:
+                                    p_hits = _query_mediawiki_search(client, host, plabel, q_term, limit=2, domain=dom)
+                                except Exception:
+                                    p_hits = []
+                                with aud:
+                                    aud.execute(
+                                        "INSERT OR REPLACE INTO external_lookup_cache (domain, query_term, provider, result_json, fetched_at) VALUES (?, ?, ?, ?, ?)",
+                                        (dom, q_term, pkey, json.dumps(p_hits, ensure_ascii=False), now),
+                                    )
+                                if delay_s > 0:
+                                    time.sleep(delay_s)
+                            _add_hits(cid, p_hits)
+                            if any(h.get("match_strength") == "exact_headword" for h in hits_by_cid[cid]):
+                                break
+
+                # --- STAGE C: Optional Wikidata fallback for remaining 0-hit clusters ---
+                if include_wikidata_fallback:
+                    wd_lang = "ar" if dom == "arabic_premodern" else "en"
+                    wd_pkey = "wikidata_ar" if dom == "arabic_premodern" else "wikidata"
+                    for t in targets:
+                        cid = int(t["cluster_id"])
+                        if hits_by_cid[cid]:
+                            continue
+                        checked_labels_by_cid[cid].append("Wikidata")
+                        q_wd = str(t["canonical_form"]).strip() if dom == "arabic_premodern" else (str(t["dtr"] or "").strip() or str(t["canonical_form"]).strip())
+                        crow = aud.execute(
+                            "SELECT result_json FROM external_lookup_cache WHERE domain=? AND query_term=? AND provider=?",
+                            (dom, q_wd, wd_pkey),
+                        ).fetchone()
+                        if crow is not None:
+                            p_hits = json.loads(crow["result_json"] or "[]")
+                        else:
+                            try:
+                                p_hits = _query_wikidata(client, q_wd, lang=wd_lang, limit=2)
+                            except Exception:
+                                p_hits = []
+                            with aud:
+                                aud.execute(
+                                    "INSERT OR REPLACE INTO external_lookup_cache (domain, query_term, provider, result_json, fetched_at) VALUES (?, ?, ?, ?, ?)",
+                                    (dom, q_wd, wd_pkey, json.dumps(p_hits, ensure_ascii=False), now),
+                                )
+                            if delay_s > 0:
+                                time.sleep(delay_s)
+                        _add_hits(cid, p_hits)
+
+                # Persist all classified results into lexicon_audits
+                _strength_rank = {"exact_headword": 0, "fuzzy_search": 1, "encyclopedic": 2}
+                sig_counts: dict[str, int] = {}
+                existing_cids = {
+                    int(r[0])
+                    for r in aud.execute("SELECT cluster_id FROM lexicon_audits WHERE domain=?", (dom,)).fetchall()
+                }
+                upd_rows = []
+                ins_rows = []
+                for t in targets:
+                    cid = int(t["cluster_id"])
+                    chits = hits_by_cid[cid]
+                    chits.sort(key=lambda h: _strength_rank.get(str(h.get("match_strength") or ""), 3))
+                    provs = list(dict.fromkeys(checked_labels_by_cid[cid]))
+                    sig, _ = classify_external_hits(
+                        dom,
+                        str(t["canonical_form"]),
+                        chits,
+                        checked_providers=provs,
+                        external_found_source=ext_found_map.get(cid, ""),
+                    )
+                    sig_counts[sig] = sig_counts.get(sig, 0) + 1
+                    hits_js = json.dumps(chits[:10], ensure_ascii=False)
+                    provs_js = json.dumps(provs, ensure_ascii=False)
+                    if cid in existing_cids:
+                        upd_rows.append((hits_js, provs_js, now, sig, now, cid))
+                    else:
+                        ins_rows.append(
+                            (
+                                cid, dom, str(t["canonical_form"]), str(t["variant_key"]),
+                                int(t["doc_count"]), int(t["total_occurrences"]),
+                                str(t["dict_status"]), str(t["dict_status"]),
+                                str(t["dg"]), str(t["ds"]), str(t["dc"]), int(t["dm"]),
+                                hits_js, provs_js, now, sig, now,
+                            )
+                        )
+                with aud:
+                    if upd_rows:
+                        aud.executemany(
+                            """
+                            UPDATE lexicon_audits
+                            SET external_hits_json = ?,
+                                external_checked_providers_json = ?,
+                                external_checked_at = ?,
+                                external_dict_signal = ?,
+                                updated_at = ?
+                            WHERE cluster_id = ?
+                            """,
+                            upd_rows,
+                        )
+                    if ins_rows:
+                        aud.executemany(
+                            """
+                            INSERT INTO lexicon_audits (
+                                cluster_id, domain, canonical_form, variant_key, doc_count, total_occurrences,
+                                old_dict_status, new_dict_status, dossier_gloss, dossier_summary, dossier_category, dossier_is_mystery,
+                                external_hits_json, external_checked_providers_json, external_checked_at, external_dict_signal,
+                                semantic_verdict, audit_tier, updated_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'online_prescreen', ?)
+                            """,
+                            ins_rows,
+                        )
+                summary_by_dom[dom] = {"checked": len(targets), "signals": sig_counts}
+    finally:
+        src.close()
+        aud.close()
+
+    total_checked = sum(v["checked"] for v in summary_by_dom.values())
+    agg_signals: dict[str, int] = {}
+    for v in summary_by_dom.values():
+        for k, n in (v.get("signals") or {}).items():
+            agg_signals[k] = agg_signals.get(k, 0) + int(n)
+    return {
+        "elapsed_s": round(time.perf_counter() - t0, 2),
+        "checked": total_checked,
+        "signals": agg_signals,
+        "domains": summary_by_dom,
     }
 
 
@@ -1363,6 +2087,7 @@ def mark_cluster_found_externally(
                     SET external_found_source = ?,
                         external_found_url = ?,
                         external_found_note = ?,
+                        external_dict_signal = 'confirmed_external_manual',
                         semantic_verdict = ?,
                         audit_tier = 'human_external',
                         audit_reason = ?,
@@ -1377,9 +2102,9 @@ def mark_cluster_found_externally(
                     INSERT INTO lexicon_audits (
                         cluster_id, domain, canonical_form, variant_key, doc_count, total_occurrences,
                         old_dict_status, new_dict_status, dossier_gloss, dossier_summary, dossier_category, dossier_is_mystery,
-                        external_found_source, external_found_url, external_found_note,
+                        external_found_source, external_found_url, external_found_note, external_dict_signal,
                         semantic_verdict, audit_tier, audit_reason, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'human_external', ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed_external_manual', ?, 'human_external', ?, ?)
                     """,
                     (
                         cid, dom, cf, vk, int(crow["doc_count"]), int(crow["total_occurrences"]),
@@ -1395,6 +2120,7 @@ def mark_cluster_found_externally(
         "cluster_id": cid,
         "dict_status": new_cluster_status,
         "semantic_verdict": verdict,
+        "external_dict_signal": "confirmed_external_manual",
         "external_found_source": src_name,
         "external_found_url": clean_url,
         "external_found_note": clean_note,
@@ -1413,9 +2139,19 @@ def unmark_cluster_found_externally(
     prior_status = "unattested"
     aud = open_audit_db(audit_db_path)
     try:
-        r = aud.execute("SELECT old_dict_status, new_dict_status FROM lexicon_audits WHERE cluster_id = ?", (cid,)).fetchone()
+        r = aud.execute(
+            "SELECT domain, canonical_form, old_dict_status, new_dict_status, external_hits_json, external_checked_providers_json FROM lexicon_audits WHERE cluster_id = ?",
+            (cid,),
+        ).fetchone()
         if r:
             prior_status = str(r["old_dict_status"] or "unattested")
+            recomputed_sig, _ = classify_external_hits(
+                str(r["domain"]),
+                str(r["canonical_form"]),
+                json.loads(r["external_hits_json"] or "[]"),
+                checked_providers=json.loads(r["external_checked_providers_json"] or "[]"),
+                external_found_source="",
+            )
             with aud:
                 aud.execute(
                     """
@@ -1423,13 +2159,14 @@ def unmark_cluster_found_externally(
                     SET external_found_source = '',
                         external_found_url = '',
                         external_found_note = '',
+                        external_dict_signal = ?,
                         semantic_verdict = 'pending',
                         audit_tier = 'unmarked',
                         audit_reason = '',
                         updated_at = ?
                     WHERE cluster_id = ?
                     """,
-                    (now, cid),
+                    (recomputed_sig, now, cid),
                 )
     finally:
         aud.close()
@@ -1483,6 +2220,13 @@ def get_audit_summary(audit_db_path: Path, domain: str | None = None) -> dict[st
             "genuinely_unattested": 0,
             "pending": 0,
         },
+        "external_signals": {
+            "exact_headword_hit": 0,
+            "fuzzy_or_proper_hit": 0,
+            "zero_external_hits": 0,
+            "confirmed_external_manual": 0,
+            "unchecked": 0,
+        },
         "pending_with_dossier": 0,
         "matched_needs_sense_check": 0,
         "found_externally": 0,
@@ -1497,10 +2241,14 @@ def get_audit_summary(audit_db_path: Path, domain: str | None = None) -> dict[st
         where = "WHERE domain = ?" if (domain and domain != "all") else ""
         params = (domain,) if (domain and domain != "all") else ()
         vmap = dict(empty["verdicts"])
+        smap = dict(empty["external_signals"])
         total = 0
         for r in conn.execute(f"SELECT semantic_verdict, COUNT(*) AS n FROM lexicon_audits {where} GROUP BY semantic_verdict", params):
             vmap[str(r["semantic_verdict"])] = int(r["n"])
             total += int(r["n"])
+        if "external_dict_signal" in cols:
+            for r in conn.execute(f"SELECT external_dict_signal, COUNT(*) AS n FROM lexicon_audits {where} GROUP BY external_dict_signal", params):
+                smap[str(r["external_dict_signal"] or "unchecked")] = int(r["n"])
         ext_expr = (
             "SUM(CASE WHEN external_checked_at != '' THEN 1 ELSE 0 END) AS on_chk, "
             "SUM(CASE WHEN external_hits_json != '[]' AND external_hits_json != '' THEN 1 ELSE 0 END) AS on_hit, "
@@ -1524,6 +2272,7 @@ def get_audit_summary(audit_db_path: Path, domain: str | None = None) -> dict[st
             "domain": domain or "all",
             "total": total,
             "verdicts": vmap,
+            "external_signals": smap,
             "pending_with_dossier": int((row2["p_doss"] if row2 else 0) or 0),
             "matched_needs_sense_check": int((row2["m_check"] if row2 else 0) or 0),
             "found_externally": int((row2["ext_found"] if row2 else 0) or 0),
@@ -1554,6 +2303,18 @@ def get_cluster_audit(audit_db_path: Path, cluster_id: int) -> dict[str, Any] | 
         llm_knows = r["llm_knows_word"] if "llm_knows_word" in keys else None
         if llm_knows is None and llm_model:
             llm_knows = 0 if str(r["semantic_verdict"]) == "genuinely_unattested" else 1
+        ext_hits = json.loads(r["external_hits_json"] or "[]")
+        ext_provs = json.loads(r["external_checked_providers_json"] or "[]") if "external_checked_providers_json" in keys else []
+        ext_found_src = str(r["external_found_source"] or "") if "external_found_source" in keys else ""
+        stored_sig = str(r["external_dict_signal"] or "") if "external_dict_signal" in keys else ""
+        calc_sig, top_hit = classify_external_hits(
+            str(r["domain"]),
+            str(r["canonical_form"]),
+            ext_hits,
+            checked_providers=ext_provs,
+            external_found_source=ext_found_src,
+        )
+        eff_sig = stored_sig if stored_sig and stored_sig != "unchecked" else calc_sig
         return {
             "cluster_id": int(r["cluster_id"]),
             "domain": str(r["domain"]),
@@ -1570,10 +2331,16 @@ def get_cluster_audit(audit_db_path: Path, cluster_id: int) -> dict[str, Any] | 
             "audit_reason": str(r["audit_reason"] or ""),
             "llm_model_checked": llm_model,
             "llm_knows_word": None if llm_knows is None else bool(llm_knows),
-            "external_hits": json.loads(r["external_hits_json"] or "[]"),
-            "external_checked_providers": json.loads(r["external_checked_providers_json"] or "[]") if "external_checked_providers_json" in keys else [],
+            "external_hits": ext_hits,
+            "external_hit_count": len(ext_hits),
+            "external_dict_signal": eff_sig,
+            "external_top_source": str(top_hit.get("source") or ""),
+            "external_top_title": str(top_hit.get("title") or ""),
+            "external_top_url": str(top_hit.get("url") or ""),
+            "external_top_gloss": str(top_hit.get("gloss") or ""),
+            "external_checked_providers": ext_provs,
             "external_checked_at": str(r["external_checked_at"] or "") if "external_checked_at" in keys else "",
-            "external_found_source": str(r["external_found_source"] or "") if "external_found_source" in keys else "",
+            "external_found_source": ext_found_src,
             "external_found_url": str(r["external_found_url"] or "") if "external_found_url" in keys else "",
             "external_found_note": str(r["external_found_note"] or "") if "external_found_note" in keys else "",
             "updated_at": str(r["updated_at"] or ""),
@@ -1585,7 +2352,7 @@ def get_cluster_audit(audit_db_path: Path, cluster_id: int) -> dict[str, Any] | 
 
 
 def get_audit_map_for_clusters(audit_db_path: Path, cluster_ids: list[int]) -> dict[int, dict[str, Any]]:
-    """Bulk-fetch compact audit verdicts for a sidebar page of cluster IDs."""
+    """Bulk-fetch compact audit verdicts & online dictionary indicators for a set of cluster IDs."""
     if not cluster_ids:
         return {}
     conn = _open_audit_ro(audit_db_path)
@@ -1594,20 +2361,49 @@ def get_audit_map_for_clusters(audit_db_path: Path, cluster_ids: list[int]) -> d
     out: dict[int, dict[str, Any]] = {}
     try:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(lexicon_audits)").fetchall()}
-        extra_sel = ", external_found_source, external_found_url, llm_model_checked, llm_knows_word" if "external_found_source" in cols else ""
+        extra_cols = []
+        for col in (
+            "external_found_source",
+            "external_found_url",
+            "llm_model_checked",
+            "llm_knows_word",
+            "external_dict_signal",
+            "external_hits_json",
+            "external_checked_providers_json",
+        ):
+            if col in cols:
+                extra_cols.append(col)
+        extra_sel = (", " + ", ".join(extra_cols)) if extra_cols else ""
         for i in range(0, len(cluster_ids), 250):
             chunk = [int(c) for c in cluster_ids[i : i + 250]]
             q = (
-                f"SELECT cluster_id, semantic_verdict, audit_tier, audit_reason{extra_sel} "
+                f"SELECT cluster_id, domain, canonical_form, semantic_verdict, audit_tier, audit_reason{extra_sel} "
                 "FROM lexicon_audits WHERE cluster_id IN (" + ",".join("?" * len(chunk)) + ")"
             )
             for r in conn.execute(q, chunk):
                 keys = set(r.keys())
+                ext_hits = json.loads(r["external_hits_json"] or "[]") if "external_hits_json" in keys else []
+                ext_provs = json.loads(r["external_checked_providers_json"] or "[]") if "external_checked_providers_json" in keys else []
+                ext_found_src = str(r["external_found_source"] or "") if "external_found_source" in keys else ""
+                stored_sig = str(r["external_dict_signal"] or "") if "external_dict_signal" in keys else ""
+                calc_sig, top_hit = classify_external_hits(
+                    str(r["domain"]),
+                    str(r["canonical_form"]),
+                    ext_hits,
+                    checked_providers=ext_provs,
+                    external_found_source=ext_found_src,
+                )
+                eff_sig = stored_sig if stored_sig and stored_sig != "unchecked" else calc_sig
                 out[int(r["cluster_id"])] = {
                     "semantic_verdict": str(r["semantic_verdict"]),
                     "audit_tier": str(r["audit_tier"]),
                     "audit_reason": str(r["audit_reason"] or ""),
-                    "external_found_source": str(r["external_found_source"] or "") if "external_found_source" in keys else "",
+                    "external_dict_signal": eff_sig,
+                    "external_hit_count": len(ext_hits),
+                    "external_top_source": str(top_hit.get("source") or ""),
+                    "external_top_url": str(top_hit.get("url") or ""),
+                    "external_top_gloss": str(top_hit.get("gloss") or ""),
+                    "external_found_source": ext_found_src,
                     "external_found_url": str(r["external_found_url"] or "") if "external_found_url" in keys else "",
                     "llm_model_checked": str(r["llm_model_checked"] or "") if "llm_model_checked" in keys else "",
                     "llm_knows_word": None if ("llm_knows_word" not in keys or r["llm_knows_word"] is None) else bool(r["llm_knows_word"]),
@@ -1617,6 +2413,37 @@ def get_audit_map_for_clusters(audit_db_path: Path, cluster_ids: list[int]) -> d
     finally:
         conn.close()
     return out
+
+
+def list_cluster_ids_by_external_signal(
+    audit_db_path: Path,
+    signal: str,
+    domain: str | None = None,
+    limit: int = 500,
+) -> list[int]:
+    """Return cluster IDs matching an `external_dict_signal` (ordered by doc_count DESC)."""
+    conn = _open_audit_ro(audit_db_path)
+    if conn is None:
+        return []
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(lexicon_audits)").fetchall()}
+        if "external_dict_signal" not in cols:
+            return []
+        if domain and domain != "all":
+            rows = conn.execute(
+                "SELECT cluster_id FROM lexicon_audits WHERE domain = ? AND external_dict_signal = ? ORDER BY doc_count DESC, total_occurrences DESC LIMIT ?",
+                (domain, signal, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT cluster_id FROM lexicon_audits WHERE external_dict_signal = ? ORDER BY doc_count DESC, total_occurrences DESC LIMIT ?",
+                (signal, limit),
+            ).fetchall()
+        return [int(r["cluster_id"]) for r in rows]
+    except sqlite3.Error:
+        return []
+    finally:
+        conn.close()
 
 
 def list_cluster_ids_by_audit_verdict(

@@ -67,7 +67,13 @@ from rediscover.ocr.schema import OcrPage
 OcrRunnerFn = Callable[[np.ndarray, str, bool], OcrPage]
 
 
-def _default_kraken_runner(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
+def _default_kraken_runner(
+    bgr: np.ndarray,
+    preset: str,
+    rtl: bool,
+    *,
+    seg_model_path: str | None = None,
+) -> OcrPage:
     model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
     script = str(model_info.get("script") or "hebrew")
     fd, tmp_name = tempfile.mkstemp(suffix=".png", prefix="esc_krk_")
@@ -79,10 +85,18 @@ def _default_kraken_runner(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
             from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
 
             return transcribe_page_kraken_warm(
-                tp, page_num=1, model_path=model_info["path"], script=script, rtl=rtl, decode_mode="greedy"
+                tp,
+                page_num=1,
+                model_path=model_info["path"],
+                seg_model_path=seg_model_path,
+                script=script,
+                rtl=rtl,
+                decode_mode="greedy",
             )
         except Exception:
-            return transcribe_page_kraken_wsl(tp, page_num=1, model_path=model_info["path"], rtl=rtl)
+            return transcribe_page_kraken_wsl(
+                tp, page_num=1, model_path=model_info["path"], rtl=rtl, seg_model_path=seg_model_path
+            )
     finally:
         tp.unlink(missing_ok=True)
 
@@ -121,6 +135,7 @@ def _run_warm_beam_pass(
     rtl: bool,
     *,
     legacy_segment: bool = False,
+    seg_model_path: str | None = None,
     lexicon_json: Path | None = None,
     bigrams_json: Path | None = None,
     ensemble_model_path: str | None = None,
@@ -139,6 +154,7 @@ def _run_warm_beam_pass(
             tp,
             page_num=1,
             model_path=model_info["path"],
+            seg_model_path=seg_model_path,
             script=script,
             rtl=rtl,
             legacy_segment=legacy_segment,
@@ -152,6 +168,132 @@ def _run_warm_beam_pass(
         return None
     finally:
         tp.unlink(missing_ok=True)
+
+
+def recommend_synth_mode_from_probe(
+    contrast_probe: dict[str, Any] | None,
+    *,
+    mat_removed_frac: float = 0.0,
+    multi_directional: bool = False,
+) -> dict[str, Any]:
+    """Recommend Clean Human-GT vs Wave 3 Synthetic-Hardened (+ Wave 4 BLLA) from Stage-0 probes.
+
+    Pure, deterministic heuristic grounded in Synth Lab empirical failure clusters
+    (`data/eval/wave4_synth_weights_genizah.json`). Always transparent: when synthetic-augmented
+    models are recommended, `recommended_synthetic_augmented` is explicitly True with concrete reasons.
+    """
+    cp = contrast_probe or {}
+    glob_c = float(cp.get("global_contrast", 0.55) or 0.0)
+    low_f = float(cp.get("low_contrast_frac", 0.0) or 0.0)
+    cv_c = float(cp.get("contrast_cv", 0.0) or 0.0)
+    nb_drop = float(cp.get("max_neighbor_drop", 0.0) or 0.0)
+    bg_std = float(cp.get("bg_std", 15.0) or 0.0)
+    is_faint = bool(cp.get("is_globally_faint", False))
+    needs_rescue = bool(cp.get("needs_contrast_rescue", False))
+
+    score = 0.0
+    reasons: list[str] = []
+
+    if is_faint or glob_c < 0.22:
+        score += 45.0
+        reasons.append(f"globally faint ink (contrast={glob_c:.2f})")
+    elif glob_c < 0.36:
+        score += 22.0
+        reasons.append(f"low ink contrast ({glob_c:.2f})")
+
+    if nb_drop >= 0.45 or cv_c >= 0.25:
+        score += 28.0
+        reasons.append(f"patchy staining/washout (neighbor_drop={nb_drop:.2f}, cv={cv_c:.2f})")
+    elif nb_drop >= 0.34 or cv_c >= 0.18:
+        score += 15.0
+        reasons.append(f"uneven local contrast (cv={cv_c:.2f})")
+
+    if low_f >= 0.35:
+        score += 24.0
+        reasons.append(f"large faded zones ({int(round(low_f * 100))}% tiles weak)")
+    elif low_f >= 0.15:
+        score += 12.0
+        reasons.append(f"partial faded zone ({int(round(low_f * 100))}% tiles weak)")
+
+    if bg_std >= 38.0:
+        score += 14.0
+        reasons.append(f"heavy substrate staining/clutter (bg_std={bg_std:.1f})")
+    elif bg_std >= 28.0:
+        score += 7.0
+        reasons.append(f"textured/aged substrate (bg_std={bg_std:.1f})")
+
+    if mat_removed_frac >= 0.22:
+        score += 12.0
+        reasons.append(f"archival mount/mat framing ({int(round(mat_removed_frac * 100))}% border)")
+
+    if needs_rescue and score < 30.0:
+        score = 30.0
+        if not reasons:
+            reasons.append("Stage-0 contrast rescue flag triggered")
+
+    damage_score = int(round(min(100.0, max(0.0, score))))
+    if damage_score >= 52:
+        damage_level = "severe"
+        rec_variant = "synth"
+    elif damage_score >= 28:
+        damage_level = "moderate"
+        rec_variant = "synth"
+    else:
+        damage_level = "low"
+        rec_variant = "clean"
+
+    rec_wave4_blla = bool(
+        damage_score >= 48
+        or mat_removed_frac >= 0.20
+        or multi_directional
+        or bg_std >= 36.0
+    )
+
+    if rec_variant == "synth":
+        summary = (
+            f"Stage-0 detected {damage_level} damage ({damage_score}/100: {', '.join(reasons[:2])}) — "
+            "Wave 3 Synthetic-Hardened model recommended (synthetic_augmented: True)."
+        )
+    else:
+        summary = (
+            f"Stage-0 detected crisp/low-damage scan ({damage_score}/100, contrast={glob_c:.2f}) — "
+            "Clean Human-GT model recommended (zero synthetic augmentation)."
+        )
+
+    return {
+        "damage_score": damage_score,
+        "damage_level": damage_level,
+        "recommended_variant": rec_variant,
+        "recommended_synthetic_augmented": rec_variant == "synth",
+        "recommend_wave4_blla": rec_wave4_blla,
+        "recommended_seg_model": "blla_wave4_archival" if rec_wave4_blla else "stock_blla",
+        "reasons": reasons,
+        "summary": summary,
+    }
+
+
+def probe_stage0_damage_for_image(image_path: Path | str) -> dict[str, Any]:
+    """Run a fast (~0.25s) Stage-0 damage & mat probe without invoking OCR."""
+    t0 = time.perf_counter()
+    p = Path(image_path)
+    raw = _load_bgr(p)
+    h0, w0 = raw.shape[:2]
+    # Downscale giant IIIF scans for sub-second interactive Stage-0 probing
+    max_side = 1400
+    if max(h0, w0) > max_side:
+        sc = max_side / float(max(h0, w0))
+        work = cv2.resize(raw, (max(16, int(w0 * sc)), max(16, int(h0 * sc))), interpolation=cv2.INTER_AREA)
+    else:
+        work = raw
+    parch_raw, mask, _ = isolate_parchment_clean(work)
+    mat_removed_frac = round(1.0 - float((mask > 0).mean()), 4) if mask is not None and mask.size else 0.0
+    parch = erase_non_parchment_mat(parch_raw, mask)
+    cp = probe_contrast_uniformity(parch, mask)
+    rec = recommend_synth_mode_from_probe(cp, mat_removed_frac=mat_removed_frac)
+    rec["contrast_probe"] = cp
+    rec["mat_removed_frac"] = mat_removed_frac
+    rec["sec"] = round(time.perf_counter() - t0, 3)
+    return rec
 
 
 def _pad_parchment(bgr: np.ndarray, pad_frac: float = 0.05) -> np.ndarray:
@@ -676,9 +818,17 @@ def escalate_ocr_page(
     beam_bigrams_json: Path | None = None,
     enable_line_rescue: bool = True,
     auto_route: bool = False,
+    seg_model_path: str | None = None,
+    seg_model_id: str = "stock_blla",
 ) -> dict[str, Any]:
     """Run the unified Stage 0 -> Stage 4 OCR escalation ladder on a manuscript scan."""
-    run_ocr = runner or _default_kraken_runner
+    eff_seg_path = (seg_model_path or "").strip() or None
+    if runner is not None:
+        run_ocr = runner
+    elif eff_seg_path:
+        run_ocr = lambda bgr, preset, r: _default_kraken_runner(bgr, preset, r, seg_model_path=eff_seg_path)
+    else:
+        run_ocr = _default_kraken_runner
     img_path = Path(image_path)
     trace: list[dict[str, Any]] = []
     auto_route_info: dict[str, Any] | None = None
@@ -1900,6 +2050,7 @@ def escalate_ocr_page(
                 detected_script,
                 eff_rtl_beam,
                 legacy_segment=bool(r.get("_win_legacy", False)),
+                seg_model_path=eff_seg_path,
                 lexicon_json=beam_lexicon_json,
                 bigrams_json=beam_bigrams_json,
                 ensemble_model_path=use_ens,
@@ -2053,10 +2204,22 @@ def escalate_ocr_page(
         if r["text"].strip()
     ]
 
+    active_meta = KRAKEN_MODELS.get(active_preset) or {}
+    stage0_rec = recommend_synth_mode_from_probe(
+        contrast_probe,
+        multi_directional=is_multi_dir,
+    )
+
     return {
         "mode": "escalation_ladder",
         "engine": f"kraken_wsl:{active_preset}:escalate",
         "model_used": f"Kraken ({active_preset})",
+        "kraken_preset": active_preset,
+        "synthetic_augmented": bool(active_meta.get("synthetic_augmented", False)),
+        "base_clean_model": str(active_meta.get("base_clean_model") or active_preset),
+        "seg_model_id": seg_model_id,
+        "seg_synthetic_augmented": bool(seg_model_id == "blla_wave4_archival"),
+        "stage0_damage_recommendation": stage0_rec,
         "requested_script": primary_script,
         "detected_script": detected_script,
         "auto_route": auto_route_info,

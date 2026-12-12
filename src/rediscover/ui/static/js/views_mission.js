@@ -90,6 +90,20 @@ async function renderMissionControl() {
         <button class="btn" id="filterNovelSenseBtn" style="font-size:0.73rem;border-color:#bc8cff88;color:#e0c8ff">✦ Show Novel Senses</button>
         <button class="btn" id="filterDossierErrBtn" style="font-size:0.73rem;border-color:#f8514966;color:#ffa198">⚠ Show Dossier Errors</button>
       </div>
+      <div style="margin-top:0.55rem;padding-top:0.5rem;border-top:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.35rem">
+          <b style="color:#ffcf66;font-size:0.8rem">🌐 Online Dictionary Prescreen &amp; Dense-Model Coverage (0% GPU Indicator)</b>
+          <span style="font-size:0.7rem;color:var(--muted)">1-click sidebar jump filters · read-only external verification</span>
+        </div>
+        <div id="onlinePrescreenChips" class="chips" style="margin-bottom:0.4rem">Loading online prescreen counts...</div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+          <button class="btn" id="filterExtExactBtn" style="font-size:0.72rem;border-color:#f0b42988;color:#ffcf66">⚠ Verify Online FP Hits</button>
+          <button class="btn" id="filterExtFuzzyBtn" style="font-size:0.72rem;border-color:#58a6ff66;color:#9ecbff">🔍 Variant / Proper Noun Hits</button>
+          <button class="btn" id="filterExtZeroBtn" style="font-size:0.72rem;border-color:#f778ba88;color:#ff9bce">★ 0 Web Hits (Unknowns)</button>
+          <button class="btn" id="filterTierDenseBtn" style="font-size:0.72rem;border-color:#34d39988;color:#6ee7b7">💎 Dense-31B Verified</button>
+          <button class="btn" id="filterTierMoeBtn" style="font-size:0.72rem;border-color:#6366f188;color:#a5b4fc">⚡ 26B-MoE Triage</button>
+        </div>
+      </div>
     </div>
 
     <div class="occ-card" style="margin-bottom:1.1rem;border-color:#58a6ff55">
@@ -645,6 +659,18 @@ async function renderMissionControl() {
         <span class="chip" style="border-color:#e3b341">★ Verified Unatt.: <b>${v.genuinely_unattested || 0}</b></span>
         <span class="chip">Pending w/ Dossier: <b>${s.pending_with_dossier || 0}</b> (${s.matched_needs_sense_check || 0} newly matched)</span>
       `;
+      const preEl = document.getElementById("onlinePrescreenChips");
+      if (preEl) {
+        const es = s.external_signals || {};
+        const mt = s.model_tiers || {};
+        preEl.innerHTML = `
+          <span class="chip" style="border-color:#f0b42999;color:#ffcf66">⚠ Verify Online FP: <b>${(es.exact_headword_hit || 0).toLocaleString()}</b></span>
+          <span class="chip" style="border-color:#58a6ff66;color:#9ecbff">🔍 Variant / Proper Noun: <b>${(es.fuzzy_or_proper_hit || 0).toLocaleString()}</b></span>
+          <span class="chip" style="border-color:#f778ba88;color:#ff9bce">★ 0 Web Hits (Unknowns): <b>${(es.zero_external_hits || 0).toLocaleString()}</b></span>
+          <span class="chip" style="border-color:#34d39988;color:#6ee7b7">💎 Dense-31B Verified: <b>${(mt.dense_verified || 0).toLocaleString()}</b></span>
+          <span class="chip" style="border-color:#6366f188;color:#a5b4fc">⚡ 26B-MoE Triage: <b>${(mt.lightweight_moe_triage || 0).toLocaleString()}</b></span>
+        `;
+      }
     } catch {
       el.innerHTML = `<span class="chip">No lexicon audit run yet — click <b>Queue Batched Lexicon Audit</b> to start.</span>`;
     }
@@ -711,6 +737,24 @@ async function renderMissionControl() {
     document.getElementById("docRange").value = "2-999";
     loadClusters();
   });
+  const _bindJumpFilter = (btnId, filterVal) => {
+    const b = document.getElementById(btnId);
+    if (!b) return;
+    b.addEventListener("click", () => {
+      const df = document.getElementById("dictFilter");
+      if (df) df.value = filterVal;
+      const dr = document.getElementById("docRange");
+      if (dr) dr.value = "2-999";
+      const mv = document.getElementById("minVariants");
+      if (mv) mv.value = "1";
+      loadClusters();
+    });
+  };
+  _bindJumpFilter("filterExtExactBtn", "ext:exact_headword_hit");
+  _bindJumpFilter("filterExtFuzzyBtn", "ext:fuzzy_or_proper_hit");
+  _bindJumpFilter("filterExtZeroBtn", "ext:zero_external_hits");
+  _bindJumpFilter("filterTierDenseBtn", "tier:dense_verified");
+  _bindJumpFilter("filterTierMoeBtn", "tier:lightweight_moe_triage");
 
   if (!Array.isArray(availableLlmModels) || !availableLlmModels.length) {
     loadModels().then(() => {

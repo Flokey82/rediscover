@@ -66,6 +66,31 @@ async function loadClusters() {
     if (av === "known_same_meaning") return `<span class="badge independent" style="background:#132f1e;color:#7ee787"${tip}>✓ Sense OK</span>`;
     return "";
   };
+  const extSignalBadgeHtml = (sig, topSrc, hitCnt, dictStatus) => {
+    if (!sig || sig === "unchecked" || sig === "confirmed_external_manual" || dictStatus === "found_externally") return "";
+    if (sig === "exact_headword_hit") {
+      const tip = `Exact online headword found in ${topSrc || "online dictionary"} (${hitCnt || 1} hit${hitCnt === 1 ? "" : "s"}) — verify if local dictionary missed this word!`;
+      return `<span class="badge" style="background:#3d2b07;color:#ffcf66;border:1px solid #f0b42999" title="${escapeHtml(tip)}">⚠ Online Hit</span>`;
+    }
+    if (sig === "fuzzy_or_proper_hit") {
+      const tip = `Fuzzy/encyclopedic online match in ${topSrc || "web reference"} — possible variant or proper noun`;
+      return `<span class="badge independent" style="background:#1c2538;color:#9ecbff;border:1px solid #58a6ff55" title="${escapeHtml(tip)}">🔍 Web Match</span>`;
+    }
+    if (sig === "zero_external_hits" && (dictStatus === "unattested" || dictStatus === "unrecorded_variant" || dictStatus === "dozy_only")) {
+      return `<span class="badge mystery" style="background:#3a1929;color:#ff9bce;border:1px solid #f778ba88" title="Checked online dictionaries with 0 hits — strong genuinely unknown word candidate (or scribal/OCR variant)">★ 0 Web Hits</span>`;
+    }
+    return "";
+  };
+  const modelTierBadgeHtml = (tier, modelUsed) => {
+    if (!tier || tier === "none") return "";
+    if (tier === "dense_verified") {
+      return `<span class="badge independent" style="background:#103024;color:#6ee7b7;border:1px solid #34d39988" title="Dense-verified dossier (${escapeHtml(modelUsed || "31B-MTP")})">💎 31B</span>`;
+    }
+    if (tier === "lightweight_moe_triage") {
+      return `<span class="badge" style="background:#262934;color:#a5b4fc;border:1px solid #6366f166" title="Lightweight MoE triage dossier (${escapeHtml(modelUsed || "26B-A4B")}) — queued for dense 31B re-examination">⚡ 26B-MoE</span>`;
+    }
+    return "";
+  };
   const showSecondScript = activeDomain === "arabic_premodern" || activeDomain === "greek_ancient";
   list.innerHTML = items.map(c => {
     const freeDictGloss = (!c.english_gloss && c.dict_meta && c.dict_meta.wiktionary_gloss) ? c.dict_meta.wiktionary_gloss : "";
@@ -83,6 +108,8 @@ async function loadClusters() {
         <span>${c.total_occurrences} occs</span>
         <span>${Object.keys(c.variant_forms).length} vars</span>
         ${dictBadgeHtml(c.dict_status, c.external_found_source || (c.dict_meta && c.dict_meta.external_found && c.dict_meta.external_found.source) || "")}
+        ${extSignalBadgeHtml(c.external_dict_signal, c.external_top_source, c.external_hit_count, c.dict_status)}
+        ${modelTierBadgeHtml(c.ai_model_tier, c.model_used)}
         ${auditBadgeHtml(c.audit_verdict, c.audit_reason, c.dict_status, c.external_found_source, c.llm_model_checked, c.llm_knows_word)}
         ${c.is_stale ? `<span class="badge mystery" style="background:#3e2408;color:#ffa657" title="${escapeHtml((c.stale_reasons || []).join(' · '))}">↻ new evidence</span>` : ""}
         ${c.user_note ? `<span class="badge independent" style="background:#3a3008;color:#ffd866" title="${escapeHtml(c.user_note)}">📝</span>` : ""}

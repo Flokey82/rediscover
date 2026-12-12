@@ -1,83 +1,91 @@
 {
-  "evaluated_at": "2026-11-26T08:50:09",
+  "evaluated_at": "2026-12-13T00:46:20",
   "bridges_total": 80,
-  "trilingual_total": 42,
+  "trilingual_total": 31,
   "latin_attachment_precision": {
     "exact_hint": {
       "precision": 1.0,
-      "correct": 20,
-      "unverifiable": 3
+      "correct": 14,
+      "unverifiable": 1
     },
     "ALL": {
       "precision": 1.0,
-      "correct": 33,
-      "needs_review": 6,
-      "unverifiable": 3
+      "correct": 16,
+      "needs_review": 11,
+      "unverifiable": 4
     },
     "english_pivot": {
       "precision": null,
-      "needs_review": 6
+      "needs_review": 11
     },
     "stem_hint": {
       "precision": 1.0,
-      "correct": 13
+      "unverifiable": 3,
+      "correct": 2
     }
   },
   "precision_method": "Lexicon-based: Latin cluster stem must match the curated Latin equivalent of the bridge's Greek term. Bridges whose Greek term has no curated Latin equivalent are 'unverifiable' (e.g. most english_pivot links) and need human review.",
   "dictionary_gloss_agreement": {
-    "checked": 23,
-    "agree": 20,
-    "rate": 0.87,
+    "checked": 15,
+    "agree": 12,
+    "rate": 0.8,
     "note": "Independent check on exact/phonetic lexicon hits: does Lewis & Short/Wiktionary's gloss agree with the known meaning?"
   },
   "english_pivot_samples_for_review": [
-    "phlegma ↔ pituitae ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
-    "amarakinon ↔ amaracum ('marjoram (Origanum majorana)' ~ 'Sweet marjoram (Origanum majorana)')",
-    "krokos ↔ croco ('crocus, saffron' ~ 'Saffron (Crocus sativus)')"
+    "phlegma ↔ pituita ('mucus, phlegm' ~ 'Phlegm (one of the four humors)')",
+    "krokou ↔ croco ('crocus, saffron' ~ 'Saffron (Crocus sativus)')",
+    "melancholikon ↔ turba ('turmoil, disorder, stir, disturbance, tu' ~ 'Melancholia / black-bile disorder')",
+    "mastiches ↔ lentisci ('The mastic-tree (Pistacia lentiscus)' ~ 'Mastic resin (Pistacia lentiscus)')",
+    "diktamnon ↔ creta ('Crete (an island of Greece)' ~ 'Dittany of Crete (Origanum dictamnus)')"
   ],
   "gold_negatives_checked": 8,
   "gold_negatives_hit": [],
   "lexicon_trilingual_recall": {
     "expected_in_db": 71,
-    "found_in_top_bridges": 19,
-    "recall": 0.268,
+    "found_in_top_bridges": 11,
+    "recall": 0.155,
     "note": "Recall is bounded by the top-N bridge cut (limit_cognates) shown in the UI."
   },
   "explicit_synonym_evidence": [
     {
       "domain": "arabic_premodern",
       "language": "Amazigh (Berber)",
-      "statements": 113
+      "statements": 127
+    },
+    {
+      "domain": "arabic_premodern",
+      "language": "Andalusi",
+      "statements": 2
     },
     {
       "domain": "arabic_premodern",
       "language": "Coptic",
-      "statements": 28
+      "statements": 35
     },
     {
       "domain": "arabic_premodern",
       "language": "Frankish",
-      "statements": 8
+      "statements": 10
     },
     {
       "domain": "arabic_premodern",
       "language": "Greek",
-      "statements": 1317
+      "statements": 1373
     },
     {
       "domain": "arabic_premodern",
       "language": "Greek (Rūmī/Byzantine)",
-      "statements": 536
+      "statements": 567
     },
     {
       "domain": "arabic_premodern",
       "language": "Hebrew",
-      "statements": 21
+      "statements": 27
     },
     {
       "domain": "arabic_premodern",
       "language": "Indian (Sanskrit/Prakrit)",
-      "statements": 222
+      "statements": 243
     },
     {
       "domain": "arabic_premodern",
@@ -87,27 +95,27 @@
     {
       "domain": "arabic_premodern",
       "language": "Nabataean (Aramaic)",
-      "statements": 324
+      "statements": 325
     },
     {
       "domain": "arabic_premodern",
       "language": "Persian",
-      "statements": 870
+      "statements": 921
     },
     {
       "domain": "arabic_premodern",
       "language": "Romance (ʿAjamiyya/Andalusi)",
-      "statements": 30
+      "statements": 34
     },
     {
       "domain": "arabic_premodern",
       "language": "Syriac",
-      "statements": 407
+      "statements": 538
     },
     {
       "domain": "arabic_premodern",
       "language": "Turkish",
-      "statements": 11
+      "statements": 12
     },
     {
       "domain": "greek_ancient",
@@ -127,7 +135,7 @@
     {
       "domain": "greek_ancient",
       "language": "Egyptian",
-      "statements": 4
+      "statements": 5
     },
     {
       "domain": "greek_ancient",
@@ -142,12 +150,12 @@
     {
       "domain": "greek_ancient",
       "language": "Latin (Romans)",
-      "statements": 36
+      "statements": 34
     },
     {
       "domain": "greek_ancient",
       "language": "Persian",
-      "statements": 1
+      "statements": 3
     },
     {
       "domain": "greek_ancient",
@@ -160,9 +168,14 @@
       "statements": 4
     },
     {
+      "domain": "greek_ancient",
+      "language": "Thracian (Bessi)",
+      "statements": 1
+    },
+    {
       "domain": "latin_medieval",
       "language": "Barbarian (vernacular)",
-      "statements": 1
+      "statements": 2
     },
     {
       "domain": "latin_medieval",
@@ -177,17 +190,17 @@
     {
       "domain": "latin_medieval",
       "language": "Greek",
-      "statements": 253
+      "statements": 375
     },
     {
       "domain": "latin_medieval",
       "language": "Hispanic",
-      "statements": 2
+      "statements": 3
     },
     {
       "domain": "latin_medieval",
       "language": "Latin (vernacular)",
-      "statements": 11
+      "statements": 22
     },
     {
       "domain": "latin_medieval",
@@ -197,7 +210,7 @@
     {
       "domain": "latin_medieval",
       "language": "Syriac",
-      "statements": 1
+      "statements": 3
     }
   ],
   "incorrect_examples": []

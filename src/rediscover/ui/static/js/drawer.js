@@ -98,9 +98,14 @@ function renderClusterDetail(d) {
       <div class="dossier-summary">${escapeHtml(dos.summary)}</div>
       <div class="dossier-etym"><b>Etymology &amp; Variants:</b> ${escapeHtml(dos.etymology_and_variants)}</div>
       ${dos.curator_note ? `<div style="font-size:0.78rem;color:#7ee787;margin-top:0.35rem"><b>Curator Note:</b> ${escapeHtml(dos.curator_note)}</div>` : ""}
-      <div style="font-size:0.7rem;color:var(--muted);margin-top:0.4rem">
-        Model: ${escapeHtml(dos.model_used)}
-        ${dos.updated_at || dos.created_at ? ` · Analyzed ${escapeHtml(formatRelativeTime(dos.updated_at || dos.created_at))} (${escapeHtml(dos.updated_at || dos.created_at)})` : ""}
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:0.4rem;display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+        <span>Model: ${escapeHtml(dos.model_used)}</span>
+        ${dos.ai_model_tier === "dense_verified"
+          ? `<span class="badge independent" style="background:#103024;color:#6ee7b7;border:1px solid #34d39988;font-size:0.65rem">💎 dense_verified</span>`
+          : (dos.ai_model_tier === "lightweight_moe_triage"
+            ? `<span class="badge" style="background:#262934;color:#a5b4fc;border:1px solid #6366f166;font-size:0.65rem">⚡ lightweight_moe_triage</span>`
+            : "")}
+        ${dos.updated_at || dos.created_at ? `<span>· Analyzed ${escapeHtml(formatRelativeTime(dos.updated_at || dos.created_at))} (${escapeHtml(dos.updated_at || dos.created_at)})</span>` : ""}
       </div>
       ${revHistoryHtml}
     </div>
@@ -268,19 +273,32 @@ function renderClusterDetail(d) {
   const initExtHits = (d.lexicon_audit && Array.isArray(d.lexicon_audit.external_hits)) ? d.lexicon_audit.external_hits : [];
   const initExtProv = (d.lexicon_audit && Array.isArray(d.lexicon_audit.external_checked_providers)) ? d.lexicon_audit.external_checked_providers : [];
   const initExtAt = (d.lexicon_audit && d.lexicon_audit.external_checked_at) ? d.lexicon_audit.external_checked_at : "";
+  const initExtSig = (d.lexicon_audit && d.lexicon_audit.external_dict_signal) ? d.lexicon_audit.external_dict_signal : "";
 
-  function _renderOnlineHitsHtml(hits, providers, checkedAt) {
+  function _renderOnlineHitsHtml(hits, providers, checkedAt, extSig) {
     if (!providers.length && !hits.length) return "";
+    const sigBanner = (() => {
+      if (extSig === "exact_headword_hit") {
+        return `<div style="background:#3d2b07;border:1px solid #f0b42999;border-radius:6px;padding:0.32rem 0.52rem;margin-bottom:0.35rem;font-size:0.73rem;color:#ffe08a"><b>⚠ Online Dictionary Headword Found (Verify Possible False Positive):</b> Exact headword matched online — inspect the entry below and click <b>✓ Mark Found Here</b> if attested.</div>`;
+      }
+      if (extSig === "fuzzy_or_proper_hit") {
+        return `<div style="background:#182336;border:1px solid #58a6ff66;border-radius:6px;padding:0.32rem 0.52rem;margin-bottom:0.35rem;font-size:0.73rem;color:#b4d7ff"><b>🔍 Possible Variant / Proper Noun Online:</b> No exact dictionary headword, but fuzzy search / Wikipedia / Wikidata returned candidate matches.</div>`;
+      }
+      if (extSig === "zero_external_hits") {
+        return `<div style="background:#361826;border:1px solid #f778ba88;border-radius:6px;padding:0.32rem 0.52rem;margin-bottom:0.35rem;font-size:0.73rem;color:#ffb4dc"><b>★ 0 Online Dictionary Hits (Strong Unknown Candidate):</b> Absent from both local and probed online lexicons — strong genuine rare-word discovery or scribal/OCR artifact candidate.</div>`;
+      }
+      return "";
+    })();
     const provLine = providers.length
       ? `<div style="font-size:0.7rem;color:var(--muted);margin-bottom:0.3rem">Checked online: <b>${escapeHtml(providers.join(" · "))}</b>${checkedAt ? ` (${escapeHtml(checkedAt)} UTC)` : ""} → <b>${hits.length} hit${hits.length === 1 ? "" : "s"}</b></div>`
       : "";
     if (!hits.length) {
-      return `${provLine}<div style="font-size:0.73rem;color:var(--muted);font-style:italic">No automated API matches returned — try the 1-click portal links above or mark manually if you find an article.</div>`;
+      return `${sigBanner}${provLine}<div style="font-size:0.73rem;color:var(--muted);font-style:italic">No automated API matches returned — try the 1-click portal links above or mark manually if you find an article.</div>`;
     }
-    return provLine + hits.map((h, idx) => `
-      <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0.35rem 0.5rem;margin-bottom:0.3rem;font-size:0.74rem">
+    return sigBanner + provLine + hits.map((h, idx) => `
+      <div style="background:var(--panel);border:1px solid ${h.match_strength === "exact_headword" ? "#f0b42988" : "var(--border)"};border-radius:6px;padding:0.35rem 0.5rem;margin-bottom:0.3rem;font-size:0.74rem">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap">
-          <span><span class="badge independent" style="font-size:0.66rem">${escapeHtml(h.source || "Web")}</span>
+          <span><span class="badge independent" style="font-size:0.66rem">${escapeHtml(h.source || "Web")}</span>${h.match_strength === "exact_headword" ? `<span class="badge" style="font-size:0.64rem;margin-left:0.25rem;background:#3d2b07;color:#ffcf66">exact headword</span>` : ""}
           ${h.url ? `<a href="${escapeHtml(h.url)}" target="_blank" rel="noopener" style="color:#79c0ff;font-weight:600;margin-left:0.3rem">${escapeHtml(h.title || h.url)} ↗</a>` : `<b style="margin-left:0.3rem">${escapeHtml(h.title || "")}</b>`}</span>
           <button class="btn mark-from-hit-btn" data-hit-idx="${idx}" style="padding:0.1rem 0.42rem;font-size:0.68rem;border-color:#39c5cf88;color:#a5f3fc">✓ Mark Found Here</button>
         </div>
@@ -295,7 +313,7 @@ function renderClusterDetail(d) {
         <button class="btn" id="toggleMarkExternalBtn" style="padding:0.16rem 0.52rem;font-size:0.72rem;border-color:#39c5cf88;color:#a5f3fc">📌 Mark Found Externally</button>
         ${portalLinks.map(l => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="btn" style="padding:0.14rem 0.42rem;font-size:0.68rem;text-decoration:none;color:var(--muted)">${escapeHtml(l.name)} ↗</a>`).join("")}
       </div>
-      <div id="onlineLookupSlot" style="margin-top:${(initExtProv.length || initExtHits.length) ? '0.45rem' : '0'}">${_renderOnlineHitsHtml(initExtHits, initExtProv, initExtAt)}</div>
+      <div id="onlineLookupSlot" style="margin-top:${(initExtProv.length || initExtHits.length) ? '0.45rem' : '0'}">${_renderOnlineHitsHtml(initExtHits, initExtProv, initExtAt, initExtSig)}</div>
       <div id="markExternalFormSlot" style="display:none;margin-top:0.5rem;padding-top:0.45rem;border-top:1px solid var(--border)">
         <div style="font-size:0.73rem;font-weight:700;color:#a5f3fc;margin-bottom:0.35rem">Record External Dictionary Article</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem;margin-bottom:0.35rem">
@@ -504,7 +522,7 @@ function renderClusterDetail(d) {
           body: JSON.stringify({ force_refresh: false }),
         });
         _currentOnlineHits = res.hits || [];
-        if (slot) slot.innerHTML = _renderOnlineHitsHtml(_currentOnlineHits, res.checked_providers || [], res.checked_at || "");
+        if (slot) slot.innerHTML = _renderOnlineHitsHtml(_currentOnlineHits, res.checked_providers || [], res.checked_at || "", res.external_dict_signal || "");
         _wireMarkFromHitButtons();
       } catch (err) {
         if (slot) slot.innerHTML = `<div style="font-size:0.73rem;color:#ff8b85">Online lookup failed: ${escapeHtml(err.message)}</div>`;

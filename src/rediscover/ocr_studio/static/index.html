@@ -45,6 +45,10 @@
     .chip { display: inline-block; padding: 0.14rem 0.45rem; border-radius: 999px; font-size: 0.7rem; background: #182336; border: 1px solid var(--border); color: #c9d1d9; }
     .badge-high { background: #103820; border: 1px solid #3fb95088; color: #7ee787; padding: 0.14rem 0.48rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
     .badge-med { background: #2d2208; border: 1px solid #e3b34188; color: #ffd866; padding: 0.14rem 0.48rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+    .badge-synth { background: #361c08; border: 1px solid #f0883eaa; color: #ffa657; padding: 0.14rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+    .badge-clean { background: #0f3020; border: 1px solid #3fb95088; color: #7ee787; padding: 0.14rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+    .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+    @media (max-width: 960px) { .cmp-grid { grid-template-columns: 1fr; } }
     .rtl { direction: rtl; unicode-bidi: plaintext; font-family: "Segoe UI", "David", "Arial", serif; font-size: 1.02rem; line-height: 1.75; }
     .blocks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0.65rem; }
     .img-box { width: 100%; max-height: 360px; object-fit: contain; background: #090d14; border-radius: 6px; border: 1px solid var(--border); cursor: zoom-in; }
@@ -82,27 +86,44 @@
       <button class="tab" data-tab="atlas">🗺️ Script Atlas</button>
     </div>
     <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
-      <select id="ocrEngineSel" title="OCR Engine (Auto uses Kraken HTR for Genizah Hebrew &amp; Vision VLM for Arabic)" style="max-width:230px">
-        <option value="auto" selected>⚡ Auto (Kraken Heb / VLM Ar)</option>
-        <option value="kraken_hebrew_genizah_ft">⭐ Kraken HTR (Genizah Fine-Tuned)</option>
-        <option value="kraken_hebrew_biblia">📜 Kraken HTR (Hebrew BiblIA)</option>
-        <option value="kraken_hebrew_sephardi">📜 Kraken HTR (Sephardi Genizah)</option>
-        <option value="kraken_arabic_documentary_ft">⭐ Kraken HTR (Arabic Documentary FT)</option>
-        <option value="kraken_arabic_tarima">📜 Kraken HTR (Arabic TariMa)</option>
-        <option value="kraken_arabic_muharaf">📜 Kraken HTR (Arabic Muharaf)</option>
-        <option value="kraken_latin_catmus">🏛️ Kraken HTR (Medieval Latin CATMuS)</option>
-        <option value="kraken_european_mccatmus">✉️ Kraken HTR (16th-21st c. McCATMuS)</option>
-        <option value="kraken_western_early_modern_ft">⭐ Kraken HTR (Western Early Modern FT)</option>
-        <option value="kraken_german_kanzlei_ft">⭐ Kraken HTR (German Kanzleischrift 15th-17th c.)</option>
-        <option value="kraken_german_kurrent_ft">⭐ Kraken HTR (German Kurrent 18th-20th c.)</option>
-        <option value="kraken_greek_byz_ren_ft">⭐ Kraken HTR (Byzantine/Ren. Greek 14th-16th c.)</option>
-        <option value="kraken_greek_papyrus_ft">⭐ Kraken HTR (Greek Papyri FT)</option>
-        <option value="kraken_greek_minuscule">🏺 Kraken HTR (Greek Minuscule PTA)</option>
-        <option value="kraken_syriac_codex_ft">⭐ Kraken HTR (Syriac Codex FT)</option>
-        <option value="kraken_syriac_sophro_mhiro">📜 Kraken HTR (Syriac Sophro Mhiro 41-MS)</option>
+      <select id="ocrEngineSel" title="OCR Engine / Script Specialist" style="max-width:225px">
+        <option value="auto" selected>⚡ Auto (Script Router)</option>
+        <option value="kraken_hebrew_genizah_ft">⭐ Kraken: Genizah Hebrew FT</option>
+        <option value="kraken_hebrew_biblia">📜 Kraken: Hebrew BiblIA</option>
+        <option value="kraken_hebrew_sephardi">📜 Kraken: Sephardi Genizah</option>
+        <option value="kraken_arabic_documentary_ft">⭐ Kraken: Arabic Documentary FT (v6)</option>
+        <option value="kraken_arabic_tarima">📜 Kraken: Arabic TariMa</option>
+        <option value="kraken_arabic_muharaf">📜 Kraken: Arabic Muharaf</option>
+        <option value="kraken_latin_catmus">🏛️ Kraken: Medieval Latin CATMuS</option>
+        <option value="kraken_european_vernacular_em_ft">⭐ Kraken: European Vernacular 17th-18th c.</option>
+        <option value="kraken_european_mccatmus">✉️ Kraken: 16th-21st c. McCATMuS</option>
+        <option value="kraken_western_early_modern_ft">⭐ Kraken: 16th-c. Humanist Latin FT (v3)</option>
+        <option value="kraken_german_kanzlei_ft">⭐ Kraken: German Kanzleischrift 15th-17th c.</option>
+        <option value="kraken_german_kurrent_ft">⭐ Kraken: German Kurrent 17th-20th c.</option>
+        <option value="kraken_greek_byz_ren_ft">⭐ Kraken: Byzantine/Ren. Greek 10th-16th c.</option>
+        <option value="kraken_greek_papyrus_ft">⭐ Kraken: Greek Papyri FT (v2)</option>
+        <option value="kraken_greek_minuscule">🏺 Kraken: Greek Minuscule PTA</option>
+        <option value="kraken_syriac_codex_ft">⭐ Kraken: Syriac Codex FT (v3)</option>
+        <option value="kraken_syriac_sophro_mhiro">📜 Kraken: Syriac Sophro Mhiro 41-MS</option>
+        <option value="kraken_ethiopic_geez_ft">⭐ Kraken: Ethiopic / Ge'ez FT (v2)</option>
+        <option value="kraken_sanskrit_devanagari_ft">⭐ Kraken: Sanskrit Devanagari Pothi (v2)</option>
+        <option value="kraken_coptic_codex_ft">⭐ Kraken: Coptic Codex FT</option>
+        <option value="kraken_armenian_codex_ft">⭐ Kraken: Classical Armenian FT</option>
+        <option value="kraken_slavonic_cyrillic">📜 Kraken: Old Church Slavonic Cyrillic</option>
+        <option value="kraken_ppocrv6_multilingual">🌍 Kraken: PP-OCRv6 44-Lang</option>
         <option value="lemonade_vision">👁 Lemonade Vision VLM</option>
       </select>
-      <select id="visionModelSel" title="Lemonade Vision Model" style="max-width:210px"></select>
+      <select id="ocrVariantSel" title="Choose Clean Human-GT weights, Wave 3 Synthetic-Hardened weights (synthetic_augmented: True), or Stage-0 Damage Auto-Recommendation" style="max-width:195px">
+        <option value="clean" selected>🌿 Clean Human-GT Only</option>
+        <option value="synth">🧪 Wave 3 Synthetic-Hardened</option>
+        <option value="auto_stage0">⚡ Auto (Stage-0 Damage)</option>
+      </select>
+      <select id="ocrSegModelSel" title="Choose BLLA baseline layout segmenter (Stock vs Wave 4 Archival multi-zone segmenter)" style="max-width:185px">
+        <option value="stock_blla" selected>📐 Stock BLLA</option>
+        <option value="blla_wave4_archival">🧩 Wave 4 Archival BLLA (+Synth)</option>
+        <option value="auto_stage0">⚡ Auto Seg (Stage-0)</option>
+      </select>
+      <select id="visionModelSel" title="Lemonade Vision Model" style="max-width:190px"></select>
       <a class="btn" href="http://127.0.0.1:8088" target="_blank" title="Open Rediscover Explorer">📜 Explorer :8088</a>
       <a class="btn" href="http://127.0.0.1:8089" target="_blank" title="Open Rediscover Social">🕸️ Social :8089</a>
     </div>
@@ -155,6 +176,7 @@
 
           <div id="layoutAnalysisCard" class="card" style="display:none"></div>
           <div id="contrastLabCard" class="card" style="display:none"></div>
+          <div id="cleanSynthCompareCard" class="card" style="display:none;border-color:#f0883e77"></div>
 
           <div id="ocrOutputCard" class="card" style="display:none">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem">

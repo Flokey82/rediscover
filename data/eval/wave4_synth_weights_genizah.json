@@ -1,0 +1,149 @@
+{
+  "base_preset": "genizah_fragment",
+  "script_filter": "",
+  "preset_filter": "",
+  "telemetry_summary": {
+    "investigation_records": 59,
+    "chaos_audit_records": 15,
+    "cluster_counts": {
+      "patchy_staining_contrast": 36,
+      "bleedthrough_and_ghosting": 2,
+      "globally_faint_washout": 19,
+      "severe_tear_or_low_yield": 25,
+      "strikethrough_and_crossings": 9,
+      "heavy_background_clutter_mats": 20,
+      "macro_scale_or_crowding": 20,
+      "rotated_chaotic_layout": 15
+    },
+    "cluster_rates": {
+      "globally_faint_washout": 0.322,
+      "patchy_staining_contrast": 0.61,
+      "heavy_background_clutter_mats": 0.339,
+      "bleedthrough_and_ghosting": 0.034,
+      "strikethrough_and_crossings": 0.122,
+      "severe_tear_or_low_yield": 0.338,
+      "rotated_chaotic_layout": 1.0,
+      "macro_scale_or_crowding": 0.27
+    }
+  },
+  "recommended_training_mix": {
+    "synthetic_ratio": 0.33,
+    "tier2_frac": 0.47,
+    "curriculum_mix": "1:0.38,2:0.32,3:0.14,4:0.09,5:0.05,6:0.02"
+  },
+  "recommended_preset_overrides": {
+    "washout_prob": 0.92,
+    "washout_swipe_prob": 0.6,
+    "erosion_prob": 0.534,
+    "rubrication_prob": 0.1,
+    "bleedthrough_prob": 0.58,
+    "water_stain_prob": 0.92,
+    "foxing_prob": 0.45,
+    "browning_prob": 0.75,
+    "edge_soiling": 0.378,
+    "cockling_prob": 0.755,
+    "water_warp_prob": 0.855,
+    "mat_prob": 0.675,
+    "blur_prob": 0.359,
+    "tears_holes_prob": 0.84,
+    "strikethrough_prob": 0.161
+  },
+  "recommended_layout_synth_mix": {
+    "marginal_glosses": 0.32,
+    "bilingual_two_column": 0.104,
+    "interlinear_gloss": 0.148,
+    "ledger_table": 0.089,
+    "cudl_blue_mat_scrap": 0.183,
+    "jts_graph_grid_card": 0.155
+  },
+  "changes": [
+    {
+      "field": "washout_prob",
+      "before": 0.82,
+      "after": 0.92,
+      "delta": 0.1,
+      "trigger_rate": 0.322,
+      "reason": "High rate of globally faint/low-contrast failures"
+    },
+    {
+      "field": "erosion_prob",
+      "before": 0.45,
+      "after": 0.534,
+      "delta": 0.084,
+      "trigger_rate": 0.322,
+      "reason": "Faint iron-gall ink strokes benefit from stroke-erosion augmentation"
+    },
+    {
+      "field": "water_stain_prob",
+      "before": 0.78,
+      "after": 0.92,
+      "delta": 0.14,
+      "trigger_rate": 0.61,
+      "reason": "Frequent patchy local contrast drops (stain/washout fronts)"
+    },
+    {
+      "field": "washout_swipe_prob",
+      "before": 0.45,
+      "after": 0.6,
+      "delta": 0.15,
+      "trigger_rate": 0.61,
+      "reason": "High local neighbor contrast drop (`max_neighbor_drop >= 0.55`)"
+    },
+    {
+      "field": "water_warp_prob",
+      "before": 0.75,
+      "after": 0.855,
+      "delta": 0.105,
+      "trigger_rate": 0.61,
+      "reason": "Coupled moisture staining + geometry warping"
+    },
+    {
+      "field": "mat_prob",
+      "before": 0.55,
+      "after": 0.675,
+      "delta": 0.125,
+      "trigger_rate": 0.339,
+      "reason": "High background std / archival mount interference (`unmasked_full_guard`)"
+    },
+    {
+      "field": "edge_soiling",
+      "before": 0.3,
+      "after": 0.378,
+      "delta": 0.078,
+      "trigger_rate": 0.339,
+      "reason": "Cluttered margins / dark archival borders"
+    },
+    {
+      "field": "strikethrough_prob",
+      "before": 0.12,
+      "after": 0.161,
+      "delta": 0.041,
+      "trigger_rate": 0.122,
+      "reason": "Ink heterogeneity & strikethrough-clean rescue triggers"
+    },
+    {
+      "field": "tears_holes_prob",
+      "before": 0.75,
+      "after": 0.84,
+      "delta": 0.09,
+      "trigger_rate": 0.338,
+      "reason": "Low word yield / missed-writing fragments (physical losses)"
+    },
+    {
+      "field": "cockling_prob",
+      "before": 0.65,
+      "after": 0.755,
+      "delta": 0.105,
+      "trigger_rate": 1.0,
+      "reason": "High layout chaos / orientation entropy in archival scans"
+    },
+    {
+      "field": "blur_prob",
+      "before": 0.3,
+      "after": 0.359,
+      "delta": 0.059,
+      "trigger_rate": 0.27,
+      "reason": "Crowded / macro-scale scans needing mild optical blur tolerance"
+    }
+  ]
+}

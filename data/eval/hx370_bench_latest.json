@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-04T18:12:02.326601+00:00",
+  "timestamp_utc": "2026-12-06T10:22:19.626811+00:00",
   "arrow": "data\\ft_western_em_v1\\dataset.arrow",
   "base_model": "/home/frohrweck/kraken-models/McCATMuS_nfd_nofix_V1.mlmodel",
   "epochs": 1,
@@ -157,6 +157,64 @@
         0.919
       ],
       "error_tail": ""
+    },
+    {
+      "profile": "rocm_gpu_b8",
+      "description": "Radeon 890M ROCm GPU (cuda:0 via ROCDXG), /dev/shm, -B 8 (accum 1), bf16-mixed",
+      "config": {
+        "name": "rocm_gpu_b8",
+        "description": "Radeon 890M ROCm GPU (cuda:0 via ROCDXG), /dev/shm, -B 8 (accum 1), bf16-mixed",
+        "device": "cuda:0",
+        "precision": "bf16-mixed",
+        "threads": 6,
+        "workers": 4,
+        "batch_size": 8,
+        "accum_grad": 1,
+        "freq": 1.0,
+        "use_shm": true,
+        "omp_bind": true,
+        "parallel_jobs": 1,
+        "use_rocm_venv": true
+      },
+      "status": "failed",
+      "return_codes": [
+        1
+      ],
+      "wall_seconds": 7.81,
+      "effective_seconds_per_model": 7.81,
+      "val_accuracies": [
+        null
+      ],
+      "error_tail": "e=allow_ \u2502\n\u2502    212 \u2502   \u2502   )                                                             \u2502\n\u2502    213 \u2502   \u2502   self._registration_handles.append(handle)                     \u2502\n\u2502                                                                              \u2502\n\u2502 /home/frohrweck/kraken-rocm-venv/lib/python3.13/site-packages/torch/_library \u2502\n\u2502 /fake_impl.py:50 in register                                                 \u2502\n\u2502                                                                              \u2502\n\u2502    47 \u2502   \u2502   \u2502   \u2502   \u2502   f\"already has an fake impl registered at \"         \u2502\n\u2502    48 \u2502   \u2502   \u2502   \u2502   \u2502   f\"{self.kernel.source}.\"                           \u2502\n\u2502    49 \u2502   \u2502   \u2502   \u2502   )                                                      \u2502\n\u2502 \u2771  50 \u2502   \u2502   \u2502   if torch._C._dispatch_has_kernel_for_dispatch_key(self.qua \u2502\n\u2502    51 \u2502   \u2502   \u2502   \u2502   raise RuntimeError(                                    \u2502\n\u2502    52 \u2502   \u2502   \u2502   \u2502   \u2502   f\"register_fake(...): the operator {self.qualname} \u2502\n\u2502    53 \u2502   \u2502   \u2502   \u2502   \u2502   f\"already has an DispatchKey::Meta implementation  \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\nRuntimeError: operator torchvision::nms does not exist\n"
+    },
+    {
+      "profile": "rocm_gpu_b16",
+      "description": "Radeon 890M ROCm GPU (cuda:0 via ROCDXG), /dev/shm, -B 16 (accum 1), bf16-mixed",
+      "config": {
+        "name": "rocm_gpu_b16",
+        "description": "Radeon 890M ROCm GPU (cuda:0 via ROCDXG), /dev/shm, -B 16 (accum 1), bf16-mixed",
+        "device": "cuda:0",
+        "precision": "bf16-mixed",
+        "threads": 6,
+        "workers": 4,
+        "batch_size": 16,
+        "accum_grad": 1,
+        "freq": 1.0,
+        "use_shm": true,
+        "omp_bind": true,
+        "parallel_jobs": 1,
+        "use_rocm_venv": true
+      },
+      "status": "failed",
+      "return_codes": [
+        1
+      ],
+      "wall_seconds": 4.13,
+      "effective_seconds_per_model": 4.13,
+      "val_accuracies": [
+        null
+      ],
+      "error_tail": "e=allow_ \u2502\n\u2502    212 \u2502   \u2502   )                                                             \u2502\n\u2502    213 \u2502   \u2502   self._registration_handles.append(handle)                     \u2502\n\u2502                                                                              \u2502\n\u2502 /home/frohrweck/kraken-rocm-venv/lib/python3.13/site-packages/torch/_library \u2502\n\u2502 /fake_impl.py:50 in register                                                 \u2502\n\u2502                                                                              \u2502\n\u2502    47 \u2502   \u2502   \u2502   \u2502   \u2502   f\"already has an fake impl registered at \"         \u2502\n\u2502    48 \u2502   \u2502   \u2502   \u2502   \u2502   f\"{self.kernel.source}.\"                           \u2502\n\u2502    49 \u2502   \u2502   \u2502   \u2502   )                                                      \u2502\n\u2502 \u2771  50 \u2502   \u2502   \u2502   if torch._C._dispatch_has_kernel_for_dispatch_key(self.qua \u2502\n\u2502    51 \u2502   \u2502   \u2502   \u2502   raise RuntimeError(                                    \u2502\n\u2502    52 \u2502   \u2502   \u2502   \u2502   \u2502   f\"register_fake(...): the operator {self.qualname} \u2502\n\u2502    53 \u2502   \u2502   \u2502   \u2502   \u2502   f\"already has an DispatchKey::Meta implementation  \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\nRuntimeError: operator torchvision::nms does not exist\n"
     }
   ]
 }

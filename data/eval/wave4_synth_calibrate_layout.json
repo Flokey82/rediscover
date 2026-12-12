@@ -1,0 +1,135 @@
+{
+  "real_sample_count": 56,
+  "synth_sample_count": 60,
+  "alignment_score": 70.3,
+  "verdict": "NEEDS_TUNING",
+  "metrics": {
+    "lum_p50": {
+      "real_mean": 157.6786,
+      "real_std": 27.8536,
+      "synth_mean": 181.6,
+      "synth_std": 37.2291,
+      "z_shift": 0.728,
+      "wasserstein_1d": 30.5119,
+      "norm_wasserstein": 0.928,
+      "status": "moderate_drift"
+    },
+    "lum_range": {
+      "real_mean": 141.4107,
+      "real_std": 43.8507,
+      "synth_mean": 54.1,
+      "synth_std": 34.0052,
+      "z_shift": -2.225,
+      "wasserstein_1d": 87.3107,
+      "norm_wasserstein": 2.225,
+      "status": "major_drift"
+    },
+    "ink_bg_contrast": {
+      "real_mean": 0.4271,
+      "real_std": 0.1354,
+      "synth_mean": 0.3954,
+      "synth_std": 0.1114,
+      "z_shift": -0.255,
+      "wasserstein_1d": 0.0404,
+      "norm_wasserstein": 0.326,
+      "status": "aligned"
+    },
+    "local_contrast_cv": {
+      "real_mean": 0.4794,
+      "real_std": 0.2355,
+      "synth_mean": 0.4553,
+      "synth_std": 0.2012,
+      "z_shift": -0.11,
+      "wasserstein_1d": 0.0701,
+      "norm_wasserstein": 0.32,
+      "status": "aligned"
+    },
+    "bg_lab_a": {
+      "real_mean": 2.8593,
+      "real_std": 1.6647,
+      "synth_mean": 0.7097,
+      "synth_std": 4.827,
+      "z_shift": -0.595,
+      "wasserstein_1d": 3.3596,
+      "norm_wasserstein": 0.931,
+      "status": "moderate_drift"
+    },
+    "bg_lab_b": {
+      "real_mean": 9.095,
+      "real_std": 11.9486,
+      "synth_mean": 12.0875,
+      "synth_std": 6.0614,
+      "z_shift": 0.316,
+      "wasserstein_1d": 6.7182,
+      "norm_wasserstein": 0.709,
+      "status": "moderate_drift"
+    },
+    "log_laplacian_var": {
+      "real_mean": 5.8804,
+      "real_std": 0.4653,
+      "synth_mean": 5.6027,
+      "synth_std": 0.6511,
+      "z_shift": -0.491,
+      "wasserstein_1d": 0.2853,
+      "norm_wasserstein": 0.504,
+      "status": "aligned"
+    },
+    "stroke_radius_px": {
+      "real_mean": 28.1799,
+      "real_std": 17.2245,
+      "synth_mean": 16.0119,
+      "synth_std": 26.8398,
+      "z_shift": -0.54,
+      "wasserstein_1d": 19.0308,
+      "norm_wasserstein": 0.844,
+      "status": "moderate_drift"
+    },
+    "bg_texture_std": {
+      "real_mean": 49.2532,
+      "real_std": 12.1833,
+      "synth_mean": 23.3902,
+      "synth_std": 19.5027,
+      "z_shift": -1.591,
+      "wasserstein_1d": 25.863,
+      "norm_wasserstein": 1.591,
+      "status": "major_drift"
+    }
+  },
+  "tuning_hints": [
+    {
+      "metric": "bg_texture_std",
+      "severity": "major_drift",
+      "z_shift": -1.591,
+      "direction": "synth_too_low",
+      "recommendation": "Synthetic background is cleaner than real scans -> increase `fiber_prob`, `foxing_prob`, `edge_soiling`, or `bleedthrough_prob`."
+    },
+    {
+      "metric": "lum_p50",
+      "severity": "moderate_drift",
+      "z_shift": 0.728,
+      "direction": "synth_too_high",
+      "recommendation": "Synthetic pages are brighter than real scans -> increase `browning_prob` / `vignette_prob`."
+    },
+    {
+      "metric": "bg_lab_a",
+      "severity": "moderate_drift",
+      "z_shift": -0.595,
+      "direction": "synth_too_low",
+      "recommendation": "Synthetic substrate lacks warm red/amber undertone -> adjust `color_cast` or `foxing_prob`."
+    },
+    {
+      "metric": "stroke_radius_px",
+      "severity": "moderate_drift",
+      "z_shift": -0.54,
+      "direction": "synth_too_low",
+      "recommendation": "Synthetic ink strokes are over-eroded vs real scans -> lower `erosion_prob` / `erosion_strength`."
+    },
+    {
+      "metric": "bg_lab_b",
+      "severity": "moderate_drift",
+      "z_shift": 0.316,
+      "direction": "synth_too_high",
+      "recommendation": "Synthetic substrate is too yellow/brown vs real scans -> reduce `browning_range` upper bound or soften `color_cast`."
+    }
+  ]
+}

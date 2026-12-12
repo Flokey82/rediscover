@@ -1488,16 +1488,26 @@ def create_app(
         hide_seen: bool = Query(False),
         stale_only: bool = Query(False),
     ) -> list[dict[str, Any]]:
+        from rediscover.core.exporter import classify_ai_model_tier
         from rediscover.core.lexicon_audit import (
             get_audit_map_for_clusters,
             list_cluster_ids_by_audit_verdict,
+            list_cluster_ids_by_external_signal,
         )
 
-        # Support sidebar dict_status="audit:<verdict>" shorthand or explicit audit_verdict param
+        # Support sidebar dict_status="audit:<verdict>", "ext:<signal>", or "tier:<model_tier>" shorthand
         eff_audit_verdict = (audit_verdict or "").strip()
+        eff_ext_signal = ""
+        eff_model_tier = ""
         eff_dict_status = dict_status or None
         if eff_dict_status and eff_dict_status.startswith("audit:"):
             eff_audit_verdict = eff_dict_status.split(":", 1)[1].strip()
+            eff_dict_status = None
+        elif eff_dict_status and eff_dict_status.startswith("ext:"):
+            eff_ext_signal = eff_dict_status.split(":", 1)[1].strip()
+            eff_dict_status = None
+        elif eff_dict_status and eff_dict_status.startswith("tier:"):
+            eff_model_tier = eff_dict_status.split(":", 1)[1].strip()
             eff_dict_status = None
 
         stale_map: dict[int, dict[str, Any]] = {}
@@ -1508,10 +1518,15 @@ def create_app(
         except Exception:
             pass
 
-        if eff_audit_verdict:
-            audit_cids = list_cluster_ids_by_audit_verdict(
-                audit_db_path, verdict=eff_audit_verdict, domain=active_domain, limit=max(limit * 2, 200)
-            )
+        if eff_audit_verdict or eff_ext_signal:
+            if eff_ext_signal:
+                audit_cids = list_cluster_ids_by_external_signal(
+                    audit_db_path, signal=eff_ext_signal, domain=active_domain, limit=max(limit * 2, 200)
+                )
+            else:
+                audit_cids = list_cluster_ids_by_audit_verdict(
+                    audit_db_path, verdict=eff_audit_verdict, domain=active_domain, limit=max(limit * 2, 200)
+                )
             if not audit_cids:
                 return []
             audit_cid_set = set(audit_cids)
@@ -1569,8 +1584,8 @@ def create_app(
         else:
             rows = store.top_clusters(
                 domain=active_domain,
-                limit=limit if not stale_only else min(500, max(limit * 4, 250)),
-                exclude_near_known=exclude_near_known,
+                limit=limit if not (stale_only or eff_model_tier) else min(1500, max(limit * 6, 400)),
+                exclude_near_known=exclude_near_known if not eff_model_tier else False,
                 attestation_kind=attestation_kind or None,
                 min_variants=min_variants,
                 min_docs=min_docs,
@@ -1579,7 +1594,7 @@ def create_app(
                 category=category or None,
                 mysteries_only=mysteries_only,
                 homographs_only=homographs_only,
-                analyzed_only=analyzed_only or stale_only,
+                analyzed_only=analyzed_only or stale_only or bool(eff_model_tier),
                 source_type=source_type or None,
                 discipline=discipline or None,
                 dict_status=eff_dict_status,
@@ -1591,7 +1606,11 @@ def create_app(
             s_info = stale_map.get(int(r["cluster_id"]))
             r["is_stale"] = bool(s_info)
             r["stale_reasons"] = s_info["reasons"] if s_info else []
+            r_tier = classify_ai_model_tier(r.get("model_used"))
+            r["ai_model_tier"] = r_tier
             if stale_only and not s_info:
+                continue
+            if eff_model_tier and r_tier != eff_model_tier:
                 continue
             out.append(r)
             if len(out) >= limit:
@@ -1602,6 +1621,10 @@ def create_app(
             if ainfo:
                 r["audit_verdict"] = ainfo["semantic_verdict"]
                 r["audit_reason"] = ainfo["audit_reason"]
+                r["external_dict_signal"] = ainfo.get("external_dict_signal", "unchecked")
+                r["external_hit_count"] = ainfo.get("external_hit_count", 0)
+                r["external_top_source"] = ainfo.get("external_top_source", "")
+                r["external_top_url"] = ainfo.get("external_top_url", "")
                 r["external_found_source"] = ainfo.get("external_found_source", "")
                 r["external_found_url"] = ainfo.get("external_found_url", "")
                 r["llm_model_checked"] = ainfo.get("llm_model_checked", "")
@@ -1609,9 +1632,12 @@ def create_app(
         return out
 
     def _enrich_cluster_detail(detail: dict[str, Any]) -> dict[str, Any]:
+        from rediscover.core.exporter import classify_ai_model_tier
         from rediscover.core.lexicon_audit import build_external_portal_links, get_cluster_audit
 
         cid = int(detail["cluster_id"])
+        if detail.get("dossier"):
+            detail["dossier"]["ai_model_tier"] = classify_ai_model_tier(detail["dossier"].get("model_used"))
         if detail.get("domain") == "arabic_premodern":
             forms = [detail["canonical_form"]] + list((detail.get("variant_forms") or {}).keys())[:4]
             detail["syriac_cognates"] = syriac_index.lookup_arabic_cognates(forms, max_results=6)
@@ -2625,10 +2651,28 @@ def create_app(
 
     @app.get("/api/lexicon/audit/status")
     def api_lexicon_audit_status(active_domain: str = Query(domain, alias="domain")) -> dict[str, Any]:
+        from rediscover.core.exporter import classify_ai_model_tier
         from rediscover.core.lexicon_audit import get_audit_summary
 
         dom_arg = None if active_domain in ("", "all", "__all__") else active_domain
-        return get_audit_summary(audit_db_path, domain=dom_arg)
+        res = get_audit_summary(audit_db_path, domain=dom_arg)
+        tier_counts: dict[str, int] = {"dense_verified": 0, "lightweight_moe_triage": 0, "standard_local": 0}
+        try:
+            if dom_arg:
+                q_rows = store.conn.execute(
+                    "SELECT d.model_used, COUNT(*) FROM dossiers d JOIN clusters c ON c.cluster_id = d.cluster_id WHERE c.domain = ? GROUP BY d.model_used",
+                    (dom_arg,),
+                ).fetchall()
+            else:
+                q_rows = store.conn.execute("SELECT model_used, COUNT(*) FROM dossiers GROUP BY model_used").fetchall()
+            for m_used, cnt in q_rows:
+                tk = classify_ai_model_tier(m_used)
+                if tk != "none":
+                    tier_counts[tk] = tier_counts.get(tk, 0) + int(cnt)
+        except Exception:
+            pass
+        res["model_tiers"] = tier_counts
+        return res
 
     @app.post("/api/lexicon/audit/run")
     def api_lexicon_audit_run(payload: dict[str, Any] = Body(default_factory=dict)) -> dict[str, Any]:

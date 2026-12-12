@@ -1291,7 +1291,7 @@ def eval_xlinks_cmd(
 def expand_cmd(
     target: str = typer.Argument(
         ...,
-        help="genizah | openiti-material | greek-galen | greek-byzantine | papyri | latin-medieval | latin-receptaria",
+        help="genizah | openiti-material | greek-galen | greek-byzantine | greek-hippocratic | greek-ddbdp | papyri | latin-medieval | latin-receptaria",
     ),
     to: int = typer.Option(1000, help="genizah: total Genizah documents to export"),
     max_works: int = typer.Option(40, help="greek-galen: max additional Galenic treatises to add"),
@@ -1336,6 +1336,40 @@ def expand_cmd(
         console.print(
             f"[bold green]Added {res['added']} Late Antique / Byzantine Greek medical works[/bold green] "
             f"(skipped {res['skipped']}; manifest now {res['manifest_works']} Greek works)"
+        )
+        if rebuild:
+            fetch_greek_cmd(
+                target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+                background_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "background",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
+                db_path=db_path,
+            )
+    elif target == "greek-hippocratic":
+        from rediscover.domains.greek_ancient.fetcher import fetch_hippocratic_pharma_corpus
+
+        res = fetch_hippocratic_pharma_corpus(DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target")
+        console.print(
+            f"[bold green]Added {res['added']} Hippocratic therapeutic & Alexander of Aphrodisias works[/bold green] "
+            f"(skipped {res['skipped']}; manifest now {res['manifest_works']} Greek works)"
+        )
+        if rebuild:
+            fetch_greek_cmd(
+                target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+                background_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "background",
+                vocab_path=DEFAULT_DATA_DIR / "vocabs" / "greek_layer0_general.json",
+                db_path=db_path,
+            )
+    elif target == "greek-ddbdp":
+        from rediscover.domains.greek_ancient.fetcher import fetch_ddbdp_medical_papyri
+
+        res = fetch_ddbdp_medical_papyri(
+            hgv_xml_path=DEFAULT_DATA_DIR / "corpora" / "papyri_hgv" / "HGV.xml",
+            target_dir=DEFAULT_DATA_DIR / "corpora" / "greek_ancient" / "target",
+            max_docs=to,
+        )
+        console.print(
+            f"[bold green]Exported {res['exported_docs']} DDbDP documentary medical/druggist papyri[/bold green] "
+            f"({res['bridge_3rd_8th_c_docs']} in 3rd–8th c. CE bridge; manifest now {res['manifest_works']} Greek works)"
         )
         if rebuild:
             fetch_greek_cmd(

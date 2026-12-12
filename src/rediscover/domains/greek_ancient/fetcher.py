@@ -528,6 +528,78 @@ def fetch_byzantine_greek_corpus(target_dir: Path, timeout: float = 45.0) -> dic
     }
 
 
+# Verified Hippocratic pharmacological/gynecological/surgical/dietetic treatises &
+# Alexander of Aphrodisias mineralogical/sensory commentaries in First1KGreek
+CURATED_GREEK_HIPPOCRATIC_PHARMA: list[dict[str, Any]] = [
+    {"rel_path": "tlg0627/tlg036/tlg0627.tlg036.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeMuliebribus", "title": "De Muliebribus (Gynecological Remedies & Pessaries)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg032/tlg0627.tlg032.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeAffectionibusInterioribus", "title": "De Affectionibus Interioribus (Internal Affections & Remedies)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg033/tlg0627.tlg033.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeNaturaMuliebri", "title": "De Natura Muliebri (Gynecological Materia Medica)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg031/tlg0627.tlg031.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeDiaeta", "title": "De Diaeta (Regimen & Dietetic Materia Medica)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "cookbook_dietetics", "source_type": "cookbook_dietetics"},
+    {"rel_path": "tlg0627/tlg012/tlg0627.tlg012.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.Aphorismi", "title": "Aphorismi (Clinical Prognosis & Therapeutics)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg017/tlg0627.tlg017.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.CoaPraesagia", "title": "Coa Praesagia (Coan Prognoses)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg016/tlg0627.tlg016.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.ProrrheticonI", "title": "Prorrheticon I (Clinical Prognostics)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg025/tlg0627.tlg025.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeAffectionibusLit", "title": "De Affectionibus (Acute & Chronic Remedies)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg026/tlg0627.tlg026.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeLocisInHomine", "title": "De Locis in Homine (Places in Man & Pharmacology)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg019/tlg0627.tlg019.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeNaturaHominis", "title": "De Natura Hominis (Four Humors & Constitution)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg028/tlg0627.tlg028.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeUlceribus", "title": "De Ulceribus (Wound Salves, Mineral Plasters & Poultices)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg038/tlg0627.tlg038.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeSuperfoetatione", "title": "De Superfoetatione (Obstetric & Uterine Remedies)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg043/tlg0627.tlg043.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeCarnibus", "title": "De Carnibus (Anatomy & Substances)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg021/tlg0627.tlg021.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeFlatibus", "title": "De Flatibus (Breaths & Vapors)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg015/tlg0627.tlg015.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeHumoribus", "title": "De Humoribus (Humoral Diagnostics)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg022/tlg0627.tlg022.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeLiquidorumUsu", "title": "De Liquidorum Usu (Therapeutic Use of Liquids)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg030/tlg0627.tlg030.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeFistulis", "title": "De Fistulis (Surgical & Topical Remedies)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg029/tlg0627.tlg029.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeHaemorrhoidibus", "title": "De Haemorrhoidibus (Mineral Caustics & Topical Drugs)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg047/tlg0627.tlg047.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeVisu", "title": "De Visu (Ophthalmology & Collyria)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "medicine", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0627/tlg046/tlg0627.tlg046.1st1K-grc1.xml", "doc_id": "0400BCEHippocrates.DeAlimento", "title": "De Alimento (Nutriment & Dietetics)", "author": "Hippocratic Corpus", "date_ah": -400, "region": "Greece / Cos", "genre": "cookbook_dietetics", "source_type": "cookbook_dietetics"},
+    {"rel_path": "tlg0732/tlg008/tlg0732.tlg008.1st1K-grc1.xml", "doc_id": "0200AlexanderAphrodisiensis.InMeteorologicorum", "title": "In Aristotelis Meteorologicorum (Minerals, Metals & Alchemy)", "author": "Alexander of Aphrodisias", "date_ah": 200, "region": "Aphrodisias / Athens", "genre": "natural_philosophy_alchemy", "source_type": "first1kgreek"},
+    {"rel_path": "tlg0732/tlg007/tlg0732.tlg007.1st1K-grc1.xml", "doc_id": "0200AlexanderAphrodisiensis.InDeSensu", "title": "In Librum De Sensu (Aromatics, Flavors & Pigments)", "author": "Alexander of Aphrodisias", "date_ah": 200, "region": "Aphrodisias / Athens", "genre": "natural_philosophy_alchemy", "source_type": "first1kgreek"},
+]
+
+
+def fetch_hippocratic_pharma_corpus(target_dir: Path, timeout: float = 45.0) -> dict[str, Any]:
+    """Download verified Hippocratic therapeutic treatises & Alexander of Aphrodisias natural-science works."""
+    target_dir.mkdir(parents=True, exist_ok=True)
+    mf_path = target_dir / "manifest.json"
+    manifest: list[dict[str, Any]] = json.loads(mf_path.read_text(encoding="utf-8")) if mf_path.exists() else []
+    have_ids = {m.get("doc_id") for m in manifest}
+    have_paths = {m.get("rel_path") for m in manifest}
+    headers = {"User-Agent": "Rediscover/0.3"}
+    added: list[str] = []
+    skipped = 0
+
+    with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
+        for item in CURATED_GREEK_HIPPOCRATIC_PHARMA:
+            fname = f"{item['doc_id']}.xml"
+            dest = target_dir / fname
+            if not dest.exists() or dest.stat().st_size < 500:
+                url = f"{FIRST1K_RAW_BASE}/{item['rel_path']}"
+                r = client.get(url)
+                if r.status_code != 200 or "<TEI" not in r.text[:1200]:
+                    skipped += 1
+                    continue
+                dest.write_bytes(r.content)
+            if item["doc_id"] not in have_ids and item["rel_path"] not in have_paths:
+                manifest.append(
+                    {
+                        **item,
+                        "filename": fname,
+                        "uri": f"first1kgreek:{item['rel_path']}",
+                        "extension": "hippocratic_pharma",
+                    }
+                )
+                have_ids.add(item["doc_id"])
+                have_paths.add(item["rel_path"])
+                added.append(fname)
+
+    mf_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "added": len(added),
+        "skipped": skipped,
+        "manifest_works": len(manifest),
+        "files": added,
+    }
+
+
 DCLP_REPO_URL = "https://github.com/papyri/idp.data.git"
 
 # Strict metadata keywords identifying genuine medical / pharmacological / botanical / alchemical
@@ -856,4 +928,183 @@ def fetch_dclp_medical_papyri(
         "manifest_works": len(manifest),
         "cache_dir": str(cache_dir),
         "target_dir": str(target_dir),
+    }
+
+
+DDBDP_RAW_BASE = "https://raw.githubusercontent.com/papyri/idp.data/master/DDbDP"
+HGV_XML_URL = "https://raw.githubusercontent.com/papyri/idp.data/master/HGV_metadata/XML_dump/HGV.xml"
+
+# High-precision HGV subject filter for genuine Greco-Egyptian documentary prescriptions,
+# druggist/spice inventories, forensic physician wound reports, and materia medica accounts.
+_HGV_PHARMA_STRONG_RE = None
+
+
+def _get_hgv_pharma_regex():
+    global _HGV_PHARMA_STRONG_RE
+    if _HGV_PHARMA_STRONG_RE is None:
+        import re
+
+        _HGV_PHARMA_STRONG_RE = re.compile(
+            r"(Rezept|Arznei|Heilmittel|Medizin|medizinisch|Salbe|Augensalbe|Droge|Drogenhändler|"
+            r"Salbenhändler|Gewürz|Gewürzhändler|Kräuter|Apotheke|Heilkunde|Aderlass|Pflaster|"
+            r"Pfeffer|Myrrhe|Weihrauch|Wunde|Krankheit|Tierarzt|Augen|prescription|recipe|pharmac|"
+            r"ointment|salve|collyrium|druggist|spice|myrrh|incense|medical|medicine)",
+            re.I,
+        )
+    return _HGV_PHARMA_STRONG_RE
+
+
+def fetch_ddbdp_medical_papyri(
+    hgv_xml_path: Path,
+    target_dir: Path,
+    max_docs: int = 200,
+    min_greek_words: int = 15,
+    timeout: float = 25.0,
+) -> dict[str, Any]:
+    """Fetch genuine Greco-Egyptian documentary medical/druggist/spice papyri from GitHub `papyri/idp.data/DDbDP`.
+
+    Uses the official HGV metadata index (`HGV.xml`) to locate documentary prescriptions,
+    druggist inventories, spice-merchant orders, and forensic physician reports by Trismegistos ID,
+    fetches ONLY those EpiDoc XML files directly from GitHub (`DDbDP/{tm//1000}/{tm}.xml`),
+    validates >= `min_greek_words` real Greek tokens via `parse_greek_tei_file`, deduplicates
+    against existing DCLP papyri, and registers them in `manifest.json` with `"extension": "ddbdp_papyri"`.
+    """
+    import re
+    import xml.etree.ElementTree as ET
+
+    from rediscover.domains.greek_ancient.normalizer import GREEK_WORD_RE, parse_greek_tei_file
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    hgv_xml_path.parent.mkdir(parents=True, exist_ok=True)
+    headers = {"User-Agent": "Rediscover/0.3"}
+
+    if not hgv_xml_path.exists() or hgv_xml_path.stat().st_size < 1_000_000:
+        with httpx.Client(timeout=90.0, follow_redirects=True, headers=headers) as dl_client:
+            r = dl_client.get(HGV_XML_URL)
+            r.raise_for_status()
+            hgv_xml_path.write_bytes(r.content)
+
+    ns = "{http://www.filemaker.com/fmpxmlresult}"
+    pharma_re = _get_hgv_pharma_regex()
+    arzt_re = re.compile(r"\b(Arzt|Ärzte|physician|doctor)\b", re.I)
+    arzt_ctx_re = re.compile(r"(Gutachten|Bericht|Wunde|Verletzung|Untersuchung|Brief|Honorar|Arznei|Krank|Heil)", re.I)
+
+    fields: list[str] = []
+    candidates: dict[int, dict[str, Any]] = {}
+    for _, elem in ET.iterparse(str(hgv_xml_path), events=("end",)):
+        if elem.tag == f"{ns}FIELD":
+            fields.append(elem.attrib.get("NAME", ""))
+        elif elem.tag == f"{ns}ROW":
+            cols = ["".join(c.itertext()).strip() for c in elem.findall(f"{ns}COL")]
+            rec = dict(zip(fields, cols))
+            inhalt = rec.get("Inhalt", "") or rec.get("InhaltUnicode", "")
+            orig_title = rec.get("Originaltitel", "") or rec.get("OriginaltitelUnicode", "")
+            subj = f"{inhalt} | {orig_title}".strip(" |")
+            m = pharma_re.search(subj)
+            if not m and arzt_re.search(subj) and arzt_ctx_re.search(subj):
+                m = arzt_re.search(subj)
+            if m:
+                tm_raw = re.sub(r"\D", "", rec.get("TM_Nr.", ""))
+                if tm_raw:
+                    tm_id = int(tm_raw)
+                    if tm_id not in candidates:
+                        yr_raw = (rec.get("J", "") or "").replace(" ", "")
+                        yr: int | None = None
+                        if re.fullmatch(r"-?\d{1,4}", yr_raw):
+                            yr = int(yr_raw)
+                        candidates[tm_id] = {
+                            "tm_id": tm_id,
+                            "pub": rec.get("PublikationL", "") or f"TM {tm_id}",
+                            "region": (rec.get("Ort", "") or "Egypt")[:64],
+                            "date_ah": yr,
+                            "summary": inhalt[:120],
+                            "matched_keyword": m.group(0),
+                        }
+            elem.clear()
+
+    mf_path = target_dir / "manifest.json"
+    manifest: list[dict[str, Any]] = json.loads(mf_path.read_text(encoding="utf-8")) if mf_path.exists() else []
+    have_ids = {m.get("doc_id") for m in manifest}
+    # Also avoid duplicating TM numbers already imported from DCLP
+    dclp_tms = {
+        m.get("doc_id", "").replace("DCLP_", "")
+        for m in manifest
+        if str(m.get("doc_id", "")).startswith("DCLP_")
+    }
+
+    added: list[str] = []
+    skipped_short = 0
+    skipped_404 = 0
+    bridge_count = 0
+
+    # Prioritize Late Antique 3rd-8th c. CE bridge papyri first
+    ordered = sorted(
+        candidates.values(),
+        key=lambda c: (1 if (c["date_ah"] is not None and 250 <= c["date_ah"] <= 800) else 0, c["tm_id"]),
+        reverse=True,
+    )
+
+    with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
+        for cand in ordered:
+            if len(added) >= max_docs:
+                break
+            tm_id = cand["tm_id"]
+            if str(tm_id) in dclp_tms:
+                continue
+            doc_id = f"DDbDP_{tm_id}"
+            fname = f"{doc_id}.xml"
+            dest = target_dir / fname
+            rel_path = f"DDbDP/{tm_id // 1000}/{tm_id}.xml"
+            if not dest.exists() or dest.stat().st_size < 300:
+                r = client.get(f"{DDBDP_RAW_BASE}/{tm_id // 1000}/{tm_id}.xml")
+                if r.status_code != 200 or "<TEI" not in r.text[:800]:
+                    skipped_404 += 1
+                    continue
+                dest.write_bytes(r.content)
+
+            # Verify substantive Greek edition content (skip Latin-only / fragmentary stubs)
+            try:
+                _, passages = parse_greek_tei_file(dest, metadata={"doc_id": doc_id})
+                greek_words = sum(len(GREEK_WORD_RE.findall(p.raw_text)) for p in passages)
+            except Exception:
+                greek_words = 0
+            if greek_words < min_greek_words:
+                dest.unlink(missing_ok=True)
+                skipped_short += 1
+                continue
+
+            title = f"{cand['pub']} — {cand['summary']}" if cand["summary"] else f"{cand['pub']} (Documentary Papyrus)"
+            if len(title) > 155:
+                title = title[:152] + "..."
+            entry = {
+                "rel_path": rel_path,
+                "doc_id": doc_id,
+                "title": title,
+                "author": "Documentary Papyrus (Greco-Egyptian DDbDP)",
+                "date_ah": cand["date_ah"],
+                "region": cand["region"],
+                "genre": "documentary_medical_papyrus",
+                "source_type": "greek_papyrus_ddbdp",
+                "filename": fname,
+                "uri": f"https://www.trismegistos.org/text/{tm_id}",
+                "extension": "ddbdp_papyri",
+                "greek_words": greek_words,
+                "matched_keyword": cand["matched_keyword"],
+            }
+            if doc_id not in have_ids:
+                manifest.append(entry)
+                have_ids.add(doc_id)
+            added.append(fname)
+            yr = cand["date_ah"]
+            if yr is not None and 250 <= yr <= 800:
+                bridge_count += 1
+
+    mf_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "hgv_candidates": len(candidates),
+        "exported_docs": len(added),
+        "bridge_3rd_8th_c_docs": bridge_count,
+        "skipped_short": skipped_short,
+        "skipped_404": skipped_404,
+        "manifest_works": len(manifest),
     }

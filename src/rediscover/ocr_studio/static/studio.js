@@ -3,7 +3,18 @@ let studioScans = [];
 let activeScan = null;
 let lastLayout = null;
 let lastOcrResult = null;
+let lastDamageProbe = null;
 let gauntletRelSet = new Set();
+
+function getSelectedModelVariant() {
+  const el = document.getElementById("ocrVariantSel");
+  return (el && el.value) || "clean";
+}
+
+function getSelectedSegModel() {
+  const el = document.getElementById("ocrSegModelSel");
+  return (el && el.value) || "stock_blla";
+}
 
 function _normGauntletRel(p) {
   let s = String(p || "").replace(/\\/g, "/").replace(/^\/+/, "");
@@ -198,6 +209,7 @@ function selectScan(scan, { pushUrl = true } = {}) {
           <button class="btn primary" id="btnAnalyzeLayout">🧭 1. Analyze Directions &amp; Straighten</button>
           <button class="btn" id="btnContrastSweep" style="border-color:#e3b34188;color:#ffd866">🎛️ Contrast Sweep (Whole Page)</button>
           <button class="btn purple" id="btnRunMultiBlockOcr">🛟 2. Run Multi-Block Rescue OCR</button>
+          <button class="btn" id="btnCompareCleanSynth" style="border-color:#f0883e99;color:#ffa657;background:#261708" title="Run Clean Human-GT vs Wave 3 Synthetic-Hardened side by side on this folio with lex3 & line-diff comparison">⚖️ Compare Clean vs. Wave 3 Synth</button>
           <button class="btn" id="btnRunBeamOcr" style="border-color:#d2a8ff88;color:#d2a8ff" title="Decode Kraken's raw CTC probability lattice with Historical-LM Prefix Beam Search and inspect per-letter uncertainty clouds">🎯 CTC Beam + Uncertainty</button>
           <button class="btn" id="btnQueueArenaLines" style="border-color:#f0883e88;color:#ffa657" title="Crop low-confidence lines from this folio into the Line-Crop Arena queue for sequential multi-model comparison">🥊 Queue Hard Lines</button>
           <button class="btn" id="btnAutoRouteStyle" style="border-color:#58a6ff88;color:#79c0ff" title="Use our 14-D Paleographic Script Atlas to classify this European hand and auto-select the best Kraken + Stage 3e specialist pair">🗺️ Auto-Route Style</button>
@@ -210,12 +222,17 @@ function selectScan(scan, { pushUrl = true } = {}) {
         </div>
         <label class="muted"><input type="checkbox" id="chkStraightenCurved" /> Use word-by-word straightened strip for curved margins</label>
         <label class="muted" style="margin-left:0.8rem"><input type="checkbox" id="chkRescueDeg" checked /> Also zoom-OCR degraded/stained patches</label>
+        <div id="stage0DamageBanner" style="margin-top:0.5rem;padding:0.42rem 0.6rem;background:#0c1421;border:1px solid var(--border);border-radius:6px;font-size:0.75rem">
+          <span class="muted">Running fast Stage-0 damage &amp; archival mat probe...</span>
+        </div>
         <div id="activeActionStatus" class="muted" style="margin-top:0.4rem"></div>
       </div>
     </div>
   `;
   document.getElementById("layoutAnalysisCard").style.display = "none";
   document.getElementById("contrastLabCard").style.display = "none";
+  const cmpCard = document.getElementById("cleanSynthCompareCard");
+  if (cmpCard) cmpCard.style.display = "none";
   document.getElementById("ocrOutputCard").style.display = "none";
 
   document.getElementById("btnOpenLightbox").addEventListener("click", () => openStudioLightbox(scan.image_url, scan.shelfmark, { rel: scan.local_path, shelfmark: scan.shelfmark }));
@@ -225,10 +242,202 @@ function selectScan(scan, { pushUrl = true } = {}) {
   document.getElementById("btnAnalyzeLayout").addEventListener("click", runLayoutAnalyze);
   document.getElementById("btnContrastSweep").addEventListener("click", () => runContrastSweep(null, 0));
   document.getElementById("btnRunMultiBlockOcr").addEventListener("click", runMultiBlockOcr);
+  document.getElementById("btnCompareCleanSynth").addEventListener("click", runCompareCleanVsSynth);
   document.getElementById("btnRunBeamOcr").addEventListener("click", runBeamOcr);
   document.getElementById("btnQueueArenaLines").addEventListener("click", queueActiveFolioToArena);
   document.getElementById("btnAutoRouteStyle").addEventListener("click", autoRouteActiveFolioStyle);
   document.getElementById("btnRunMultilingualOcr").addEventListener("click", runMultilingualOcr);
+  runStage0DamageProbe();
+}
+
+async function runStage0DamageProbe() {
+  if (!activeScan) return;
+  const banner = document.getElementById("stage0DamageBanner");
+  if (!banner) return;
+  const scanPath = activeScan.local_path;
+  banner.innerHTML = `<span class="muted">⏳ Running Stage-0 damage &amp; mat probe...</span>`;
+  try {
+    const r = await apiJson("/api/studio/damage-probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        local_path: scanPath,
+        engine: document.getElementById("ocrEngineSel").value || "auto",
+        language_hint: `${activeScan.languages || ""} ${activeScan.shelfmark || ""}`.trim(),
+      }),
+    });
+    if (!activeScan || activeScan.local_path !== scanPath) return;
+    lastDamageProbe = r;
+    const isSynthRec = r.recommended_variant === "synth";
+    const lvlColors = { low: "#3fb950", moderate: "#e3b341", severe: "#f0883e" };
+    const col = lvlColors[r.damage_level] || "#8b949e";
+    const recBadge = isSynthRec
+      ? `<span class="badge-synth" title="synthetic_augmented: True">🧪 Wave 3 Synth Recommended (synthetic_augmented: True)</span>`
+      : `<span class="badge-clean">🌿 Clean Human-GT Recommended</span>`;
+    const segBadge = r.recommend_wave4_blla
+      ? `<span class="badge-synth" title="Wave 4 Archival BLLA (+Synth Layout)">🧩 Wave 4 BLLA Recommended</span>`
+      : `<span class="chip">📐 Stock BLLA OK</span>`;
+    const pairHint = r.has_synth_pair
+      ? `<span class="muted">Pair: <code>${esc(r.base_clean_preset)}</code> ↔ <code>${esc(r.paired_synth_preset)}</code></span>`
+      : `<span class="muted">Preset: <code>${esc(r.base_clean_preset || "auto")}</code> (no Wave 3 synth partner)</span>`;
+    const reasonsTxt = (r.reasons || []).length ? ` · ${esc(r.reasons.join("; "))}` : "";
+    banner.style.borderColor = isSynthRec ? "#f0883e88" : "#3fb95066";
+    banner.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap">
+          <b style="color:${col}">🩺 Stage-0 Damage: ${esc(String(r.damage_level || "low").toUpperCase())} (${r.damage_score}/100)</b>
+          ${recBadge} ${segBadge}
+        </div>
+        <button class="btn" id="btnApplyStage0Rec" style="font-size:0.71rem;padding:0.18rem 0.5rem;border-color:${col}">✓ Apply Recommendation</button>
+      </div>
+      <div class="muted" style="margin-top:0.25rem">${pairHint}${reasonsTxt} (${r.sec}s)</div>
+    `;
+    const applyBtn = document.getElementById("btnApplyStage0Rec");
+    if (applyBtn) {
+      applyBtn.addEventListener("click", () => {
+        const vSel = document.getElementById("ocrVariantSel");
+        const sSel = document.getElementById("ocrSegModelSel");
+        if (vSel) vSel.value = isSynthRec ? "synth" : "clean";
+        if (sSel) sSel.value = r.recommend_wave4_blla ? "blla_wave4_archival" : "stock_blla";
+        const st = document.getElementById("activeActionStatus");
+        if (st) {
+          st.innerHTML = `Applied Stage-0 recommendation: <b>${isSynthRec ? "Wave 3 Synthetic-Hardened (synthetic_augmented: True)" : "Clean Human-GT Only"}</b> + <b>${r.recommend_wave4_blla ? "Wave 4 Archival BLLA" : "Stock BLLA"}</b>.`;
+        }
+      });
+    }
+  } catch (e) {
+    banner.innerHTML = `<span class="muted">Stage-0 damage probe unavailable: ${esc(e.message)}</span>`;
+  }
+}
+
+async function runCompareCleanVsSynth() {
+  if (!activeScan) return;
+  const btn = document.getElementById("btnCompareCleanSynth");
+  const st = document.getElementById("activeActionStatus");
+  const card = document.getElementById("cleanSynthCompareCard");
+  btn.disabled = true;
+  card.style.display = "block";
+  card.innerHTML = `<div class="muted">⚖️ Running side-by-side <b>Clean Human-GT</b> vs <b>Wave 3 Synthetic-Hardened</b> comparison on identical segmentation...</div>`;
+  st.textContent = "Running side-by-side Clean vs. Wave 3 Synthetic comparison...";
+  try {
+    const res = await apiJson("/api/studio/compare-clean-synth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        local_path: activeScan.local_path,
+        engine: document.getElementById("ocrEngineSel").value || "auto",
+        language_hint: `${activeScan.languages || ""} ${activeScan.shelfmark || ""}`.trim(),
+        seg_model: getSelectedSegModel(),
+        decode_mode: "greedy",
+        clean_mat: true,
+      }),
+    });
+    const cl = res.clean || {};
+    const sy = res.synth || {};
+    const isRtl = Boolean(res.rtl);
+    const rtlCls = isRtl ? "rtl" : "";
+    const dLex = Number(res.delta_lex3 || 0);
+    const dConf = Number(res.delta_conf || 0);
+    const dWords = Number(res.delta_words || 0);
+    const winTxt = res.winner_hint === "synth"
+      ? `<span class="badge-synth">🧪 Wave 3 Synth higher lex3/conf (${dLex >= 0 ? "+" : ""}${dLex} lex3, ${dConf >= 0 ? "+" : ""}${Math.round(dConf * 100)}%)</span>`
+      : res.winner_hint === "clean"
+        ? `<span class="badge-clean">🌿 Clean Human-GT higher lex3/conf (${dLex} lex3, ${Math.round(dConf * 100)}%)</span>`
+        : `<span class="chip">⚖️ Tie (${dLex >= 0 ? "+" : ""}${dLex} lex3, ${dConf >= 0 ? "+" : ""}${Math.round(dConf * 100)}%)</span>`;
+    const segBadge = res.seg_synthetic_augmented
+      ? `<span class="badge-synth">🧩 Seg: ${esc(res.seg_model_id)} (synthetic_augmented: True)</span>`
+      : `<span class="chip">📐 Seg: ${esc(res.seg_model_id)}</span>`;
+    const rowsHtml = (res.diff_rows || []).map(row => `
+      <div style="display:grid;grid-template-columns:36px 1fr 1fr;gap:0.45rem;padding:0.28rem 0.4rem;border-bottom:1px solid #1b2535;background:${row.changed ? "#1c1810" : "transparent"};font-size:0.78rem">
+        <span class="muted">L${row.line_num}${row.changed ? " *" : ""}</span>
+        <div class="${rtlCls}" style="color:#d8f5df">${esc(row.clean || "—")}</div>
+        <div class="${rtlCls}" style="color:${row.changed ? "#ffd8a8" : "#c9d1d9"}">${esc(row.synth || "—")}</div>
+      </div>
+    `).join("");
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.55rem">
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+          <b style="color:#ffa657;font-size:0.94rem">⚖️ Clean Human-GT vs. Wave 3 Synthetic-Hardened</b>
+          ${winTxt} ${segBadge}
+        </div>
+        <span class="muted">${res.changed_lines}/${res.total_compared_lines} lines differ · Δwords ${dWords >= 0 ? "+" : ""}${dWords}</span>
+      </div>
+      <div class="cmp-grid" style="margin-bottom:0.55rem">
+        <div style="background:#0d1712;border:1px solid #3fb95066;border-radius:6px;padding:0.55rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.3rem">
+            <span class="badge-clean">🌿 CLEAN HUMAN-GT (synthetic_augmented: False)</span>
+            <button class="btn green" id="btnPickCleanResult" style="font-size:0.71rem;padding:0.18rem 0.48rem">✓ Use Clean in Editor</button>
+          </div>
+          <div style="font-size:0.77rem;color:#fff;font-weight:700">${esc(cl.preset)}</div>
+          <div class="muted" style="margin-top:0.15rem">lex3: <b style="color:#7ee787">${cl.lex3}</b> (${Math.round((cl.lex3_ratio || 0) * 100)}%) · conf: <b>${Math.round((cl.confidence || 0) * 100)}%</b> · ${cl.word_count} words · ${cl.line_count} lines · ${cl.sec}s</div>
+        </div>
+        <div style="background:#1c140c;border:1px solid #f0883e88;border-radius:6px;padding:0.55rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.3rem">
+            <span class="badge-synth">🧪 WAVE 3 SYNTHETIC-HARDENED (synthetic_augmented: True)</span>
+            <button class="btn" id="btnPickSynthResult" style="font-size:0.71rem;padding:0.18rem 0.48rem;border-color:#f0883e99;color:#ffa657">✓ Use Wave 3 Synth in Editor</button>
+          </div>
+          <div style="font-size:0.77rem;color:#fff;font-weight:700">${esc(sy.preset)}</div>
+          <div class="muted" style="margin-top:0.15rem">lex3: <b style="color:#ffa657">${sy.lex3}</b> (${Math.round((sy.lex3_ratio || 0) * 100)}%) · conf: <b>${Math.round((sy.confidence || 0) * 100)}%</b> · ${sy.word_count} words · ${sy.line_count} lines · ${sy.sec}s</div>
+        </div>
+      </div>
+      <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden">
+        <div style="display:grid;grid-template-columns:36px 1fr 1fr;gap:0.45rem;padding:0.3rem 0.4rem;background:#0c1320;border-bottom:1px solid var(--border);font-size:0.72rem;font-weight:700">
+          <span class="muted">#</span>
+          <span style="color:#7ee787">🌿 Clean (${esc(cl.preset)})</span>
+          <span style="color:#ffa657">🧪 Wave 3 Synth (${esc(sy.preset)}) — highlighted where different (*)</span>
+        </div>
+        <div style="max-height:300px;overflow:auto">${rowsHtml || `<div class="muted" style="padding:0.5rem">No lines detected.</div>`}</div>
+      </div>
+    `;
+
+    const pickClean = document.getElementById("btnPickCleanResult");
+    if (pickClean) {
+      pickClean.addEventListener("click", () => {
+        showOcrOutput({
+          mode: "clean_vs_synth_pick",
+          engine: `kraken_${cl.preset}`,
+          model_used: `Kraken (${cl.preset})`,
+          kraken_preset: cl.preset,
+          synthetic_augmented: false,
+          base_clean_model: cl.preset,
+          seg_model_id: res.seg_model_id,
+          seg_synthetic_augmented: res.seg_synthetic_augmented,
+          detected_script: res.detected_script,
+          highest_stage: "Side-by-Side Pick: Clean Human-GT",
+          combined_text: cl.text || "",
+          total_words: cl.word_count || 0,
+          blocks: [],
+        });
+      });
+    }
+    const pickSynth = document.getElementById("btnPickSynthResult");
+    if (pickSynth) {
+      pickSynth.addEventListener("click", () => {
+        showOcrOutput({
+          mode: "clean_vs_synth_pick",
+          engine: `kraken_${sy.preset}`,
+          model_used: `Kraken (${sy.preset})`,
+          kraken_preset: sy.preset,
+          synthetic_augmented: true,
+          base_clean_model: sy.base_clean_model || cl.preset,
+          seg_model_id: res.seg_model_id,
+          seg_synthetic_augmented: res.seg_synthetic_augmented,
+          detected_script: res.detected_script,
+          highest_stage: "Side-by-Side Pick: Wave 3 Synthetic-Hardened",
+          combined_text: sy.text || "",
+          total_words: sy.word_count || 0,
+          blocks: [],
+        });
+      });
+    }
+    st.innerHTML = `<span style="color:#7ee787">✓ Side-by-side comparison finished (${cl.preset} vs ${sy.preset}; ${res.changed_lines} lines differ).</span>`;
+  } catch (e) {
+    card.innerHTML = `<div style="color:var(--red)">Comparison failed: ${esc(e.message)}</div>`;
+    st.innerHTML = `<span style="color:var(--red)">Comparison failed: ${esc(e.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function autoRouteActiveFolioStyle() {
@@ -298,6 +507,8 @@ async function runBeamOcr() {
       body: JSON.stringify({
         local_path: activeScan.local_path,
         engine: document.getElementById("ocrEngineSel").value || "auto",
+        model_variant: getSelectedModelVariant(),
+        seg_model: getSelectedSegModel(),
         language_hint: `${activeScan.languages || ""} ${activeScan.shelfmark || ""}`.trim(),
         beam_width: 16,
       }),
@@ -519,6 +730,8 @@ async function runTargetedRoiOcr(bbox, angleDeg, variant) {
         local_path: activeScan.local_path,
         engine: document.getElementById("ocrEngineSel").value || "auto",
         model: document.getElementById("visionModelSel").value || null,
+        model_variant: getSelectedModelVariant(),
+        seg_model: getSelectedSegModel(),
         language_hint: `${activeScan.languages || ""} ${activeScan.shelfmark || ""}`.trim(),
         roi_bbox: bbox,
         roi_angle_deg: angleDeg,
@@ -537,7 +750,7 @@ async function runMultiBlockOcr() {
   const st = document.getElementById("activeActionStatus");
   const btn = document.getElementById("btnRunMultiBlockOcr");
   btn.disabled = true;
-  st.textContent = "Separating directional blocks, rotating each upright, checking 180° flips, and transcribing on Lemonade Vision...";
+  st.textContent = "Separating directional blocks, rotating each upright, checking 180° flips, and running OCR...";
   try {
     const res = await apiJson("/api/studio/ocr-blocks", {
       method: "POST",
@@ -546,6 +759,8 @@ async function runMultiBlockOcr() {
         local_path: activeScan.local_path,
         engine: document.getElementById("ocrEngineSel").value || "auto",
         model: document.getElementById("visionModelSel").value || null,
+        model_variant: getSelectedModelVariant(),
+        seg_model: getSelectedSegModel(),
         language_hint: `${activeScan.languages || ""} ${activeScan.shelfmark || ""}`.trim(),
         rtl: true,
         use_straightened_for_curved: document.getElementById("chkStraightenCurved").checked,
@@ -583,8 +798,19 @@ function showOcrOutput(res) {
   const card = document.getElementById("ocrOutputCard");
   card.style.display = "block";
   document.getElementById("ocrEditionText").value = res.combined_text || "";
+  const isSynth = Boolean(res.synthetic_augmented);
+  const provBadge = isSynth
+    ? ` <span class="badge-synth" title="synthetic_augmented: True (base clean: ${esc(res.base_clean_model || "")})">🧪 SYNTHETIC-AUGMENTED (synthetic_augmented: True)</span>`
+    : ` <span class="badge-clean" title="Trained strictly on human-transcribed ground truth">🌿 CLEAN HUMAN-GT</span>`;
+  const segBadge = res.seg_model_id
+    ? (res.seg_synthetic_augmented
+        ? ` <span class="badge-synth" title="Wave 4 archival multi-zone BLLA (synthetic_augmented: True)">🧩 Seg: ${esc(res.seg_model_id)}</span>`
+        : ` <span class="chip">📐 Seg: ${esc(res.seg_model_id)}</span>`)
+    : "";
   document.getElementById("stImportStatus").innerHTML =
     `<span class="chip">Engine: <b>${esc(res.model_used || res.engine || "?")}</b></span>` +
+    provBadge +
+    segBadge +
     (res.detected_script ? ` <span class="chip">Script: <b>${esc(res.detected_script)}</b></span>` : "") +
     (res.highest_stage ? ` <span class="chip">Stage: <b>${esc(res.highest_stage)}</b></span>` : "") +
     ((res.edge_rescues || []).length ? ` <span class="badge-med">${esc(res.edge_rescues.join(", "))}</span>` : "");
@@ -2209,6 +2435,12 @@ function showAtlasMsDetail(msId) {
       } finally {
         rec.disabled = false;
       }
+    });
+  }
+  const engSel = document.getElementById("ocrEngineSel");
+  if (engSel) {
+    engSel.addEventListener("change", () => {
+      if (activeScan) runStage0DamageProbe();
     });
   }
 })();

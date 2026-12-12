@@ -1,0 +1,1190 @@
+{
+  "gold20_arabic_regional": {
+    "n": 20,
+    "sec": 255.6,
+    "wins": 8,
+    "losses": 6,
+    "ties": 6,
+    "stock_blla": {
+      "mean_tri_f1": 0.4672,
+      "mean_skel_cer": 0.5287,
+      "mean_word_prec": 0.2075,
+      "mean_word_rec": 0.2195,
+      "total_gt_hits": 848,
+      "mean_lines": 31.8,
+      "mean_sec": 5.94
+    },
+    "blla_wave4_cand": {
+      "mean_tri_f1": 0.4862,
+      "mean_skel_cer": 0.5036,
+      "mean_word_prec": 0.2226,
+      "mean_word_rec": 0.2177,
+      "total_gt_hits": 839,
+      "mean_lines": 33.1,
+      "mean_sec": 6.07
+    },
+    "delta_tri_f1": 0.019,
+    "rows": [
+      {
+        "item_id": "pgp_1258",
+        "shelfmark": "T-S Ar.38.1",
+        "stock_blla": {
+          "tri_f1": 0.0811,
+          "skel_cer": 0.8245,
+          "word_prec": 0.0909,
+          "word_rec": 0.0208,
+          "gt_hits": 1,
+          "lines": 25,
+          "conf": 0.4215,
+          "sec": 9.084
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.1918,
+          "skel_cer": 0.6857,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 31,
+          "conf": 0.5131,
+          "sec": 6.934
+        }
+      },
+      {
+        "item_id": "pgp_4442",
+        "shelfmark": "ENA 3965.12",
+        "stock_blla": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 0,
+          "conf": 0.0,
+          "sec": 3.021
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 0,
+          "conf": 0.0,
+          "sec": 3.088
+        }
+      },
+      {
+        "item_id": "pgp_1255",
+        "shelfmark": "T-S Ar.30.154",
+        "stock_blla": {
+          "tri_f1": 0.4235,
+          "skel_cer": 0.6381,
+          "word_prec": 0.1574,
+          "word_rec": 0.1043,
+          "gt_hits": 17,
+          "lines": 57,
+          "conf": 0.721,
+          "sec": 5.873
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.4211,
+          "skel_cer": 0.6293,
+          "word_prec": 0.1759,
+          "word_rec": 0.1166,
+          "gt_hits": 19,
+          "lines": 56,
+          "conf": 0.7066,
+          "sec": 6.117
+        }
+      },
+      {
+        "item_id": "pgp_2297",
+        "shelfmark": "L-G Ar. I.49",
+        "stock_blla": {
+          "tri_f1": 0.3264,
+          "skel_cer": 0.8304,
+          "word_prec": 0.1724,
+          "word_rec": 0.2632,
+          "gt_hits": 10,
+          "lines": 34,
+          "conf": 0.6632,
+          "sec": 4.711
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3333,
+          "skel_cer": 0.808,
+          "word_prec": 0.0943,
+          "word_rec": 0.1316,
+          "gt_hits": 5,
+          "lines": 38,
+          "conf": 0.6292,
+          "sec": 4.981
+        }
+      },
+      {
+        "item_id": "pgp_1242",
+        "shelfmark": "T-S 13Ja1.1",
+        "stock_blla": {
+          "tri_f1": 0.2252,
+          "skel_cer": 0.8333,
+          "word_prec": 0.1548,
+          "word_rec": 0.0379,
+          "gt_hits": 13,
+          "lines": 69,
+          "conf": 0.5838,
+          "sec": 5.595
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3396,
+          "skel_cer": 0.7573,
+          "word_prec": 0.1014,
+          "word_rec": 0.0408,
+          "gt_hits": 14,
+          "lines": 60,
+          "conf": 0.615,
+          "sec": 6.192
+        }
+      },
+      {
+        "item_id": "pgp_4465",
+        "shelfmark": "T-S NS 306.1b",
+        "stock_blla": {
+          "tri_f1": 0.2342,
+          "skel_cer": 0.7851,
+          "word_prec": 0.1707,
+          "word_rec": 0.0753,
+          "gt_hits": 7,
+          "lines": 17,
+          "conf": 0.6783,
+          "sec": 3.796
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.2376,
+          "skel_cer": 0.7925,
+          "word_prec": 0.175,
+          "word_rec": 0.0753,
+          "gt_hits": 7,
+          "lines": 18,
+          "conf": 0.6715,
+          "sec": 3.921
+        }
+      },
+      {
+        "item_id": "pgp_6095",
+        "shelfmark": "T-S NS 338.95",
+        "stock_blla": {
+          "tri_f1": 0.1687,
+          "skel_cer": 0.8494,
+          "word_prec": 0.0784,
+          "word_rec": 0.018,
+          "gt_hits": 4,
+          "lines": 53,
+          "conf": 0.4879,
+          "sec": 8.063
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.2129,
+          "skel_cer": 0.8196,
+          "word_prec": 0.0517,
+          "word_rec": 0.0135,
+          "gt_hits": 3,
+          "lines": 68,
+          "conf": 0.4789,
+          "sec": 8.943
+        }
+      },
+      {
+        "item_id": "pgp_5468",
+        "shelfmark": "T-S Ar.40.56",
+        "stock_blla": {
+          "tri_f1": 0.598,
+          "skel_cer": 0.4918,
+          "word_prec": 0.2679,
+          "word_rec": 0.1931,
+          "gt_hits": 45,
+          "lines": 33,
+          "conf": 0.7264,
+          "sec": 4.999
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6086,
+          "skel_cer": 0.4727,
+          "word_prec": 0.2749,
+          "word_rec": 0.2017,
+          "gt_hits": 47,
+          "lines": 29,
+          "conf": 0.7724,
+          "sec": 4.842
+        }
+      },
+      {
+        "item_id": "pgp_4468",
+        "shelfmark": "T-S NS 320.45",
+        "stock_blla": {
+          "tri_f1": 0.0085,
+          "skel_cer": 0.9915,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 12,
+          "conf": 0.4155,
+          "sec": 5.904
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.0125,
+          "skel_cer": 0.9767,
+          "word_prec": 0.5,
+          "word_rec": 0.0128,
+          "gt_hits": 1,
+          "lines": 37,
+          "conf": 0.3726,
+          "sec": 6.61
+        }
+      },
+      {
+        "item_id": "pgp_6900",
+        "shelfmark": "ENA NS 2.29",
+        "stock_blla": {
+          "tri_f1": 0.4358,
+          "skel_cer": 0.5756,
+          "word_prec": 0.106,
+          "word_rec": 0.0909,
+          "gt_hits": 16,
+          "lines": 32,
+          "conf": 0.5896,
+          "sec": 5.829
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3889,
+          "skel_cer": 0.5849,
+          "word_prec": 0.0671,
+          "word_rec": 0.0568,
+          "gt_hits": 10,
+          "lines": 34,
+          "conf": 0.5669,
+          "sec": 5.931
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1926_0157",
+        "shelfmark": "BULAC MS.ARA.1926 (0157)",
+        "stock_blla": {
+          "tri_f1": 0.4049,
+          "skel_cer": 0.4516,
+          "word_prec": 0.037,
+          "word_rec": 0.0312,
+          "gt_hits": 1,
+          "lines": 17,
+          "conf": 0.6862,
+          "sec": 4.557
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.581,
+          "skel_cer": 0.2527,
+          "word_prec": 0.2,
+          "word_rec": 0.1875,
+          "gt_hits": 6,
+          "lines": 10,
+          "conf": 0.7975,
+          "sec": 4.751
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1946_0033",
+        "shelfmark": "BULAC MS.ARA.1946 (0033)",
+        "stock_blla": {
+          "tri_f1": 0.7466,
+          "skel_cer": 0.1492,
+          "word_prec": 0.3252,
+          "word_rec": 0.4819,
+          "gt_hits": 40,
+          "lines": 23,
+          "conf": 0.7909,
+          "sec": 5.409
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7557,
+          "skel_cer": 0.1439,
+          "word_prec": 0.3388,
+          "word_rec": 0.494,
+          "gt_hits": 41,
+          "lines": 22,
+          "conf": 0.8201,
+          "sec": 5.562
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1947_178606",
+        "shelfmark": "BULAC MS.ARA.1947 (178606)",
+        "stock_blla": {
+          "tri_f1": 0.5618,
+          "skel_cer": 0.75,
+          "word_prec": 0.2061,
+          "word_rec": 0.2269,
+          "gt_hits": 27,
+          "lines": 46,
+          "conf": 0.7344,
+          "sec": 6.095
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.5503,
+          "skel_cer": 0.7886,
+          "word_prec": 0.1702,
+          "word_rec": 0.2017,
+          "gt_hits": 24,
+          "lines": 49,
+          "conf": 0.7483,
+          "sec": 6.447
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1960_180927",
+        "shelfmark": "BULAC MS.ARA.1960 (180927)",
+        "stock_blla": {
+          "tri_f1": 0.7957,
+          "skel_cer": 0.2061,
+          "word_prec": 0.4519,
+          "word_rec": 0.5251,
+          "gt_hits": 94,
+          "lines": 29,
+          "conf": 0.8949,
+          "sec": 6.258
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7861,
+          "skel_cer": 0.2175,
+          "word_prec": 0.4623,
+          "word_rec": 0.5475,
+          "gt_hits": 98,
+          "lines": 28,
+          "conf": 0.905,
+          "sec": 6.184
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1977_0071",
+        "shelfmark": "BULAC MS.ARA.1977 (0071)",
+        "stock_blla": {
+          "tri_f1": 0.6674,
+          "skel_cer": 0.2555,
+          "word_prec": 0.2403,
+          "word_rec": 0.2241,
+          "gt_hits": 93,
+          "lines": 32,
+          "conf": 0.8955,
+          "sec": 6.874
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6671,
+          "skel_cer": 0.2528,
+          "word_prec": 0.2327,
+          "word_rec": 0.2193,
+          "gt_hits": 91,
+          "lines": 33,
+          "conf": 0.8784,
+          "sec": 6.975
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1982_182152",
+        "shelfmark": "BULAC MS.ARA.1982 (182152)",
+        "stock_blla": {
+          "tri_f1": 0.7373,
+          "skel_cer": 0.1833,
+          "word_prec": 0.3272,
+          "word_rec": 0.4173,
+          "gt_hits": 159,
+          "lines": 45,
+          "conf": 0.8542,
+          "sec": 8.27
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7452,
+          "skel_cer": 0.1731,
+          "word_prec": 0.3441,
+          "word_rec": 0.4462,
+          "gt_hits": 170,
+          "lines": 43,
+          "conf": 0.8679,
+          "sec": 8.599
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_1983_177822",
+        "shelfmark": "BULAC MS.ARA.1983 (177822)",
+        "stock_blla": {
+          "tri_f1": 0.7635,
+          "skel_cer": 0.1543,
+          "word_prec": 0.3946,
+          "word_rec": 0.4696,
+          "gt_hits": 116,
+          "lines": 33,
+          "conf": 0.9069,
+          "sec": 6.91
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7553,
+          "skel_cer": 0.1607,
+          "word_prec": 0.4,
+          "word_rec": 0.4858,
+          "gt_hits": 120,
+          "lines": 33,
+          "conf": 0.887,
+          "sec": 7.001
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_417_0035",
+        "shelfmark": "BULAC MS.ARA.417 (0035)",
+        "stock_blla": {
+          "tri_f1": 0.6563,
+          "skel_cer": 0.2493,
+          "word_prec": 0.35,
+          "word_rec": 0.3684,
+          "gt_hits": 21,
+          "lines": 14,
+          "conf": 0.8124,
+          "sec": 4.484
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.642,
+          "skel_cer": 0.1848,
+          "word_prec": 0.3143,
+          "word_rec": 0.386,
+          "gt_hits": 22,
+          "lines": 12,
+          "conf": 0.8646,
+          "sec": 4.539
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_45b_36416",
+        "shelfmark": "BULAC MS.ARA.45b (36416)",
+        "stock_blla": {
+          "tri_f1": 0.8085,
+          "skel_cer": 0.1313,
+          "word_prec": 0.3827,
+          "word_rec": 0.5327,
+          "gt_hits": 106,
+          "lines": 31,
+          "conf": 0.8814,
+          "sec": 6.428
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7943,
+          "skel_cer": 0.1397,
+          "word_prec": 0.3358,
+          "word_rec": 0.4623,
+          "gt_hits": 92,
+          "lines": 32,
+          "conf": 0.9022,
+          "sec": 6.848
+        }
+      },
+      {
+        "item_id": "rasam_BULAC_MS_ARA_6_49789",
+        "shelfmark": "BULAC MS.ARA.6 (49789)",
+        "stock_blla": {
+          "tri_f1": 0.7006,
+          "skel_cer": 0.2233,
+          "word_prec": 0.2364,
+          "word_rec": 0.3095,
+          "gt_hits": 78,
+          "lines": 34,
+          "conf": 0.7899,
+          "sec": 6.654
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6997,
+          "skel_cer": 0.232,
+          "word_prec": 0.2143,
+          "word_rec": 0.2738,
+          "gt_hits": 69,
+          "lines": 30,
+          "conf": 0.7938,
+          "sec": 6.892
+        }
+      }
+    ]
+  },
+  "gold20_genizah_hebrew": {
+    "n": 20,
+    "sec": 269.8,
+    "wins": 8,
+    "losses": 5,
+    "ties": 7,
+    "stock_blla": {
+      "mean_tri_f1": 0.4246,
+      "mean_skel_cer": 0.5722,
+      "mean_word_prec": 0.3375,
+      "mean_word_rec": 0.2672,
+      "total_gt_hits": 1008,
+      "mean_lines": 37.9,
+      "mean_sec": 6.48
+    },
+    "blla_wave4_cand": {
+      "mean_tri_f1": 0.431,
+      "mean_skel_cer": 0.5664,
+      "mean_word_prec": 0.3318,
+      "mean_word_rec": 0.2736,
+      "total_gt_hits": 1027,
+      "mean_lines": 38.6,
+      "mean_sec": 6.51
+    },
+    "delta_tri_f1": 0.0064,
+    "rows": [
+      {
+        "item_id": "pgp_694",
+        "shelfmark": "ENA 2805.13",
+        "stock_blla": {
+          "tri_f1": 0.1816,
+          "skel_cer": 0.7424,
+          "word_prec": 0.0597,
+          "word_rec": 0.0277,
+          "gt_hits": 8,
+          "lines": 63,
+          "conf": 0.6808,
+          "sec": 9.047
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.1928,
+          "skel_cer": 0.7476,
+          "word_prec": 0.0515,
+          "word_rec": 0.0242,
+          "gt_hits": 7,
+          "lines": 61,
+          "conf": 0.7253,
+          "sec": 9.319
+        }
+      },
+      {
+        "item_id": "pgp_711",
+        "shelfmark": "ENA 2805.26",
+        "stock_blla": {
+          "tri_f1": 0.3261,
+          "skel_cer": 0.6954,
+          "word_prec": 0.2941,
+          "word_rec": 0.1471,
+          "gt_hits": 30,
+          "lines": 27,
+          "conf": 0.7324,
+          "sec": 3.905
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3182,
+          "skel_cer": 0.6971,
+          "word_prec": 0.3232,
+          "word_rec": 0.1569,
+          "gt_hits": 32,
+          "lines": 27,
+          "conf": 0.6911,
+          "sec": 3.92
+        }
+      },
+      {
+        "item_id": "pgp_705",
+        "shelfmark": "ENA 2805.21",
+        "stock_blla": {
+          "tri_f1": 0.2297,
+          "skel_cer": 0.7097,
+          "word_prec": 0.1538,
+          "word_rec": 0.0749,
+          "gt_hits": 14,
+          "lines": 22,
+          "conf": 0.7818,
+          "sec": 3.655
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.2331,
+          "skel_cer": 0.7104,
+          "word_prec": 0.0957,
+          "word_rec": 0.0481,
+          "gt_hits": 9,
+          "lines": 23,
+          "conf": 0.7622,
+          "sec": 3.766
+        }
+      },
+      {
+        "item_id": "pgp_692",
+        "shelfmark": "ENA 2805.12",
+        "stock_blla": {
+          "tri_f1": 0.6502,
+          "skel_cer": 0.3388,
+          "word_prec": 0.4836,
+          "word_rec": 0.4609,
+          "gt_hits": 118,
+          "lines": 43,
+          "conf": 0.8974,
+          "sec": 5.798
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6397,
+          "skel_cer": 0.3421,
+          "word_prec": 0.4699,
+          "word_rec": 0.457,
+          "gt_hits": 117,
+          "lines": 43,
+          "conf": 0.851,
+          "sec": 5.818
+        }
+      },
+      {
+        "item_id": "pgp_700",
+        "shelfmark": "ENA 2805.17",
+        "stock_blla": {
+          "tri_f1": 0.293,
+          "skel_cer": 0.6973,
+          "word_prec": 0.1024,
+          "word_rec": 0.115,
+          "gt_hits": 13,
+          "lines": 37,
+          "conf": 0.7769,
+          "sec": 4.72
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3187,
+          "skel_cer": 0.7417,
+          "word_prec": 0.1067,
+          "word_rec": 0.1416,
+          "gt_hits": 16,
+          "lines": 35,
+          "conf": 0.7834,
+          "sec": 4.616
+        }
+      },
+      {
+        "item_id": "pgp_673",
+        "shelfmark": "ENA 2772.1",
+        "stock_blla": {
+          "tri_f1": 0.736,
+          "skel_cer": 0.1142,
+          "word_prec": 0.5782,
+          "word_rec": 0.6115,
+          "gt_hits": 85,
+          "lines": 17,
+          "conf": 0.909,
+          "sec": 3.803
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.747,
+          "skel_cer": 0.1049,
+          "word_prec": 0.5782,
+          "word_rec": 0.6115,
+          "gt_hits": 85,
+          "lines": 17,
+          "conf": 0.9042,
+          "sec": 3.666
+        }
+      },
+      {
+        "item_id": "pgp_734",
+        "shelfmark": "ENA 3011.1",
+        "stock_blla": {
+          "tri_f1": 0.141,
+          "skel_cer": 1.0171,
+          "word_prec": 0.0068,
+          "word_rec": 0.0118,
+          "gt_hits": 1,
+          "lines": 48,
+          "conf": 0.8203,
+          "sec": 6.484
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.1483,
+          "skel_cer": 1.1882,
+          "word_prec": 0.0126,
+          "word_rec": 0.0235,
+          "gt_hits": 2,
+          "lines": 40,
+          "conf": 0.7976,
+          "sec": 6.557
+        }
+      },
+      {
+        "item_id": "pgp_657",
+        "shelfmark": "ENA 2557.1",
+        "stock_blla": {
+          "tri_f1": 0.4715,
+          "skel_cer": 0.3731,
+          "word_prec": 0.2231,
+          "word_rec": 0.2318,
+          "gt_hits": 54,
+          "lines": 31,
+          "conf": 0.7958,
+          "sec": 6.908
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.4754,
+          "skel_cer": 0.3481,
+          "word_prec": 0.2402,
+          "word_rec": 0.2618,
+          "gt_hits": 61,
+          "lines": 35,
+          "conf": 0.809,
+          "sec": 7.284
+        }
+      },
+      {
+        "item_id": "pgp_703",
+        "shelfmark": "ENA 2805.19",
+        "stock_blla": {
+          "tri_f1": 0.332,
+          "skel_cer": 0.7252,
+          "word_prec": 0.3172,
+          "word_rec": 0.1329,
+          "gt_hits": 59,
+          "lines": 44,
+          "conf": 0.7807,
+          "sec": 5.319
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.322,
+          "skel_cer": 0.719,
+          "word_prec": 0.2687,
+          "word_rec": 0.1216,
+          "gt_hits": 54,
+          "lines": 54,
+          "conf": 0.7578,
+          "sec": 5.792
+        }
+      },
+      {
+        "item_id": "pgp_766",
+        "shelfmark": "ENA 4010.47",
+        "stock_blla": {
+          "tri_f1": 0.6597,
+          "skel_cer": 0.4165,
+          "word_prec": 0.5497,
+          "word_rec": 0.4611,
+          "gt_hits": 83,
+          "lines": 46,
+          "conf": 0.9027,
+          "sec": 5.402
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6446,
+          "skel_cer": 0.3573,
+          "word_prec": 0.5359,
+          "word_rec": 0.4556,
+          "gt_hits": 82,
+          "lines": 37,
+          "conf": 0.9338,
+          "sec": 5.034
+        }
+      },
+      {
+        "item_id": "pgp_702",
+        "shelfmark": "ENA 2805.18.1",
+        "stock_blla": {
+          "tri_f1": 0.3848,
+          "skel_cer": 0.6045,
+          "word_prec": 0.4211,
+          "word_rec": 0.23,
+          "gt_hits": 72,
+          "lines": 43,
+          "conf": 0.7596,
+          "sec": 6.324
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3874,
+          "skel_cer": 0.6079,
+          "word_prec": 0.4277,
+          "word_rec": 0.2364,
+          "gt_hits": 74,
+          "lines": 40,
+          "conf": 0.753,
+          "sec": 5.525
+        }
+      },
+      {
+        "item_id": "pgp_1669",
+        "shelfmark": "T-S 12.468",
+        "stock_blla": {
+          "tri_f1": 0.6641,
+          "skel_cer": 0.4073,
+          "word_prec": 0.6055,
+          "word_rec": 0.4714,
+          "gt_hits": 66,
+          "lines": 40,
+          "conf": 0.8514,
+          "sec": 6.663
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7211,
+          "skel_cer": 0.3242,
+          "word_prec": 0.608,
+          "word_rec": 0.5429,
+          "gt_hits": 76,
+          "lines": 33,
+          "conf": 0.86,
+          "sec": 6.752
+        }
+      },
+      {
+        "item_id": "pgp_2893",
+        "shelfmark": "T-S 10J17.18",
+        "stock_blla": {
+          "tri_f1": 0.7347,
+          "skel_cer": 0.3238,
+          "word_prec": 0.7545,
+          "word_rec": 0.6058,
+          "gt_hits": 83,
+          "lines": 38,
+          "conf": 0.9336,
+          "sec": 4.958
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.7317,
+          "skel_cer": 0.32,
+          "word_prec": 0.75,
+          "word_rec": 0.5912,
+          "gt_hits": 81,
+          "lines": 37,
+          "conf": 0.9258,
+          "sec": 5.032
+        }
+      },
+      {
+        "item_id": "pgp_1095",
+        "shelfmark": "T-S 13J29.2",
+        "stock_blla": {
+          "tri_f1": 0.3662,
+          "skel_cer": 0.6815,
+          "word_prec": 0.1872,
+          "word_rec": 0.1458,
+          "gt_hits": 35,
+          "lines": 69,
+          "conf": 0.7056,
+          "sec": 9.248
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3986,
+          "skel_cer": 0.6286,
+          "word_prec": 0.2081,
+          "word_rec": 0.1708,
+          "gt_hits": 41,
+          "lines": 61,
+          "conf": 0.7379,
+          "sec": 9.528
+        }
+      },
+      {
+        "item_id": "pgp_1073",
+        "shelfmark": "T-S 13J25.3",
+        "stock_blla": {
+          "tri_f1": 0.3485,
+          "skel_cer": 0.6709,
+          "word_prec": 0.1926,
+          "word_rec": 0.1053,
+          "gt_hits": 26,
+          "lines": 55,
+          "conf": 0.695,
+          "sec": 6.591
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.3543,
+          "skel_cer": 0.6611,
+          "word_prec": 0.2098,
+          "word_rec": 0.1215,
+          "gt_hits": 30,
+          "lines": 48,
+          "conf": 0.6782,
+          "sec": 6.083
+        }
+      },
+      {
+        "item_id": "pgp_5233",
+        "shelfmark": "JRL B 4089",
+        "stock_blla": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 13,
+          "conf": 0.0,
+          "sec": 6.758
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 22,
+          "conf": 0.0,
+          "sec": 7.105
+        }
+      },
+      {
+        "item_id": "pgp_4738",
+        "shelfmark": "T-S Misc.25.103",
+        "stock_blla": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 1,
+          "conf": 0.0,
+          "sec": 16.194
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.0,
+          "skel_cer": 1.0,
+          "word_prec": 0.0,
+          "word_rec": 0.0,
+          "gt_hits": 0,
+          "lines": 62,
+          "conf": 0.0,
+          "sec": 17.081
+        }
+      },
+      {
+        "item_id": "pgp_5407",
+        "shelfmark": "ENA NS 48.8",
+        "stock_blla": {
+          "tri_f1": 0.6507,
+          "skel_cer": 0.3325,
+          "word_prec": 0.5755,
+          "word_rec": 0.4908,
+          "gt_hits": 80,
+          "lines": 55,
+          "conf": 0.8765,
+          "sec": 5.364
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6713,
+          "skel_cer": 0.2663,
+          "word_prec": 0.5822,
+          "word_rec": 0.5215,
+          "gt_hits": 85,
+          "lines": 39,
+          "conf": 0.8881,
+          "sec": 4.901
+        }
+      },
+      {
+        "item_id": "pgp_5403",
+        "shelfmark": "T-S 8J16.23",
+        "stock_blla": {
+          "tri_f1": 0.6925,
+          "skel_cer": 0.2897,
+          "word_prec": 0.7111,
+          "word_rec": 0.5549,
+          "gt_hits": 96,
+          "lines": 33,
+          "conf": 0.8731,
+          "sec": 5.376
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6968,
+          "skel_cer": 0.2664,
+          "word_prec": 0.6549,
+          "word_rec": 0.5376,
+          "gt_hits": 93,
+          "lines": 31,
+          "conf": 0.8933,
+          "sec": 5.458
+        }
+      },
+      {
+        "item_id": "pgp_4714",
+        "shelfmark": "T-S 8J7.23",
+        "stock_blla": {
+          "tri_f1": 0.6296,
+          "skel_cer": 0.3046,
+          "word_prec": 0.5346,
+          "word_rec": 0.4645,
+          "gt_hits": 85,
+          "lines": 32,
+          "conf": 0.8986,
+          "sec": 7.015
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.6197,
+          "skel_cer": 0.297,
+          "word_prec": 0.5125,
+          "word_rec": 0.4481,
+          "gt_hits": 82,
+          "lines": 28,
+          "conf": 0.9025,
+          "sec": 6.899
+        }
+      }
+    ]
+  },
+  "s13_eval_german_bbaw_waterdamaged": {
+    "n": 6,
+    "sec": 103.5,
+    "wins": 6,
+    "losses": 0,
+    "ties": 0,
+    "stock_blla": {
+      "mean_tri_f1": 0.8753,
+      "mean_skel_cer": 0.1959,
+      "mean_word_prec": 0.8693,
+      "mean_word_rec": 0.8163,
+      "total_gt_hits": 819,
+      "mean_lines": 58.7,
+      "mean_sec": 7.64
+    },
+    "blla_wave4_cand": {
+      "mean_tri_f1": 0.8915,
+      "mean_skel_cer": 0.1827,
+      "mean_word_prec": 0.8535,
+      "mean_word_rec": 0.8378,
+      "total_gt_hits": 840,
+      "mean_lines": 58.2,
+      "mean_sec": 7.98
+    },
+    "delta_tri_f1": 0.0162,
+    "rows": [
+      {
+        "item_id": "s13_eval_german_bbaw_waterdamaged_00_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_208v",
+        "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_208v",
+        "stock_blla": {
+          "tri_f1": 0.8865,
+          "skel_cer": 0.2606,
+          "word_prec": 0.8579,
+          "word_rec": 0.8674,
+          "gt_hits": 157,
+          "lines": 66,
+          "conf": 0.9169,
+          "sec": 10.118
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.9074,
+          "skel_cer": 0.2441,
+          "word_prec": 0.8495,
+          "word_rec": 0.8729,
+          "gt_hits": 158,
+          "lines": 59,
+          "conf": 0.9422,
+          "sec": 10.196
+        }
+      },
+      {
+        "item_id": "s13_eval_german_bbaw_waterdamaged_01_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_209r",
+        "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209r",
+        "stock_blla": {
+          "tri_f1": 0.8896,
+          "skel_cer": 0.2013,
+          "word_prec": 0.8784,
+          "word_rec": 0.8387,
+          "gt_hits": 130,
+          "lines": 61,
+          "conf": 0.9217,
+          "sec": 7.218
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.913,
+          "skel_cer": 0.1684,
+          "word_prec": 0.8662,
+          "word_rec": 0.8774,
+          "gt_hits": 136,
+          "lines": 59,
+          "conf": 0.9294,
+          "sec": 7.639
+        }
+      },
+      {
+        "item_id": "s13_eval_german_bbaw_waterdamaged_02_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_209v",
+        "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209v",
+        "stock_blla": {
+          "tri_f1": 0.863,
+          "skel_cer": 0.1704,
+          "word_prec": 0.8471,
+          "word_rec": 0.7688,
+          "gt_hits": 133,
+          "lines": 59,
+          "conf": 0.9283,
+          "sec": 7.006
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.8818,
+          "skel_cer": 0.1512,
+          "word_prec": 0.8214,
+          "word_rec": 0.7977,
+          "gt_hits": 138,
+          "lines": 57,
+          "conf": 0.9341,
+          "sec": 7.31
+        }
+      },
+      {
+        "item_id": "s13_eval_german_bbaw_waterdamaged_03_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_210r",
+        "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210r",
+        "stock_blla": {
+          "tri_f1": 0.8995,
+          "skel_cer": 0.1817,
+          "word_prec": 0.8958,
+          "word_rec": 0.8487,
+          "gt_hits": 129,
+          "lines": 54,
+          "conf": 0.9295,
+          "sec": 7.329
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.9086,
+          "skel_cer": 0.1782,
+          "word_prec": 0.8874,
+          "word_rec": 0.8816,
+          "gt_hits": 134,
+          "lines": 59,
+          "conf": 0.9315,
+          "sec": 7.631
+        }
+      },
+      {
+        "item_id": "s13_eval_german_bbaw_waterdamaged_04_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_210v",
+        "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210v",
+        "stock_blla": {
+          "tri_f1": 0.8549,
+          "skel_cer": 0.1485,
+          "word_prec": 0.8642,
+          "word_rec": 0.791,
+          "gt_hits": 140,
+          "lines": 59,
+          "conf": 0.9239,
+          "sec": 6.93
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.8675,
+          "skel_cer": 0.1485,
+          "word_prec": 0.8452,
+          "word_rec": 0.8023,
+          "gt_hits": 142,
+          "lines": 58,
+          "conf": 0.9283,
+          "sec": 7.267
+        }
+      },
+      {
+        "item_id": "s13_eval_german_bbaw_waterdamaged_05_s13_german_bbaw_waterdamaged_BayHStA_AS_Lit_Oe_463_211r",
+        "shelfmark": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_211r",
+        "stock_blla": {
+          "tri_f1": 0.8584,
+          "skel_cer": 0.2128,
+          "word_prec": 0.8725,
+          "word_rec": 0.7831,
+          "gt_hits": 130,
+          "lines": 53,
+          "conf": 0.9469,
+          "sec": 7.245
+        },
+        "blla_wave4_cand": {
+          "tri_f1": 0.8707,
+          "skel_cer": 0.2061,
+          "word_prec": 0.8516,
+          "word_rec": 0.7952,
+          "gt_hits": 132,
+          "lines": 57,
+          "conf": 0.9154,
+          "sec": 7.809
+        }
+      }
+    ]
+  }
+}

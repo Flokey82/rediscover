@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,6 +66,35 @@ WIKIDATA_MATERIA_MEDICA_QIDS: dict[str, tuple[str, str]] = {
 }
 
 
+DOMAIN_ISO_LANG: dict[str, str] = {
+    "arabic_premodern": "ar",
+    "greek_ancient": "grc",
+    "latin_medieval": "la",
+    "sanskrit_ayurveda": "sa",
+    "historical_technical": "en",
+}
+
+
+_MOE_OR_LIGHT_RE = re.compile(
+    r"(?<![a-z0-9])(26b-a4b|a4b|a3b|12b|e4b|8b|7b|4b|3b|flash|mini|lite)(?![a-z0-9])"
+)
+_DENSE_VERIFIED_RE = re.compile(
+    r"(?<![a-z0-9])(31b|27b|32b|70b|72b|pro|opus|sonnet)(?![a-z0-9])"
+)
+
+
+def classify_ai_model_tier(model_used: str | None) -> str:
+    """Classify an AI dossier generator model into transparent epistemic review tiers."""
+    m = (model_used or "").strip().lower()
+    if not m or m == "none":
+        return "none"
+    if _MOE_OR_LIGHT_RE.search(m):
+        return "lightweight_moe_triage"
+    if _DENSE_VERIFIED_RE.search(m):
+        return "dense_verified"
+    return "standard_local"
+
+
 def _pretty_xml(elem: ET.Element) -> str:
     rough = ET.tostring(elem, encoding="utf-8")
     parsed = minidom.parseString(rough)
@@ -93,6 +123,17 @@ def export_fair_release(
         min_docs=2,
     )
 
+    # Optional read-only online dictionary prescreen signal map (zero corpus pollution)
+    ext_audit_map: dict[int, dict[str, Any]] = {}
+    try:
+        from rediscover.core.lexicon_audit import get_audit_map_for_clusters
+
+        audit_db = store.db_path.parent / "vocabs" / "lexicon_audit.sqlite"
+        if audit_db.exists():
+            ext_audit_map = get_audit_map_for_clusters(audit_db, [int(c["cluster_id"]) for c in clusters])
+    except Exception:
+        ext_audit_map = {}
+
     # 1. Tabular CSV: clusters.csv (Frictionless + CLDF-compatible wordlist/lexicon table)
     clusters_csv = out_dir / "clusters.csv"
     cluster_fields = [
@@ -111,6 +152,10 @@ def export_fair_release(
         "dict_status",
         "in_dictionaries",
         "rasm_dict_match",
+        "external_dict_signal",
+        "external_hit_count",
+        "external_top_source",
+        "external_top_url",
         "syriac_cognates",
         "ai_english_gloss",
         "ai_category",
@@ -118,6 +163,7 @@ def export_fair_release(
         "ai_is_mystery",
         "ai_homograph_flag",
         "ai_model_used",
+        "ai_model_tier",
         "human_verified",
     ]
     syriac_rows: list[dict[str, Any]] = []
@@ -147,6 +193,13 @@ def export_fair_release(
                         "syriac_works": "; ".join(sh.get("docs") or []),
                     }
                 )
+            eff_model = c.get("model_used") or ("none" if not c.get("english_gloss") else "lemonade")
+            eff_tier = classify_ai_model_tier(eff_model)
+            ext_info = ext_audit_map.get(int(c["cluster_id"])) or {}
+            ext_sig = str(ext_info.get("external_dict_signal") or ("confirmed_external_manual" if c.get("dict_status") == "found_externally" else "unchecked"))
+            ext_cnt = int(ext_info.get("external_hit_count") or 0)
+            ext_src = str(ext_info.get("external_found_source") or ext_info.get("external_top_source") or "")
+            ext_url = str(ext_info.get("external_found_url") or ext_info.get("external_top_url") or "")
             row = {
                 "cluster_id": c["cluster_id"],
                 "domain": domain,
@@ -163,17 +216,30 @@ def export_fair_release(
                 "dict_status": c.get("dict_status") or "unchecked",
                 "in_dictionaries": ",".join(dmeta.get("in_dictionaries") or []),
                 "rasm_dict_match": dmeta.get("rasm_dict_match", ""),
+                "external_dict_signal": ext_sig,
+                "external_hit_count": ext_cnt,
+                "external_top_source": ext_src,
+                "external_top_url": ext_url,
                 "syriac_cognates": "; ".join(f"{h['romanized']} ({h['syriac']})" for h in syr_hits),
                 "ai_english_gloss": c.get("english_gloss") or "",
                 "ai_category": c.get("category") or "",
                 "ai_confidence": c.get("confidence") or "",
                 "ai_is_mystery": bool(c.get("is_mystery")),
                 "ai_homograph_flag": bool(c.get("homograph_flag")),
-                "ai_model_used": c.get("model_used") or ("none" if not c.get("english_gloss") else "lemonade"),
+                "ai_model_used": eff_model,
+                "ai_model_tier": eff_tier,
                 "human_verified": bool(c.get("human_verified")),
             }
             writer.writerow(row)
-            enriched_clusters.append({**c, "syriac_hits": syr_hits})
+            enriched_clusters.append(
+                {
+                    **c,
+                    "syriac_hits": syr_hits,
+                    "ai_model_used": eff_model,
+                    "ai_model_tier": eff_tier,
+                    "external_dict_signal": ext_sig,
+                }
+            )
 
     # 2. Tabular CSV: documents.csv (full primary corpus catalog with URIs & metadata)
     docs_csv = out_dir / "documents.csv"
@@ -321,12 +387,21 @@ def export_fair_release(
             ET.SubElement(fv, f"{{{tei_ns}}}orth").text = vform
 
         if c.get("english_gloss"):
+            m_used = str(c.get("ai_model_used") or c.get("model_used") or "lemonade")
+            m_tier = str(c.get("ai_model_tier") or classify_ai_model_tier(m_used))
             sense = ET.SubElement(
                 entry,
                 f"{{{tei_ns}}}sense",
-                attrib={"cert": str(c.get("confidence") or "medium"), "resp": "#ai_hypothesis"},
+                attrib={
+                    "cert": str(c.get("confidence") or "medium"),
+                    "resp": "#human_verified" if c.get("human_verified") else "#ai_hypothesis",
+                    "ana": f"#{m_tier}",
+                },
             )
             ET.SubElement(sense, f"{{{tei_ns}}}def", attrib={"xml:lang": "en"}).text = c["english_gloss"]
+            ET.SubElement(sense, f"{{{tei_ns}}}note", attrib={"type": "model_attribution"}).text = (
+                f"model={m_used}; tier={m_tier}; human_verified={str(bool(c.get('human_verified'))).lower()}"
+            )
 
         for sh in (c.get("syriac_hits") or [])[:2]:
             etym = ET.SubElement(entry, f"{{{tei_ns}}}etym", attrib={"type": "syriac_cognate"})
@@ -375,11 +450,15 @@ def export_fair_release(
             ],
         }
         if c.get("english_gloss"):
+            m_used = str(c.get("ai_model_used") or c.get("model_used") or "lemonade")
+            m_tier = str(c.get("ai_model_tier") or classify_ai_model_tier(m_used))
             entry_obj["ontolex:sense"] = {
                 "@type": "ontolex:LexicalSense",
                 "skos:definition": {"@value": c["english_gloss"], "@language": "en"},
                 "rediscover:epistemicLayer": "human_verified" if c.get("human_verified") else "ai_hypothesis",
                 "rediscover:humanVerified": bool(c.get("human_verified")),
+                "prov:wasAttributedTo": m_used,
+                "rediscover:modelTier": m_tier,
             }
         wd_hit = WIKIDATA_MATERIA_MEDICA_QIDS.get(c["canonical_form"])
         if wd_hit:
@@ -401,7 +480,7 @@ def export_fair_release(
         },
         "@id": f"urn:rediscover:{domain}:lexicon:v{version}",
         "@type": "lime:Lexicon",
-        "lime:language": "ar" if domain == "arabic_premodern" else "en",
+        "lime:language": DOMAIN_ISO_LANG.get(domain, "en"),
         "prov:generatedAtTime": generated_at,
         "lime:entry": ontolex_entries,
     }
@@ -411,12 +490,28 @@ def export_fair_release(
     # 7. Reproducibility Lockfile (corpus_lock.json) + Frictionless datapackage.json
     audit = audit_corpus_ocr_quality(store, domain=domain, max_sample_passages=10)
     dict_status_counts: dict[str, int] = {}
-    for c in clusters:
+    ext_signal_counts: dict[str, int] = {}
+    ai_model_counts: dict[str, int] = {}
+    ai_tier_counts: dict[str, int] = {}
+    tei_model_counts: dict[str, int] = {}
+    for c in enriched_clusters:
         ds = c.get("dict_status") or "unchecked"
         dict_status_counts[ds] = dict_status_counts.get(ds, 0) + 1
+        es = str(c.get("external_dict_signal") or "unchecked")
+        if es != "unchecked":
+            ext_signal_counts[es] = ext_signal_counts.get(es, 0) + 1
+        am = str(c.get("ai_model_used") or "none")
+        if am != "none":
+            ai_model_counts[am] = ai_model_counts.get(am, 0) + 1
+            at = str(c.get("ai_model_tier") or "none")
+            ai_tier_counts[at] = ai_tier_counts.get(at, 0) + 1
+    for c in priority_clusters:
+        am = str(c.get("ai_model_used") or "none")
+        if am != "none":
+            tei_model_counts[am] = tei_model_counts.get(am, 0) + 1
 
     lockfile = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "release_version": version,
         "generated_at": generated_at,
         "domain": domain,
@@ -424,6 +519,12 @@ def export_fair_release(
         "license_data": "CC-BY-4.0",
         "corpus_summary": stats,
         "dictionary_status_breakdown": dict_status_counts,
+        "external_dict_signal_breakdown": ext_signal_counts,
+        "ai_model_attribution_breakdown": {
+            "all_exported_clusters": ai_model_counts,
+            "by_model_tier": ai_tier_counts,
+            "priority_tei_ontolex_entries": tei_model_counts,
+        },
         "official_dictionaries": dict_index.stats() if dict_index else {"loaded": False},
         "syriac_etymon_index": syriac_index.stats() if syriac_index else {"loaded": False},
         "ocr_quality_audit_summary": {
@@ -475,8 +576,11 @@ def export_fair_release(
 - **Documents:** {stats['documents']:,} ({stats['tokens']:,} tokens across {stats['passages']:,} passages)
 - **Clean Multi-Document Variant Clusters:** {stats['clusters_clean']:,} ({stats['clusters_independent_clean']:,} independent, {stats['clusters_verbatim_reuse']:,} verbatim reuse)
 - **Dictionary Cross-Check Breakdown:** `{json.dumps(dict_status_counts)}`
+- **Online Dictionary Prescreen Breakdown:** `{json.dumps(ext_signal_counts)}` *(read-only external verification indicator: `exact_headword_hit` = verify possible local-dict FP, `fuzzy_or_proper_hit` = possible variant/proper noun, `zero_external_hits` = strong unknown candidate)*
 - **Cross-Script Syriac Cognate Links Exported:** {len(syriac_rows):,}
 - **AI Working Dossiers Included:** {stats['dossiers']:,} *(strictly tagged `human_verified: false`)*
+- **AI Model Attribution (All Exported):** `{json.dumps(ai_model_counts)}`
+- **AI Model Tier Breakdown:** `{json.dumps(ai_tier_counts)}` *(priority TEI/OntoLex entries: `{json.dumps(tei_model_counts)}`)*
 
 ## 2. Epistemic Provenance Policy & Methodological Caveats
 Every exported record maintains a strict 3-layer firewall:
@@ -524,6 +628,9 @@ keywords:
         "tei_entries": len(priority_clusters),
         "syriac_cognates_exported": len(syriac_rows),
         "dict_status_breakdown": dict_status_counts,
+        "external_dict_signal_breakdown": ext_signal_counts,
+        "ai_model_breakdown": ai_model_counts,
+        "ai_model_tier_breakdown": ai_tier_counts,
         "files": [
             "clusters.csv",
             "documents.csv",
