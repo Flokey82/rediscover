@@ -1,17 +1,17 @@
 # Gemma-4-26B-A4B → Dense Gemma-4-31B-MTP Re-Examination Report
 
-- **Updated (UTC):** 2026-12-11T14:40:59.496124+00:00
-- **Upgraded Dossiers:** `1443` completed (`4` errors)
-- **Shift Breakdown:** `CONFIRMED`: **140** · `NUANCE_REFINED`: **760** · `SUBSTANTIVE_CORRECTION`: **531** · `FLAGGED_AS_NOISE`: **12** (substantive correction/noise catch rate: **543/1443 = 37.6%**)
+- **Updated (UTC):** 2026-12-17T19:08:30.107915+00:00
+- **Upgraded Dossiers:** `2880` completed (`4` errors)
+- **Shift Breakdown:** `CONFIRMED`: **284** · `NUANCE_REFINED`: **1573** · `SUBSTANTIVE_CORRECTION`: **984** · `FLAGGED_AS_NOISE`: **39** (substantive correction/noise catch rate: **1023/2880 = 35.5%**)
 
 ## Empirical Stratification by Priority Tier
 
 | Tier | Completed | `CONFIRMED` | `NUANCE_REFINED` | `SUBSTANTIVE_CORRECTION` | `FLAGGED_AS_NOISE` | Substantive Catch Rate |
 |---|---:|---:|---:|---:|---:|---:|
-| `P0` | 54 | 0 | 26 | 28 | 0 | **51.9%** |
-| `P1` | 133 | 28 | 87 | 18 | 0 | **13.5%** |
-| `P2` | 719 | 101 | 418 | 196 | 4 | **27.8%** |
-| `P3` | 537 | 11 | 229 | 289 | 8 | **55.3%** |
+| `P0` | 55 | 0 | 26 | 29 | 0 | **52.7%** |
+| `P1` | 135 | 28 | 88 | 19 | 0 | **14.1%** |
+| `P2` | 757 | 104 | 431 | 216 | 6 | **29.3%** |
+| `P3` | 1933 | 152 | 1028 | 720 | 33 | **39.0%** |
 
 ## All Substantive Corrections & Noise Catches (`26B-A4B` → `31B-MTP`)
 
@@ -560,8 +560,488 @@
 | `P3` | `arabic_premodern` | بيدانجير | `Bīdānjīr` | 2 | **SUBSTANTIVE_CORRECTION** | Bīdānjīr — Rapeseed oil (specifically expressed as a substitute  | Bīdānjīr — Bedeguar gall (cancer-killing gall) |
 | `P3` | `arabic_premodern` | قليماطيطس | `Qalīmāṭīṭs` | 2 | **SUBSTANTIVE_CORRECTION** | Qalīmāṭīṭs — a variety of Zarāwund (likely a species of Rue or r | Qalīmāṭīṭs — a variety of Polygonatum (Solomon's seal) |
 | `P3` | `arabic_premodern` | قوروقوس | `Qūrūqūs` | 2 | **SUBSTANTIVE_CORRECTION** | Qūrūqūs — a botanical variety or specific plant type (likely rel | Qūrūqūs — Turmeric (Curcuma longa) |
+| `P0` | `arabic_premodern` | دمسيرين | `Damsīrīn` | 5 | **SUBSTANTIVE_CORRECTION** | Damsīrīn — likely a legal/commercial term for 'stipulations' or  | Damsīrīn — 'they have delivered/handed over' (legal/administrati |
+| `P1` | `greek_ancient` | τοιουτεοισι | `toiouteoisi` | 6 | **SUBSTANTIVE_CORRECTION** | Such [cases/conditions/ways] | toiouteoisi — 'such' or 'of this kind' |
+| `P2` | `arabic_premodern` | يتحييل | `Zanjabīl` | 4 | **SUBSTANTIVE_CORRECTION** | Nabjabīl — likely a corruption of Zanjabīl (ginger) or a specifi | Zanjabīl — ginger (botanical/pharmacological root) |
+| `P2` | `greek_ancient` | νιγρου | `Nigrou` | 3 | **SUBSTANTIVE_CORRECTION** | Nigru — an ancient medical authority | Nigros — Proper name (Person) |
+| `P2` | `arabic_premodern` | دحتيمي | `Dḥtīmī` | 3 | **SUBSTANTIVE_CORRECTION** | Dḥtīmī — likely a proper name or specific legal/contractual desi | Dḥtīmī — likely a personal name (witness/merchant) |
+| `P2` | `arabic_premodern` | مزورزي | `Mazurzī` | 3 | **SUBSTANTIVE_CORRECTION** | Mazurzi — a specific legal/notarial formula or document type | Mazurzī — (Legal/Administrative) Validating/Binding documents |
+| `P2` | `arabic_premodern` | وحوفتو | `Ḥuppātū` | 3 | **SUBSTANTIVE_CORRECTION** | Wḥūftū — likely a corruption or variant of 'ḥūftū' (joy/delight/ | Ḥuppātū — wedding canopy / nuptial chamber (ritual/legal status) |
+| `P2` | `arabic_premodern` | يكلصك | `yukhalliṣaka` | 3 | **SUBSTANTIVE_CORRECTION** | Yiklṣk — to protect/shield/preserve (verbal form) | Yukhalliṣaka — 'may He deliver/save you' |
+| `P2` | `arabic_premodern` | اكلاقك | `Akhlāq` | 3 | **SUBSTANTIVE_CORRECTION** | Aklāqk — likely a corruption of 'Akhlāq' (character/morals/ethic | Akhlāq — character/morals/disposition |
+| `P2` | `arabic_premodern` | يكاطب | `yukāṭib` | 3 | **SUBSTANTIVE_CORRECTION** | Tkāṭb — Uncertain (likely a proper name or specific ritual/techn | Yukāṭib — to correspond/write to (administrative/legal action) |
+| `P2` | `greek_ancient` | σαντεσ | `santes` | 3 | **FLAGGED_AS_NOISE** | Santes — sluggish or inactive state | santes — linguistic or OCR noise |
+| `P2` | `greek_ancient` | γμενα | `gmena` | 3 | **FLAGGED_AS_NOISE** | Frozen or congealed | Linguistic noise / Fragmentary remnants |
+| `P2` | `greek_ancient` | λληλοισ | `lileis` | 3 | **SUBSTANTIVE_CORRECTION** | Lillies — likely a botanical or physiological term | Uncertain — possible corrupted term or proper noun |
+| `P2` | `greek_ancient` | αβγδ | `abgd` | 3 | **SUBSTANTIVE_CORRECTION** | ABCD — placeholder/abstract notation for geometric or combinator | ABCD — geometric/combinatorial placeholder |
+| `P2` | `greek_ancient` | τυρουται | `tyroutai` | 3 | **SUBSTANTIVE_CORRECTION** | Tyroutai — prepared curd or cheese-like substances | tyroutai — to curdle / turn to cheese |
+| `P2` | `greek_ancient` | επιρ | `epir` | 3 | **SUBSTANTIVE_CORRECTION** | Epis — feverish attack or onset | epir — twice / double |
+| `P2` | `greek_ancient` | σασθαι | `sasthai` | 3 | **SUBSTANTIVE_CORRECTION** | To aim or target | sasthai — to behold / to perceive / to estimate |
+| `P2` | `greek_ancient` | φλασθη | `phlasthe` | 4 | **SUBSTANTIVE_CORRECTION** | Bruised or crushed (injury/tissue) | phlasthe — to be torn or ruptured |
+| `P2` | `greek_ancient` | κυκλοφορικου | `kyklophorikou` | 3 | **SUBSTANTIVE_CORRECTION** | circulating / pertaining to circulation | Kyklophorikon — revolving/circulating body |
+| `P2` | `greek_ancient` | εναφεψημενησ | `enaphepsēmenē` | 3 | **SUBSTANTIVE_CORRECTION** | Infusion (of a plant/root) | enaphepsēmenē — decocted / boiled down |
+| `P2` | `arabic_premodern` | ونفلاوتيو | `nafalā'āt` | 3 | **SUBSTANTIVE_CORRECTION** | Winfalā'atīhi — His wonders/marvels (theological/liturgical term | Nafalā'āt — wonders/marvels (divine or extraordinary works) |
+| `P2` | `greek_ancient` | ρουμενον | `roumenon` | 3 | **SUBSTANTIVE_CORRECTION** | Flowing matter or discharge | roumenon — flowing / fluid / streaming |
+| `P2` | `greek_ancient` | ευχρουστερον | `euchrousteron` | 3 | **SUBSTANTIVE_CORRECTION** | more pleasant / more agreeable | euchrousteron — healthier/better complexion |
+| `P2` | `greek_ancient` | ιητρευθη | `iētreuthē` | 3 | **SUBSTANTIVE_CORRECTION** | medical treatment or healing | iētreuthē — was treated/cured |
+| `P3` | `arabic_premodern` | قديتولد | `qad yutawallad` | 2 | **SUBSTANTIVE_CORRECTION** | Qadītūld — likely a corruption of 'verdigris' or a specific mine | Qadī-yutawallad — 'it may be generated/produced' (verbal phrase) |
+| `P3` | `arabic_premodern` | دوشيز | `Dūshīz` | 2 | **SUBSTANTIVE_CORRECTION** | Dūshīz — Maidenhood/Virginity (metaphorical botanical epithet) | Dūshīz — virgin (Persian loanword) |
+| `P3` | `arabic_premodern` | شكافهاي | `Shikāfhā-ī` | 2 | **SUBSTANTIVE_CORRECTION** | Shkāfhāī — cracked or fissured (describing skin or geological su | Shikāfhā-ī — crevices/fissures (Persian plural) |
+| `P3` | `arabic_premodern` | نكوهش | `Nakūhsh` | 2 | **SUBSTANTIVE_CORRECTION** | Nakūhsh — to catalog, list, or enumerate | Nakūhsh — to describe/enumerate/detail (Persian loanword/technic |
+| `P3` | `arabic_premodern` | قغجه | `Qaghjah / Qaʿḥah` | 2 | **FLAGGED_AS_NOISE** | Qaghjah — likely a corruption of 'qāṭirān' (pitch/tar) or a spec | Uncertain / Scribal Error (likely 'Resin' or 'Year') |
+| `P3` | `arabic_premodern` | بيارند | `Bīārnd` | 2 | **SUBSTANTIVE_CORRECTION** | Bīārnd — likely a corrupted or localized term for a specific pla | Bīārnd — (uncertain) likely a technical term for 'burning' or 'c |
+| `P3` | `arabic_premodern` | موليذانا | `Mūlīdhānā` | 2 | **SUBSTANTIVE_CORRECTION** | Mūlīdhānā — Lead dross or litharge (lead oxide) | Mūlīdhānā — Molybdana (lead-based mineral/oxide) |
+| `P3` | `arabic_premodern` | ويستوتق | `Wīstūtq / Wabastūthaq` | 2 | **FLAGGED_AS_NOISE** | Uncertain term (possible structural or procedural descriptor) | Uncertain — likely scribal error or corrupted technical term |
+| `P3` | `arabic_premodern` | ثامسطيوس | `Thāmastīyūs` | 2 | **SUBSTANTIVE_CORRECTION** | Thāmsṭīūs — one with eloquent/pleasant expression | Thāmastīyūs — Themistius (Greek philosopher and commentator) |
+| `P3` | `arabic_premodern` | مرهعم | `Mur'ham` | 2 | **SUBSTANTIVE_CORRECTION** | Mur'ham — likely a medicinal/topical ointment or emollient | Mur'ham — Uncertain (likely scribal error or corrupted technical |
+| `P3` | `arabic_premodern` | ميططرون | `Mīṭṭatrūn` | 2 | **SUBSTANTIVE_CORRECTION** | Mīṭṭatrūn — A minor deity or spiritual entity (theological/magic | Metatron — archangel/celestial mediator |
+| `P3` | `arabic_premodern` | اذارحت | `Azād-rakht` | 2 | **SUBSTANTIVE_CORRECTION** | Adārḥt — likely a botanical extract or resin (possibly related t | Azād-rakht — Melia azedarach (Persian lilac/Chinaberry tree) |
+| `P3` | `arabic_premodern` | ايغيسل | `Aīghīsl / Ataghtasil` | 2 | **SUBSTANTIVE_CORRECTION** | Aīghīsl — A specific geographic location (village) | Aīghīsl / Ataghtasil — (Ambiguous: Place name / Ritual washing) |
+| `P3` | `arabic_premodern` | ابرنطس | `Barinṭis / Abrinṭis` | 2 | **SUBSTANTIVE_CORRECTION** | Abrnṭs — A geographic location (city) and a medicinal clay/earth | Brindisi (toponym/geographic epithet) |
+| `P3` | `arabic_premodern` | رالحتها | `rā’iḥatuhā` | 2 | **SUBSTANTIVE_CORRECTION** | Rālḥatuhā — its salinity / its saltiness | Rā’iḥatuhā — 'its scent/smell' (referring to soil or substance) |
+| `P3` | `arabic_premodern` | ستهكه | `Sithkah` | 2 | **SUBSTANTIVE_CORRECTION** | Sithkah — malodorous or fetid (descriptive epithet) | Sithkah — foul-smelling/stinking soil |
+| `P3` | `arabic_premodern` | مرحكه | `Murḥaka` | 2 | **SUBSTANTIVE_CORRECTION** | Murḥaka — Obscure medicinal substance | Murḥaka — Uncertain (possible pharmaceutical/medical preparation |
+| `P3` | `arabic_premodern` | فابيفه | `Fāʾiqa` | 2 | **SUBSTANTIVE_CORRECTION** | Fā'īqa — superlative of beauty or excellence (likely an epithet/ | Fāʾiqa — surpassing/exceeding (adjective of excellence) |
+| `P3` | `arabic_premodern` | ماشاكلهما | `mā shākiluhumā` | 2 | **SUBSTANTIVE_CORRECTION** | māshāklhmā — their complications / their shared difficulties | Māshākiluhumā — 'their likes' / 'things similar to them' |
+| `P3` | `arabic_premodern` | تفاهف | `Tafāhuq` | 2 | **SUBSTANTIVE_CORRECTION** | Tafāhf — likely a corrupted or highly localized term for a speci | Tafāhuq — (Possible) hunger/craving or a specific digestive stat |
+| `P3` | `arabic_premodern` | حترمن | `Ḥatramān / Khayraman` | 2 | **FLAGGED_AS_NOISE** | Ḥatramān — potentially a corrupted or highly specific medical/bo | Uncertain — likely scribal error or corrupted text |
+| `P3` | `arabic_premodern` | مللجه | `Mallaja / Mallaha` | 2 | **SUBSTANTIVE_CORRECTION** | Mallaja — a soothing or pleasurable medicinal preparation (likel | Mallaja/Mallaha — Uncertain (likely a medical/pharmacological ag |
+| `P3` | `arabic_premodern` | زمقط | `Zamaqṭ` | 2 | **SUBSTANTIVE_CORRECTION** | Zamaqṭ — unknown medicinal/culinary substance (possibly a plant  | Zamaqṭ — Uncertain (likely a physiological state or symptom of r |
+| `P3` | `arabic_premodern` | ملضز | `Muḍar` | 2 | **SUBSTANTIVE_CORRECTION** | Mulḍaz — Reddish/Red-colored (descriptive epithet) | Muḍar — (Tribal name / Proper noun) |
+| `P3` | `arabic_premodern` | رتعنر | `Rataʿnar / Rabghīr` | 2 | **SUBSTANTIVE_CORRECTION** | Unknown substance/matter (possibly a corrupted term for a specif | Uncertain — possible medical/pathological term or scribal error |
+| `P3` | `arabic_premodern` | ديمقر | `Dīmuqrāṭīs` | 2 | **SUBSTANTIVE_CORRECTION** | Dīmqr — likely a corruption or variant of Democritus (philosophe | Dīmuqrāṭīs — Democritus (Ancient Greek philosopher) |
+| `P3` | `arabic_premodern` | سقمونيامن | `Sqamūniyāmin` | 2 | **SUBSTANTIVE_CORRECTION** | Sqamūniyāmin — likely a specific medicinal plant or botanical pr | Sqamūniyāmin — scammonium (medicinal resin) |
+| `P3` | `arabic_premodern` | ماميث | `Māmīth` | 2 | **SUBSTANTIVE_CORRECTION** | Māmīth — unidentified botanical or mineral ingredient for ophtha | Māmīth — Glaucium flavum (Yellow Horned Poppy) |
+| `P3` | `arabic_premodern` | واحتياسها | `Iḥtiyās` | 2 | **SUBSTANTIVE_CORRECTION** | Wāḥtiyāshā — inhalation or drawing in (of vapors/air) | Iḥtiyās — entrapment/confinement (pathological retention) |
+| `P3` | `arabic_premodern` | ازيابج | `Azīyābajj / Artāyḥ` | 2 | **SUBSTANTIVE_CORRECTION** | Azīābj — likely a botanical seed or plant component | Azīyābajj / Artāyḥ — Uncertain (likely a proper name or specific |
+| `P3` | `arabic_premodern` | ويسحقق | `yusḥaqqaq` | 2 | **SUBSTANTIVE_CORRECTION** | Wīsḥaqq — to be finely ground/powdered | Yusḥaqqaq — 'to be pulverized/ground' (procedural verb) |
+| `P3` | `arabic_premodern` | ويضملد | `yudammil` | 2 | **SUBSTANTIVE_CORRECTION** | Wīḍmld — likely a scribal error/corruption for a topical applica | Yudammil — to apply a poultice/cataplasm |
+| `P3` | `arabic_premodern` | ماينخس | `Mānykhs / Mānikhs` | 2 | **SUBSTANTIVE_CORRECTION** | Mānykhs — a hypothetical or localized term for a specific type o | Uncertain — likely scribal error for 'something that pricks/pier |
+| `P3` | `arabic_premodern` | افتميديون | `Aftmīdīūn` | 2 | **SUBSTANTIVE_CORRECTION** | Aftmīdīūn — A botanical term (likely a corruption of a Greek nam | Aftmīdīūn — unidentified plant (likely a Greek botanical loanwor |
+| `P3` | `arabic_premodern` | ايذيقون | `Aydīqūn` | 2 | **SUBSTANTIVE_CORRECTION** | Aydīqūn — Red resin/gum (likely *tragacanth* or a similar botani | Aydīqūn — Farfīr (red gum/resin) |
+| `P3` | `arabic_premodern` | رازايانج | `Rāzāyānj` | 2 | **SUBSTANTIVE_CORRECTION** | Rāzāyānj — an unidentified aromatic plant | Rāzāyānj — fennel (Foeniculum vulgare) |
+| `P3` | `arabic_premodern` | سطركا | `Aṣṭurka` | 2 | **SUBSTANTIVE_CORRECTION** | Aṣṭurka — a type of resin or honey-like exudate (likely 'Asṭurka | Aṣṭurka — storax (aromatic resin/gum) |
+| `P3` | `arabic_premodern` | ملكونيا | `Malkūniyā` | 2 | **SUBSTANTIVE_CORRECTION** | Malkūniyā — likely a specific medicinal application or topical a | Malkūniyā — Melancholia (medical condition/humoral imbalance) |
+| `P3` | `arabic_premodern` | مندبقا | `Mutadabbiqā` | 2 | **SUBSTANTIVE_CORRECTION** | Mandabqā — broken/fragmented (describing the physical state of a | Mutadabbiqā — cohesive/sticky (describing resinous consistency) |
+| `P3` | `arabic_premodern` | قوقاليس | `Qūqālīs` | 2 | **SUBSTANTIVE_CORRECTION** | Qūqālīs — a variety of black, smooth plant/root | Qūqālīs — Caucalis (wild parsley/umbellifer plant) |
+| `P3` | `arabic_premodern` | قوسليطس | `Qūslīṭs` | 2 | **SUBSTANTIVE_CORRECTION** | Qūslīṭs — a variety of *Yatūʿ* (likely *Ruta chalepensis* or sim | Qūslīṭs — Colocynth (Citrullus colocynthis) |
+| `P3` | `arabic_premodern` | قوشيرا | `Qūshīrā` | 2 | **SUBSTANTIVE_CORRECTION** | Qūshīrā — a botanical species (likely a variety of Barahīth/Bara | Qūshīrā — likely a regional/Berber name for a medicinal plant (p |
+| `P3` | `arabic_premodern` | امنكوح | `Mankūḥ` | 2 | **SUBSTANTIVE_CORRECTION** | Amnkūḥ — a state of being 'intercourseed with' (referring to a c | Mankūḥ — 'impaled/pierced' (referring to a victim of the Qutrub) |
+| `P3` | `arabic_premodern` | ابقارط | `Abqārṭ` | 2 | **SUBSTANTIVE_CORRECTION** | Abqārṭ — Likely a proper name (authority/physician) | Abqārṭ — Hippocrates (Greek physician) |
+| `P3` | `arabic_premodern` | محرورن | `Maḥrūrun` | 2 | **SUBSTANTIVE_CORRECTION** | Maḥrūrn — a cooling/moistening substance (likely a specific plan | Maḥrūrun — 'the hot' (patients with a hot temperament) |
+| `P3` | `arabic_premodern` | تساليط | `Tasālīṭ` | 2 | **SUBSTANTIVE_CORRECTION** | Tasālīṭ — occult/magical charms or incantations | Tasālīṭ — spiritual subjugations/impositions (occult/theurgic pr |
+| `P3` | `arabic_premodern` | بشكيلخ | `Bshkīlkh` | 2 | **SUBSTANTIVE_CORRECTION** | Bshkīlkh — unknown talismanic/magical term | Bshkīlkh — magical/theurgic vocable (Barhatiah invocation) |
+| `P3` | `arabic_premodern` | انغلليط | `Anghallīṭ` | 2 | **SUBSTANTIVE_CORRECTION** | Anghallīṭ — unknown talismanic/magical term | Anghallīṭ — occult/theurgic vocable (ritual invocation term) |
+| `P3` | `arabic_premodern` | اسليوس | `Aslīūs` | 2 | **SUBSTANTIVE_CORRECTION** | Aslīūs — an exotic tree bark (likely a variety of cinnamon or re | Aslīūs — Cinnamon/Cassia bark (botanical/pharmacological) |
+| `P3` | `arabic_premodern` | بنجنجشت | `Panjanjasht` | 2 | **SUBSTANTIVE_CORRECTION** | Panjanjasht — a medicinal compound/preparation (likely Persian-d | Panjanjasht — a Persian-derived medicinal plant/substance |
+| `P3` | `arabic_premodern` | شتوقيت | `Shtūqīt` | 2 | **SUBSTANTIVE_CORRECTION** | Shtūqīt — unknown status of lineage/ancestry | Shtūqīt — uncertain social/legal status (likely a specific categ |
+| `P3` | `arabic_premodern` | شلتوره | `Shaltūrah` | 2 | **SUBSTANTIVE_CORRECTION** | Shaltūrah — likely a proper name or honorific title (possibly 'o | Shaltūrah — (likely) 'the [teaching] of the Torah' / 'the Torah' |
+| `P3` | `arabic_premodern` | وتبوشر | `wa-tubashshar` | 2 | **SUBSTANTIVE_CORRECTION** | Wtbūshr — likely a ritual/liturgical term for 'good tidings' or  | Wtbūshar — 'and may you be brought glad tidings' (liturgical/epi |
+| `P3` | `arabic_premodern` | دعبيدين | `d-bayt dīn` | 2 | **SUBSTANTIVE_CORRECTION** | Dʿbīdīn — legal/contractual validity or binding force | D-bayt dīn — 'of the house of judgment' (court/judicial) |
+| `P3` | `arabic_premodern` | شلفنينو | `shalpaninu` | 2 | **SUBSTANTIVE_CORRECTION** | Shlfnīnū — Proper name (likely a person) | Shalpaninu — 'the one before us' (deictic phrase) |
+| `P3` | `arabic_premodern` | اوركتا | `Awrktā` | 2 | **SUBSTANTIVE_CORRECTION** | Awrktā — long-term / extended (legal/contractual descriptor) | Awrktā — (Legal/Administrative) Document or Deed of Transfer |
+| `P3` | `arabic_premodern` | يعووص | `Yaʿwaḍ` | 2 | **SUBSTANTIVE_CORRECTION** | Yaʿūṣ — Uncertain (possible proper name or rare technical term) | Yaʿwaḍ — to compensate / replace (verb) |
+| `P3` | `arabic_premodern` | ورفاتيو | `W-r-f-ā-t-y-ū` | 2 | **SUBSTANTIVE_CORRECTION** | Wrfātīū — Likely a liturgical or magical formula/invocation | W-r-f-ā-t-y-ū — 'and He healed him' (Hebrew verbal form) |
+| `P3` | `arabic_premodern` | تسوبينه | `Tusūbīna` | 2 | **SUBSTANTIVE_CORRECTION** | Tsūbīnh — likely 'radiance' or 'splendor' (metaphorical/poetic) | Tusūbīna — (likely) 'surround/encircle' (poetic/liturgical verb) |
+| `P3` | `arabic_premodern` | اتقكط | `Atkkt` | 2 | **FLAGGED_AS_NOISE** | Atkkt — Unknown term (possible proper name or technical item) | Atkkt — Uncertain (likely a scribal error or corrupted numerical |
+| `P3` | `arabic_premodern` | شدرتيك | `shdrtīk` | 2 | **SUBSTANTIVE_CORRECTION** | Shdrtīk — Unknown technical or legal term (possible ritual/contr | Shdrtīk — (Legal/Administrative) 'my debts' or 'my accounts' |
+| `P3` | `arabic_premodern` | يكاطبوه | `yukāṭibūhu` | 2 | **SUBSTANTIVE_CORRECTION** | Ykāṭbūh — Unknown term (potential proper name or specific group  | Yukāṭibūhu — 'they correspond with him' (administrative/legal co |
+| `P3` | `greek_ancient` | τρυφεροχρωτων | `trypherochroton` | 2 | **SUBSTANTIVE_CORRECTION** | Tender-colored flesh/skin | trypherochroton — tender-skinned / fair-complexioned |
+| `P3` | `greek_ancient` | λεπτοφ | `leptophylloi` | 2 | **SUBSTANTIVE_CORRECTION** | Fine-leaved wood (likely a laurel variety) | Leptophylloi — small-leaved (variety of laurel) |
+| `P3` | `greek_ancient` | λωσιν | `lōsin` | 2 | **SUBSTANTIVE_CORRECTION** | Skin or integument | Lōsin — likely a corruption of 'epoulōsin' (healing/cicatrizatio |
+| `P3` | `greek_ancient` | οξυμυρρινη | `oxymyrrine` | 2 | **SUBSTANTIVE_CORRECTION** | Oxymyrrine — a morphological descriptor for sharp/acidic myrrh-l | Oxymyrrine — sharp-smelling myrrh-like plant |
+| `P3` | `greek_ancient` | αντικυρικοσ | `antikyrikos` | 2 | **SUBSTANTIVE_CORRECTION** | Antikyrikos — a variety of hellebore | Antikyrikos — from Antikyra (geographic epithet) |
+| `P3` | `greek_ancient` | αφηψημενησ | `aphepsemenes` | 2 | **SUBSTANTIVE_CORRECTION** | Salted or brined (sea-water) | aphepsemenes — boiled down / decocted |
+| `P3` | `greek_ancient` | ζομενον | `zomenon` | 2 | **FLAGGED_AS_NOISE** | Zomenon — unknown medicinal substance | Uncertain — likely scribal error or corrupted participle |
+| `P3` | `greek_ancient` | κεχλιασμενον | `kechliasmenon` | 2 | **SUBSTANTIVE_CORRECTION** | Infused or steeped | kechliasmenon — lukewarm / moderately warmed |
+| `P3` | `greek_ancient` | οξυροδινου | `oxyrodinos` | 2 | **SUBSTANTIVE_CORRECTION** | Acidic infusion or vinegar-based decoction | Oxyrodinos — vinegar-rose solution |
+| `P3` | `greek_ancient` | δακτυλιτιδοσ | `daktylitis` | 2 | **SUBSTANTIVE_CORRECTION** | Dactylitis-type Aristolochia (Aristolochia variety) | Daktylitis — Foxglove (Digitalis) |
+| `P3` | `greek_ancient` | γματοσ | `gmatos` | 2 | **FLAGGED_AS_NOISE** | Unidentified substance or preparation | Uncertain — likely linguistic noise or fragmented term |
+| `P3` | `greek_ancient` | γματα | `spasmata` | 2 | **SUBSTANTIVE_CORRECTION** | Discharges or secretions | Spasms — muscular contractions |
+| `P3` | `greek_ancient` | νυομενη | `nyksomene` | 2 | **SUBSTANTIVE_CORRECTION** | being stripped or denuded | Nyksomene — bruised or crushed (tissue/organ) |
+| `P3` | `greek_ancient` | γλιχραμα | `glichrama` | 2 | **SUBSTANTIVE_CORRECTION** | Glichrama — medicinal paste or ointment | Glichrama — viscous mucus or discharge |
+| `P3` | `greek_ancient` | δονα | `dona` | 2 | **SUBSTANTIVE_CORRECTION** | Uncertain: possibly 'membranes' or 'tissue layers' | dona — fibrous/stringy consistency |
+| `P3` | `greek_ancient` | τοχαζεθαι | `stochazesthai` | 2 | **SUBSTANTIVE_CORRECTION** | To be measured or proportioned | stochazesthai — to calculate or estimate proportions |
+| `P3` | `greek_ancient` | γλαυ | `glaukos` | 2 | **SUBSTANTIVE_CORRECTION** | Glaukos — bluish-gray substance or pigment | Glaukos — owl (specifically for medicinal ash/eye conditions) |
+| `P3` | `greek_ancient` | ευπρε | `euprē` | 2 | **FLAGGED_AS_NOISE** | Well-prepared or properly arranged | euprē — Uncertain (likely linguistic noise or corrupted technica |
+| `P3` | `greek_ancient` | ληλον | `lēlon` | 2 | **FLAGGED_AS_NOISE** | Uncertain: possible medical condition or geometric descriptor | Scribal error for 'appropriate' or 'parallel' |
+| `P3` | `greek_ancient` | τεαρ | `stear` | 2 | **SUBSTANTIVE_CORRECTION** | Tear (likely a rendered animal fat or wax) | Stear — animal tallow/fat |
+| `P3` | `greek_ancient` | ηροφιλειον | `herophileion` | 2 | **SUBSTANTIVE_CORRECTION** | Erophileion — a specific type of uterine flux or discharge | Herophileians — followers of Herophilus |
+| `P3` | `greek_ancient` | ηχινου | `ekhinos` | 2 | **SUBSTANTIVE_CORRECTION** | Ikhinos — unknown medicinal substance | Ekhinos — sea urchin or prickly plant |
+| `P3` | `greek_ancient` | κατασμωξαιο | `katasmoxaio` | 2 | **SUBSTANTIVE_CORRECTION** | To cleanse/purify by smoke | katasmoxaio — likely a specific variety of bramble/shrub |
+| `P3` | `greek_ancient` | σουρρεντινου | `sourrentinos` | 2 | **SUBSTANTIVE_CORRECTION** | Sourrentinus — a regional variety or type of medicinal substance | Sourrentinos — from Sorrento |
+| `P3` | `greek_ancient` | γυπτιον | `gyption` | 2 | **SUBSTANTIVE_CORRECTION** | Gyption — a specific unit of volume or measure | Gyption — unidentified medicinal substance |
+| `P3` | `greek_ancient` | αστυδαμαντα | `astydamanta` | 2 | **SUBSTANTIVE_CORRECTION** | Astydamanta — unknown medicinal substance or treatise subject | Astydamanta — Proper name (Person) |
+| `P3` | `greek_ancient` | καταντλωμενον | `katantlōmenon` | 2 | **SUBSTANTIVE_CORRECTION** | Topical application / applied externally | katantlōmenon — infused or steeped (substance) |
+| `P3` | `greek_ancient` | σομενου | `somenou` | 2 | **SUBSTANTIVE_CORRECTION** | Unknown medicinal substance or drug | Uncertain — possible scribal error for 'composed' or 'body' |
+| `P3` | `greek_ancient` | λεανασα | `leanasa` | 2 | **SUBSTANTIVE_CORRECTION** | Leanasa — a specific variety or state of resin/mineral | leanasa — uncertain medical/surgical instrument or material |
+| `P3` | `greek_ancient` | λεανθεισαν | `leantheisan` | 2 | **SUBSTANTIVE_CORRECTION** | Leantheisan — unknown botanical or mineral substance | leantheisán — polished or smoothed |
+| `P3` | `greek_ancient` | δαμονικου | `damonikos` | 2 | **SUBSTANTIVE_CORRECTION** | Damonicus — a specific medicinal recipe or formulation name | Damonicus — likely a proper name of a physician/author |
+| `P3` | `greek_ancient` | μελαντατη | `melantatos` | 2 | **SUBSTANTIVE_CORRECTION** | Blackened or dark-colored preparations | melantatos — very black / darkest |
+| `P3` | `greek_ancient` | εκγιγαρτισμενησ | `ekgigartismene` | 2 | **SUBSTANTIVE_CORRECTION** | Extracted or concentrated grape juice | ekgigartismene — processed/treated raisins |
+| `P3` | `greek_ancient` | ερμοφιλου | `Hermophilou` | 2 | **SUBSTANTIVE_CORRECTION** | Hermophilos — eponymous medical formula or recipe | Hermophilos — proper name (person) |
+| `P3` | `greek_ancient` | αντιφανουσ | `Antiphanous` | 2 | **SUBSTANTIVE_CORRECTION** | Antiphanous — a specific disease or clinical condition | Antiphanous — Proper name (person) |
+| `P3` | `greek_ancient` | εμβρεξον | `embrexon` | 2 | **SUBSTANTIVE_CORRECTION** | Embrexon — a medicinal infusion or extract | embrexon — to soak/steep (technical verb) |
+| `P3` | `greek_ancient` | σηπεδο | `sepedon` | 2 | **SUBSTANTIVE_CORRECTION** | Sepedo — a moist wound-dressing or emollient | Sepedon — gangrenous or putrid ulcers |
+| `P3` | `greek_ancient` | τερωθεν | `ekaterōthen` | 2 | **SUBSTANTIVE_CORRECTION** | Roughly or unevenly | ekaterōthen — from either side / on both sides |
+| `P3` | `greek_ancient` | φοτερασ | `amphoteras` | 2 | **SUBSTANTIVE_CORRECTION** | Photeras — likely a medicinal or caustic agent | amphoteras — both of them |
+| `P3` | `greek_ancient` | τωσεωσ | `kyptōseōs` | 2 | **SUBSTANTIVE_CORRECTION** | Constriction or compression | Kuptōseōs — curvature or bending |
+| `P3` | `greek_ancient` | μφοιν | `mphoin` | 2 | **FLAGGED_AS_NOISE** | Mould or rot | Unknown term (likely scribal error/corruption) |
+| `P3` | `greek_ancient` | δυσκατα | `dyskatapaustoi` | 2 | **SUBSTANTIVE_CORRECTION** | Difficult to stop / hard to arrest | dyskatapaustoi — difficult to satisfy/appease |
+| `P3` | `greek_ancient` | εκπαγη | `ekpagē` | 2 | **SUBSTANTIVE_CORRECTION** | Prematurely / early emergence | ekpagē — sudden frost/freeze |
+| `P3` | `greek_ancient` | περισαπη | `perisapē` | 2 | **SUBSTANTIVE_CORRECTION** | Circumferential wrapping or encircling | perisapē — likely 'around the sap/bark' or 'circumferential peel |
+| `P3` | `greek_ancient` | υπηλγει | `hypēlgei` | 2 | **SUBSTANTIVE_CORRECTION** | Agitated or palpitation | hypēlgei — to seize or grip (physiologically) |
+| `P3` | `greek_ancient` | κεκαυ | `kekaymenon` | 2 | **SUBSTANTIVE_CORRECTION** | Unknown substance or mineral | Kekaymenon — calcined/burnt (material) |
+| `P3` | `greek_ancient` | εμπρο | `emprosthen` | 2 | **SUBSTANTIVE_CORRECTION** | Front / Before / In advance | emprosthen — 'in front of' / 'before' |
+| `P3` | `greek_ancient` | λωμενη | `lōmenē` | 2 | **SUBSTANTIVE_CORRECTION** | Hardened or congealed state | Uncertain — likely a scribal error for 'demonstrated' or 'establ |
+| `P3` | `greek_ancient` | ιολον | `iolon` | 2 | **SUBSTANTIVE_CORRECTION** | Iolon — unidentified medical substance or dressing | Iolon — likely a surgical tool or probe |
+| `P3` | `greek_ancient` | ωφοντα | `ophonta` | 2 | **SUBSTANTIVE_CORRECTION** | Ophonta — swelling or inflammation | Unknown term — possibly 'visible' or 'manifest' |
+| `P3` | `latin_medieval` | vendacem | `vendax` | 2 | **SUBSTANTIVE_CORRECTION** | vendacem — industrious / business-minded | vendax — business-minded / industrious / shrewd |
+| `P3` | `latin_medieval` | filex | `filex` | 2 | **SUBSTANTIVE_CORRECTION** | Filex — a resinous substance or pitch-like exudate | Filex — fern / bracken |
+| `P3` | `latin_medieval` | selinusiam | `selinusia` | 2 | **SUBSTANTIVE_CORRECTION** | Selinusiam — a type of white pigment/chalk from Selinus | Selinusian chalk — a mineral adulterant for purple dye |
+| `P3` | `latin_medieval` | chalcanthon | `chalcanthon` | 2 | **SUBSTANTIVE_CORRECTION** | Chalcanthon — copperas / green vitriol | Chalcanthon — blue vitriol / copper sulfate |
+| `P3` | `latin_medieval` | puru | `puru` | 2 | **FLAGGED_AS_NOISE** | Puru — pus / purulent matter | linguistic_or_ocr_noise — fragmented/corrupt text |
+| `P3` | `latin_medieval` | meliceridas | `meliceridas` | 2 | **SUBSTANTIVE_CORRECTION** | Meliceridas — small, melon-like swellings or tumors | Meliceridas — honey-colored skin nodules / xanthomas |
+| `P3` | `latin_medieval` | apellen | `Apelles` | 2 | **SUBSTANTIVE_CORRECTION** | Apellen — an ancient craftsman or artist | Apelles — Greek painter |
+| `P3` | `latin_medieval` | melampodis | `Melampodis` | 2 | **SUBSTANTIVE_CORRECTION** | Melampodis — a legendary figure/diviner associated with hellebor | Melampodes — mythical Greek seer and shepherd |
+| `P3` | `latin_medieval` | cydonitae | `cydonitae` | 2 | **SUBSTANTIVE_CORRECTION** | Cydonitae — quince varieties / quince-based cultivars | Cydonitae — quince-like pear variety |
+| `P3` | `latin_medieval` | ardeatino | `ardeatino` | 2 | **SUBSTANTIVE_CORRECTION** | Ardeatino — a specific geographic region/estate near Rome | Ardeatino — pertaining to Ardea / Ardeatine territory |
+| `P3` | `latin_medieval` | nessotrophion | `nessotrophion` | 2 | **SUBSTANTIVE_CORRECTION** | Nessotrophion — waterfowl breeding enclosure / marshland aviary | Nessotrophion — duck farm / duckery |
+| `P3` | `latin_medieval` | leucen | `leucen` | 2 | **SUBSTANTIVE_CORRECTION** | Leucen — a white variety of grapevine | leucen — Greek-derived descriptor for 'white' (botanical variety |
+| `P3` | `latin_medieval` | bryan | `bryan` | 2 | **SUBSTANTIVE_CORRECTION** | bryan — a wild, leafless shrub/bramble | Bryan — Tamarix / Salt-cedar |
+| `P3` | `latin_medieval` | hypocist | `hypocist` | 2 | **SUBSTANTIVE_CORRECTION** | Hypocist — a specific herbal variety or plant species | Hypocist — Red Ivy (Cissos erythranos) |
+| `P3` | `latin_medieval` | nascen | `nascentem` | 2 | **SUBSTANTIVE_CORRECTION** | Nascen — likely a corruption of 'nascens' (nascent/growing) or a | nascen — emerging / growing (participial adjective) |
+| `P3` | `latin_medieval` | poan | `poan` | 2 | **SUBSTANTIVE_CORRECTION** | Poan — likely a corruption of 'pōan' or a specific botanical/min | Poan — Greek-derived botanical epithet / corrupted term |
+| `P3` | `latin_medieval` | ceis | `ceis` | 2 | **FLAGGED_AS_NOISE** | Ceis — likely a Greek-derived botanical or aromatic name | Ceis — Uncertain / Likely OCR or scribal corruption |
+| `P3` | `latin_medieval` | opor | `opus` | 2 | **FLAGGED_AS_NOISE** | opor — it is necessary / one must | opor — corrupted form of 'opus' (work/necessity) |
+| `P3` | `latin_medieval` | attalicis | `attalicis` | 2 | **SUBSTANTIVE_CORRECTION** | Attalicis — Attalid / Attic (referring to kings or styles of Asi | Attalicis — pertaining to the Attalid dynasty |
+| `P3` | `latin_medieval` | baebelo | `Baebelo` | 2 | **SUBSTANTIVE_CORRECTION** | Baebelo — a specific mine or quarry site | Baebelo — name of a mining shaft/mine |
+| `P3` | `latin_medieval` | hippys | `hippys / ipsis` | 2 | **FLAGGED_AS_NOISE** | ipis — higher / above | Linguistic noise / Mixed identities |
+| `P3` | `latin_medieval` | maxilua | `Maxilua` | 2 | **SUBSTANTIVE_CORRECTION** | Maxilua — a geographic location (likely a town or region in Hisp | Maxilua — Ancient city in Further Spain |
+| `P3` | `latin_medieval` | lunonis | `lunae` | 2 | **SUBSTANTIVE_CORRECTION** | Lunonis — a specific sacred grove or temple site | Lunonis — Genitive of Luna (the Moon goddess) |
+| `P3` | `latin_medieval` | inplastrum | `inplastrum` | 2 | **SUBSTANTIVE_CORRECTION** | Inplastrum — a topical application / plaster applied onto a surf | Inplastrum — plaster / adhesive application |
+| `P3` | `latin_medieval` | lulligo | `lulligo` | 2 | **SUBSTANTIVE_CORRECTION** | Lulligo — a type of cephalopod or sea creature (likely squid or  | Lulligo — Cuttlefish / Sepia |
+| `P3` | `latin_medieval` | cimea | `Cimea` | 2 | **SUBSTANTIVE_CORRECTION** | Cimea — a specific variety of white chalk/clay from an Italian i | Cimea — island of Cimoli (toponym for white clay/chalk) |
+| `P3` | `latin_medieval` | obradiet | `obradiet` | 2 | **FLAGGED_AS_NOISE** | obradiet — shines / gleams | obradiet — scribal error for 'obradit' (shines/glitters) |
+| `P3` | `latin_medieval` | exquoquuntur | `excoquuntur` | 2 | **SUBSTANTIVE_CORRECTION** | exquoquuntur — to be shaken out / to be boiled away | excoquuntur — to be boiled away / smelted / digested |
+| `P3` | `latin_medieval` | acitabulus | `acitabulus` | 2 | **SUBSTANTIVE_CORRECTION** | Acitabulus — a specific weight or measure of a substance | Acitabulus — liquid measure (1/4 emina) |
+| `P3` | `latin_medieval` | acitabulum | `acitabulum` | 2 | **SUBSTANTIVE_CORRECTION** | Acitabulum — a shallow vessel or dish for vinegar/acidic liquids | Acitabulum — vinegar vessel / vinegar-carrier |
+| `P3` | `latin_medieval` | pinalis | `pinalis` | 2 | **SUBSTANTIVE_CORRECTION** | Pinalis — likely a resin or gum from the Pinus (pine) genus | Pinalis — pine resin / pitch |
+| `P3` | `latin_medieval` | colena | `colena` | 2 | **SUBSTANTIVE_CORRECTION** | Colena — Oregano (botanical) / Bile (physiological) | colena — ambiguous term (likely scribal error or corrupted gloss |
+| `P3` | `latin_medieval` | marathron | `marathron` | 2 | **SUBSTANTIVE_CORRECTION** | Marathron — Alexandrian rue / fennel-like herb | Marathron — fennel (Greek: marathron) |
+| `P3` | `latin_medieval` | stipadium | `stipadium` | 2 | **SUBSTANTIVE_CORRECTION** | Stipadium — a cushion or support made of stalks/stems | Stipadium — hypothetical etymological form of 'stibadium' (dinin |
+| `P3` | `latin_medieval` | aquidum | `aquidum` | 2 | **SUBSTANTIVE_CORRECTION** | Acidum — acid / sour-tasting liquid | Aquidum — watered / diluted (vinegar) |
+| `P3` | `latin_medieval` | storiatus | `storiatus` | 2 | **SUBSTANTIVE_CORRECTION** | storiatus — spread or strewn (referring to a bed or floor) | storiatus — strewn / layered with straw or herbs |
+| `P3` | `latin_medieval` | antistichon | `antistichon` | 2 | **SUBSTANTIVE_CORRECTION** | Antistichon — a structural or positional counter-arrangement | Antistichon — counter-positioning / opposite alignment |
+| `P3` | `latin_medieval` | zygian | `zygian` | 2 | **SUBSTANTIVE_CORRECTION** | Zygian — a type of wood (likely hornbeam) | Zygian — hornbeam wood (Carpinus) |
+| `P3` | `latin_medieval` | fanestri | `Fanestri` | 2 | **SUBSTANTIVE_CORRECTION** | Fanestri — a specific Roman colony/location | Fanum Fortunae — the colony of Fanum Fortunae |
+| `P3` | `latin_medieval` | baru | `baru` | 2 | **FLAGGED_AS_NOISE** | Baru — likely a corruption or variant of 'baros' (weight/heavine | Baru — Greek 'heavy' (βαρύς) |
+| `P3` | `latin_medieval` | lovem | `laser / amor` | 2 | **FLAGGED_AS_NOISE** | Love / Lust (Ambiguous: Botanical resin vs. Abstract concept) | Lovem/Louem — Scribal/OCR error for 'laser' and 'lovem' (amor) |
+| `P3` | `latin_medieval` | amphiloc | `Amphilochus` | 2 | **SUBSTANTIVE_CORRECTION** | Amphiloc — a type of broom/shrub (likely a cytisus variety) | Amphilochus — Athenian author/botanist |
+| `P3` | `latin_medieval` | ecto | `ecto` | 2 | **FLAGGED_AS_NOISE** | ecto — out / externally / exposed | linguistic_or_ocr_noise — corrupted text / fragmented word |
+| `P3` | `latin_medieval` | ascillas | `ascilla` | 2 | **SUBSTANTIVE_CORRECTION** | ascillas — swinging joints / pendulous limbs | Ascillas — armpits / axillae |
+| `P3` | `latin_medieval` | ementer | `ementer` | 2 | **FLAGGED_AS_NOISE** | ementer — likely 'right-hand' or 'dexterous' (adjectival/directi | ementer — scribal error / OCR noise for 'dexter' or 'recte' |
+| `P3` | `latin_medieval` | gnificat | `significat` | 2 | **SUBSTANTIVE_CORRECTION** | gnificat — to signify / to represent / to foreshadow | significat — signifies / denotes |
+| `P3` | `latin_medieval` | quindeeim | `quindecim` | 2 | **SUBSTANTIVE_CORRECTION** | quindeeim — a distance of fifteen (steps/cubits) | quindecim — fifteen |
+| `P3` | `latin_medieval` | fistu | `fistula` | 2 | **SUBSTANTIVE_CORRECTION** | fistu — likely a corruption of 'fistula' (pipe/tube/straw) | Fistu — pipe / tube / conduit |
+| `P3` | `sanskrit_ayurveda` | amudga | `amudga` | 2 | **SUBSTANTIVE_CORRECTION** | Amudga — likely a specific type of medicinal decoction or sweete | amudga — Uncertain dietary substance (likely a type of pulse or  |
+| `P3` | `sanskrit_ayurveda` | avikleda | `avikleda` | 2 | **SUBSTANTIVE_CORRECTION** | Avikleda — non-clogging or non-obstructive (state/quality) | Avikleda — absence of dampness/moisture (non-clogging/non-wetnes |
+| `P3` | `sanskrit_ayurveda` | utkeśa | `utkeśa` | 2 | **SUBSTANTIVE_CORRECTION** | utkeśa — likely a clinical symptom of dizziness or vertigo | Utkeśa — nausea or vomiting |
+| `P3` | `sanskrit_ayurveda` | vāggraha | `vāggraha` | 2 | **SUBSTANTIVE_CORRECTION** | Vāggraha — likely a wind-related ailment or gastrointestinal spa | Vāggraha — restricted speech / speech impairment |
+| `P3` | `sanskrit_ayurveda` | vaigandhya | `vaigandhya` | 2 | **SUBSTANTIVE_CORRECTION** | Vaigandhya — loss of taste / dysgeusia | Vaigandhya — foul smell or loss of normal scent/taste |
+| `P3` | `sanskrit_ayurveda` | hṛdayāda | `hṛdayāda` | 2 | **SUBSTANTIVE_CORRECTION** | hṛdayāda — heart-related or cardiac-affecting (likely a category | Hṛdayāda — heart-related worm/parasite |
+| `P3` | `sanskrit_ayurveda` | vartmastambha | `vartmastambha` | 2 | **SUBSTANTIVE_CORRECTION** | Vartmastambha — vertical/upright stiffness or ocular/cranial ten | Vartmastambha — eyelid stiffness/spasm |
+| `P3` | `sanskrit_ayurveda` | pīluparṇikā | `pīluparṇikā` | 2 | **SUBSTANTIVE_CORRECTION** | Pīluparṇikā — yellow-leaved plant (likely a botanical variety) | Pīluparṇikā — Maerua oblongifolia (trilobed virgin’s bower) |
+| `P3` | `sanskrit_ayurveda` | koṣṭhin | `koṣṭhin` | 2 | **SUBSTANTIVE_CORRECTION** | Koṣṭhin — relating to the digestive tract or abdominal cavity | Koṣṭhin — intestinal parasite (kṛmi of the gut) |
+| `P3` | `sanskrit_ayurveda` | abhrakāla | `abhrakāla` | 2 | **SUBSTANTIVE_CORRECTION** | Abhrakāla — a seasonal or temporal period (likely 'mica-like' or | Abhrakāla — the cloudy season (monsoon/rainy period) |
+| `P3` | `sanskrit_ayurveda` | latāvat | `latāvat` | 2 | **SUBSTANTIVE_CORRECTION** | latāvat — vine-like or climbing (pertaining to growth habit) | latāvat — vine-like / possessing creepers |
+| `P3` | `sanskrit_ayurveda` | parimlā | `parimlā` | 2 | **SUBSTANTIVE_CORRECTION** | Parimlā — likely a localized or specific type of 'jāṅgala' (arid | Parimlā — sourness/acidity (of the blood/humors) |
+| `P3` | `sanskrit_ayurveda` | paricchadavat | `paricchadavat` | 2 | **SUBSTANTIVE_CORRECTION** | paricchadavat — boundary-like or circumscribed (pertaining to a  | Paricchadavat — circumscribed or bounded (method of Rasāyana) |
+| `P3` | `sanskrit_ayurveda` | nirlohita | `nirlohita` | 2 | **SUBSTANTIVE_CORRECTION** | Nirlohita — non-hemorrhagic or non-bloody (likely referring to a | Nirlohita — non-hemorrhagic / without blood |
+| `P3` | `sanskrit_ayurveda` | elādika | `elādika` | 2 | **SUBSTANTIVE_CORRECTION** | elādika — and others of the [elā] group | Elādika — Cardamom-based group/compound (Elettaria cardamomum an |
+| `P3` | `sanskrit_ayurveda` | śyāmādi | `śyāmādi` | 2 | **SUBSTANTIVE_CORRECTION** | śyāmādi — the 'śyāma' group (dark/black-colored plants) | Śyāmādi — a medicinal plant group (gaṇa) for abdominal and anti- |
+| `P3` | `sanskrit_ayurveda` | alasāndra | `alasāndra` | 2 | **SUBSTANTIVE_CORRECTION** | Alasāndra — a variety of pulse/legume (likely a type of mung or  | Alasāndra — Cowpea (Vigna unguiculata) |
+| `P3` | `sanskrit_ayurveda` | saviparyaya | `saviparyaya` | 2 | **SUBSTANTIVE_CORRECTION** | saviparyaya — all-encompassing variety or state of change | saviparyaya — characterized by inversion or paradoxical variatio |
+| `P3` | `sanskrit_ayurveda` | akṣataroga | `akṣataroga` | 2 | **SUBSTANTIVE_CORRECTION** | Akṣataroga — nail-related pathology/disorder | Akṣataroga — nail disease (specifically an inflammatory/ulcerati |
+| `P3` | `sanskrit_ayurveda` | durnibandhana | `durnibandhana` | 2 | **SUBSTANTIVE_CORRECTION** | Durnibandhana — prevention of fracture non-union or improper hea | Durnibandhana — improper healing or malunion of a fracture |
+| `P3` | `sanskrit_ayurveda` | abahala | `abahala` | 2 | **SUBSTANTIVE_CORRECTION** | Abahala — likely a cooling medicinal liquid or decoction | Abahala — thinness or attenuated state (of tissue/substance) |
+| `P3` | `sanskrit_ayurveda` | arohat | `arohat` | 2 | **SUBSTANTIVE_CORRECTION** | Arohat — ascending/rising (likely referring to upward growth or  | arohat — rising/proliferating tissue (in the context of wound he |
+| `P3` | `sanskrit_ayurveda` | adahat | `adahat` | 2 | **SUBSTANTIVE_CORRECTION** | Adahat — likely a localized or corrupted term for a heating/burn | adahat — not burnt / unheated / uncooked |
+| `P3` | `sanskrit_ayurveda` | bhagaṃdarin | `bhagaṃdarin` | 2 | **SUBSTANTIVE_CORRECTION** | bhagaṃdarin — uncertain medicinal/pathological term | Bhagaṃdarin — patient with anal fistula (bhagandara) |
+| `P3` | `sanskrit_ayurveda` | asrapittin | `asrapitta` | 2 | **SUBSTANTIVE_CORRECTION** | Asrapitti — bleeding disorders or ulcerations (likely related to | Asrapitta — hemorrhagic pitta disorder (bleeding with pitta imba |
+| `P3` | `sanskrit_ayurveda` | anudvṛtta | `anudvṛtta` | 2 | **SUBSTANTIVE_CORRECTION** | Anudvṛtta — suppressed or unraised (referring to a physical stat | Anudvṛtta — non-protruding / not raised / suppressed |
+| `P3` | `sanskrit_ayurveda` | bhūtaudana | `bhūtaudana` | 2 | **SUBSTANTIVE_CORRECTION** | bhūtaudana — prepared/heated water or medicated decoction | Bhūtaudana — ritual rice dish for treating spirit-induced disord |
+| `P3` | `sanskrit_ayurveda` | balīy | `balīy` | 2 | **SUBSTANTIVE_CORRECTION** | balīy — uncertain (likely a specific type of fever or a state of | balīy — Uncertain (likely a corrupted or technical term for 'str |
+| `P3` | `sanskrit_ayurveda` | aśvamūtrī | `aśvamūtrī` | 2 | **SUBSTANTIVE_CORRECTION** | aśvamūtrī — equine urine (likely used as a medicinal vehicle or  | Aśvamūtrī — Boswellia serrata (Indian frankincense) |
+| `P3` | `sanskrit_ayurveda` | kustumburī | `kustumburī` | 2 | **SUBSTANTIVE_CORRECTION** | Kustumburī — unknown botanical or mineral ingredient | Kustumburī — coriander (Coriandrum sativum) |
+| `P3` | `sanskrit_ayurveda` | dadhināman | `dadhināman` | 2 | **SUBSTANTIVE_CORRECTION** | Dadhināman — likely a fermented or curd-based preparation/substa | Dadhināman — Uncertain (possibly a botanical or mineral variety) |
+| `P3` | `sanskrit_ayurveda` | apadrava | `apadrava` | 2 | **SUBSTANTIVE_CORRECTION** | Apadrava — likely a clinical condition or pathological state (po | Apadrava — abnormal discharge or fluid accumulation |
+| `P3` | `sanskrit_ayurveda` | sakarpūra | `sakarpūra` | 2 | **SUBSTANTIVE_CORRECTION** | Sakarpūra — prepared sugar or candied sugar | Sakarpūra — camphor-infused sugar (sakkara + karpūra) |
+| `P3` | `sanskrit_ayurveda` | vallīphala | `vallīphala` | 2 | **SUBSTANTIVE_CORRECTION** | vallīphala — creeper fruit (likely a climbing plant species) | Vallīphala — Winter melon / Ash gourd (Benincasa hispida) |
+| `P3` | `sanskrit_ayurveda` | kuṭaraṇā | `kuṭaraṇā` | 2 | **SUBSTANTIVE_CORRECTION** | Kuṭaraṇā — unidentified botanical species (likely a variety of c | Kuṭaraṇā — botanical synonym for Dravantī (likely Dichrostachys  |
+| `P3` | `sanskrit_ayurveda` | bimbiśi | `bimbiśi` | 2 | **SUBSTANTIVE_CORRECTION** | Bimbiśi — likely a variety of Bimba (Ribes reticulum) or a relat | Bimbiśi — piles/hemorrhoids (likely a variant of bimbimśi/arśas) |
+| `P3` | `sanskrit_ayurveda` | gopāṅganā | `gopāṅganā` | 2 | **SUBSTANTIVE_CORRECTION** | Gopāṅganā — likely a botanical variety or synonym related to 'go | Gopāṅganā — a variety of Sārivā (likely Marsdenia tenacior or si |
+| `P3` | `sanskrit_ayurveda` | atilekhana | `atilekhana` | 2 | **SUBSTANTIVE_CORRECTION** | Atilekhana — an unspecified medicinal substance or preparation ( | Atilekhana — excessive scraping/depleting property |
+| `P3` | `sanskrit_ayurveda` | mahāvahni | `mahāvahni` | 2 | **SUBSTANTIVE_CORRECTION** | Mahāvahni — Great fire/heat or a potent heating agent | Mahāvahni — 'Great Fire' (a specific mercurial/gold preparation  |
+| `P3` | `sanskrit_ayurveda` | śivamata | `śivamata` | 2 | **SUBSTANTIVE_CORRECTION** | Śivamata — a specific medicinal or alchemical variety/epithet (p | Śivamata — a synonym for Vasuka (likely Premna barbata or Calotr |
+| `P3` | `sanskrit_ayurveda` | machechī | `machechī` | 2 | **SUBSTANTIVE_CORRECTION** | Machechī — likely a specific mineral or metallic preparation/imp | Machechī — Polygonum plebeium (likely synonym for Matsyākṣī) |
+| `P3` | `sanskrit_ayurveda` | garuḍodgāra | `garuḍodgāra` | 2 | **SUBSTANTIVE_CORRECTION** | Garuḍodgāra — 'Garuda-emergence' (likely a specific gemstone var | Garuḍodgāra — Emerald (Smaragdus) |
+| `P3` | `sanskrit_ayurveda` | icchābhedī | `icchābhedī` | 2 | **SUBSTANTIVE_CORRECTION** | Icchābhedī — a specific mercurial or alchemical preparation (lik | Icchābhedī — a specific mercury-based preparation or process for |
+| `P3` | `sanskrit_ayurveda` | pṛṣṭhiparṇī | `pṛṣṭhiparṇī` | 2 | **SUBSTANTIVE_CORRECTION** | Pṛṣṭhiparṇī — a specific leaf-type botanical variety | Pṛṣṭhiparṇī — Aglaia odorata (Chinese Perfume Plant) |
+| `P3` | `sanskrit_ayurveda` | kapardi | `kapardi` | 2 | **SUBSTANTIVE_CORRECTION** | Kapardi — likely a specific variety or form of shell/mineral (po | Kapardi — Cowrie shell (Cypraea moneta / Cypraea species) |
+| `P3` | `sanskrit_ayurveda` | samanusṛ | `samanusṛ` | 2 | **SUBSTANTIVE_CORRECTION** | Samanusṛ — potentially 'equally/uniformly processed' or 'harmoni | samanusṛ — compatible / congruent / proportionate |
+| `P3` | `sanskrit_ayurveda` | balāhvayā | `balāhvayā` | 2 | **SUBSTANTIVE_CORRECTION** | Balāhvayā — a specific variety or epithet of Balā (Cordyceps/Abe | Balāhvayā — a synonym for Nāgabalā (Grewia tenax, 'white Crossbe |
+| `P3` | `sanskrit_ayurveda` | sūpyaparṇī | `sūpyaparṇī` | 2 | **SUBSTANTIVE_CORRECTION** | Sūpyaparṇī — likely a botanical variety or specific leaf-based m | Sūpyaparṇī — Mūṣaparṇī (likely Arabidopsis indica or similar) |
+| `P3` | `sanskrit_ayurveda` | vilaṅgā | `vilaṅgā` | 2 | **SUBSTANTIVE_CORRECTION** | Vilaṅgā — likely a botanical variety or specific plant species ( | Vilaṅgā — Embelia ribes (Black Cumin/Vidanga) |
+| `P3` | `sanskrit_ayurveda` | kundra | `kundra` | 2 | **SUBSTANTIVE_CORRECTION** | Kundra — likely a variant or specific form of Kunduru (Ficus rel | Kundra — variant of Kunduru (Commiphora wightii / Commiphora myr |
+| `P3` | `sanskrit_ayurveda` | nīlasyandā | `nīlasyandā` | 2 | **SUBSTANTIVE_CORRECTION** | Nīlasyandā — blue-flowered or blue-pigmented botanical variety | Nīlasyandā — Asian pigeon pea (Clitoria ternatea) |
+| `P3` | `sanskrit_ayurveda` | śūlahara | `śūlahara` | 2 | **SUBSTANTIVE_CORRECTION** | śūlahara — collyrium or agent for relieving colic/pain | Śūlahara — colic-reliever / analgesic (generic therapeutic epith |
+| `P3` | `sanskrit_ayurveda` | kumbhālāmbu | `kumbhālāmbu` | 2 | **SUBSTANTIVE_CORRECTION** | Kumbhālāmbu — water held in a pot (pot-water) | Kumbhālāmbu — a variety of gourd/pumpkin (Cucurbitaceae) |
+| `P3` | `sanskrit_ayurveda` | svādumastakā | `svādumastakā` | 2 | **SUBSTANTIVE_CORRECTION** | Svādumastakā — likely a specific variety or part of the date pal | Svādumastakā — Wild Date Palm (Phoenix sylvestris) |
+| `P3` | `sanskrit_ayurveda` | harayoni | `harayoni` | 2 | **SUBSTANTIVE_CORRECTION** | Harayoni — uncertain alchemical or metallurgical term (possibly  | Harayoni — likely a technical term for a specific crucible or fu |
+| `P3` | `sanskrit_ayurveda` | chinnāṅgā | `chinnāṅgā` | 2 | **SUBSTANTIVE_CORRECTION** | Chinnāṅgā — likely a variety of Amṛtā (Tinospora cordifolia) or  | Chinnāṅgā — synonym for Nāgakumārī (Arisaema tortuosum / Amorpho |
+| `P3` | `sanskrit_ayurveda` | pūtimāruta | `pūtimāruta` | 2 | **SUBSTANTIVE_CORRECTION** | Pūtimāruta — foul-smelling wind or malodorous air (likely a bota | Pūtimāruta — unidentified medicinal plant |
+| `P3` | `sanskrit_ayurveda` | gandhagarbha | `gandhagarbha` | 2 | **SUBSTANTIVE_CORRECTION** | Gandhārbha — fragrant essence or aromatic core (likely a botanic | Gandhagarbha — Bael fruit (Aegle marmelos) |
+| `P3` | `sanskrit_ayurveda` | vandhyakarkoṭakā | `vandhyakarkoṭakā` | 2 | **SUBSTANTIVE_CORRECTION** | Vandhyakarkoṭakā — a fertility-enhancing botanical (likely a cli | Vandhyakarkoṭakā — spiny gourd (Momordica dioica) |
+| `P3` | `sanskrit_ayurveda` | śīrṇaromaka | `śīrṇaromaka` | 2 | **SUBSTANTIVE_CORRECTION** | śīrṇaromaka — likely a fragrant, scattered botanical variety or  | Śīrṇaromaka — Hill Glory Bower (Clerodendrum infortunatum) |
+| `P3` | `sanskrit_ayurveda` | śuṣkāśuṣka | `śuṣkāśuṣka` | 2 | **SUBSTANTIVE_CORRECTION** | śuṣkāśuṣka — dried/desiccated residue or foam-like substance | śuṣkāśuṣka — dried sea-foam / saline residue |
+| `P3` | `sanskrit_ayurveda` | śrīvibhūṣaṇa | `śrīvibhūṣaṇa` | 2 | **SUBSTANTIVE_CORRECTION** | śrīvibhūṣaṇa — auspicious ornament (likely a specific mineral or | Śrīvibhūṣaṇa — 'Ornament of Fortune' (an epithet for the conch s |
+| `P3` | `sanskrit_ayurveda` | maṇirāgakara | `maṇirāgakara` | 2 | **SUBSTANTIVE_CORRECTION** | Maṇirāgakara — red pigment/dye (likely a variety of cinnabar or  | Maṇirāgakara — a synonym for Cinnabar (HgS, hiṅgula) |
+| `P3` | `sanskrit_ayurveda` | satyanāmnī | `satyanāmnī` | 2 | **SUBSTANTIVE_CORRECTION** | Satyanāmnī — likely a botanical epithet or specific plant variet | Satyanāmnī — Cleome viscosa (Asian spiderflower) |
+| `P3` | `sanskrit_ayurveda` | pāṣāṇāntaka | `pāṣāṇāntaka` | 2 | **SUBSTANTIVE_CORRECTION** | Pāṣāṇāntaka — stone-dissolving or lithontriptic agent | Pāṣāṇāntaka — a synonym for Aśmantaka (likely a species of stone |
+| `P3` | `sanskrit_ayurveda` | ūrdhvakaṇṭā | `ūrdhvakaṇṭā` | 2 | **SUBSTANTIVE_CORRECTION** | ūrdhvakaṇṭā — upward-throated (botanical epithet for Asparagus r | Ūrdhvakaṇṭā — Asparagus species (likely Asparagus racemosus or A |
+| `P3` | `sanskrit_ayurveda` | hemanidhi | `hemanidhi` | 2 | **SUBSTANTIVE_CORRECTION** | Hemanidhi — likely 'Golden Treasure' (metaphorical term for gold | Hemanidhi — a synonym for supreme mercury (pārada) |
+| `P3` | `sanskrit_ayurveda` | dhānyaja | `dhānyaja` | 2 | **SUBSTANTIVE_CORRECTION** | dhānyaja — grain-derived or produced from cereals | Dhānyaja — coriander (Coriandrum sativum) |
+| `P3` | `sanskrit_ayurveda` | tālīsapattraka | `tālīsapattraka` | 2 | **SUBSTANTIVE_CORRECTION** | Tālīsapattraka — palm leaf (likely a specific variety or prepara | Tālīsapattraka — tālīsapattra (likely Terminalia chebula or a re |
+| `P3` | `sanskrit_ayurveda` | agnidhamana | `agnidhamana` | 2 | **SUBSTANTIVE_CORRECTION** | Agnidhamana — digestive fire suppressant / gastric heat reducer | Agnidhamana — 'fire-extinguishing' medicinal plant |
+| `P3` | `sanskrit_ayurveda` | ṭeṇṭu | `ṭeṇṭu` | 2 | **SUBSTANTIVE_CORRECTION** | Ṭeṇṭu — unknown botanical or mineral substance | Ṭeṇṭu — Indian Trumpet Flower (Oroxylum indicum) |
+| `P3` | `sanskrit_ayurveda` | amarīkṛ | `amarīkṛ` | 2 | **SUBSTANTIVE_CORRECTION** | Amarīkṛ — an epithet for a compassionate/immortal healer or subs | Amarīkṛ — 'The Death-Destroyer' (likely a specific Rasaśāstra el |
+| `P3` | `sanskrit_ayurveda` | vāsanāmukha | `vāsanāmukha` | 2 | **SUBSTANTIVE_CORRECTION** | vāsanāmukha — scented/fragrant opening or surface | Vāsanāmukha — residual impurity/scent surface of mica |
+| `P3` | `sanskrit_ayurveda` | suragopa | `suragopa` | 2 | **SUBSTANTIVE_CORRECTION** | Suragopa — likely a golden-hued mineral or metallic luster/resid | Suragopa — firefly (Lampyridae), used as a color/luminosity benc |
+| `P3` | `sanskrit_ayurveda` | nijarasa | `nijarasa` | 2 | **SUBSTANTIVE_CORRECTION** | Nijarasa — intrinsic juice or essential essence | Nijarasa — 'own juice' or 'intrinsic essence' (pure plant juice/ |
+| `P3` | `sanskrit_ayurveda` | saṃguh | `saṃguh` | 2 | **SUBSTANTIVE_CORRECTION** | saṃguh — ritualistic or cohesive binding/conjunction | Saṃguh — binding, conjunction, or ritual unification |
+| `P3` | `sanskrit_ayurveda` | jalaga | `jalaga` | 2 | **SUBSTANTIVE_CORRECTION** | Jalaga — water-like or aqueous state/substance | Jalaga — water-like state/phase in alchemical transmutation |
+| `P3` | `sanskrit_ayurveda` | dhūmaga | `dhūmaga` | 2 | **SUBSTANTIVE_CORRECTION** | Dhūmaga — smoke-like substance or gaseous byproduct | Dhūmaga — smoke-like movement of mercury |
+| `P3` | `sanskrit_ayurveda` | harīṃdarī | `harīṃdarī` | 2 | **SUBSTANTIVE_CORRECTION** | Harīṃdarī — unknown alchemical or botanical substance | Harīṃdarī — an esoteric synonym or coded term for Mercury (rasa) |
+| `P3` | `sanskrit_ayurveda` | adivya | `adivya` | 2 | **SUBSTANTIVE_CORRECTION** | Adivya — uncertain botanical or topographical descriptor | Adivya — non-divine / mundane (referring to common herbal medici |
+| `P3` | `sanskrit_ayurveda` | dagdhahasta | `dagdhahasta` | 2 | **SUBSTANTIVE_CORRECTION** | dagdhahasta — burnt-hand (likely a palmistry-based diagnostic si | dagdhahasta — 'burnt-hand' (unfortunate/unsuitable practitioner) |
+| `P3` | `sanskrit_ayurveda` | prabuddhi | `prabuddhi` | 2 | **SUBSTANTIVE_CORRECTION** | Prabuddhi — enlightened, awakened, or highly learned | Prabuddhi — awakened or enlightened (one) |
+| `P3` | `sanskrit_ayurveda` | krīṇita | `krīṇita` | 2 | **SUBSTANTIVE_CORRECTION** | krīṇita — processed or refined (likely a participle) | krīṇita — purchased / bought (commercial grade) |
+| `P3` | `sanskrit_ayurveda` | rudrabhāga | `rudrabhāga` | 2 | **SUBSTANTIVE_CORRECTION** | Rudrabhāga — a fraudulent or adulterated portion/share | Rudrabhāga — fraudulent pharmaceutical commission/portion |
+| `P3` | `sanskrit_ayurveda` | parirañjana | `parirañjana` | 2 | **SUBSTANTIVE_CORRECTION** | Parirañjana — coloring, brightening, or gilding agent | Parirañjana — coloring agent / surface tinting process |
+| `P3` | `sanskrit_ayurveda` | bījāvarta | `bījāvarta` | 2 | **SUBSTANTIVE_CORRECTION** | bījāvarta — seed-encircling or seed-coating process | Bījāvarta — seed-vortex (a specific stage of metallic liquefacti |
+| `P3` | `sanskrit_ayurveda` | andhraṇa | `andhraṇa` | 2 | **SUBSTANTIVE_CORRECTION** | andhraṇa — perforation or pore-related opening | andhraṇa — likely a scribal variant of randhraṇa (pore/perforati |
+| `P3` | `sanskrit_ayurveda` | vajradrāvaṇikā | `vajradrāvaṇikā` | 2 | **SUBSTANTIVE_CORRECTION** | Vajradrāvaṇikā — a hard/diamond-like liquid or specialized medic | Vajradrāvaṇikā — diamond-hard/indestructible crucible lining |
+| `P3` | `sanskrit_ayurveda` | vajradrāvaṇakrauñcikā | `vajradrāvaṇakrauñcikā` | 2 | **SUBSTANTIVE_CORRECTION** | Vajradrāvaṇakrauñcikā — unknown medicinal/alchemical substance o | Vajradrāvaṇakrauñcikā — diamond-flux crucible/apparatus |
+| `P3` | `sanskrit_ayurveda` | nirvaktra | `nirvaktra` | 2 | **SUBSTANTIVE_CORRECTION** | Nirvaktra — potentially 'un-pitted' or 'smooth-surfaced' mineral | Nirvaktra — open-mouthed or rimless crucible/vessel |
+| `P3` | `sanskrit_ayurveda` | navārī | `navārī` | 2 | **SUBSTANTIVE_CORRECTION** | navārī — a specific type or variety of processed mineral/earthy  | Navārī — a specific shape or grade of fuel-cake/lump (chagaṇa) u |
+| `P3` | `sanskrit_ayurveda` | jalāpāmārga | `jalāpāmārga` | 2 | **SUBSTANTIVE_CORRECTION** | jalāpāmārga — aquatic path-plant (likely an aquatic herb or wate | Jalāpāmārga — aquatic variety of Acmella species (likely Acmella |
+| `P3` | `sanskrit_ayurveda` | vṛntākamūṣā | `vṛntākamūṣā` | 2 | **SUBSTANTIVE_CORRECTION** | vṛntākamūṣā — unknown medicinal/alchemical substance | Vṛntākamūṣā — stem-crucible (brinjal-shaped crucible) |
+| `P3` | `sanskrit_ayurveda` | durmela | `durmela` | 2 | **SUBSTANTIVE_CORRECTION** | Durmela — likely a metallurgical flux or a binding agent for met | Durmela — Rare/Hard-to-obtain reagent (likely a specific grade o |
+| `P3` | `sanskrit_ayurveda` | tejin | `tejin` | 2 | **SUBSTANTIVE_CORRECTION** | Tejin — likely a specific variety or grade of saffron/kunkuma | Tejin — sharp/potent variety of Kaṅkuṣṭha (Saffron/Crocus) |
+| `P3` | `sanskrit_ayurveda` | jalagarbhatā | `jalagarbhatā` | 2 | **SUBSTANTIVE_CORRECTION** | jalagarbhatā — aqueous immersion or water-enclosure state | Jalagarbhatā — water-inclusion (internal fluid flaw in gemstones |
+| `P3` | `sanskrit_ayurveda` | kṣoṇināgaka | `kṣoṇināgaka` | 2 | **SUBSTANTIVE_CORRECTION** | kṣoṇināgaka — likely a mineral or earth-derived substance (possi | Kṣoṇināgaka — Uncertain mineral or botanical essence |
+| `P3` | `sanskrit_ayurveda` | śivāmṛta | `śivāmṛta` | 2 | **SUBSTANTIVE_CORRECTION** | śivāmṛta — 'Divine Nectar' (likely a processed mercurial or alch | Śivāmṛta — 'Nectar of Śiva' (Alchemical elixir/Rasāyana) |
+| `P3` | `sanskrit_ayurveda` | śakranīlaka | `śakranīlaka` | 2 | **SUBSTANTIVE_CORRECTION** | śakranīlaka — dark/heavy blue sapphire or indigo-hued gemstone | Śakranīlaka — a variety of high-quality blue sapphire |
+| `P3` | `sanskrit_ayurveda` | amlaveta | `amlaveta` | 2 | **SUBSTANTIVE_CORRECTION** | Amlaveta — likely an acidic or sour mineral/substance (possibly  | Amlaveta — Rumex vesicarius (Bladder Dock) |
+| `P3` | `sanskrit_ayurveda` | śleṣmānta | `śleṣmānta` | 2 | **SUBSTANTIVE_CORRECTION** | śleṣmānta — uncertain botanical or mineral variety | Śleṣmānta — descriptive epithet for specific plant parts (stem/f |
+| `P3` | `sanskrit_ayurveda` | dṛḍhavattara | `dṛḍhavattara` | 2 | **SUBSTANTIVE_CORRECTION** | dṛḍhavattara — extremely hard / highly solidified | dṛḍhavattara — more firm/harder (comparative of dṛḍha) |
+| `P3` | `sanskrit_ayurveda` | vasubhallaka | `vasubhallaka` | 2 | **SUBSTANTIVE_CORRECTION** | Vasubhallaka — likely a potent/sharp medicinal preparation or sp | Vasubhallaka — Uncertain botanical agent (likely a variety of le |
+| `P3` | `sanskrit_ayurveda` | bhūpālāvartta | `bhūpālāvartta` | 2 | **SUBSTANTIVE_CORRECTION** | Bhūpālāvartta — likely a specific mineral or metallic ash/residu | Bhūpālāvartta — unknown mineral/metallic ash (bhasma) |
+| `P3` | `sanskrit_ayurveda` | tiktatuṇḍīra | `tiktatuṇḍīra` | 2 | **SUBSTANTIVE_CORRECTION** | Tiktatuṇḍīra — likely a bitter-tasting mineral or processed subs | Tiktatuṇḍīra — bitter-tasting gourd/vegetable (likely a variety  |
+| `P3` | `sanskrit_ayurveda` | uttamatama | `uttamatama` | 2 | **SUBSTANTIVE_CORRECTION** | uttamatama — supreme/highest quality (superlative epithet) | Uttamatama — superlative of 'excellent' (most excellent / highes |
+| `P3` | `sanskrit_ayurveda` | samudgṛ | `samudgṛ` | 2 | **SUBSTANTIVE_CORRECTION** | samudgṛ — gathered or collected (likely referring to a collected | Samudgṛ — gathered or collected mass (of a substance) |
+| `P3` | `sanskrit_ayurveda` | paridhmāna | `paridhmāna` | 2 | **SUBSTANTIVE_CORRECTION** | paridhmāna — likely a specific dosage, frequency, or preparation | Paridhmāna — bellows-operation / heating-cycle |
+| `P3` | `sanskrit_ayurveda` | sāranāla | `sāranāla` | 2 | **SUBSTANTIVE_CORRECTION** | Sāranāla — likely a specific vessel or filtration apparatus | Sāranāla — suspension-cord or support-wire for a dolāyantra |
+| `P3` | `sanskrit_ayurveda` | ratnaghoṣa | `ratnaghoṣa` | 2 | **SUBSTANTIVE_CORRECTION** | Ratnaghoṣa — a name of a legendary alchemist or master of Rasash | Ratnaghoṣa — Alchemical adept/author |
+| `P3` | `sanskrit_ayurveda` | pāṭinī | `pāṭinī` | 2 | **SUBSTANTIVE_CORRECTION** | Pāṭinī — a specific variety or type of clay/earth (mṛttikā) | Pāṭinī — a type of heat-resistant crucible or clay vessel |
+| `P3` | `sanskrit_ayurveda` | kajjalīkṛ | `kajjalīkṛ` | 2 | **SUBSTANTIVE_CORRECTION** | Kajjalīkṛ — prepared soot or lampblack paste | Kajjalīkṛ — processed into a collyrium-like paste (black sulfide |
+| `P3` | `sanskrit_ayurveda` | pañcamitra | `pañcamitra` | 2 | **SUBSTANTIVE_CORRECTION** | Pañcamitra — a five-ingredient medicinal compound (lit. 'five-fr | Pañcamitra — 'Five Friends' (a composite alchemical flux/binder) |
+| `P3` | `sanskrit_ayurveda` | liptamūṣā | `liptamūṣā` | 2 | **SUBSTANTIVE_CORRECTION** | Liptamūṣā — oily/greasy residue or coating | Liptamūṣā — sealed/smeared crucible |
+| `P3` | `sanskrit_ayurveda` | niścandraka | `niścandraka` | 2 | **SUBSTANTIVE_CORRECTION** | niścandraka — likely a fine, colorless, or pure powder/substance | Niścandraka — moonless/dark mineral powder (likely a specific ca |
+| `P3` | `arabic_premodern` | ابولسات | `Abūlsāt` | 2 | **SUBSTANTIVE_CORRECTION** | Abūlsāt — Small medicinal measure/dose | Abūlsāt — a measurement unit (likely a small volume/weight) |
+| `P3` | `arabic_premodern` | خاليدونيون | `Khālīdūnīyūn` | 2 | **SUBSTANTIVE_CORRECTION** | Khālīdūnīyūn — Swallow-related plant (likely a species of Papave | Khālīdūnīyūn — Chalidonian (botanical epithet/species) |
+| `P3` | `arabic_premodern` | متصغر | `mutasaghghir` | 2 | **SUBSTANTIVE_CORRECTION** | Mutasaghghir — minute/fragmented (describing particulate or deco | Mutasaghghir — finely divided / pulverized (material state) |
+| `P3` | `arabic_premodern` | ماطونيون | `Māṭūnīūn` | 2 | **SUBSTANTIVE_CORRECTION** | Māṭūnīūn — Mastic/Gum (specifically identified as a resin or tre | Māṭūnīūn — Mastic-like resin/plant (likely Greek 'mastichon') |
+| `P3` | `greek_ancient` | διαταεω | `diastaseō` | 2 | **SUBSTANTIVE_CORRECTION** | Extension or spreading out | diastaseō — to separate or spread apart |
+| `P3` | `sanskrit_ayurveda` | sabhakta | `sabhakta` | 2 | **SUBSTANTIVE_CORRECTION** | Sabhakta — taken together / simultaneously (with food or other s | Sabhakta — administration of medicine with food |
+| `P3` | `arabic_premodern` | اطروشيلوس | `Aṭrūshīlūs` | 2 | **SUBSTANTIVE_CORRECTION** | Aṭrūshīlūs — a type of bird (likely a rock-dwelling species) | Aṭrūshīlūs — Wren (small bird) |
+| `P3` | `arabic_premodern` | رابوعات | `Rābūʿāt` | 2 | **SUBSTANTIVE_CORRECTION** | Rābūʿāt — four-day periods / quaternary units (chronological/med | Rābūʿāt — quaternary periods (medical critical days/intervals) |
+| `P3` | `arabic_premodern` | اروسيمن | `Arūsīmn` | 2 | **SUBSTANTIVE_CORRECTION** | Arūsīmn — Al-Shandala (a botanical/medicinal plant, likely a var | Arūsīmn — Rose-mallow / Althaea (botanical/medical plant) |
+| `P3` | `greek_ancient` | λλοντα | `lonta` | 2 | **FLAGGED_AS_NOISE** | Exceeding / Surpassing | Scribal/OCR noise (fragmented verbs) |
+| `P3` | `greek_ancient` | αποταεω | `apotaeo` | 2 | **SUBSTANTIVE_CORRECTION** | To set aside or separate | apotaeo — distance / spacing / interval |
+| `P3` | `arabic_premodern` | اصطفانوس | `Aṣṭfānūs` | 2 | **SUBSTANTIVE_CORRECTION** | Aṣṭfānūs — Proper name (likely Stephen/Stephanus) | Aṣṭfānūs — Stephen (Proper Name / Toponym) |
+| `P3` | `arabic_premodern` | خواروستان | `Khwārūstān` | 2 | **SUBSTANTIVE_CORRECTION** | Khūārūstān — A historical district or sub-region (likely within  | Khwārūstān — place name (town/district in Fars) |
+| `P3` | `arabic_premodern` | ويستعسل | `Wayustuʿmal` | 2 | **FLAGGED_AS_NOISE** | Wīstʿasalu — to be honeyed / to be mixed with honey | ويستعسل (Scribal error/OCR noise — likely 'ويستعمل' meaning 'and |
+| `P3` | `arabic_premodern` | اوزونقجي | `Auzūnqjī` | 2 | **SUBSTANTIVE_CORRECTION** | Auzunqjī — a parasitic plant (likely *Orobanche* / broomrape) | Auzūnqjī — Greek term for the 'lion of lentils' (likely a parasi |
+| `P3` | `arabic_premodern` | ايدرختي | `Aydrakhtī` | 2 | **SUBSTANTIVE_CORRECTION** | Andrakhni — Chard or Garden Beet (Beta vulgaris/chenopodium) | Aydrakhtī — likely a corrupted transliteration of a Greek botani |
+| `P3` | `arabic_premodern` | ستحكام | `Istihkām` | 2 | **SUBSTANTIVE_CORRECTION** | Istihkām — Firmness or solidification | Istihkām — consolidation/obstruction (medical/pathological state |
+| `P3` | `arabic_premodern` | ومشلما | `wa-mushallamā` | 2 | **SUBSTANTIVE_CORRECTION** | Wamshlmā — complete/perfected (legal/contractual status) | Wamshalmā — 'and complete/full' (legal/administrative term of co |
+| `P3` | `greek_ancient` | γροτητοσ | `ygrotētos` | 2 | **SUBSTANTIVE_CORRECTION** | Roughness or coarseness | ygrotētos — moisture/humidity |
+| `P3` | `greek_ancient` | νομεναι | `leptynomenai` | 2 | **SUBSTANTIVE_CORRECTION** | Thinning or attenuation | leptynomenai — finely powdered/thinly applied |
+| `P3` | `greek_ancient` | οψεω | `opsis` | 2 | **SUBSTANTIVE_CORRECTION** | Appearance or outward aspect | opsis — visual inspection/appearance |
+| `P3` | `greek_ancient` | επιυλλαμ | `epilambanomai` | 2 | **SUBSTANTIVE_CORRECTION** | To apply or rub upon | epilambanomai — to seize or afflict |
+| `P3` | `greek_ancient` | κεμματο | `skémma` | 2 | **SUBSTANTIVE_CORRECTION** | Fragment or piece | skémma — subject of investigation/problem |
+| `P3` | `greek_ancient` | διαπυισκοντοσ | `diapyiskontos` | 2 | **SUBSTANTIVE_CORRECTION** | Intense heating / Scorching | diapyiskontos — a specific variety of frankincense |
+| `P3` | `greek_ancient` | κατατιτραται | `katatitratai` | 2 | **SUBSTANTIVE_CORRECTION** | to be crumbled or broken up | katatitratai — is worn down / eroded |
+| `P3` | `greek_ancient` | αναποθη | `anapothē` | 2 | **SUBSTANTIVE_CORRECTION** | To evaporate or dry up | anapothe — to be cast off / evaporated |
+| `P3` | `greek_ancient` | διαβραχεντων | `diabrachenton` | 2 | **SUBSTANTIVE_CORRECTION** | Weakened or softened (by moisture) | diabrachenton — having been softened/slackened |
+| `P3` | `greek_ancient` | μετασυγκρισεωσ | `metasyngkrisis` | 2 | **SUBSTANTIVE_CORRECTION** | Metasynkriseis — physiological rebalancing or compositional alte | Metasyngkrisis — comparative synthesis / reciprocal interaction |
+| `P3` | `greek_ancient` | γιγνο | `gignomenoi` | 2 | **SUBSTANTIVE_CORRECTION** | to produce or bear fruit | gignomenoi — becoming / coming to be |
+| `P3` | `greek_ancient` | προσαγορευ | `prosagoreuein` | 2 | **SUBSTANTIVE_CORRECTION** | Introduction or onset of a condition | Prosagoreuein — to designate or name |
+| `P3` | `greek_ancient` | φροσυνην | `phrosynē` | 2 | **SUBSTANTIVE_CORRECTION** | Magnanimity or high-mindedness | phrosynē — prudence or mental disposition |
+| `P3` | `greek_ancient` | φθαλμων | `ophthalmos` | 2 | **SUBSTANTIVE_CORRECTION** | Eyes (plural/genitive) | ophthalmos — the eye |
+| `P3` | `greek_ancient` | διεκφανουμεν | `diekphanoumen` | 2 | **SUBSTANTIVE_CORRECTION** | To expose or reveal | diekphanoumen — to expose/reveal (surgical action) |
+| `P3` | `latin_medieval` | myos | `myos` | 2 | **SUBSTANTIVE_CORRECTION** | Myos — Forget-me-not / Myosotis plant | Myos — ambiguous term (botanical 'myosotis' / proper name) |
+| `P3` | `sanskrit_ayurveda` | nirvyaṅga | `nirvyaṅga` | 2 | **SUBSTANTIVE_CORRECTION** | Nirvyaṅga — Spilanthes acmella (toothache plant/Szechuan button) | Nirvyaṅga — markless / free from discoloration |
+| `P3` | `sanskrit_ayurveda` | śūkaja | `śūkaja` | 2 | **SUBSTANTIVE_CORRECTION** | Yavaśūkaja — parched or dried barley (Hordeum vulgare) | Śūkaja — a variety of barley-alkali (yavakṣāra) |
+| `P3` | `sanskrit_ayurveda` | hiṅgulākṛṣṭa | `hiṅgulākṛṣṭa` | 2 | **SUBSTANTIVE_CORRECTION** | hiṅgulākṛṣṭa — processed/ground cinnabar (mercuric sulfide) | Hiṅgulākṛṣṭa — cinnabar-scraped essence/residue |
+| `P3` | `greek_ancient` | γατρο | `gastros` | 2 | **SUBSTANTIVE_CORRECTION** | Stomach — the digestive organ or gastric region | Gaster — stomach/belly |
+| `P3` | `sanskrit_ayurveda` | pippalyādi | `pippalyādi` | 2 | **SUBSTANTIVE_CORRECTION** | Pippalyādi — a group of drugs led by long pepper (Piper longum) | Pippalyādi — 'Pippalī and others' (Pungent/Kapha-pacifying drug  |
+| `P3` | `greek_ancient` | αναλημφθεισα | `analēmphtheisa` | 2 | **SUBSTANTIVE_CORRECTION** | taken up / collected / extracted | analēmphtheisa — mixed/combined with |
+| `P3` | `greek_ancient` | λαργου | `Largou` | 2 | **SUBSTANTIVE_CORRECTION** | Litharge — lead oxide | Largus — name of a physician/pharmacist |
+| `P3` | `greek_ancient` | λημφθεν | `lēmphthen` | 2 | **SUBSTANTIVE_CORRECTION** | Taken / received / ingested | λημφθέν — [having been] taken/ingested |
+| `P3` | `arabic_premodern` | رينوس | `Rīnūs` | 2 | **SUBSTANTIVE_CORRECTION** | Rīnūs — Kyprinos (Greek: κυπρινος, likely a type of fish) | Kyprinos — carp (fish species) |
+| `P3` | `arabic_premodern` | جيومرت | `Jīūmrt` | 2 | **SUBSTANTIVE_CORRECTION** | Jiūmrt — A Zoroastrian/Magian name for Adam | Jīūmrt — Kayumars (Mythical first king/progenitor of Persians) |
+| `P3` | `arabic_premodern` | افروديطي | `Afrūdīṭī` | 2 | **SUBSTANTIVE_CORRECTION** | Aphrodite — Greek goddess (referring to temples or celestial bod | Afrūdīṭī — Aphrodite (Greek goddess / planet Venus) |
+| `P3` | `arabic_premodern` | فادوسبان | `Fādūsbān` | 2 | **SUBSTANTIVE_CORRECTION** | Fādūsbān — A mountain range/region in the Caspian/Daylamite high | Fādūsbān — Geographic region/mountain range (Daylamite/Tabarista |
+| `P3` | `arabic_premodern` | فيشابور | `Fīshābūr` | 2 | **SUBSTANTIVE_CORRECTION** | Fīshābūr — A historical place name (toponym) | Fīshābūr — Place name (Town/District in Upper Mesopotamia) |
+| `P3` | `greek_ancient` | συνεσμηρισμενον | `synesmerismenon` | 2 | **SUBSTANTIVE_CORRECTION** | Joined or coupled together | synesmerismenon — joined/connected together |
+| `P3` | `greek_ancient` | συλλημψιν | `syllempsin` | 2 | **SUBSTANTIVE_CORRECTION** | Conception / Impregnation | syllempsin — conception / fertilization |
+| `P3` | `greek_ancient` | τεαρα | `tessara` | 2 | **SUBSTANTIVE_CORRECTION** | Four | Tessara — the number four |
+| `P3` | `greek_ancient` | φαλερινον | `phalerinon` | 2 | **SUBSTANTIVE_CORRECTION** | Phalerian wine — a prestigious vintage from Phaleron | Phalerinon — a variety of wine |
+| `P3` | `greek_ancient` | κατηγμα | `katēgma` | 2 | **SUBSTANTIVE_CORRECTION** | Bony outgrowth or accretion | Katēgma — bone fracture |
+| `P3` | `sanskrit_ayurveda` | vaṭādi | `vaṭādi` | 2 | **SUBSTANTIVE_CORRECTION** | Vaṭādi — a group of drugs including Harītakī (Terminalia chebula | Vaṭādi — Banyan-based group (Ficus benghalensis and associated p |
+| `P3` | `arabic_premodern` | زاذاخره | `Zādhākhrah` | 2 | **SUBSTANTIVE_CORRECTION** | Zādhākhrah — A specific geographic location (well and caravanser | Zādhākhrah — place name (waystation/well) |
+| `P3` | `greek_ancient` | αναλημφθεντεσ | `analēmphthentes` | 2 | **SUBSTANTIVE_CORRECTION** | Having been taken up / incorporated | analēmphthentes — mixed/combined with |
+| `P3` | `greek_ancient` | τεγνωιν | `stegnōsis` | 2 | **SUBSTANTIVE_CORRECTION** | Drying — the process or state of desiccation | stegnōsis — dryness or constriction |
+| `P3` | `greek_ancient` | αμμιγδην | `ammigden` | 2 | **SUBSTANTIVE_CORRECTION** | Almond — Prunus amygdalus | Ammigden — almond-shaped or almond-like substance |
+| `P3` | `greek_ancient` | προσυπακουσαι | `prosypakousai` | 2 | **SUBSTANTIVE_CORRECTION** | To be added additionally | prosypakousai — to add / to follow as an addition |
+| `P3` | `greek_ancient` | σκιρρουμενασ | `skirroumenas` | 2 | **SUBSTANTIVE_CORRECTION** | Hardened or indurated | skirroumenas — indurated / hardened (tissues) |
+| `P3` | `greek_ancient` | ειδοπεποιημενου | `eidopepoiēmenou` | 2 | **SUBSTANTIVE_CORRECTION** | Formed or shaped (having received form) | eidopepoiēmenou — that which has been given form |
+| `P3` | `latin_medieval` | tarentinum | `tarentinum` | 2 | **SUBSTANTIVE_CORRECTION** | Tarentine — a breed of sheep or a regional product/substance | Tarentinum — Tarentine (geographic epithet for sheep/products) |
+| `P3` | `latin_medieval` | trogodytica | `trogodytica` | 2 | **SUBSTANTIVE_CORRECTION** | Trogodytic — relating to the Troglodyte region (likely the Horn  | Trogodytica — Trogodytic (geographic epithet) |
+| `P3` | `arabic_premodern` | انطيجانس | `Anṭījāns` | 2 | **SUBSTANTIVE_CORRECTION** | Antijanes — A specific historical patient/case study | Anṭījāns — Proper name (likely Greek: Antigone/Antiganes) |
+| `P3` | `arabic_premodern` | ديزكران | `Dīzkrān` | 2 | **SUBSTANTIVE_CORRECTION** | Dīzkrān — A geographic location/waystation | Dīzkrān — place name (toponym) |
+| `P3` | `arabic_premodern` | رغوغا | `Rughūghā` | 2 | **SUBSTANTIVE_CORRECTION** | Rughūghā — A geographic location (likely a town or settlement in | Rughūghā — place name (North African settlement/station) |
+| `P3` | `arabic_premodern` | جردقوب | `Jardqūb` | 2 | **SUBSTANTIVE_CORRECTION** | Jardqūb — a place name (fortified station/settlement) | Jardqūb — a fortress/waystation in the Cilician Gates |
+| `P3` | `arabic_premodern` | اثاليث | `Athālīth` | 2 | **SUBSTANTIVE_CORRECTION** | Athālīth — plural of 'third' (referring to specific temporal cyc | Athālīth — groups of three days (chronological/calendrical term) |
+| `P3` | `arabic_premodern` | دنهاجه | `Dunhājah` | 2 | **SUBSTANTIVE_CORRECTION** | Dinhāja — A town/region in the Maghreb (North Africa) | Dunhājah — Berber tribe and associated settlement |
+| `P3` | `arabic_premodern` | نهناباذ | `Nahnābādh` | 2 | **SUBSTANTIVE_CORRECTION** | Nahnābādh — A historical town/locality (likely in the Khorasan r | Nahnābādh — Place name (Toponym) |
+| `P3` | `greek_ancient` | λειανθεντα | `leianthēnta` | 2 | **SUBSTANTIVE_CORRECTION** | Smoothed or rubbed (participle) | leianthēnta — crushed/smoothed (process) |
+| `P3` | `greek_ancient` | μασηθεν | `masēthen` | 2 | **SUBSTANTIVE_CORRECTION** | Masticated — chewed or ground by mouth | masēthen — crushed / chewed / masticated |
+| `P3` | `greek_ancient` | εσκιρρωμενον | `eskirrōmenon` | 2 | **SUBSTANTIVE_CORRECTION** | Scorched or cauterized (state of tissue/organ) | eskirrōmenon — indurated/hardened tissue |
+| `P3` | `greek_ancient` | αφηψημενω | `aphepsemenos` | 2 | **SUBSTANTIVE_CORRECTION** | Unadulterated or pure (referring to honey) | aphepsemenos — boiled/reduced (honey) |
+| `P3` | `greek_ancient` | σκιλλητικουσ | `skilletikous` | 2 | **SUBSTANTIVE_CORRECTION** | Skille-based — relating to preparations made with skille (lac dy | skilletikous — squill-based medicinal lozenges |
+| `P3` | `greek_ancient` | μνασωνοσ | `Mnasonos` | 2 | **SUBSTANTIVE_CORRECTION** | Mnasonos — likely a scribe or commentator | Mnasonos — name of a medical author/recipe-collector |
+| `P3` | `greek_ancient` | αφεψημενω | `aphepsemenos` | 2 | **SUBSTANTIVE_CORRECTION** | Boiled-down or reduced (liquid/honey/milk) | aphepsemenos — decocted / boiled down |
+| `P3` | `greek_ancient` | καταβραχυ | `katabrachy` | 2 | **SUBSTANTIVE_CORRECTION** | Briefly or for a short duration | katabrachy — slightly / to a small extent |
+| `P3` | `sanskrit_ayurveda` | meṣadugdha | `meṣadugdha` | 2 | **SUBSTANTIVE_CORRECTION** | Meṣadugdha — sheep's milk (or milk of a ewe) | Meṣadugdha — likely a botanical synonym for a plant used in Rasa |
+| `P3` | `arabic_premodern` | اسفندارمذ | `Espandārmadh` | 2 | **SUBSTANTIVE_CORRECTION** | Asfndārmadh — a month in the Persian calendar | Espandārmadh — Persian calendar month/day (Zoroastrian/Sasanian) |
+| `P3` | `arabic_premodern` | فركساغورس | `Pythāghūrus` | 2 | **SUBSTANTIVE_CORRECTION** | Hippocrates — (Ancient Greek physician/medical authority) | Pythagoras (Greek philosopher/physician) |
+| `P3` | `arabic_premodern` | ارسطاطيس | `Arisṭāṭīs` | 2 | **SUBSTANTIVE_CORRECTION** | Aristotelianism / Aristotelian doctrine (philosophical/medical s | Arisṭāṭīs — likely a corrupted rendering of 'Aristotle' (Arisṭūṭ |
+| `P3` | `arabic_premodern` | شادروذ | `Shādrūdh` | 2 | **SUBSTANTIVE_CORRECTION** | Shādrūdh — a geographic location/district (likely in Persia) | Shādrūdh — Place name (district/town in Fars) |
+| `P3` | `arabic_premodern` | وطرخنيشان | `Ṭarkhnīshān` | 2 | **SUBSTANTIVE_CORRECTION** | Watarkhnīshān — A geographic location/district (likely in the Pe | Ṭarkhnīshān — Place name (toponym in Fars/Persia) |
+| `P3` | `arabic_premodern` | خركانكث | `Kharkānkath` | 2 | **SUBSTANTIVE_CORRECTION** | Kharkānkath — A geographic location/town | Kharkānkath — Place name (toponym) |
+| `P3` | `arabic_premodern` | املواتلوا | `Amlūātlūā` | 2 | **SUBSTANTIVE_CORRECTION** | Amlūātlūā — a historical settlement/town in Khurasan | Amlūātlūā — place name (town/village in the Gorgan/Khurasan regi |
+| `P3` | `arabic_premodern` | ستوركث | `Stūrkath` | 2 | **SUBSTANTIVE_CORRECTION** | Stūrkath — A geographic location (likely a town or district in T | Stūrkath — Place name (Central Asian town/settlement) |
+| `P3` | `arabic_premodern` | واستياكند | `Wāstīākand` | 2 | **SUBSTANTIVE_CORRECTION** | Wāstīākand — A historical frontier settlement/gateway (toponym) | Wāstīākand — a premodern Central Asian settlement/fortress |
+| `P3` | `arabic_premodern` | هزرجه | `Hazrajah` | 2 | **SUBSTANTIVE_CORRECTION** | Hazrajah — a Berber tribal territory/region in the Maghreb | Hazrajah — Berber tribe and geographic locality (Atlas Mountains |
+| `P3` | `arabic_premodern` | ختلاج | `Khtlāj` | 2 | **SUBSTANTIVE_CORRECTION** | Khtlāj — convulsion or spasmodic twitching | Khtlāj — muscle twitching/spasms (medical symptom) |
+| `P3` | `arabic_premodern` | عنياييل | `ʿAnīāʾīl` | 2 | **SUBSTANTIVE_CORRECTION** | ʿAnīāʾīl — An angelic or talismanic entity (occult/astrological) | ʿAnīāʾīl — Angelic entity/spirit (theurgic/occult) |
+| `P3` | `greek_ancient` | σκινδαλμουσ | `skindalmos` | 2 | **SUBSTANTIVE_CORRECTION** | Splinters — sharp fragments or shards | Skindalmos — splinters or shards |
+| `P3` | `greek_ancient` | αποβραχεισα | `apobracheisa` | 2 | **SUBSTANTIVE_CORRECTION** | Briefly boiled / lightly decocted | apobracheisa — reduced/concentrated liquid |
+| `P3` | `greek_ancient` | δακτυ | `daktylos` | 2 | **SUBSTANTIVE_CORRECTION** | Finger or digit-like structure | Daktylos — finger |
+| `P3` | `greek_ancient` | φαρμακιτιδασ | `pharmakitidas` | 2 | **SUBSTANTIVE_CORRECTION** | Pharmacological manuals | pharmakitidas — pharmacological/pharmacopoeial books |
+| `P3` | `greek_ancient` | φαρμακιτιδων | `pharmakitidōn` | 2 | **SUBSTANTIVE_CORRECTION** | Pharmacological treatises | pharmakitidōn — pharmacological/pharmacopoeial books |
+| `P3` | `greek_ancient` | διαπυισκοντων | `diapyiskontes` | 2 | **SUBSTANTIVE_CORRECTION** | Pyrolytic agents — substances that act through burning or heat-i | diapyiskontes — suppurating agents |
+| `P3` | `greek_ancient` | προσλα | `proslabe` | 2 | **SUBSTANTIVE_CORRECTION** | To take up, acquire, or adopt | proslabe — to receive/take in (verb) |
+| `P3` | `greek_ancient` | διαφθει | `diaphtheirein` | 2 | **SUBSTANTIVE_CORRECTION** | To corrupt, destroy, or spoil | diaphtheirein — to destroy or corrupt |
+| `P3` | `latin_medieval` | mambrae | `mambrae` | 2 | **SUBSTANTIVE_CORRECTION** | Mambre — an eponymous oak tree (Oak of Mamre) | Mambre — Oak of Mamre (Biblical place-name) |
+| `P3` | `latin_medieval` | spungiae | `spungiae` | 2 | **SUBSTANTIVE_CORRECTION** | Sponges — porous absorbent bodies | Spungiae — sponges (marine organisms / porous bread) |
+| `P3` | `arabic_premodern` | خشكاريش | `Khshkārīsh` | 2 | **SUBSTANTIVE_CORRECTION** | Khshkārīsh — a geographic location/village | Khshkārīsh — Place name (toponym) |
+| `P3` | `arabic_premodern` | بدوخكت | `Badūkhkat` | 2 | **SUBSTANTIVE_CORRECTION** | Badūkhkat — A geographic location (toponym) | Badūkhkat — Place name (Central Asian settlement/station) |
+| `P3` | `arabic_premodern` | جانقذق | `Mahrajanqadhq` | 2 | **SUBSTANTIVE_CORRECTION** | Mehrganqadhq — A historical geographic location (likely a varian | Mahrajanqadhq — Place name (City/District in the Iranian highlan |
+| `P3` | `arabic_premodern` | رنذاق | `Rindhāq` | 2 | **SUBSTANTIVE_CORRECTION** | Rindhāq — a geographic location/place name | Rindhāq — Place name (toponym/settlement) |
+| `P3` | `arabic_premodern` | شهموبذ | `Shahmūbdh` | 2 | **SUBSTANTIVE_CORRECTION** | Shahmūbdh — a specific fortress or citadel (toponymic/architectu | Shahmūbdh — Proper name of a fortress/citadel |
+| `P3` | `arabic_premodern` | وبقامهل | `Qāmahl` | 2 | **SUBSTANTIVE_CORRECTION** | Qāmahl — A geographic location/city | Qāmahl — Place name (City/Town in the Sindh/Indus region) |
+| `P3` | `arabic_premodern` | وبجيرنج | `Bajīranj` | 2 | **SUBSTANTIVE_CORRECTION** | Bajiranj — A geographic location (likely a city or administrativ | Bajīranj — Place name (likely a town or district in Greater Khor |
+| `P3` | `arabic_premodern` | وروامز | `Warāwmiz` | 2 | **SUBSTANTIVE_CORRECTION** | Warāwmiz — a geographic location (likely a district or settlemen | Warāwmiz — place name (district/village in Tabaristan/Daylam) |
+| `P3` | `arabic_premodern` | فغاسكون | `Faghāskūn` | 2 | **SUBSTANTIVE_CORRECTION** | Faghāskūn — a specific road or thoroughfare (toponymic) | Faghāskūn — a street/quarter in premodern Bukhara |
+| `P3` | `arabic_premodern` | بجوغشج | `Bjūghshaj` | 2 | **SUBSTANTIVE_CORRECTION** | Bjūghshaj — a specific river or watercourse name | Bjūghshaj — name of a canal/river in the region of Nukundah |
+| `P3` | `arabic_premodern` | وشابخش | `Washābakhsh` | 2 | **SUBSTANTIVE_CORRECTION** | Washabakhsh — a geographic district/region (likely in Kerman) | Washābakhsh — place name (district/village in Transoxiana) |
+| `P3` | `arabic_premodern` | وخرجانكت | `Wakhrajānakt` | 2 | **SUBSTANTIVE_CORRECTION** | Wakhrajānakt — A specific town or district (geographic location) | Wakhrajānakt — Place name (Central Asian city/town) |
+| `P3` | `arabic_premodern` | زالثيكت | `Zālthīkt` | 2 | **SUBSTANTIVE_CORRECTION** | Zālthīkt — A specific geographic location/town | Zālthīkt — place name (Central Asian town/station) |
+| `P3` | `arabic_premodern` | بغونكث | `Baghūnkath` | 2 | **SUBSTANTIVE_CORRECTION** | Baghūnkath — A geographic location/settlement | Baghūnkath — place name (toponym) |
+| `P3` | `arabic_premodern` | وجينزير | `Wajīnzīr` | 2 | **SUBSTANTIVE_CORRECTION** | Wajīnzīr — A geographic location (likely a district or town) | Wajīnzīr — Place name (toponym) |
+| `P3` | `arabic_premodern` | وطرخيشان | `Ṭarkhīshān` | 2 | **SUBSTANTIVE_CORRECTION** | Wṭrkhīshān — A geographic location/region | Ṭarkhīshān — Tarkish / Tarkishān (Place name/City) |
+| `P3` | `arabic_premodern` | وفناكث | `Wafnākath` | 2 | **SUBSTANTIVE_CORRECTION** | Wafnākath — A specific city or settlement in Transoxiana/Turkic  | Wafnākath — Place name (Central Asian city/town) |
+| `P3` | `arabic_premodern` | خاشكث | `Khāshkath` | 2 | **SUBSTANTIVE_CORRECTION** | Khāshkath — A specific gate or district name | Khāshkath — Proper name of a city gate (toponym) |
+| `P3` | `arabic_premodern` | ويهللونني | `yuhallilūnnī` | 2 | **SUBSTANTIVE_CORRECTION** | Wīhllūnnī — 'they declare the oneness of God for me' (verbal phr | Yuhallilūnnī — 'they proclaim my oneness (tahlīl)' |
+| `P3` | `arabic_premodern` | تاكنست | `Tāknast` | 2 | **SUBSTANTIVE_CORRECTION** | Tāknast — a geographic location/waystation | Tāknast — Place name (toponym in Cyrenaica/Libya) |
+| `P3` | `arabic_premodern` | مفحجتين | `mufḥajatayn` | 2 | **SUBSTANTIVE_CORRECTION** | Mfḥjtayn — thighs/upper legs (anatomical position) | Mufḥajatayn — splayed/spread apart (referring to legs/thighs) |
+| `P3` | `arabic_premodern` | فرطناتش | `Farṭnātsh / Qurṭiyāns` | 2 | **SUBSTANTIVE_CORRECTION** | Kortians — a historical geographic name for an island (likely th | Farṭnātsh / Qurṭiyāns — (Toponym) The Happy Islands / Fortunate  |
+| `P3` | `arabic_premodern` | روفاييل | `Rūfāyīl` | 2 | **SUBSTANTIVE_CORRECTION** | Rūfāyīl — An angelic name (celestial entity) | Rūfāyīl/Rūqā'īl — Archangel Raphael |
+| `P3` | `arabic_premodern` | استضراره | `istiḍrār` | 2 | **SUBSTANTIVE_CORRECTION** | Astḍrārah — its harmfulness / its causing of harm | Istiḍrār — being harmed/adversely affected (medical context) |
+| `P3` | `arabic_premodern` | ديدعنا | `dīdʿnā` | 2 | **SUBSTANTIVE_CORRECTION** | Dīdʿnā — knowledge / information (legal/notarial context) | Dīdʿnā — 'which we have known' (legal/notarial formula) |
+| `P3` | `arabic_premodern` | شرروتو | `Sarrūtu` | 2 | **SUBSTANTIVE_CORRECTION** | Shrrūtū — sovereignty / majesty / authority | Sarrūtu — authority/dominion (administrative/honorific) |
+| `P3` | `arabic_premodern` | يستيرهو | `yastīrahū` | 2 | **SUBSTANTIVE_CORRECTION** | Yastīrihū — 'May He hide him' (third-person masculine singular i | Yastīrahū — 'May He hide/shield him' (liturgical/prayer formula) |
+| `P3` | `arabic_premodern` | ويعزريهو | `Wīʿzrīhū` | 2 | **SUBSTANTIVE_CORRECTION** | Wīʿzrīhū — Azariah (Proper Name) | Wīʿzrīhū — 'May He help him' (Hebrew liturgical/epistolary formu |
+| `P3` | `greek_ancient` | ανετικην | `anetike` | 2 | **SUBSTANTIVE_CORRECTION** | Soothing or palliative | anetike — emmenagogue/expelling property |
+| `P3` | `greek_ancient` | πτυελω | `ptyelos` | 2 | **SUBSTANTIVE_CORRECTION** | Phlegm — viscous bodily humor | Ptyelos — wheat porridge/gruel |
+| `P3` | `greek_ancient` | θλασθεντεσ | `thlasthentes` | 2 | **SUBSTANTIVE_CORRECTION** | Crushed or bruised | thlasthentes — having been crushed/broken |
+| `P3` | `greek_ancient` | εναφεψηθεντα | `enaphepsēthenta` | 2 | **SUBSTANTIVE_CORRECTION** | Having been decocted / boiled down | enaphepsēthenta — soaked/steeped |
+| `P3` | `greek_ancient` | αληγμα | `alēgma` | 2 | **SUBSTANTIVE_CORRECTION** | Pain or ache | Alēgma — physical pain or distress |
+| `P3` | `greek_ancient` | ρουσμαρινον | `roumarinon` | 2 | **SUBSTANTIVE_CORRECTION** | Rosemary — medicinal herb (Rosmarinus) | Rosmarinus — rosemary |
+| `P3` | `greek_ancient` | εναποζεσασ | `enapozesas` | 2 | **SUBSTANTIVE_CORRECTION** | Boiled down / reduced (vinegar) | enapozesas — having sprinkled/drizzled upon |
+| `P3` | `greek_ancient` | επιλημπτικοι | `epilemptikoi` | 2 | **SUBSTANTIVE_CORRECTION** | Epileptic / Seizure-prone | epilemptikoi — persons suffering from epilepsy |
+| `P3` | `greek_ancient` | τιτραναι | `titranai` | 2 | **SUBSTANTIVE_CORRECTION** | to strain or filter | titranai — to seal or tighten (a vessel) |
+| `P3` | `greek_ancient` | ματικα | `spermatika` | 2 | **SUBSTANTIVE_CORRECTION** | Material / Physical (as opposed to psychic/spiritual) | Spermatika — seminal/seed-bearing |
+| `P3` | `greek_ancient` | κεπαθηναι | `skepasthenai` | 2 | **SUBSTANTIVE_CORRECTION** | to cover / to wrap | skepasthenai — to be covered/wrapped |
+| `P3` | `greek_ancient` | παχωιν | `pashousin` | 2 | **SUBSTANTIVE_CORRECTION** | to suffer / to be ill | pashousin — 'they experience/suffer' |
+| `P3` | `greek_ancient` | παρεντιθεναι | `parentithenai` | 2 | **SUBSTANTIVE_CORRECTION** | To place alongside or adjacent to | parentithenai — to insert or place alongside |
+| `P3` | `greek_ancient` | καναβεω | `kanabeon` | 2 | **SUBSTANTIVE_CORRECTION** | Cannabis — hemp or cannabis plant/seed | Kanabeon — hemp (Cannabis) |
+| `P3` | `greek_ancient` | ηροφιλειου | `Herophileiou` | 2 | **SUBSTANTIVE_CORRECTION** | Herophilus — eponymous medical school or authority | Herophileiou — pertaining to Herophilus |
+| `P3` | `greek_ancient` | εναποτιθενται | `enapotithentai` | 2 | **SUBSTANTIVE_CORRECTION** | to set aside or deposit | enapotithentai — to deposit or discharge |
+| `P3` | `greek_ancient` | μασσαλεωτικου | `massaleotikon` | 2 | **SUBSTANTIVE_CORRECTION** | Massaliote — originating from Massalia | Massaleotikon — a variety of seseleos (celery/parsley) |
+| `P3` | `greek_ancient` | τεθλασμενουσ | `tethlasmenous` | 2 | **SUBSTANTIVE_CORRECTION** | Bruised or crushed | tethlasmenous — crushed or bruised (individuals) |
+| `P3` | `greek_ancient` | κατακεκνησμενον | `katakeknesmenon` | 2 | **SUBSTANTIVE_CORRECTION** | Thoroughly shaken or agitated | katakeknesmenon — melted/liquefied (wax) |
+| `P3` | `greek_ancient` | τεσσαρασκαιδεκα | `tessaraskaideka` | 2 | **SUBSTANTIVE_CORRECTION** | Fourteen — a numerical value | tessaraskaideka — fourteen |
+| `P3` | `greek_ancient` | εσκιρρωμενουσ | `eskirrhomenous` | 2 | **SUBSTANTIVE_CORRECTION** | Scabrous or roughened (membranes/surfaces) | eskirrhomenous — indurated / hardened (tissues) |
+| `P3` | `greek_ancient` | προσαραμενοσ | `prosaramenos` | 2 | **SUBSTANTIVE_CORRECTION** | Applied or administered | prosaramenos — having been added/applied |
+| `P3` | `greek_ancient` | διατιτραμενου | `diatitramenou` | 2 | **SUBSTANTIVE_CORRECTION** | passing through / being filtered through | Uncertain — likely scribal error or hapax legomenon |
+| `P3` | `greek_ancient` | αντιδιηρημενων | `antidierēmenōn` | 2 | **SUBSTANTIVE_CORRECTION** | Opposing dialectical divisions | antidierēmenōn — those who have been disputed/divided |
+| `P3` | `greek_ancient` | εκφλογουσθαι | `ekphlogousthai` | 2 | **SUBSTANTIVE_CORRECTION** | To burst into flame or inflame | ekphlogousthai — to be consumed by fire / burnt out |
+| `P3` | `greek_ancient` | πεφλεχθαι | `pephlechthai` | 2 | **SUBSTANTIVE_CORRECTION** | to be scorched or parched | pephlechthai — to have been scorched/burnt |
+| `P3` | `greek_ancient` | ελχθηναι | `elchthēnai` | 2 | **SUBSTANTIVE_CORRECTION** | To be drawn or attracted | elchthēnai — to be drawn/attracted (scribal variant) |
+| `P3` | `greek_ancient` | ημφιεσται | `emphiestai` | 2 | **SUBSTANTIVE_CORRECTION** | Enveloped or surrounded | emphiestai — to be wrapped around / enveloped |
+| `P3` | `greek_ancient` | δυσφωρατοτερα | `dysphoratotera` | 2 | **SUBSTANTIVE_CORRECTION** | more difficult to endure / more troublesome | dysphoratotera — more difficult to bear/handle |
+| `P3` | `greek_ancient` | εφιδρυται | `ephidrytai` | 2 | **SUBSTANTIVE_CORRECTION** | are established / are positioned | ephidrytai — is leaned/pressed against |
+| `P3` | `greek_ancient` | εναποθεσθαι | `enapothesthai` | 2 | **SUBSTANTIVE_CORRECTION** | to be deposited or placed | enapothesthai — to deposit or provide |
+| `P3` | `greek_ancient` | αχρουστερον | `achrousteron` | 2 | **SUBSTANTIVE_CORRECTION** | Unripe or immature | achrousteron — less vivid/pale |
+| `P3` | `greek_ancient` | ολλακισ | `ollakis` | 2 | **FLAGGED_AS_NOISE** | In a certain way / somewhat | Uncertain — possible scribal error or rare adverb |
+| `P3` | `greek_ancient` | προσεπιγι | `prosepiginei` | 2 | **SUBSTANTIVE_CORRECTION** | to be added upon / added externally | prosepiginei — to be added/applied from without |
+| `P3` | `greek_ancient` | ξησιν | `xysin` | 2 | **SUBSTANTIVE_CORRECTION** | Dryness — a state of desiccation or lack of moisture | Excoriation / Abrasion |
+| `P3` | `greek_ancient` | δυσβλαστη | `dysblaste` | 2 | **SUBSTANTIVE_CORRECTION** | Poorly sprouting / slow-germinating | dysblaste — difficult to sprout/germinate |
+| `P3` | `greek_ancient` | παρεπελεκηθη | `parepelekethe` | 2 | **SUBSTANTIVE_CORRECTION** | left intact / left behind | parepelekethe — was hacked away / cut off |
+| `P3` | `greek_ancient` | επινιφθη | `epiniphthe` | 2 | **SUBSTANTIVE_CORRECTION** | Struck by frost / frost-bitten | epiniphthe — to be struck by frost/cold |
+| `P3` | `greek_ancient` | εκφλογωθη | `ekphlogōthē` | 2 | **SUBSTANTIVE_CORRECTION** | To be ignited or burst into flame | ekphlogōthē — to be burnt out / consumed by fire |
+| `P3` | `greek_ancient` | πτουσιν | `ptousin` | 2 | **FLAGGED_AS_NOISE** | to fall / to descend | Scribal/OCR error — fragmented words |
+| `P3` | `greek_ancient` | φλασθεντοσ | `phlasthentos` | 2 | **SUBSTANTIVE_CORRECTION** | Fractured or splintered | phlasthentos — fractured/splintered (bone) |
+| `P3` | `greek_ancient` | διωρισαν | `diōrisan` | 2 | **SUBSTANTIVE_CORRECTION** | distinguished / separated / demarcated | diōrisan — they defined/distinguished |
+| `P3` | `greek_ancient` | φυχρον | `psukhron` | 2 | **SUBSTANTIVE_CORRECTION** | Cold / Coldness | psukhron — cold (scribal variant) |
+| `P3` | `latin_medieval` | anaxipolis | `Anaxipolis` | 2 | **SUBSTANTIVE_CORRECTION** | Anaxipolis — a person/name (likely a Thasian individual) | Anaxipolis — Greek agronomist from Thasos |
+| `P3` | `latin_medieval` | mareoticae | `mareoticae` | 2 | **SUBSTANTIVE_CORRECTION** | Mareotic vines — grapevines from the Lake Mareotis region | Mareoticae — Mareotic grape vines |
+| `P3` | `latin_medieval` | surrentinum | `surrentinum` | 2 | **SUBSTANTIVE_CORRECTION** | Surrentine — wine from Sorrento | Surrentinum — Surrentine grape / wine variety |
+| `P3` | `latin_medieval` | puteolanis | `puteolanis` | 2 | **SUBSTANTIVE_CORRECTION** | Puteolan earth — volcanic pozzolana / hydraulic cement | Puteolanis — pertaining to Puteoli (Pozzuoli) |
+| `P3` | `latin_medieval` | statoniensi | `statoniensis` | 2 | **SUBSTANTIVE_CORRECTION** | Statonia — a specific locality or estate | Statoniensis — pertaining to Statonia (toponym) |
+| `P3` | `latin_medieval` | tuscanicae | `tuscanicae` | 2 | **SUBSTANTIVE_CORRECTION** | Tuscan — a specific order of classical columns | Tuscan — architectural column order |
+| `P3` | `latin_medieval` | kratein | `kratein` | 2 | **FLAGGED_AS_NOISE** | Kratein — to hold together / to mix | kratein — 'to hold / to bind' (Greek verb) |
+| `P3` | `latin_medieval` | kuein | `kuein` | 2 | **FLAGGED_AS_NOISE** | Kuein — to pour / to flow | kuein — (misspelling/variant of) 'to lie' or 'which' (relative p |
+| `P3` | `latin_medieval` | comtinent | `continent` | 2 | **FLAGGED_AS_NOISE** | comtinent — contain / hold within | contain — (verb) to hold or comprise |
+| `P3` | `sanskrit_ayurveda` | kaṇṭhopalepa | `kaṇṭhopalepa` | 2 | **SUBSTANTIVE_CORRECTION** | kaṇṭhopalepa — throat application/paste | Kaṇṭhopalepa — mucus coating of the throat |
 
-## Nuance Refinements (showing top 60 of 760)
+## Nuance Refinements (showing top 60 of 1573)
 
 | Tier | Domain | Term | Romanized | Docs | Old `26B-A4B` Gloss | New `31B-MTP` Gloss |
 |---|---|---|---|---:|---|---|
