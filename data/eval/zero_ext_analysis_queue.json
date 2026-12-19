@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-19T07:46:35.045448+00:00",
+  "tiers": [
+    "A",
+    "B"
+  ],
+  "total_queued": 0,
+  "tier_counts": {
+    "A": 0,
+    "B": 0
+  },
+  "domain_counts": {},
+  "items": []
+}
