@@ -1,8 +1,8 @@
 # New-Evidence Re-Analysis Report (`Gemma-4-31B-it-MTP-GGUF`)
 
-- **Updated (UTC):** 2026-12-19T11:53:00.720378+00:00
-- **Completed:** `72` (`0` errors) — Domains: `{"greek_ancient": 24, "arabic_premodern": 44, "latin_medieval": 4}`
-- **Evolution Outcomes:** `CONFIRMED`: **27** · `NUANCE_REFINED`: **22** · `SUBSTANTIVE_CORRECTION`: **23** · `FLAGGED_AS_NOISE`: **0**
+- **Updated (UTC):** 2026-12-19T22:37:05.629087+00:00
+- **Completed:** `77` (`0` errors) — Domains: `{"greek_ancient": 24, "arabic_premodern": 47, "latin_medieval": 6}`
+- **Evolution Outcomes:** `CONFIRMED`: **28** · `NUANCE_REFINED`: **25** · `SUBSTANTIVE_CORRECTION`: **24** · `FLAGGED_AS_NOISE`: **0**
 
 ## Re-Analyzed Entries With Genuine New Evidence
 
@@ -80,3 +80,8 @@
 | `arabic_premodern` | ديديع | `Dīdīʿ` | pre-snapshot dossier, 15 Genizah witnesses, dict: unattested | **SUBSTANTIVE_CORRECTION** | Dīdīʿ — 'known as' / 'called' (legal/identifying epithet) |
 | `arabic_premodern` | درجيليننا | `Drjīlīnnā` | pre-snapshot dossier, 17 Genizah witnesses, dict: unattested | **SUBSTANTIVE_CORRECTION** | Drjīlīnnā — (likely) 'the era/calendar' (chronological marker) |
 | `arabic_premodern` | مكصوصين | `Makṣūṣīn` | pre-snapshot dossier, 17 Genizah witnesses, dict: unattested | **SUBSTANTIVE_CORRECTION** | Makṣūṣīn — 'sending/conveying greetings' (epistolary formula) |
+| `arabic_premodern` | شلنبه | `Shalanbah` | +1 manuscript, +1 OCR scan | **NUANCE_REFINED** | Shalanbah — city/district in the Rayy/Damavand region |
+| `arabic_premodern` | موحزق | `Muḥzak` | +1 manuscript, +1 OCR scan | **CONFIRMED** | Muḥzak — valid/binding (legal/contractual term) |
+| `latin_medieval` | quoq | `quoque` | +1 manuscript, +1 OCR scan | **NUANCE_REFINED** | quoque — also / likewise (adverb) |
+| `latin_medieval` | inte | `inte` | +1 manuscript, +1 OCR scan | **SUBSTANTIVE_CORRECTION** | linguistic_or_ocr_noise — fragmented/corrupt text |
+| `arabic_premodern` | زبخبيل | `Zanjabīl` | +1 cross-lingual bridge | **NUANCE_REFINED** | Zanjabīl — ginger (Zingiber officinale) |

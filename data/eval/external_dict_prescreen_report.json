@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-12T23:51:10.170846+00:00",
-  "total_checked": 6727,
+  "generated_at": "2026-12-19T21:56:14.075310+00:00",
+  "total_checked": 6744,
   "totals_by_signal": {
-    "zero_external_hits": 5036,
-    "fuzzy_or_proper_hit": 1227,
-    "exact_headword_hit": 464
+    "zero_external_hits": 5039,
+    "fuzzy_or_proper_hit": 1238,
+    "exact_headword_hit": 467
   },
   "by_domain": {
     "arabic_premodern": {
-      "zero_external_hits": 3766,
-      "fuzzy_or_proper_hit": 794,
+      "zero_external_hits": 3767,
+      "fuzzy_or_proper_hit": 797,
       "exact_headword_hit": 31
     },
     "greek_ancient": {
@@ -18,9 +18,9 @@
       "exact_headword_hit": 60
     },
     "latin_medieval": {
-      "zero_external_hits": 226,
-      "fuzzy_or_proper_hit": 164,
-      "exact_headword_hit": 33
+      "zero_external_hits": 228,
+      "fuzzy_or_proper_hit": 172,
+      "exact_headword_hit": 36
     },
     "sanskrit_ayurveda": {
       "zero_external_hits": 587,
@@ -30,7 +30,7 @@
   },
   "top_exact_headword_hits": [
     {
-      "cluster_id": 779958,
+      "cluster_id": 884603,
       "domain": "arabic_premodern",
       "canonical_form": "اسطقسات",
       "romanized": "Asṭqusāt",
@@ -48,7 +48,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790567,
+      "cluster_id": 895229,
       "domain": "arabic_premodern",
       "canonical_form": "معفن",
       "romanized": "معفن",
@@ -174,7 +174,7 @@
       "top_gloss": "Pātanayantra (पातनयन्त्र).—A type of specialized instrument used in an alchemical laboratory (rasaśāla).—The pātana-yantra, for sublimation or distil..."
     },
     {
-      "cluster_id": 780720,
+      "cluster_id": 885366,
       "domain": "arabic_premodern",
       "canonical_form": "ثالول",
       "romanized": "ثالول",
@@ -235,8 +235,8 @@
       "doc_count": 8,
       "total_occurrences": 13,
       "dict_status": "unattested",
-      "gloss": "Demonstrative pronoun (plural/neuter)",
-      "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+      "gloss": "n/a — grammatical inflection (genitive plural)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "exact_headword_hit",
       "hit_count": 2,
@@ -390,7 +390,7 @@
       "top_gloss": "Taptakhalva (तप्तखल्व):—Hot Mortar and pestle"
     },
     {
-      "cluster_id": 781066,
+      "cluster_id": 885713,
       "domain": "arabic_premodern",
       "canonical_form": "قوانوس",
       "romanized": "Qūānūs",
@@ -408,7 +408,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 793531,
+      "cluster_id": 898193,
       "domain": "arabic_premodern",
       "canonical_form": "كنبايه",
       "romanized": "كنبايه",
@@ -426,7 +426,7 @@
       "top_gloss": "[South Levantine Arabic entries with etymology texts; South Levantine Arabic entries with etymology trees; South Levantine Arabic entries with etymon]"
     },
     {
-      "cluster_id": 793561,
+      "cluster_id": 898223,
       "domain": "arabic_premodern",
       "canonical_form": "خاميه",
       "romanized": "خاميه",
@@ -570,7 +570,7 @@
       "top_gloss": "Kṣetrīkaraṇa (क्षेत्रीकरण), “making (oneself master of) the field”, is the purification of the human body, through special diets, emetics, etc., such..."
     },
     {
-      "cluster_id": 794514,
+      "cluster_id": 899184,
       "domain": "arabic_premodern",
       "canonical_form": "كلار",
       "romanized": "كلار",
@@ -588,7 +588,7 @@
       "top_gloss": "[Ottoman Turkish lemmas; Ottoman Turkish nouns; Ottoman Turkish terms with IPA pronunciation]"
     },
     {
-      "cluster_id": 794523,
+      "cluster_id": 899193,
       "domain": "arabic_premodern",
       "canonical_form": "مناخير",
       "romanized": "مناخير",
@@ -840,7 +840,7 @@
       "top_gloss": "Śakranīla (शक्रनील):—another name for Indranīla, one of the variations of the Sapphire (or, nīlamaṇi, one of the nine gems (navaratna)). It looks bea..."
     },
     {
-      "cluster_id": 795274,
+      "cluster_id": 899940,
       "domain": "arabic_premodern",
       "canonical_form": "مروريه",
       "romanized": "مروريه",
@@ -1056,7 +1056,7 @@
       "top_gloss": "Niścandra (निश्चन्द्र):—One of the classical test for examining the bhasma / kajjali indicating no free availability / complete compounding of materia..."
     },
     {
-      "cluster_id": 795914,
+      "cluster_id": 900587,
       "domain": "arabic_premodern",
       "canonical_form": "قطانيه",
       "romanized": "قطانيه",
@@ -1144,24 +1144,6 @@
       "top_title": "εναποτίθεται",
       "top_url": "https://el.wiktionary.org/wiki/%CE%B5%CE%BD%CE%B1%CF%80%CE%BF%CF%84%CE%AF%CE%B8%CE%B5%CF%84%CE%B1%CE%B9",
       "top_gloss": "εναποτίθεται γ΄ πρόσωπο ενικού οριστικής ενεστώτα του εναποτίθεμαι"
-    },
-    {
-      "cluster_id": 716578,
-      "domain": "latin_medieval",
-      "canonical_form": "tarentinus",
-      "romanized": "tarentinus",
-      "doc_count": 4,
-      "total_occurrences": 7,
-      "dict_status": "unattested",
-      "gloss": "Tarentinus — Tarentine (pertaining to Tarentum)",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "exact_headword_hit",
-      "hit_count": 1,
-      "top_source": "FR Wiktionary",
-      "top_title": "Tarentinus",
-      "top_url": "https://fr.wiktionary.org/wiki/Tarentinus",
-      "top_gloss": "[Adjectifs en latin; Lemmes en latin; Mots en latin issus d’un mot en grec ancien]"
     },
     {
       "cluster_id": 743370,
@@ -1272,6 +1254,24 @@
       "top_gloss": "πτύελα ουδέτερο ονομαστική, αιτιατική και κλητική πληθυντικού του πτύελο"
     },
     {
+      "cluster_id": 861894,
+      "domain": "latin_medieval",
+      "canonical_form": "tarentinus",
+      "romanized": "tarentinus",
+      "doc_count": 4,
+      "total_occurrences": 7,
+      "dict_status": "unattested",
+      "gloss": "Tarentinus — Tarentine (pertaining to Tarentum)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "exact_headword_hit",
+      "hit_count": 1,
+      "top_source": "FR Wiktionary",
+      "top_title": "Tarentinus",
+      "top_url": "https://fr.wiktionary.org/wiki/Tarentinus",
+      "top_gloss": "[Adjectifs en latin; Lemmes en latin; Mots en latin issus d’un mot en grec ancien]"
+    },
+    {
       "cluster_id": 743466,
       "domain": "sanskrit_ayurveda",
       "canonical_form": "tīvratara",
@@ -1308,7 +1308,7 @@
       "top_gloss": "Grasamāna (ग्रसमान):—[(naḥ-nā-naṃ) p.] Devouring."
     },
     {
-      "cluster_id": 796498,
+      "cluster_id": 901173,
       "domain": "arabic_premodern",
       "canonical_form": "اندرس",
       "romanized": "اندرس",
@@ -1380,24 +1380,6 @@
       "top_gloss": "1) Amlaparni in India is the name of a plant defined with Garcinia hanburyi in various botanical sources. This page contains potential references in A..."
     },
     {
-      "cluster_id": 796844,
-      "domain": "arabic_premodern",
-      "canonical_form": "دكور",
-      "romanized": "دكور",
-      "doc_count": 4,
-      "total_occurrences": 5,
-      "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "exact_headword_hit",
-      "hit_count": 1,
-      "top_source": "EN Wiktionary",
-      "top_title": "دكور",
-      "top_url": "https://en.wiktionary.org/wiki/%D8%AF%D9%83%D9%88%D8%B1",
-      "top_gloss": "[Gulf Arabic denominal verbs; Gulf Arabic entries referencing missing etymons; Gulf Arabic entries with etymology texts]"
-    },
-    {
       "cluster_id": 821782,
       "domain": "greek_ancient",
       "canonical_form": "τεθλασμενα",
@@ -1423,7 +1405,7 @@
       "doc_count": 4,
       "total_occurrences": 5,
       "dict_status": "unattested",
-      "gloss": "Antoninus — proper name",
+      "gloss": "Antoninos — personal name",
       "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "exact_headword_hit",
@@ -1432,6 +1414,24 @@
       "top_title": "Αντωνίνος",
       "top_url": "https://el.wiktionary.org/wiki/%CE%91%CE%BD%CF%84%CF%89%CE%BD%CE%AF%CE%BD%CE%BF%CF%82",
       "top_gloss": "Αντωνίνος &lt; → λείπει η ετυμολογία Αντωνίνος αρσενικό ανδρικό όνομα Ευάγγελος Κυτίνος, Ονόματα Ελλήνων και Ξένων από την Ιστορία μας, Αθήνα, 2020, εκδ"
+    },
+    {
+      "cluster_id": 901518,
+      "domain": "arabic_premodern",
+      "canonical_form": "دكور",
+      "romanized": "دكور",
+      "doc_count": 4,
+      "total_occurrences": 5,
+      "dict_status": "dozy_only",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "exact_headword_hit",
+      "hit_count": 1,
+      "top_source": "EN Wiktionary",
+      "top_title": "دكور",
+      "top_url": "https://en.wiktionary.org/wiki/%D8%AF%D9%83%D9%88%D8%B1",
+      "top_gloss": "[Gulf Arabic denominal verbs; Gulf Arabic entries referencing missing etymons; Gulf Arabic entries with etymology texts]"
     },
     {
       "cluster_id": 743893,
@@ -1567,7 +1567,7 @@
       "doc_count": 4,
       "total_occurrences": 4,
       "dict_status": "unattested",
-      "gloss": "toiouteos — 'of such a kind' / 'of this sort'",
+      "gloss": "toiouteos — of such a kind",
       "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "exact_headword_hit",
@@ -1650,7 +1650,7 @@
       "top_gloss": "Mitrapañcaka (मित्रपञ्चक):—A group of five drugs used to test the bhasmas - Fusion mixture"
     },
     {
-      "cluster_id": 797649,
+      "cluster_id": 902321,
       "domain": "arabic_premodern",
       "canonical_form": "لاتينيه",
       "romanized": "لاتينيه",
@@ -1668,7 +1668,7 @@
       "top_gloss": "[عربية]"
     },
     {
-      "cluster_id": 782886,
+      "cluster_id": 887536,
       "domain": "arabic_premodern",
       "canonical_form": "اسفاقس",
       "romanized": "اسفاقس",
@@ -1686,7 +1686,7 @@
       "top_gloss": "[Ottoman Turkish lemmas; Ottoman Turkish proper nouns]"
     },
     {
-      "cluster_id": 719162,
+      "cluster_id": 864477,
       "domain": "latin_medieval",
       "canonical_form": "diocles",
       "romanized": "Diocles",
@@ -2010,24 +2010,6 @@
       "top_gloss": "αδενώδης &lt; αδένας + -ώδης αδενώδης , -ης, -ες που έχει μορφή αδένα αδενώδης"
     },
     {
-      "cluster_id": 720216,
-      "domain": "latin_medieval",
-      "canonical_form": "adriaticum",
-      "romanized": "adriaticum",
-      "doc_count": 3,
-      "total_occurrences": 6,
-      "dict_status": "unattested",
-      "gloss": "Adriatic — pertaining to the Adriatic Sea",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "exact_headword_hit",
-      "hit_count": 1,
-      "top_source": "FR Wiktionary",
-      "top_title": "Adriaticum",
-      "top_url": "https://fr.wiktionary.org/wiki/Adriaticum",
-      "top_gloss": "[Formes d’adjectifs en latin; Wiktionnaire:Prononciations manquantes en latin; latin]"
-    },
-    {
       "cluster_id": 744722,
       "domain": "sanskrit_ayurveda",
       "canonical_form": "śītakaṣāya",
@@ -2089,8 +2071,8 @@
       "doc_count": 3,
       "total_occurrences": 6,
       "dict_status": "unattested",
-      "gloss": "circulating / pertaining to circulation",
-      "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+      "gloss": "Kyklophorikon — revolving/circulating body",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "exact_headword_hit",
       "hit_count": 2,
@@ -2134,6 +2116,24 @@
       "top_title": "Κλείδημος",
       "top_url": "https://el.wiktionary.org/wiki/%CE%9A%CE%BB%CE%B5%CE%AF%CE%B4%CE%B7%CE%BC%CE%BF%CF%82",
       "top_gloss": "Κλείδημος &lt; αρχαία ελληνική Κλείδημος Κλείδημος αρσενικό ανδρικό επώνυμο λατινικοί χαρακτήρες: Kleidimos Κλείδημος &lt; → λείπει η ετυμολογία Κλείδημος"
+    },
+    {
+      "cluster_id": 865529,
+      "domain": "latin_medieval",
+      "canonical_form": "adriaticum",
+      "romanized": "adriaticum",
+      "doc_count": 3,
+      "total_occurrences": 6,
+      "dict_status": "unattested",
+      "gloss": "Adriatic — pertaining to the Adriatic Sea",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "exact_headword_hit",
+      "hit_count": 1,
+      "top_source": "FR Wiktionary",
+      "top_title": "Adriaticum",
+      "top_url": "https://fr.wiktionary.org/wiki/Adriaticum",
+      "top_gloss": "[Formes d’adjectifs en latin; Wiktionnaire:Prononciations manquantes en latin; latin]"
     },
     {
       "cluster_id": 744847,
@@ -2192,7 +2192,7 @@
   ],
   "top_zero_external_hits": [
     {
-      "cluster_id": 789486,
+      "cluster_id": 894144,
       "domain": "arabic_premodern",
       "canonical_form": "متفصل",
       "romanized": "متفصل",
@@ -2210,7 +2210,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 789525,
+      "cluster_id": 894183,
       "domain": "arabic_premodern",
       "canonical_form": "نتنال",
       "romanized": "نتنال",
@@ -2228,7 +2228,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 789589,
+      "cluster_id": 894251,
       "domain": "arabic_premodern",
       "canonical_form": "يكتص",
       "romanized": "يكتص",
@@ -2246,7 +2246,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 789672,
+      "cluster_id": 894331,
       "domain": "arabic_premodern",
       "canonical_form": "دينرين",
       "romanized": "دينرين",
@@ -2264,7 +2264,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 789691,
+      "cluster_id": 894349,
       "domain": "arabic_premodern",
       "canonical_form": "صجار",
       "romanized": "صجار",
@@ -2282,7 +2282,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779876,
+      "cluster_id": 884521,
       "domain": "arabic_premodern",
       "canonical_form": "يرتاض",
       "romanized": "Yartāḍ",
@@ -2300,7 +2300,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779910,
+      "cluster_id": 884555,
       "domain": "arabic_premodern",
       "canonical_form": "فلغموني",
       "romanized": "Phlegmōnī",
@@ -2318,15 +2318,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779921,
+      "cluster_id": 884566,
       "domain": "arabic_premodern",
       "canonical_form": "خشكريشه",
-      "romanized": "خشكريشه",
+      "romanized": "Khashkarīsha",
       "doc_count": 24,
       "total_occurrences": 146,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Khashkarīsha — eschar (slough/scab/necrotic crust)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2336,7 +2336,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790002,
+      "cluster_id": 894662,
       "domain": "arabic_premodern",
       "canonical_form": "مزمنا",
       "romanized": "مزمنا",
@@ -2354,7 +2354,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790067,
+      "cluster_id": 894726,
       "domain": "arabic_premodern",
       "canonical_form": "توليده",
       "romanized": "توليده",
@@ -2372,7 +2372,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779950,
+      "cluster_id": 884596,
       "domain": "arabic_premodern",
       "canonical_form": "ينطبخ",
       "romanized": "Yinṭbakh",
@@ -2390,7 +2390,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790095,
+      "cluster_id": 894756,
       "domain": "arabic_premodern",
       "canonical_form": "متاقيل",
       "romanized": "متاقيل",
@@ -2408,7 +2408,25 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790111,
+      "cluster_id": 894759,
+      "domain": "arabic_premodern",
+      "canonical_form": "صجيره",
+      "romanized": "صجيره",
+      "doc_count": 22,
+      "total_occurrences": 34,
+      "dict_status": "unrecorded_variant",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 894775,
       "domain": "arabic_premodern",
       "canonical_form": "ايلاوس",
       "romanized": "Aīlāūs",
@@ -2426,15 +2444,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779965,
+      "cluster_id": 884610,
       "domain": "arabic_premodern",
       "canonical_form": "غضروفيه",
-      "romanized": "غضروفيه",
+      "romanized": "Ghaḍrūfiyya",
       "doc_count": 21,
       "total_occurrences": 65,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Ghaḍrūfiyya — cartilaginous (pertaining to cartilage)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2444,25 +2462,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790160,
-      "domain": "arabic_premodern",
-      "canonical_form": "صجيره",
-      "romanized": "صجيره",
-      "doc_count": 21,
-      "total_occurrences": 33,
-      "dict_status": "unrecorded_variant",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 790180,
+      "cluster_id": 894840,
       "domain": "arabic_premodern",
       "canonical_form": "ادمال",
       "romanized": "idmāl",
@@ -2480,15 +2480,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779981,
+      "cluster_id": 884628,
       "domain": "arabic_premodern",
       "canonical_form": "غذاييه",
-      "romanized": "غذاييه",
+      "romanized": "Ghidhāʾiyya",
       "doc_count": 20,
       "total_occurrences": 87,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Ghidhāʾiyya — nutritional/alimentary (pertaining to food or nourishment)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2498,7 +2498,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790236,
+      "cluster_id": 894895,
       "domain": "arabic_premodern",
       "canonical_form": "يشرفني",
       "romanized": "يشرفني",
@@ -2516,7 +2516,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790244,
+      "cluster_id": 894904,
       "domain": "arabic_premodern",
       "canonical_form": "قاقيا",
       "romanized": "قاقيا",
@@ -2534,15 +2534,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 779996,
+      "cluster_id": 884641,
       "domain": "arabic_premodern",
       "canonical_form": "شيافات",
-      "romanized": "شيافات",
+      "romanized": "Shīāfāt",
       "doc_count": 19,
       "total_occurrences": 179,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Shīāfāt — medicated pads/suppositories (medical dressings)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2552,15 +2552,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780002,
+      "cluster_id": 884647,
       "domain": "arabic_premodern",
       "canonical_form": "تلذيع",
-      "romanized": "تلذيع",
+      "romanized": "Taladhīʿ",
       "doc_count": 19,
       "total_occurrences": 102,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Taladhīʿ — acridity / pungent irritation (medical/pharmacological)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2570,7 +2570,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790253,
+      "cluster_id": 894913,
       "domain": "arabic_premodern",
       "canonical_form": "امتلايي",
       "romanized": "امتلايي",
@@ -2588,7 +2588,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790260,
+      "cluster_id": 894920,
       "domain": "arabic_premodern",
       "canonical_form": "اعضايهم",
       "romanized": "اعضايهم",
@@ -2606,7 +2606,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790265,
+      "cluster_id": 894925,
       "domain": "arabic_premodern",
       "canonical_form": "مرطوبين",
       "romanized": "مرطوبين",
@@ -2624,7 +2624,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790309,
+      "cluster_id": 894970,
       "domain": "arabic_premodern",
       "canonical_form": "امراص",
       "romanized": "امراص",
@@ -2642,7 +2642,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790359,
+      "cluster_id": 895020,
       "domain": "arabic_premodern",
       "canonical_form": "نستعمله",
       "romanized": "نستعمله",
@@ -2660,7 +2660,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790426,
+      "cluster_id": 895088,
       "domain": "arabic_premodern",
       "canonical_form": "تكلص",
       "romanized": "تكلص",
@@ -2678,7 +2678,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790428,
+      "cluster_id": 895090,
       "domain": "arabic_premodern",
       "canonical_form": "مكصوصه",
       "romanized": "مكصوصه",
@@ -2696,7 +2696,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790433,
+      "cluster_id": 895095,
       "domain": "arabic_premodern",
       "canonical_form": "رفايد",
       "romanized": "رفايد",
@@ -2714,7 +2714,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790440,
+      "cluster_id": 895101,
       "domain": "arabic_premodern",
       "canonical_form": "عفونيه",
       "romanized": "عفونيه",
@@ -2732,7 +2732,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790447,
+      "cluster_id": 895108,
       "domain": "arabic_premodern",
       "canonical_form": "صخريه",
       "romanized": "صخريه",
@@ -2750,15 +2750,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780049,
+      "cluster_id": 884694,
       "domain": "arabic_premodern",
       "canonical_form": "تسخينها",
-      "romanized": "تسخينها",
+      "romanized": "taskhīn",
       "doc_count": 17,
       "total_occurrences": 43,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Taskhīn — heating / warming (medical/pharmacological process)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2768,7 +2768,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790540,
+      "cluster_id": 895202,
       "domain": "arabic_premodern",
       "canonical_form": "اشتجل",
       "romanized": "اشتجل",
@@ -2786,15 +2786,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780062,
+      "cluster_id": 884708,
       "domain": "arabic_premodern",
       "canonical_form": "مكصوصين",
       "romanized": "Makṣūṣīn",
       "doc_count": 17,
       "total_occurrences": 19,
       "dict_status": "unattested",
-      "gloss": "Makṣūṣīn — Formulaic closing/salutation (likely a corruption of 'maqsūṣīn' or a specific honorific phrase)",
-      "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+      "gloss": "Makṣūṣīn — 'sending/conveying greetings' (epistolary formula)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": true,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2804,15 +2804,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780065,
+      "cluster_id": 884711,
       "domain": "arabic_premodern",
       "canonical_form": "درجيليننا",
       "romanized": "Drjīlīnnā",
       "doc_count": 17,
       "total_occurrences": 18,
       "dict_status": "unattested",
-      "gloss": "Drjīlīnnā — Likely a proper name or a specific legal/administrative designation",
-      "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+      "gloss": "Drjīlīnnā — (likely) 'the era/calendar' (chronological marker)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": true,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2822,7 +2822,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790557,
+      "cluster_id": 895219,
       "domain": "arabic_premodern",
       "canonical_form": "عصبانيه",
       "romanized": "عصبانيه",
@@ -2840,7 +2840,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790581,
+      "cluster_id": 895244,
       "domain": "arabic_premodern",
       "canonical_form": "شحميه",
       "romanized": "شحميه",
@@ -2858,7 +2858,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790600,
+      "cluster_id": 895262,
       "domain": "arabic_premodern",
       "canonical_form": "تقطيره",
       "romanized": "تقطيره",
@@ -2876,7 +2876,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790606,
+      "cluster_id": 895268,
       "domain": "arabic_premodern",
       "canonical_form": "منبعثه",
       "romanized": "منبعثه",
@@ -2894,7 +2894,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790631,
+      "cluster_id": 895294,
       "domain": "arabic_premodern",
       "canonical_form": "استنقي",
       "romanized": "استنقي",
@@ -2912,7 +2912,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790633,
+      "cluster_id": 895296,
       "domain": "arabic_premodern",
       "canonical_form": "نحاتته",
       "romanized": "نحاتته",
@@ -2930,15 +2930,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780112,
+      "cluster_id": 884758,
       "domain": "arabic_premodern",
       "canonical_form": "نيمبرشت",
-      "romanized": "نيمبرشت",
+      "romanized": "Nīmbrsht",
       "doc_count": 15,
       "total_occurrences": 103,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Nīmbrsht — soft-boiled egg (culinary/medical preparation)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2948,15 +2948,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780119,
+      "cluster_id": 884765,
       "domain": "arabic_premodern",
       "canonical_form": "عطريته",
-      "romanized": "عطريته",
+      "romanized": "ʿAṭriyya",
       "doc_count": 15,
       "total_occurrences": 71,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "ʿAṭriyya — aromaticity (aromatic quality/nature)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -2966,33 +2966,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780126,
+      "cluster_id": 884772,
       "domain": "arabic_premodern",
       "canonical_form": "قيرطين",
       "romanized": "Qīrṭīn",
       "doc_count": 15,
       "total_occurrences": 52,
       "dict_status": "unattested",
-      "gloss": "Qīrṭīn — small currency unit / fractional dirham",
+      "gloss": "Qīrṭīn — qirāṭ (fractional currency/weight unit)",
       "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": true,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 780142,
-      "domain": "arabic_premodern",
-      "canonical_form": "منهوكا",
-      "romanized": "منهوكا",
-      "doc_count": 15,
-      "total_occurrences": 26,
-      "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3002,15 +2984,33 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780151,
+      "cluster_id": 884790,
+      "domain": "arabic_premodern",
+      "canonical_form": "منهوكا",
+      "romanized": "manhūk",
+      "doc_count": 15,
+      "total_occurrences": 26,
+      "dict_status": "dozy_only",
+      "gloss": "Manhūk — exhausted / wasted / attenuated",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 884799,
       "domain": "arabic_premodern",
       "canonical_form": "ديديع",
       "romanized": "Dīdīʿ",
       "doc_count": 15,
       "total_occurrences": 17,
       "dict_status": "unattested",
-      "gloss": "Dīdīʿ — known / well-known (onomastic/formulaic marker)",
-      "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
+      "gloss": "Dīdīʿ — 'known as' / 'called' (legal/identifying epithet)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3020,7 +3020,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780154,
+      "cluster_id": 884802,
       "domain": "arabic_premodern",
       "canonical_form": "نطولات",
       "romanized": "Naṭūlāt",
@@ -3038,15 +3038,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780161,
+      "cluster_id": 884808,
       "domain": "arabic_premodern",
       "canonical_form": "دشبد",
-      "romanized": "دشبد",
+      "romanized": "Dashbad",
       "doc_count": 14,
       "total_occurrences": 124,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Dashbad — callus (bony/fibrous repair tissue)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3074,16 +3074,16 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780166,
+      "cluster_id": 884813,
       "domain": "arabic_premodern",
       "canonical_form": "قوقايا",
-      "romanized": "قوقايا",
+      "romanized": "Qūqāyā",
       "doc_count": 14,
       "total_occurrences": 72,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
+      "gloss": "Qūqāyā — Colocynth-based purgative pills (Galenic 'pillulae coccythinae')",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": true,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
       "top_source": "",
@@ -3092,15 +3092,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780169,
+      "cluster_id": 884816,
       "domain": "arabic_premodern",
       "canonical_form": "نيمرشت",
-      "romanized": "نيمرشت",
+      "romanized": "Nīmrsht",
       "doc_count": 14,
       "total_occurrences": 57,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Nīmrsht — soft-boiled egg (culinary/medical preparation)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3110,7 +3110,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790817,
+      "cluster_id": 895477,
       "domain": "arabic_premodern",
       "canonical_form": "انفعالها",
       "romanized": "انفعالها",
@@ -3128,7 +3128,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790818,
+      "cluster_id": 895478,
       "domain": "arabic_premodern",
       "canonical_form": "هرايس",
       "romanized": "هرايس",
@@ -3146,16 +3146,16 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780206,
+      "cluster_id": 884851,
       "domain": "arabic_premodern",
       "canonical_form": "دحتموت",
       "romanized": "Dḥtmūt",
       "doc_count": 14,
       "total_occurrences": 14,
       "dict_status": "unattested",
-      "gloss": "Dḥtmūt — 'signed' or 'sealed' (legal/notarial formula)",
+      "gloss": "Dḥtmūt — 'signed/sealed' (legal/notarial formula)",
       "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
+      "is_mystery": true,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
       "top_source": "",
@@ -3164,7 +3164,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 790954,
+      "cluster_id": 895614,
       "domain": "arabic_premodern",
       "canonical_form": "قلقنت",
       "romanized": "قلقنت",
@@ -3182,7 +3182,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780215,
+      "cluster_id": 884860,
       "domain": "arabic_premodern",
       "canonical_form": "مادريوس",
       "romanized": "Kamādriyūs",
@@ -3200,16 +3200,16 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780216,
+      "cluster_id": 884861,
       "domain": "arabic_premodern",
       "canonical_form": "نارمشك",
-      "romanized": "نارمشك",
+      "romanized": "Nārmshk",
       "doc_count": 13,
       "total_occurrences": 56,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
+      "gloss": "Nārmshk — a fragrant aromatic substance (likely a variety of musk or a musk-like compound)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": true,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
       "top_source": "",
@@ -3218,15 +3218,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780231,
+      "cluster_id": 884877,
       "domain": "arabic_premodern",
       "canonical_form": "امتلاييه",
-      "romanized": "امتلاييه",
+      "romanized": "Imtilaʾiyyah",
       "doc_count": 13,
       "total_occurrences": 36,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Imtilaʾiyyah — plethoric (relating to plethora/overfilling of humors)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3236,15 +3236,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780265,
+      "cluster_id": 884911,
       "domain": "arabic_premodern",
       "canonical_form": "تنغمر",
-      "romanized": "تنغمر",
+      "romanized": "ghamaz / ghamara",
       "doc_count": 13,
       "total_occurrences": 16,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Ghamaza/Ghamara — to press/indent or to be submerged/extinguished",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3254,7 +3254,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791113,
+      "cluster_id": 895772,
       "domain": "arabic_premodern",
       "canonical_form": "مكصوص",
       "romanized": "مكصوص",
@@ -3272,15 +3272,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780269,
+      "cluster_id": 884914,
       "domain": "arabic_premodern",
-      "canonical_form": "دوسنطاريا",
-      "romanized": "دوسنطاريا",
-      "doc_count": 12,
-      "total_occurrences": 142,
-      "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "canonical_form": "موحزق",
+      "romanized": "Muḥzak",
+      "doc_count": 13,
+      "total_occurrences": 14,
+      "dict_status": "unattested",
+      "gloss": "Muḥzak — valid/binding (legal/contractual term)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3290,7 +3290,25 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791131,
+      "cluster_id": 884917,
+      "domain": "arabic_premodern",
+      "canonical_form": "دوسنطاريا",
+      "romanized": "Dūsnṭārīā",
+      "doc_count": 12,
+      "total_occurrences": 142,
+      "dict_status": "dozy_only",
+      "gloss": "Dūsnṭārīā — dysentery",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 895791,
       "domain": "arabic_premodern",
       "canonical_form": "غددي",
       "romanized": "غددي",
@@ -3308,7 +3326,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791134,
+      "cluster_id": 895794,
       "domain": "arabic_premodern",
       "canonical_form": "طيوب",
       "romanized": "طيوب",
@@ -3326,7 +3344,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791139,
+      "cluster_id": 895799,
       "domain": "arabic_premodern",
       "canonical_form": "ينتسج",
       "romanized": "ينتسج",
@@ -3344,7 +3362,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791141,
+      "cluster_id": 895801,
       "domain": "arabic_premodern",
       "canonical_form": "مهتاجا",
       "romanized": "مهتاجا",
@@ -3362,15 +3380,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780291,
+      "cluster_id": 884939,
       "domain": "arabic_premodern",
       "canonical_form": "تلذيعه",
-      "romanized": "تلذيعه",
+      "romanized": "Taladhīʿ",
       "doc_count": 12,
       "total_occurrences": 40,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Taladhīʿ — acridity / caustic action (medical/pharmacological)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3380,7 +3398,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791163,
+      "cluster_id": 895825,
       "domain": "arabic_premodern",
       "canonical_form": "غدديه",
       "romanized": "غدديه",
@@ -3398,7 +3416,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791185,
+      "cluster_id": 895848,
       "domain": "arabic_premodern",
       "canonical_form": "انطبخ",
       "romanized": "انطبخ",
@@ -3416,7 +3434,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791196,
+      "cluster_id": 895859,
       "domain": "arabic_premodern",
       "canonical_form": "دننير",
       "romanized": "دننير",
@@ -3434,7 +3452,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791254,
+      "cluster_id": 895917,
       "domain": "arabic_premodern",
       "canonical_form": "قيرط",
       "romanized": "قيرط",
@@ -3452,7 +3470,25 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791307,
+      "cluster_id": 895918,
+      "domain": "arabic_premodern",
+      "canonical_form": "حالينوس",
+      "romanized": "حالينوس",
+      "doc_count": 12,
+      "total_occurrences": 18,
+      "dict_status": "unrecorded_variant",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 895971,
       "domain": "arabic_premodern",
       "canonical_form": "مصوه",
       "romanized": "مصوه",
@@ -3470,25 +3506,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780343,
-      "domain": "arabic_premodern",
-      "canonical_form": "موحزق",
-      "romanized": "Muḥzak",
-      "doc_count": 12,
-      "total_occurrences": 12,
-      "dict_status": "unattested",
-      "gloss": "Muḥzak — valid/binding (legal status of a document)",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 780345,
+      "cluster_id": 884991,
       "domain": "arabic_premodern",
       "canonical_form": "قرانيطس",
       "romanized": "Qrānīṭs",
@@ -3506,7 +3524,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791363,
+      "cluster_id": 896029,
       "domain": "arabic_premodern",
       "canonical_form": "شهديه",
       "romanized": "شهديه",
@@ -3524,15 +3542,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780365,
+      "cluster_id": 885011,
       "domain": "arabic_premodern",
       "canonical_form": "فلنجمشك",
-      "romanized": "فلنجمشك",
+      "romanized": "Flanjmshk",
       "doc_count": 11,
       "total_occurrences": 38,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Flanjmshk — Clove-basil (Ocimum basilicum var.)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3542,15 +3560,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780369,
+      "cluster_id": 885014,
       "domain": "arabic_premodern",
       "canonical_form": "حموضات",
-      "romanized": "حموضات",
+      "romanized": "Ḥmūḍāt",
       "doc_count": 11,
       "total_occurrences": 37,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Ḥmūḍāt — acidulants / sour substances",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3560,7 +3578,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780371,
+      "cluster_id": 885016,
       "domain": "arabic_premodern",
       "canonical_form": "شيرخشك",
       "romanized": "Shīrkhshk",
@@ -3578,15 +3596,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780372,
+      "cluster_id": 885017,
       "domain": "arabic_premodern",
       "canonical_form": "غشايين",
-      "romanized": "غشايين",
+      "romanized": "ghishā’ayn",
       "doc_count": 11,
       "total_occurrences": 34,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Ghishā’ayn — two membranes (anatomical)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3596,7 +3614,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791406,
+      "cluster_id": 896070,
       "domain": "arabic_premodern",
       "canonical_form": "تلزز",
       "romanized": "تلزز",
@@ -3614,7 +3632,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791414,
+      "cluster_id": 896078,
       "domain": "arabic_premodern",
       "canonical_form": "انصباغ",
       "romanized": "انصباغ",
@@ -3632,15 +3650,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780399,
+      "cluster_id": 885045,
       "domain": "arabic_premodern",
       "canonical_form": "علاجاتها",
-      "romanized": "علاجاتها",
+      "romanized": "ʿlājāt",
       "doc_count": 11,
       "total_occurrences": 18,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "ʿLājāt — treatments / remedies (medical)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3650,25 +3668,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791542,
-      "domain": "arabic_premodern",
-      "canonical_form": "حالينوس",
-      "romanized": "حالينوس",
-      "doc_count": 11,
-      "total_occurrences": 16,
-      "dict_status": "unrecorded_variant",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791632,
+      "cluster_id": 896296,
       "domain": "arabic_premodern",
       "canonical_form": "خلطيه",
       "romanized": "خلطيه",
@@ -3722,7 +3722,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780460,
+      "cluster_id": 885106,
       "domain": "arabic_premodern",
       "canonical_form": "ليثرغس",
       "romanized": "Līthrghs",
@@ -3740,7 +3740,25 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791750,
+      "cluster_id": 811173,
+      "domain": "greek_ancient",
+      "canonical_form": "πτυελον",
+      "romanized": "ptyelon",
+      "doc_count": 10,
+      "total_occurrences": 21,
+      "dict_status": "unattested",
+      "gloss": "Ptyelon — sputum / phlegm",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 896412,
       "domain": "arabic_premodern",
       "canonical_form": "اجاميه",
       "romanized": "اجاميه",
@@ -3758,25 +3776,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 811173,
-      "domain": "greek_ancient",
-      "canonical_form": "πτυελον",
-      "romanized": "ptyelon",
-      "doc_count": 10,
-      "total_occurrences": 21,
-      "dict_status": "unattested",
-      "gloss": "Ptyelon — expectoration/phlegm",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791760,
+      "cluster_id": 896423,
       "domain": "arabic_premodern",
       "canonical_form": "منهضمه",
       "romanized": "منهضمه",
@@ -3794,7 +3794,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791862,
+      "cluster_id": 896528,
       "domain": "arabic_premodern",
       "canonical_form": "نجبويه",
       "romanized": "نجبويه",
@@ -3812,7 +3812,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791869,
+      "cluster_id": 896536,
       "domain": "arabic_premodern",
       "canonical_form": "تتكلص",
       "romanized": "تتكلص",
@@ -3830,15 +3830,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780513,
+      "cluster_id": 885158,
       "domain": "arabic_premodern",
       "canonical_form": "رجراجا",
-      "romanized": "رجراجا",
+      "romanized": "Rajrājā",
       "doc_count": 10,
       "total_occurrences": 13,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Rajrājā — fluid/tremulous (consistency of a liquid)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -3848,7 +3848,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791918,
+      "cluster_id": 896587,
       "domain": "arabic_premodern",
       "canonical_form": "اشجال",
       "romanized": "اشجال",
@@ -3866,157 +3866,13 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780524,
+      "cluster_id": 896596,
       "domain": "arabic_premodern",
-      "canonical_form": "دادونينو",
-      "romanized": "Adonīnu",
+      "canonical_form": "دكشر",
+      "romanized": "دكشر",
       "doc_count": 10,
-      "total_occurrences": 10,
+      "total_occurrences": 11,
       "dict_status": "unattested",
-      "gloss": "Adonīnu — 'our lord' (honorific title)",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 780527,
-      "domain": "arabic_premodern",
-      "canonical_form": "متاقيلا",
-      "romanized": "Mtāqīlā",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unattested",
-      "gloss": "Mtāqīlā — weight standard (likely 'mithqāl' variant/plural)",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 780529,
-      "domain": "arabic_premodern",
-      "canonical_form": "هنلويم",
-      "romanized": "Hanlūyīm",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unattested",
-      "gloss": "Hanlūyīm — those attached/appurtenant (those accompanying)",
-      "model_used": "Gemma-4-26B-A4B-it-MTP-GGUF",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 780530,
-      "domain": "arabic_premodern",
-      "canonical_form": "دادوننو",
-      "romanized": "Dādūnnū",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unattested",
-      "gloss": "Dādūnnū — 'under the authority of' (legal/administrative formula)",
-      "model_used": "Gemma-4-31B-it-MTP-GGUF",
-      "is_mystery": true,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791936,
-      "domain": "arabic_premodern",
-      "canonical_form": "يستغنم",
-      "romanized": "يستغنم",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791949,
-      "domain": "arabic_premodern",
-      "canonical_form": "دشطري",
-      "romanized": "دشطري",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unattested",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791952,
-      "domain": "arabic_premodern",
-      "canonical_form": "اكصر",
-      "romanized": "اكصر",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unattested",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791954,
-      "domain": "arabic_premodern",
-      "canonical_form": "اوتقها",
-      "romanized": "اوتقها",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unrecorded_variant",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 791955,
-      "domain": "arabic_premodern",
-      "canonical_form": "ركيص",
-      "romanized": "ركيص",
-      "doc_count": 10,
-      "total_occurrences": 10,
-      "dict_status": "unrecorded_variant",
       "gloss": "",
       "model_used": "",
       "is_mystery": false,
@@ -4046,7 +3902,169 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780536,
+      "cluster_id": 885169,
+      "domain": "arabic_premodern",
+      "canonical_form": "دادونينو",
+      "romanized": "Adonīnu",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unattested",
+      "gloss": "Adonīnu — 'Our Lord' (honorific title)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 885172,
+      "domain": "arabic_premodern",
+      "canonical_form": "متاقيلا",
+      "romanized": "Mtāqīlā",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unattested",
+      "gloss": "Mtāqīlā — 'of the mithqāl' (numismatic/weight specification)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 885174,
+      "domain": "arabic_premodern",
+      "canonical_form": "هنلويم",
+      "romanized": "al-mulhaqūn",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unattested",
+      "gloss": "al-mulhaqūn — those attached/associated (dependents/associates)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 885175,
+      "domain": "arabic_premodern",
+      "canonical_form": "دادوننو",
+      "romanized": "Dādūnnū",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unattested",
+      "gloss": "Dādūnnū — 'under the authority of' (administrative formula)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": true,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 896605,
+      "domain": "arabic_premodern",
+      "canonical_form": "يستغنم",
+      "romanized": "يستغنم",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "dozy_only",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 896618,
+      "domain": "arabic_premodern",
+      "canonical_form": "دشطري",
+      "romanized": "دشطري",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unattested",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 896621,
+      "domain": "arabic_premodern",
+      "canonical_form": "اكصر",
+      "romanized": "اكصر",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unattested",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 896622,
+      "domain": "arabic_premodern",
+      "canonical_form": "اوتقها",
+      "romanized": "اوتقها",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unrecorded_variant",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 896623,
+      "domain": "arabic_premodern",
+      "canonical_form": "ركيص",
+      "romanized": "ركيص",
+      "doc_count": 10,
+      "total_occurrences": 10,
+      "dict_status": "unrecorded_variant",
+      "gloss": "",
+      "model_used": "",
+      "is_mystery": false,
+      "external_dict_signal": "zero_external_hits",
+      "hit_count": 0,
+      "top_source": "",
+      "top_title": "",
+      "top_url": "",
+      "top_gloss": ""
+    },
+    {
+      "cluster_id": 885181,
       "domain": "arabic_premodern",
       "canonical_form": "سقولوقندريون",
       "romanized": "Sqūlūqndrīūn",
@@ -4064,7 +4082,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 791970,
+      "cluster_id": 896638,
       "domain": "arabic_premodern",
       "canonical_form": "عنصلي",
       "romanized": "عنصلي",
@@ -4082,15 +4100,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780540,
+      "cluster_id": 885185,
       "domain": "arabic_premodern",
       "canonical_form": "اساليون",
-      "romanized": "اساليون",
+      "romanized": "Asālīūn",
       "doc_count": 9,
       "total_occurrences": 58,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Asālīūn — Selinum (wild celery/apiaceous plant)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -4100,7 +4118,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780545,
+      "cluster_id": 885190,
       "domain": "arabic_premodern",
       "canonical_form": "ديانيطس",
       "romanized": "Diyābīṭs",
@@ -4118,7 +4136,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780554,
+      "cluster_id": 885199,
       "domain": "arabic_premodern",
       "canonical_form": "خشكريشات",
       "romanized": "Khshkrīshāt",
@@ -4136,15 +4154,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780560,
+      "cluster_id": 885205,
       "domain": "arabic_premodern",
       "canonical_form": "شابرقان",
-      "romanized": "شابرقان",
+      "romanized": "Shābrqān",
       "doc_count": 9,
       "total_occurrences": 31,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Shābrqān — natural steel (high-carbon iron)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -4154,7 +4172,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 792007,
+      "cluster_id": 896675,
       "domain": "arabic_premodern",
       "canonical_form": "انفخه",
       "romanized": "انفخه",
@@ -4172,7 +4190,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 792018,
+      "cluster_id": 896686,
       "domain": "arabic_premodern",
       "canonical_form": "انضجها",
       "romanized": "انضجها",
@@ -4190,7 +4208,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 792022,
+      "cluster_id": 896690,
       "domain": "arabic_premodern",
       "canonical_form": "اصيبعه",
       "romanized": "اصيبعه",
@@ -4208,7 +4226,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780563,
+      "cluster_id": 885208,
       "domain": "arabic_premodern",
       "canonical_form": "سقاقلوس",
       "romanized": "Sqāqlūs",
@@ -4244,16 +4262,16 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780578,
+      "cluster_id": 885223,
       "domain": "arabic_premodern",
       "canonical_form": "كنكرزد",
-      "romanized": "كنكرزد",
+      "romanized": "Kankarzad",
       "doc_count": 9,
       "total_occurrences": 22,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
+      "gloss": "Kankarzad — emetic resin/gum (possibly 'gum of the scale')",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
+      "is_mystery": true,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
       "top_source": "",
@@ -4262,15 +4280,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780579,
+      "cluster_id": 885224,
       "domain": "arabic_premodern",
       "canonical_form": "قشمش",
-      "romanized": "قشمش",
+      "romanized": "Qashmash",
       "doc_count": 9,
       "total_occurrences": 22,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Qashmash — seedless raisin (small variety)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -4280,7 +4298,7 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 792075,
+      "cluster_id": 896743,
       "domain": "arabic_premodern",
       "canonical_form": "يبذرق",
       "romanized": "يبذرق",
@@ -4298,15 +4316,15 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 780592,
+      "cluster_id": 885237,
       "domain": "arabic_premodern",
       "canonical_form": "افتصد",
-      "romanized": "افتصد",
+      "romanized": "aftaṣada",
       "doc_count": 9,
       "total_occurrences": 19,
       "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
+      "gloss": "Aftṣada — to undergo phlebotomy (bloodletting)",
+      "model_used": "Gemma-4-31B-it-MTP-GGUF",
       "is_mystery": false,
       "external_dict_signal": "zero_external_hits",
       "hit_count": 0,
@@ -4316,28 +4334,10 @@
       "top_gloss": ""
     },
     {
-      "cluster_id": 792087,
+      "cluster_id": 896754,
       "domain": "arabic_premodern",
       "canonical_form": "علوكه",
       "romanized": "علوكه",
-      "doc_count": 9,
-      "total_occurrences": 19,
-      "dict_status": "dozy_only",
-      "gloss": "",
-      "model_used": "",
-      "is_mystery": false,
-      "external_dict_signal": "zero_external_hits",
-      "hit_count": 0,
-      "top_source": "",
-      "top_title": "",
-      "top_url": "",
-      "top_gloss": ""
-    },
-    {
-      "cluster_id": 792095,
-      "domain": "arabic_premodern",
-      "canonical_form": "تقرحها",
-      "romanized": "تقرحها",
       "doc_count": 9,
       "total_occurrences": 19,
       "dict_status": "dozy_only",

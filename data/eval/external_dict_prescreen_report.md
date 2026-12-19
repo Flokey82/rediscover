@@ -1,19 +1,19 @@
 # Online Dictionary Prescreen Report (False-Positive vs. True-Unknown Indicator)
 
-- **Generated (UTC):** 2026-12-12T23:51:10.170846+00:00
-- **Total Probed Clusters (0% GPU · Zero Corpus Pollution):** `6,727`
-- **Signal Breakdown:** `exact_headword_hit` (**⚠ Verify Possible FP**): **464** · `fuzzy_or_proper_hit` (**🔍 Variant / Proper Noun**): **1,227** · `zero_external_hits` (**★ True Unknown Candidate**): **5,036** · `confirmed_external_manual` (**✓ Verified Ext.**): **0**
+- **Generated (UTC):** 2026-12-19T21:56:14.075310+00:00
+- **Total Probed Clusters (0% GPU · Zero Corpus Pollution):** `6,744`
+- **Signal Breakdown:** `exact_headword_hit` (**⚠ Verify Possible FP**): **467** · `fuzzy_or_proper_hit` (**🔍 Variant / Proper Noun**): **1,238** · `zero_external_hits` (**★ True Unknown Candidate**): **5,039** · `confirmed_external_manual` (**✓ Verified Ext.**): **0**
 
 ## 1. Per-Domain Breakdown
 
 | Domain | Checked | ⚠ `exact_headword_hit` (Verify FP) | 🔍 `fuzzy_or_proper_hit` | ★ `zero_external_hits` (Unknown) | ✓ `confirmed_external_manual` | Exact-Hit FP Rate |
 |---|---:|---:|---:|---:|---:|---:|
-| `arabic_premodern` | 4,591 | **31** | 794 | **3,766** | 0 | **0.7%** |
+| `arabic_premodern` | 4,595 | **31** | 797 | **3,767** | 0 | **0.7%** |
 | `greek_ancient` | 758 | **60** | 241 | **457** | 0 | **7.9%** |
-| `latin_medieval` | 423 | **33** | 164 | **226** | 0 | **7.8%** |
+| `latin_medieval` | 436 | **36** | 172 | **228** | 0 | **8.3%** |
 | `sanskrit_ayurveda` | 955 | **340** | 28 | **587** | 0 | **35.6%** |
 
-## 2. Top Potential Local-Dictionary False Positives (`exact_headword_hit` — showing top 60 of 464)
+## 2. Top Potential Local-Dictionary False Positives (`exact_headword_hit` — showing top 60 of 467)
 
 | Domain | Term | Romanized | Docs | Local Status | Online Source & Entry | Online Snippet | Our Dossier Gloss |
 |---|---|---|---:|---|---|---|---|
@@ -28,7 +28,7 @@
 | `arabic_premodern` | ثالول | `ثالول` | 8 | `unrecorded_variant` | [EN Wiktionary: ثالول](https://en.wiktionary.org/wiki/%D8%AB%D8%A7%D9%84%D9%88%D9%84) | [Gulf Arabic lemmas; Gulf Arabic masculine nouns; Gulf Arabic nouns] | — |
 | `sanskrit_ayurveda` | soṣṇa | `soṣṇa` | 8 | `unattested` | [Wisdom Library: soṣṇa](https://www.wisdomlib.org/definition/shona) | Śoṇa (शोण) or Śoṇāṅga refers to a “red complexion (of the limbs)”, a | Soṣṇa — dry, desiccated, or parched |
 | `sanskrit_ayurveda` | mahāpuṭa | `mahāpuṭa` | 8 | `unrecorded_variant` | [Wisdom Library: mahāpuṭa](https://www.wisdomlib.org/definition/mahaputa) | Mahāpuṭa (महापुट).—Fill up a pit, of cubical shape, two cubits in le | — |
-| `greek_ancient` | ντων | `ntōn` | 8 | `unattested` | [Greek Wiktionary: Ντων](https://el.wiktionary.org/wiki/%CE%9D%CF%84%CF%89%CE%BD) | Ντων &lt; → λείπει η ετυμολογία Ντων αρσενικό ανδρικό όνομα | Demonstrative pronoun (plural/neuter) |
+| `greek_ancient` | ντων | `ntōn` | 8 | `unattested` | [Greek Wiktionary: Ντων](https://el.wiktionary.org/wiki/%CE%9D%CF%84%CF%89%CE%BD) | Ντων &lt; → λείπει η ετυμολογία Ντων αρσενικό ανδρικό όνομα | n/a — grammatical inflection (genitive plural) |
 | `greek_ancient` | κεφα | `κεφα` | 8 | `unrecorded_variant` | [Greek Wiktionary: Κέφα](https://el.wiktionary.org/wiki/%CE%9A%CE%AD%CF%86%CE%B1) | Κέφα &lt; γενική ενικού του αρσενικού Κέφας Κέφα θηλυκό (αρσενικό Κέ | — |
 | `sanskrit_ayurveda` | strīvajra | `strīvajra` | 8 | `unattested` | [Wisdom Library: strīvajra](https://www.wisdomlib.org/definition/strivajra) | Strīvajra (स्त्रीवज्र):—One of the variations of the Diamond (vajra, | Strīvajra — 'female diamond' (a specific grade/shape of  |
 | `greek_ancient` | μαξιμιανου | `μαξιμιανου` | 7 | `unattested` | [Greek Wiktionary: Μαξιμιανού](https://el.wiktionary.org/wiki/%CE%9C%CE%B1%CE%BE%CE%B9%CE%BC%CE%B9%CE%B1%CE%BD%CE%BF%CF%8D) | Μαξιμιανού &lt; → λείπει η ετυμολογία Μαξιμιανού αρσενικό ή θηλυκό ε | — |
@@ -78,7 +78,7 @@
 | `sanskrit_ayurveda` | girisindūra | `girisindūra` | 4 | `unattested` | [Wisdom Library: girisindūra](https://www.wisdomlib.org/definition/girisindura) | Girisindūra (red oxide of mercury) is red coloured liquid exudates c | Girisindūra — mountain cinnabar (natural mercuric sulfid |
 | `sanskrit_ayurveda` | girijatu | `girijatu` | 4 | `unattested` | [Wisdom Library: girijatu](https://www.wisdomlib.org/definition/girijatu) | girijatu— (Burmese text): အကြိုက်၊ လချေး။ (Auto-Translation): Favori | Girijatu — śilājatu (mineral pitch/asphaltum) |
 
-## 3. Top Strong Unknown-Word Candidates (`zero_external_hits` — showing top 60 of 5,036)
+## 3. Top Strong Unknown-Word Candidates (`zero_external_hits` — showing top 60 of 5,039)
 
 | Domain | Term | Romanized | Docs | Occ | Local Status | Our Dossier Gloss |
 |---|---|---|---:|---:|---|---|
@@ -89,20 +89,20 @@
 | `arabic_premodern` | صجار | `صجار` | 32 | 36 | `unrecorded_variant` | — |
 | `arabic_premodern` | يرتاض | `Yartāḍ` | 29 | 102 | `dozy_only` | Yartāḍ — to practice, train, or exercise (physical/intellectual) |
 | `arabic_premodern` | فلغموني | `Phlegmōnī` | 25 | 212 | `dozy_only` | Phlegmōnī — phlegmon (acute inflammatory swelling) |
-| `arabic_premodern` | خشكريشه | `خشكريشه` | 24 | 146 | `dozy_only` | — |
+| `arabic_premodern` | خشكريشه | `Khashkarīsha` | 24 | 146 | `dozy_only` | Khashkarīsha — eschar (slough/scab/necrotic crust) |
 | `arabic_premodern` | مزمنا | `مزمنا` | 23 | 114 | `dozy_only` | — |
 | `arabic_premodern` | توليده | `توليده` | 22 | 85 | `dozy_only` | — |
 | `arabic_premodern` | ينطبخ | `Yinṭbakh` | 22 | 51 | `dozy_only` | Yinṭbakh — to be cooked/digested (physiological and chemical process) |
 | `arabic_premodern` | متاقيل | `متاقيل` | 22 | 36 | `unrecorded_variant` | — |
+| `arabic_premodern` | صجيره | `صجيره` | 22 | 34 | `unrecorded_variant` | — |
 | `arabic_premodern` | ايلاوس | `Aīlāūs` | 21 | 224 | `dozy_only` | Aīlāūs — ileus (intestinal obstruction) |
-| `arabic_premodern` | غضروفيه | `غضروفيه` | 21 | 65 | `dozy_only` | — |
-| `arabic_premodern` | صجيره | `صجيره` | 21 | 33 | `unrecorded_variant` | — |
+| `arabic_premodern` | غضروفيه | `Ghaḍrūfiyya` | 21 | 65 | `dozy_only` | Ghaḍrūfiyya — cartilaginous (pertaining to cartilage) |
 | `arabic_premodern` | ادمال | `idmāl` | 20 | 99 | `unattested` | Idmāl — cicatrization (healing/closing of a wound) |
-| `arabic_premodern` | غذاييه | `غذاييه` | 20 | 87 | `dozy_only` | — |
+| `arabic_premodern` | غذاييه | `Ghidhāʾiyya` | 20 | 87 | `dozy_only` | Ghidhāʾiyya — nutritional/alimentary (pertaining to food or nourishment) |
 | `arabic_premodern` | يشرفني | `يشرفني` | 20 | 23 | `dozy_only` | — |
 | `arabic_premodern` | قاقيا | `قاقيا` | 19 | 180 | `dozy_only` | — |
-| `arabic_premodern` | شيافات | `شيافات` | 19 | 179 | `dozy_only` | — |
-| `arabic_premodern` | تلذيع | `تلذيع` | 19 | 102 | `dozy_only` | — |
+| `arabic_premodern` | شيافات | `Shīāfāt` | 19 | 179 | `dozy_only` | Shīāfāt — medicated pads/suppositories (medical dressings) |
+| `arabic_premodern` | تلذيع | `Taladhīʿ` | 19 | 102 | `dozy_only` | Taladhīʿ — acridity / pungent irritation (medical/pharmacological) |
 | `arabic_premodern` | امتلايي | `امتلايي` | 19 | 89 | `dozy_only` | — |
 | `arabic_premodern` | اعضايهم | `اعضايهم` | 19 | 74 | `dozy_only` | — |
 | `arabic_premodern` | مرطوبين | `مرطوبين` | 19 | 69 | `dozy_only` | — |
@@ -113,32 +113,32 @@
 | `arabic_premodern` | رفايد | `رفايد` | 17 | 134 | `dozy_only` | — |
 | `arabic_premodern` | عفونيه | `عفونيه` | 17 | 87 | `dozy_only` | — |
 | `arabic_premodern` | صخريه | `صخريه` | 17 | 73 | `dozy_only` | — |
-| `arabic_premodern` | تسخينها | `تسخينها` | 17 | 43 | `dozy_only` | — |
+| `arabic_premodern` | تسخينها | `taskhīn` | 17 | 43 | `dozy_only` | Taskhīn — heating / warming (medical/pharmacological process) |
 | `arabic_premodern` | اشتجل | `اشتجل` | 17 | 20 | `unrecorded_variant` | — |
-| `arabic_premodern` | مكصوصين | `Makṣūṣīn` | 17 | 19 | `unattested` | Makṣūṣīn — Formulaic closing/salutation (likely a corruption of 'maqsūṣīn' o |
-| `arabic_premodern` | درجيليننا | `Drjīlīnnā` | 17 | 18 | `unattested` | Drjīlīnnā — Likely a proper name or a specific legal/administrative designat |
+| `arabic_premodern` | مكصوصين | `Makṣūṣīn` | 17 | 19 | `unattested` | Makṣūṣīn — 'sending/conveying greetings' (epistolary formula) |
+| `arabic_premodern` | درجيليننا | `Drjīlīnnā` | 17 | 18 | `unattested` | Drjīlīnnā — (likely) 'the era/calendar' (chronological marker) |
 | `arabic_premodern` | عصبانيه | `عصبانيه` | 16 | 72 | `dozy_only` | — |
 | `arabic_premodern` | شحميه | `شحميه` | 16 | 44 | `dozy_only` | — |
 | `arabic_premodern` | تقطيره | `تقطيره` | 16 | 36 | `dozy_only` | — |
 | `arabic_premodern` | منبعثه | `منبعثه` | 16 | 32 | `dozy_only` | — |
 | `arabic_premodern` | استنقي | `استنقي` | 16 | 24 | `dozy_only` | — |
 | `arabic_premodern` | نحاتته | `نحاتته` | 16 | 23 | `dozy_only` | — |
-| `arabic_premodern` | نيمبرشت | `نيمبرشت` | 15 | 103 | `dozy_only` | — |
-| `arabic_premodern` | عطريته | `عطريته` | 15 | 71 | `dozy_only` | — |
-| `arabic_premodern` | قيرطين | `Qīrṭīn` | 15 | 52 | `unattested` | Qīrṭīn — small currency unit / fractional dirham |
-| `arabic_premodern` | منهوكا | `منهوكا` | 15 | 26 | `dozy_only` | — |
-| `arabic_premodern` | ديديع | `Dīdīʿ` | 15 | 17 | `unattested` | Dīdīʿ — known / well-known (onomastic/formulaic marker) |
+| `arabic_premodern` | نيمبرشت | `Nīmbrsht` | 15 | 103 | `dozy_only` | Nīmbrsht — soft-boiled egg (culinary/medical preparation) |
+| `arabic_premodern` | عطريته | `ʿAṭriyya` | 15 | 71 | `dozy_only` | ʿAṭriyya — aromaticity (aromatic quality/nature) |
+| `arabic_premodern` | قيرطين | `Qīrṭīn` | 15 | 52 | `unattested` | Qīrṭīn — qirāṭ (fractional currency/weight unit) |
+| `arabic_premodern` | منهوكا | `manhūk` | 15 | 26 | `dozy_only` | Manhūk — exhausted / wasted / attenuated |
+| `arabic_premodern` | ديديع | `Dīdīʿ` | 15 | 17 | `unattested` | Dīdīʿ — 'known as' / 'called' (legal/identifying epithet) |
 | `arabic_premodern` | نطولات | `Naṭūlāt` | 14 | 180 | `dozy_only` | Naṭūlāt — fomentations (medical poultices/warm compresses) |
-| `arabic_premodern` | دشبد | `دشبد` | 14 | 124 | `dozy_only` | — |
+| `arabic_premodern` | دشبد | `Dashbad` | 14 | 124 | `dozy_only` | Dashbad — callus (bony/fibrous repair tissue) |
 | `sanskrit_ayurveda` | nidhāpay | `nidhāpay` | 14 | 80 | `unattested` | nidhāpay — to deposit, place, or embed |
-| `arabic_premodern` | قوقايا | `قوقايا` | 14 | 72 | `dozy_only` | — |
-| `arabic_premodern` | نيمرشت | `نيمرشت` | 14 | 57 | `dozy_only` | — |
+| `arabic_premodern` | قوقايا | `Qūqāyā` | 14 | 72 | `dozy_only` | Qūqāyā — Colocynth-based purgative pills (Galenic 'pillulae coccythinae') |
+| `arabic_premodern` | نيمرشت | `Nīmrsht` | 14 | 57 | `dozy_only` | Nīmrsht — soft-boiled egg (culinary/medical preparation) |
 | `arabic_premodern` | انفعالها | `انفعالها` | 14 | 47 | `dozy_only` | — |
 | `arabic_premodern` | هرايس | `هرايس` | 14 | 45 | `dozy_only` | — |
-| `arabic_premodern` | دحتموت | `Dḥtmūt` | 14 | 14 | `unattested` | Dḥtmūt — 'signed' or 'sealed' (legal/notarial formula) |
+| `arabic_premodern` | دحتموت | `Dḥtmūt` | 14 | 14 | `unattested` | Dḥtmūt — 'signed/sealed' (legal/notarial formula) |
 | `arabic_premodern` | قلقنت | `قلقنت` | 13 | 82 | `dozy_only` | — |
 | `arabic_premodern` | مادريوس | `Kamādriyūs` | 13 | 57 | `dozy_only` | Kamādriyūs — Earth-oak (botanical/medicinal plant) |
-| `arabic_premodern` | نارمشك | `نارمشك` | 13 | 56 | `dozy_only` | — |
-| `arabic_premodern` | امتلاييه | `امتلاييه` | 13 | 36 | `dozy_only` | — |
-| `arabic_premodern` | تنغمر | `تنغمر` | 13 | 16 | `dozy_only` | — |
+| `arabic_premodern` | نارمشك | `Nārmshk` | 13 | 56 | `dozy_only` | Nārmshk — a fragrant aromatic substance (likely a variety of musk or a musk- |
+| `arabic_premodern` | امتلاييه | `Imtilaʾiyyah` | 13 | 36 | `dozy_only` | Imtilaʾiyyah — plethoric (relating to plethora/overfilling of humors) |
+| `arabic_premodern` | تنغمر | `ghamaz / ghamara` | 13 | 16 | `dozy_only` | Ghamaza/Ghamara — to press/indent or to be submerged/extinguished |
 | `arabic_premodern` | مكصوص | `مكصوص` | 13 | 15 | `unattested` | — |

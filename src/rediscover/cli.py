@@ -620,12 +620,18 @@ def fetch_latin_cmd(
     mf = target_dir / "manifest.json"
     meta_map: dict[str, dict] = {}
     target_files: list[Path] = []
+    seen_names: set[str] = set()
     if mf.exists():
         for entry in json.loads(mf.read_text(encoding="utf-8")):
             p = target_dir / entry["filename"]
             if p.exists():
                 meta_map[entry["filename"]] = entry
                 target_files.append(p)
+                seen_names.add(p.name)
+    for ocr_p in sorted(target_dir.glob("*.ocr.json")):
+        if ocr_p.name not in seen_names:
+            target_files.append(ocr_p)
+            seen_names.add(ocr_p.name)
     store = RediscoverStore(db_path)
     try:
         run_pipeline(
@@ -707,12 +713,18 @@ def fetch_sanskrit_cmd(
     mf = target_dir / "manifest.json"
     meta_map: dict[str, dict] = {}
     target_files: list[Path] = []
+    seen_names: set[str] = set()
     if mf.exists():
         for entry in json.loads(mf.read_text(encoding="utf-8")):
             p = target_dir / entry["filename"]
             if p.exists():
                 meta_map[entry["filename"]] = entry
                 target_files.append(p)
+                seen_names.add(p.name)
+    for ocr_p in sorted(target_dir.glob("*.ocr.json")):
+        if ocr_p.name not in seen_names:
+            target_files.append(ocr_p)
+            seen_names.add(ocr_p.name)
 
     store = RediscoverStore(db_path)
     try:
