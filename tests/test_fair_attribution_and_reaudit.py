@@ -160,3 +160,23 @@ def test_reaudit_queue_tiering_and_shift_classification() -> None:
         {"english_gloss": "compound electuary", "category": "medical", "is_mystery": False, "confidence": "high"},
     )
     assert cls_ok == "CONFIRMED"
+
+
+def test_exporter_sanitizes_local_bbox_paths_and_uses_aligned_licenses(tmp_path: Path) -> None:
+    from rediscover.core.exporter import _domain_data_license, _sanitize_bbox_json
+
+    raw_win = json.dumps(
+        {
+            "image_path": r"C:\Users\SomeUser\Dev\Rediscover\data\scans\wellcome_ms_arabic_9\leaves\opening_0176_R.jpg",
+            "bbox": [10, 20, 30, 40],
+        }
+    )
+    clean_win = _sanitize_bbox_json(raw_win)
+    parsed = json.loads(clean_win)
+    assert "SomeUser" not in clean_win
+    assert "C:" not in clean_win
+    assert parsed["image_path"] == "wellcome_ms_arabic_9/leaves/opening_0176_R.jpg"
+    assert parsed["bbox"] == [10, 20, 30, 40]
+
+    assert _domain_data_license("greek_ancient")[0] == "CC-BY-SA-4.0"
+    assert _domain_data_license("arabic_premodern")[0] == "CC-BY-NC-SA-4.0"

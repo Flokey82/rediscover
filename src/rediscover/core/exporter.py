@@ -101,6 +101,41 @@ def _pretty_xml(elem: ET.Element) -> str:
     return parsed.toprettyxml(indent="  ", encoding="utf-8").decode("utf-8")
 
 
+def _domain_data_license(domain: str) -> tuple[str, str]:
+    """Return the strictest upstream-compatible SPDX data license + URL for a domain bundle."""
+    if domain in ("greek_ancient", "latin_medieval"):
+        return ("CC-BY-SA-4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
+    return ("CC-BY-NC-SA-4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/")
+
+
+def _sanitize_bbox_json(raw: Any) -> str:
+    """Strip local absolute filesystem paths from OCR `bbox_json` before FAIR export."""
+    if not raw:
+        return ""
+    s = str(raw).strip()
+    if not s:
+        return ""
+    try:
+        obj = json.loads(s)
+    except Exception:
+        return s
+    if isinstance(obj, dict) and obj.get("image_path"):
+        norm = str(obj["image_path"]).replace("\\", "/")
+        low = norm.lower()
+        for marker in ("/data/scans/", "/scans/"):
+            idx = low.find(marker)
+            if idx != -1:
+                norm = norm[idx + len(marker) :]
+                break
+        else:
+            # Fallback: keep at most last 2 path components (e.g. leaves/opening_0176.jpg)
+            parts = [p for p in norm.split("/") if p and ":" not in p]
+            norm = "/".join(parts[-2:]) if len(parts) >= 2 else (parts[-1] if parts else "")
+        obj = {**obj, "image_path": norm}
+        return json.dumps(obj, ensure_ascii=False)
+    return s
+
+
 def export_fair_release(
     store: RediscoverStore,
     out_dir: Path,
@@ -346,11 +381,12 @@ def export_fair_release(
                         "surface_form": s["surface_form"],
                         "context_before": s["context_before"][-90:],
                         "context_after": s["context_after"][:90],
-                        "bbox_json": s.get("bbox_json") or "",
+                        "bbox_json": _sanitize_bbox_json(s.get("bbox_json")),
                     }
                 )
 
     # 5. TEI Lex-0 XML (lexicon.tei.xml) — international DH lexicographical standard!
+    data_license_spdx, data_license_url = _domain_data_license(domain)
     tei_ns = "http://www.tei-c.org/ns/1.0"
     ET.register_namespace("", tei_ns)
     tei = ET.Element(f"{{{tei_ns}}}TEI")
@@ -362,7 +398,7 @@ def export_fair_release(
         "Automated extraction by Rediscover; primary manuscript witness strings strictly separated from AI hypotheses."
     )
     pdesc = ET.SubElement(fdesc, f"{{{tei_ns}}}publicationStmt")
-    ET.SubElement(pdesc, f"{{{tei_ns}}}p").text = f"Generated {generated_at}. License: CC-BY 4.0."
+    ET.SubElement(pdesc, f"{{{tei_ns}}}p").text = f"Generated {generated_at}. License: {data_license_spdx}."
 
     text_el = ET.SubElement(tei, f"{{{tei_ns}}}text")
     body_el = ET.SubElement(text_el, f"{{{tei_ns}}}body")
@@ -515,8 +551,8 @@ def export_fair_release(
         "release_version": version,
         "generated_at": generated_at,
         "domain": domain,
-        "license_code": "MIT",
-        "license_data": "CC-BY-4.0",
+        "license_code": "Apache-2.0",
+        "license_data": data_license_spdx,
         "corpus_summary": stats,
         "dictionary_status_breakdown": dict_status_counts,
         "external_dict_signal_breakdown": ext_signal_counts,
@@ -549,7 +585,7 @@ def export_fair_release(
         "title": f"Rediscover Historical Variant Lexicon & Transmission Dataset ({domain})",
         "version": version,
         "created": generated_at,
-        "licenses": [{"name": "CC-BY-4.0", "path": "https://creativecommons.org/licenses/by/4.0/"}],
+        "licenses": [{"name": data_license_spdx, "path": data_license_url}],
         "resources": [
             {"name": "clusters", "path": "clusters.csv", "format": "csv", "mediatype": "text/csv"},
             {"name": "documents", "path": "documents.csv", "format": "csv", "mediatype": "text/csv"},
@@ -568,8 +604,8 @@ def export_fair_release(
     data_card = f"""# Rediscover Historical Variant Lexicon & Transmission Dataset (`{domain}`, v{version})
 
 - **Generated:** {generated_at}
-- **Data License:** CC-BY 4.0 *(preserving upstream OpenITI, Princeton Geniza Project, Digital Syriac Corpus, Wellcome Collection, and Wiktionary attributions)*
-- **Code License:** MIT
+- **Data License:** {data_license_spdx} *(preserving upstream OpenITI, Princeton Geniza Project, First1KGreek, Digital Syriac Corpus, Wellcome Collection, DCS/GRETIL, and Wiktionary attributions)*
+- **Code License:** Apache-2.0
 - **FAIR Standards:** Frictionless Data Package (`datapackage.json`), TEI Lex-0 (`lexicon.tei.xml`), OntoLex-Lemon JSON-LD (`lexicon.ontolex.jsonld`), Reproducibility Lockfile (`corpus_lock.json`)
 
 ## 1. Corpus & Lexicon Overview
@@ -606,9 +642,12 @@ Every exported record maintains a strict 3-layer firewall:
     citation_cff = f"""cff-version: 1.2.0
 message: "If you use this dataset or software, please cite it using the metadata below."
 title: "Rediscover: Cross-Script Variant Lexicon and Transmission Network ({domain})"
+authors:
+  - alias: "Flokey82"
+    website: "https://github.com/Flokey82/rediscover"
 version: "{version}"
 date-released: "{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
-license: CC-BY-4.0
+license: {data_license_spdx}
 keywords:
   - computational-philology
   - digital-humanities

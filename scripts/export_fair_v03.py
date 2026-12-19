@@ -72,6 +72,8 @@ def main() -> int:
         Path("data/eval/reaudit_26b_priority_queue.md"),
         Path("data/eval/reaudit_26b_report.md"),
         Path("data/eval/external_dict_prescreen_report.md"),
+        Path("data/eval/zero_ext_analysis_report.md"),
+        Path("data/eval/new_evidence_reanalysis_report.md"),
         Path("data/exports/campaign4_ms9_aminiyya/DATA_CARD.md"),
         Path("data/exports/campaign4_ms9_aminiyya/diplomatic_edition.txt"),
         Path("data/exports/campaign4_ms426_imtihan/DATA_CARD.md"),
@@ -104,10 +106,13 @@ def main() -> int:
     # Top-level CITATION.cff
     citation_cff = f"""cff-version: 1.2.0
 message: "If you use the Rediscover FAIR v{VERSION} dataset, diplomatic editions, or HTR models, please cite this release."
-title: "Rediscover FAIR Release v{VERSION}: Multi-Script Historical Lexicons, Unedited Manuscript Edition (Wellcome MS Arabic 9), and Cross-Lingual Recipe-Guild Validation"
+title: "Rediscover FAIR Release v{VERSION}: Multi-Script Historical Lexicons, Unedited Manuscript Editions (Wellcome MS Arabic 9 & 426), and Cross-Lingual Recipe-Guild Validation"
+authors:
+  - alias: "Flokey82"
+    website: "https://github.com/Flokey82/rediscover"
 version: "{VERSION}"
 date-released: "{datetime.now(timezone.utc).strftime('%Y-%m-%d')}"
-license: CC-BY-4.0
+license: CC-BY-NC-SA-4.0
 repository-code: "https://github.com/Flokey82/rediscover"
 url: "https://huggingface.co/frohrweck/rediscover-models"
 keywords:
@@ -145,7 +150,7 @@ keywords:
         "title": f"Rediscover Multi-Script Historical Lexicon, Cross-Lingual Guilds & Manuscript Edition Release (v{VERSION})",
         "version": VERSION,
         "created": generated_at,
-        "licenses": [{"name": "CC-BY-4.0", "path": "https://creativecommons.org/licenses/by/4.0/"}],
+        "licenses": [{"name": "CC-BY-NC-SA-4.0", "path": "https://creativecommons.org/licenses/by-nc-sa/4.0/"}],
         "domains": list(DOMAINS),
         "totals": {
             "clusters_exported": total_clusters,
@@ -171,8 +176,8 @@ keywords:
     data_card = f"""# Rediscover FAIR Scientific Release v{VERSION}
 
 - **Generated (UTC):** {generated_at}
-- **Data License:** `CC-BY-4.0` *(zero raw copyrighted library scans bundled; upstream OpenITI, PGP, Wellcome Collection, Perseus/TLG, CSEL/MGH, GRETIL, and Digital Syriac Corpus attributions preserved)*
-- **Code License:** `MIT` ([`Flokey82/rediscover`](https://github.com/Flokey82/rediscover))
+- **Data License (Combined Multi-Corpus Bundle):** `CC-BY-NC-SA-4.0` *(honoring upstream ShareAlike & NonCommercial terms across First1KGreek `CC-BY-SA-4.0`, OpenITI, PGP, Perseus/TLG, CSEL/MGH, DCS/GRETIL, and Digital Syriac Corpus; zero raw copyrighted library scans bundled; standalone Wellcome MS Arabic 9 & MS Arabic 426 diplomatic editions are `CC-BY-4.0`)*
+- **Code License:** `Apache-2.0` ([`Flokey82/rediscover`](https://github.com/Flokey82/rediscover))
 - **Pretrained Open Models:** [`frohrweck/rediscover-models`](https://huggingface.co/frohrweck/rediscover-models) (10-script Clean HTR + Wave 3 Synthetic-Hardened + Wave 4 Archival BLLA)
 
 ## 1. Multi-Script FAIR Domain Bundles ({total_clusters:,} Clean Variant Clusters · {total_tei:,} TEI Lex-0 / OntoLex Entries)
