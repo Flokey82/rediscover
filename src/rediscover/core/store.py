@@ -1744,8 +1744,9 @@ class RediscoverStore:
                         cluster_id, model_used, english_gloss, transliteration, category,
                         summary, etymology_and_variants, confidence, is_mystery,
                         semantic_min_sim, semantic_mean_sim, homograph_flag,
-                        passage_translations_json, raw_json, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        passage_translations_json, raw_json, created_at,
+                        human_verified, curator_note, evidence_json, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         int(r["cluster_id"]),
@@ -1763,6 +1764,10 @@ class RediscoverStore:
                         old["passage_translations_json"],
                         old["raw_json"],
                         old["created_at"],
+                        int(old.get("human_verified") or 0),
+                        str(old.get("curator_note") or ""),
+                        str(old.get("evidence_json") or "{}"),
+                        str(old.get("updated_at") or ""),
                     ),
                 )
                 restored += 1

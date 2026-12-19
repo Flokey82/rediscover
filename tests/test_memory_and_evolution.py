@@ -815,3 +815,37 @@ def test_procedure_sifter_variant_families_and_vault_survival(tmp_path: Path) ->
     assert cur[proc_id]["verdict"] == "cross_craft_gem"
     assert cur[proc_id]["note"] == "Classic honey->sugar shift"
     store2.close()
+
+
+def test_restore_dossiers_preserves_evidence_and_curation_fields(tmp_path: Path) -> None:
+    """Domain rebuilds (`snapshot_dossiers` -> `restore_dossiers`) must preserve evidence_json & curation fields."""
+    store, c1, _ = _seed_store(tmp_path / "restore_ev.db")
+    ev_snap = {"doc_count": 2, "source_types": {"openiti": 1, "genizah_pgp": 1}, "dict_status": "unattested"}
+    store.upsert_dossier(
+        {
+            "cluster_id": c1,
+            "model_used": "Gemma-4-31B-it-MTP-GGUF",
+            "english_gloss": "Wormwood",
+            "transliteration": "afsantīn",
+            "category": "plant",
+            "summary": "Bitter herb.",
+            "etymology_and_variants": "Greek apsinthion",
+            "confidence": "high",
+            "is_mystery": False,
+            "evidence_snapshot": ev_snap,
+        }
+    )
+    store.verify_dossier(c1, english_gloss="Wormwood (verified)", category="plant", human_verified=True, curator_note="Checked")
+
+    snap = store.snapshot_dossiers("arabic_premodern")
+    with store.conn:
+        store.conn.execute("DELETE FROM dossiers")
+    assert store.restore_dossiers("arabic_premodern", snap) == 1
+
+    restored = store.get_dossier(c1)
+    assert restored is not None
+    assert bool(restored["human_verified"]) is True
+    assert restored["curator_note"] == "Checked"
+    assert restored["evidence_snapshot"]["doc_count"] == 2
+    assert restored["evidence_snapshot"]["dict_status"] == "unattested"
+    store.close()
