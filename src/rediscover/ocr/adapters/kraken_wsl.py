@@ -14,10 +14,152 @@ from rediscover.ocr.schema import OcrChar, OcrLine, OcrPage, OcrWord
 # Configurable WSL2 / Linux Kraken paths (override via env vars; zero hardcoded local usernames!)
 KRAKEN_MODELS_DIR: str = os.environ.get("REDISCOVER_KRAKEN_MODELS_DIR", "~/kraken-models").rstrip("/")
 KRAKEN_WSL_PYTHON: str = os.environ.get("REDISCOVER_KRAKEN_PYTHON", "~/kraken-venv/bin/python")
+KRAKEN_ROCM_WSL_PYTHON: str = os.environ.get("REDISCOVER_KRAKEN_ROCM_PYTHON", "~/kraken-rocm-venv/bin/python")
+DEFAULT_KRAKEN_BLLA_DEVICE: str = os.environ.get("REDISCOVER_KRAKEN_BLLA_DEVICE", "cpu")
+ROCM_BLLA_ENV: dict[str, str] = {
+    "HSA_ENABLE_DXG_DETECTION": "1",
+    "HSA_TOOLS_DISABLE_REGISTER": "1",
+    "MIOPEN_FIND_MODE": "FAST",
+}
+
+
+def resolve_blla_device(seg_device: str | None = None) -> str:
+    """Resolve optional BLLA layout segmentation device (`cpu` default; opt-in `cuda:0` / `rocm` / `gpu`).
+
+    Reads `REDISCOVER_KRAKEN_BLLA_DEVICE` dynamically when `seg_device` is omitted so callers can
+    keep GPU 100% idle by default (`cpu`) and opt in to Radeon 890M ROCm BLLA (`1.62x` faster
+    2D-Conv segmentation) whenever the GPU is free. 1D BiLSTM line HTR always stays on CPU.
+    """
+    raw = seg_device if seg_device is not None else os.environ.get("REDISCOVER_KRAKEN_BLLA_DEVICE", "cpu")
+    norm = (raw or "cpu").strip().lower()
+    if norm in {"rocm", "gpu", "cuda"}:
+        return "cuda:0"
+    if norm.startswith("cuda:"):
+        return norm
+    return "cpu"
+
+
+def is_gpu_blla_device(seg_device: str | None = None) -> bool:
+    """Return True iff the resolved BLLA segmentation device requests ROCm/CUDA GPU."""
+    return resolve_blla_device(seg_device).startswith("cuda")
 
 
 def _mpath(filename: str) -> str:
     return f"{KRAKEN_MODELS_DIR}/{filename}"
+
+
+# Explicit semantic versions for every promoted specialist & segmenter (used in OCR provenance logs
+# so future re-OCR passes can filter documents processed by older checkpoints).
+KRAKEN_MODEL_VERSIONS: dict[str, str] = {
+    "arabic_muharaf": "muharaf_base",
+    "arabic_tarima": "tarima_base",
+    "arabic_documentary_ft": "v6_clean",
+    "arabic_documentary_ft_synth_v2": "phase5_3e_synth_v2",
+    "arabic_documentary_ft_synth_v3": "wave3_synth_v3",
+    "hebrew_biblia": "biblia_01_base",
+    "hebrew_sephardi": "sephardi_01_base",
+    "hebrew_genizah_ft": "v4_clean",
+    "hebrew_genizah_ft_synth_v2": "phase5_3e_synth_v2",
+    "latin_catmus": "catmus_1.6.0_base",
+    "european_mccatmus": "mccatmus_v1_base",
+    "german_kanzlei_ft": "s13_v2_clean",
+    "german_kanzlei_ft_synth_v2": "wave3_synth_v2",
+    "german_kurrent_ft": "s13_v2_clean",
+    "german_kurrent_ft_synth_v2": "wave3_synth_v2",
+    "western_early_modern_ft": "s13_v3_clean",
+    "western_early_modern_ft_synth_v2": "wave3_synth_v2",
+    "european_vernacular_em_ft": "s13_v1_clean",
+    "european_vernacular_em_ft_synth_v2": "wave3_synth_v2",
+    "greek_minuscule": "pta_s9_12_nfc_base",
+    "greek_byz_ren_ft": "s13_v2_clean",
+    "greek_byz_ren_ft_synth_v2": "wave3_synth_v2",
+    "greek_papyrus_ft": "s13_v2_clean",
+    "greek_papyrus_ft_synth_v2": "phase5_3e_synth_v2",
+    "greek_papyrus_ft_synth_v3": "wave3_synth_v3",
+    "syriac_sophro_mhiro": "sophro_mhiro_base",
+    "syriac_codex_ft": "s13_v3_clean",
+    "syriac_codex_ft_synth_v2": "wave3_synth_v2",
+    "slavonic_cyrillic": "cyr02full_base",
+    "coptic_codex_ft": "scam_a_v1_clean",
+    "armenian_codex_ft": "v1_clean",
+    "ethiopic_ppocrv6": "ppocrv6_ethiopic_base",
+    "ethiopic_geez_ft": "s13_v2_clean",
+    "ethiopic_geez_ft_synth_v2": "wave3_synth_v2",
+    "sanskrit_devanagari_ft": "s13_v2_clean",
+    "sanskrit_devanagari_ft_synth_v2": "wave3_synth_v2",
+    "ppocrv6_multilingual": "ppocrv6_medium_base",
+}
+
+KRAKEN_SEG_MODEL_VERSIONS: dict[str, str] = {
+    "stock_blla": "stock_blla_default",
+    "blla_wave4_archival": "wave4_archival_v1",
+}
+
+
+def resolve_model_version_meta(preset_or_path: str | None) -> dict[str, Any]:
+    """Resolve preset ID, semantic version tag, and lineage flags from a preset ID or model path."""
+    raw = (preset_or_path or "").strip()
+    if not raw:
+        return {
+            "preset_id": "",
+            "model_version": "unknown",
+            "synthetic_augmented": False,
+            "base_clean_model": "",
+        }
+    if raw in KRAKEN_MODELS:
+        m = KRAKEN_MODELS[raw]
+        return {
+            "preset_id": raw,
+            "model_version": KRAKEN_MODEL_VERSIONS.get(raw, "unversioned"),
+            "synthetic_augmented": bool(m.get("synthetic_augmented", False)),
+            "base_clean_model": str(m.get("base_clean_model") or raw),
+        }
+    fname = Path(raw).name
+    for pid, m in KRAKEN_MODELS.items():
+        if m.get("path") == raw or Path(str(m.get("path") or "")).name == fname:
+            return {
+                "preset_id": pid,
+                "model_version": KRAKEN_MODEL_VERSIONS.get(pid, "unversioned"),
+                "synthetic_augmented": bool(m.get("synthetic_augmented", False)),
+                "base_clean_model": str(m.get("base_clean_model") or pid),
+            }
+    return {
+        "preset_id": Path(raw).stem,
+        "model_version": "custom",
+        "synthetic_augmented": "_synth" in fname.lower(),
+        "base_clean_model": "",
+    }
+
+
+def resolve_seg_model_version_meta(seg_id_or_path: str | None) -> dict[str, Any]:
+    """Resolve segmentation model ID, semantic version tag, and synthetic flag."""
+    raw = (seg_id_or_path or "").strip()
+    if not raw or raw == "stock_blla":
+        return {
+            "seg_model_id": "stock_blla",
+            "seg_model_version": KRAKEN_SEG_MODEL_VERSIONS["stock_blla"],
+            "seg_synthetic_augmented": False,
+        }
+    if raw in KRAKEN_SEG_MODELS:
+        m = KRAKEN_SEG_MODELS[raw]
+        return {
+            "seg_model_id": raw,
+            "seg_model_version": KRAKEN_SEG_MODEL_VERSIONS.get(raw, "unversioned"),
+            "seg_synthetic_augmented": bool(m.get("synthetic_augmented", False)),
+        }
+    fname = Path(raw).name
+    for sid, m in KRAKEN_SEG_MODELS.items():
+        if m.get("path") and (m["path"] == raw or Path(str(m["path"])).name == fname):
+            return {
+                "seg_model_id": sid,
+                "seg_model_version": KRAKEN_SEG_MODEL_VERSIONS.get(sid, "unversioned"),
+                "seg_synthetic_augmented": bool(m.get("synthetic_augmented", False)),
+            }
+    return {
+        "seg_model_id": Path(raw).stem,
+        "seg_model_version": "custom",
+        "seg_synthetic_augmented": "wave4" in fname.lower() or "synth" in fname.lower(),
+    }
 
 
 # Pre-installed WSL2 Kraken HTR model presets
@@ -802,4 +944,26 @@ def transcribe_page_kraken_wsl(
         if res.returncode != 0 or not out_xml.exists():
             raise RuntimeError(f"WSL Kraken failed ({res.returncode}): {res.stderr.strip()}")
         xml_text = out_xml.read_text(encoding="utf-8", errors="replace")
-    return parse_alto_xml(xml_text, image_path=image_path, page_num=page_num, model_name=model_path)
+    page = parse_alto_xml(xml_text, image_path=image_path, page_num=page_num, model_name=model_path)
+    rec_meta = resolve_model_version_meta(model_path)
+    seg_meta = resolve_seg_model_version_meta(seg_model_path)
+    from datetime import datetime, timezone
+
+    page.metadata = {
+        **(page.metadata or {}),
+        "model_provenance": {
+            "preset_id": rec_meta["preset_id"],
+            "model_version": rec_meta["model_version"],
+            "model_path": model_path,
+            "synthetic_augmented": rec_meta["synthetic_augmented"],
+            "base_clean_model": rec_meta["base_clean_model"],
+            "seg_model_id": seg_meta["seg_model_id"],
+            "seg_model_version": seg_meta["seg_model_version"],
+            "seg_synthetic_augmented": seg_meta["seg_synthetic_augmented"],
+            "seg_device_used": "cpu",
+            "rec_device_used": "cpu",
+            "legacy_segment": bool(legacy_segment),
+            "ocr_timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+    return page

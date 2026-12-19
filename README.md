@@ -191,7 +191,9 @@ Copy [`.env.example`](.env.example) to `.env` and fill in any optional values yo
 | Variable | Default | Purpose |
 |---|---|---|
 | `REDISCOVER_KRAKEN_MODELS_DIR` | `~/kraken-models` | Directory inside WSL2/Linux containing Kraken `.mlmodel` weights |
-| `REDISCOVER_KRAKEN_PYTHON` | `~/kraken-venv/bin/python` | Python interpreter inside WSL2/Linux with `kraken` + `torch` |
+| `REDISCOVER_KRAKEN_PYTHON` | `~/kraken-venv/bin/python` | CPU-only Python interpreter inside WSL2/Linux with `kraken` + `torch` (default, 0% GPU) |
+| `REDISCOVER_KRAKEN_ROCM_PYTHON` | `~/kraken-rocm-venv/bin/python` | Optional ROCm GPU Python interpreter inside WSL2 for 2D-Conv BLLA segmentation |
+| `REDISCOVER_KRAKEN_BLLA_DEVICE` | `cpu` | Optional BLLA layout segmentation device (`cpu` default; set `cuda:0` / `rocm` to opt in to Radeon 890M ROCm GPU BLLA while keeping 1D BiLSTM HTR on CPU) |
 | `LEMONADE_BASE_URL` | `http://127.0.0.1:8000/api/v1` | Optional local OpenAI-compatible VLM/LLM server for Stage 3e line rescue |
 | `LEMONADE_API_KEY` | *(unset)* | Optional API key for local OpenAI-compatible server |
 | `GEMINI_API_KEY` | *(unset)* | Optional Gemini API key (only used if explicitly enabled) |

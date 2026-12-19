@@ -114,7 +114,9 @@ class OcrDocument:
                     escalated_to_gemini=bool(p.get("escalated_to_gemini", False)),
                     needs_gemini_escalation=bool(p.get("needs_gemini_escalation", False)),
                     damage_notes=str(p.get("damage_notes", "")),
+                    translation=str(p.get("translation", "")),
                     lines=lines,
+                    metadata=dict(p.get("metadata") or {}),
                 )
             )
         return cls(

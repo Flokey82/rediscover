@@ -570,6 +570,16 @@ Every Wave 3 synthetic variant was trained **fresh from its domain's original fo
   - Added live **Stage-0 Damage Banner** with 1-click **"Apply Recommendation"**, `POST /api/studio/compare-clean-synth` **Side-by-Side Clean vs. Wave 3 Synthetic Comparison** (aligned line diffs, `lex3`/confidence/word deltas, 1-click pick into editor), and persistent amber **`🧪 SYNTHETIC-AUGMENTED (synthetic_augmented: True)`** vs. green **`🌿 CLEAN HUMAN-GT`** provenance badges on every OCR output.
   - Verified with `scripts/check_js.py` (`OK studio.js (2446 lines)` + all Explorer JS files) and `tests/test_ocr_studio_synth_integration.py`.
 
+### 13.7 Completed — Optional ROCm GPU BLLA Daemon Wiring, Model-Version Provenance Registry & Remaining Scans Batch (`2026-12-17`)
+- **Opt-In ROCm BLLA in Warm Kraken Daemon (`src/rediscover/ocr/adapters/{kraken_wsl,kraken_daemon}.py`, `scripts/kraken_daemon_worker.py`, `src/rediscover/ocr/escalation.py`):**
+  - Wired `seg_device` / `REDISCOVER_KRAKEN_BLLA_DEVICE` (strictly **`cpu` by default**, 0% GPU contact when idle or busy) with a separate opt-in ROCm-hybrid daemon slot (`REDISCOVER_KRAKEN_ROCM_PYTHON=~/kraken-rocm-venv/bin/python` + `HSA_ENABLE_DXG_DETECTION=1 HSA_TOOLS_DISABLE_REGISTER=1 MIOPEN_FIND_MODE=FAST`) so 2D-Conv BLLA can run on Radeon 890M GPU (`1.62×` faster) while 1D BiLSTM recognition stays on Zen 5 CPU.
+- **Cryptographic + Semantic OCR Model Provenance (`KRAKEN_MODEL_VERSIONS`, `scripts/build_ocr_provenance_registry.py`, `data/ocr/ocr_provenance_registry.{json,md}`):**
+  - Every `OcrPage` and `escalate_ocr_page` output now records `model_provenance` (`preset_id`, `model_version`, `model_sha256_12`, `model_mtime_utc`, `seg_model_id`, `seg_model_version`, `seg_model_sha256_12`, `synthetic_augmented`, `kraken_version`, `seg_device_used`, `rec_device_used`, `ocr_timestamp_utc`) and round-trips through `OcrDocument.save()/load()`.
+  - Built the unified upgrade registry (`data/ocr/ocr_provenance_registry.{json,md}`): tracks all `14` OCR documents/campaigns and automatically flags `6` older runs (`dent50` batches 1–3, `dent24`, `dent20`, and the early 2-page `Wellcome_MS_Arabic_9` pilot) as **`RE-OCR AVAILABLE`** against newer promoted specialists.
+- **Completed Remaining Untranscribed Scans CPU Batch (`scripts/run_remaining_scans_ocr.py`, `remaining_unocrd_scans_20261217`):**
+  - Processed all **`44`** remaining strictly untranscribed scans in `data/scans/` (8 `dent_med_pgp_*`, 32 untranscribed `med_pgp_*`, 2 Basel bilingual `phase5_*`, 2 Vatican Syriac `wild_sanity_check`) on 2-way parallel CPU (`--workers 2 --threads 5`, `seg_device=cpu`, `enable_line_rescue=False`, **0% GPU**) in `2,987.3s` (`67.9s/scan`).
+  - Result: **`42/44` (`95.5%`) legible** (`8 GOLD_HIGH`, `34 USABLE_MED`, `2 NEEDS_INVESTIGATION`), **`5,504`** tokens decoded, **`3,080`** attested `lex3` hits (`0.614` mean conf), with Stage-0 routing (`27× blla_wave4_archival`, `17× stock_blla`) and full per-page model-version + SHA-256 provenance saved to `data/ocr/remaining_unocrd_scans_20261217.ocr.json`, `data/eval/campaigns/remaining_unocrd_scans_20261217.{json,md}`, and `data/eval/matrix/remaining_unocrd_scans_20261217.json`.
+
 
 
 

@@ -41,7 +41,10 @@ from rediscover.ocr.adapters.kraken_wsl import (
     KRAKEN_MODELS,
     default_hebrew_kraken_preset,
     default_kraken_preset_for_script,
+    resolve_blla_device,
     resolve_kraken_model,
+    resolve_model_version_meta,
+    resolve_seg_model_version_meta,
     transcribe_page_kraken_wsl,
 )
 from rediscover.ocr.flowlines import reconstruct_flow
@@ -73,6 +76,8 @@ def _default_kraken_runner(
     rtl: bool,
     *,
     seg_model_path: str | None = None,
+    seg_device: str | None = None,
+    threads: int = 8,
 ) -> OcrPage:
     model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
     script = str(model_info.get("script") or "hebrew")
@@ -89,9 +94,11 @@ def _default_kraken_runner(
                 page_num=1,
                 model_path=model_info["path"],
                 seg_model_path=seg_model_path,
+                seg_device=seg_device,
                 script=script,
                 rtl=rtl,
                 decode_mode="greedy",
+                threads=threads,
             )
         except Exception:
             return transcribe_page_kraken_wsl(
@@ -101,7 +108,7 @@ def _default_kraken_runner(
         tp.unlink(missing_ok=True)
 
 
-def _default_kraken_runner_legacy(bgr: np.ndarray, preset: str, rtl: bool) -> OcrPage:
+def _default_kraken_runner_legacy(bgr: np.ndarray, preset: str, rtl: bool, *, threads: int = 8) -> OcrPage:
     """Classical Kraken `binarize + segment` fallback when neural `blla` drops lines on macro scraps."""
     model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
     script = str(model_info.get("script") or "hebrew")
@@ -117,10 +124,12 @@ def _default_kraken_runner_legacy(bgr: np.ndarray, preset: str, rtl: bool) -> Oc
                 tp,
                 page_num=1,
                 model_path=model_info["path"],
+                seg_device="cpu",
                 script=script,
                 rtl=rtl,
                 legacy_segment=True,
                 decode_mode="greedy",
+                threads=threads,
             )
         except Exception:
             return transcribe_page_kraken_wsl(tp, page_num=1, model_path=model_info["path"], rtl=rtl, legacy_segment=True)
@@ -136,10 +145,12 @@ def _run_warm_beam_pass(
     *,
     legacy_segment: bool = False,
     seg_model_path: str | None = None,
+    seg_device: str | None = None,
     lexicon_json: Path | None = None,
     bigrams_json: Path | None = None,
     ensemble_model_path: str | None = None,
     ensemble_weight: float = 0.35,
+    threads: int = 8,
 ) -> OcrPage | None:
     """Run ONE warm CTC Prefix Beam Search + Historical Bigram LM pass on a winning block image."""
     model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
@@ -155,6 +166,7 @@ def _run_warm_beam_pass(
             page_num=1,
             model_path=model_info["path"],
             seg_model_path=seg_model_path,
+            seg_device=seg_device,
             script=script,
             rtl=rtl,
             legacy_segment=legacy_segment,
@@ -163,6 +175,7 @@ def _run_warm_beam_pass(
             bigrams_json=bigrams_json,
             ensemble_model_path=ensemble_model_path,
             ensemble_weight=ensemble_weight,
+            threads=threads,
         )
     except Exception:
         return None
@@ -654,20 +667,34 @@ def _accept_specialist_line_rescue(orig_text: str, cand_text: str, script: str) 
     return True
 
 
-def _is_contrast_noise_explosion(base_page: OcrPage, cand_page: OcrPage, *, is_non_horizontal: bool = False) -> bool:
-    """Reject Stage 2 contrast variants (sauvola_soft/retinex) that turn blank paper grain into dozens of 1-word noise specks."""
-    base_words = (base_page.text or "").split()
+def _is_contrast_noise_explosion(
+    base_page: OcrPage | None,
+    cand_page: OcrPage,
+    *,
+    is_non_horizontal: bool = False,
+) -> bool:
+    """Reject fallback/contrast variants that turn blank paper grain or scanner stitching into dozens of 1-word specks."""
     cand_words = (cand_page.text or "").split()
     cand_conf = float(cand_page.confidence or 0.0)
     cand_lines = max(1, len(cand_page.lines or (cand_page.text or "").splitlines()))
     cand_wpl = len(cand_words) / float(cand_lines)
 
-    # Universal paper-grain / blank-layer retinex flood detector (catches empty ghost layers turned into 80-130 1-word specks!):
+    # Universal paper-grain / stitching / blank-layer flood detectors:
+    # - 18+ fragmented lines at low confidence (e.g. retinex/legacy seg on empty margins)
+    # - 45+ fragmented 1-word micro-lines even at moderate confidence (e.g. CUDL white zigzag stitching: 164 lines, 1.4 wpl)
+    # - 15+ lines at severe low confidence (< 0.42), which CTC beam turns into repeated 2-3 letter stop-words
     if cand_lines >= 18 and cand_wpl < 1.85 and cand_conf < 0.62:
+        return True
+    if cand_lines >= 45 and cand_wpl < 1.90 and cand_conf < 0.72:
+        return True
+    if cand_lines >= 15 and cand_conf < 0.42:
         return True
     if is_non_horizontal and cand_lines >= 10 and (cand_conf < 0.58 or cand_wpl < 1.65):
         return True
 
+    if base_page is None:
+        return False
+    base_words = (base_page.text or "").split()
     if len(base_words) < 6 or float(base_page.confidence or 0.0) < 0.70:
         return False
     base_conf = float(base_page.confidence or 0.0)
@@ -820,15 +847,39 @@ def escalate_ocr_page(
     auto_route: bool = False,
     seg_model_path: str | None = None,
     seg_model_id: str = "stock_blla",
+    seg_device: str | None = None,
+    threads: int = 8,
 ) -> dict[str, Any]:
     """Run the unified Stage 0 -> Stage 4 OCR escalation ladder on a manuscript scan."""
     eff_seg_path = (seg_model_path or "").strip() or None
+    eff_seg_device = resolve_blla_device(seg_device)
+    captured_provenance_by_preset: dict[str, dict[str, Any]] = {}
+
+    def _capture_runner(base_fn: OcrRunnerFn) -> OcrRunnerFn:
+        def _wrapped(bgr: np.ndarray, preset: str, r: bool) -> OcrPage:
+            pg = base_fn(bgr, preset, r)
+            prov = (pg.metadata or {}).get("model_provenance")
+            if isinstance(prov, dict) and prov:
+                key = str(prov.get("preset_id") or preset or "")
+                if key:
+                    captured_provenance_by_preset[key] = dict(prov)
+            return pg
+
+        return _wrapped
+
     if runner is not None:
-        run_ocr = runner
-    elif eff_seg_path:
-        run_ocr = lambda bgr, preset, r: _default_kraken_runner(bgr, preset, r, seg_model_path=eff_seg_path)
+        run_ocr = _capture_runner(runner)
     else:
-        run_ocr = _default_kraken_runner
+        run_ocr = _capture_runner(
+            lambda bgr, preset, r: _default_kraken_runner(
+                bgr,
+                preset,
+                r,
+                seg_model_path=eff_seg_path,
+                seg_device=eff_seg_device,
+                threads=threads,
+            )
+        )
     img_path = Path(image_path)
     trace: list[dict[str, Any]] = []
     auto_route_info: dict[str, Any] | None = None
@@ -1674,6 +1725,7 @@ def escalate_ocr_page(
             for mvname, mimg in macro_cands:
                 p_sc = run_ocr(mimg, primary_preset, rtl)
                 sc_sc, lex_sc = _score_page(p_sc, primary_script)
+                m2b_noise = _is_contrast_noise_explosion(None, p_sc)
                 trace.append(
                     {
                         "stage": "stage2b_macro_scale_rescue",
@@ -1685,9 +1737,10 @@ def escalate_ocr_page(
                         "score": sc_sc,
                         "conf": p_sc.confidence,
                         "lines": len(p_sc.lines),
+                        "rejected_noise_explosion": m2b_noise,
                     }
                 )
-                if best_m2b is None or sc_sc > best_m2b[1]:
+                if not m2b_noise and (best_m2b is None or sc_sc > best_m2b[1]):
                     best_m2b = (p_sc, sc_sc, lex_sc, mvname, mimg)
 
             if best_m2b and (
@@ -1739,6 +1792,7 @@ def escalate_ocr_page(
                 for lvname, limg in leg_cands:
                     p_leg = _default_kraken_runner_legacy(limg, primary_preset, rtl)
                     sc_leg, lex_leg = _score_page(p_leg, primary_script)
+                    leg_noise = _is_contrast_noise_explosion(None, p_leg)
                     trace.append(
                         {
                             "stage": "stage2b_legacy_segment_rescue",
@@ -1748,9 +1802,10 @@ def escalate_ocr_page(
                             "score": sc_leg,
                             "conf": p_leg.confidence,
                             "words": len(p_leg.text.split()),
+                            "rejected_noise_explosion": leg_noise,
                         }
                     )
-                    if best_leg is None or sc_leg > best_leg[1]:
+                    if not leg_noise and (best_leg is None or sc_leg > best_leg[1]):
                         best_leg = (p_leg, sc_leg, lex_leg, lvname, limg)
                 # If sauvola_soft+legacy_seg still yielded <8 lex3 (e.g. heavy amber water stains like ENA NS 8.12),
                 # also try `rb_chroma_pierce` (R - 0.65*B chroma subtraction cancels brown stains!).
@@ -1758,6 +1813,7 @@ def escalate_ocr_page(
                     rb_img = sw_leg_all["rb_chroma_pierce"]["image_bgr"]
                     p_rb = _default_kraken_runner_legacy(rb_img, primary_preset, rtl)
                     sc_rb, lex_rb = _score_page(p_rb, primary_script)
+                    rb_noise = _is_contrast_noise_explosion(None, p_rb)
                     trace.append(
                         {
                             "stage": "stage2b_legacy_segment_rescue",
@@ -1767,9 +1823,10 @@ def escalate_ocr_page(
                             "score": sc_rb,
                             "conf": p_rb.confidence,
                             "words": len(p_rb.text.split()),
+                            "rejected_noise_explosion": rb_noise,
                         }
                     )
-                    if best_leg is None or sc_rb > best_leg[1]:
+                    if not rb_noise and (best_leg is None or sc_rb > best_leg[1]):
                         best_leg = (p_rb, sc_rb, lex_rb, "rb_chroma_pierce+legacy_seg", rb_img)
                 if best_leg is not None:
                     p_leg, sc_leg, lex_leg, lvname, limg_win = best_leg
@@ -1861,7 +1918,7 @@ def escalate_ocr_page(
         has_mirror = any(e.startswith("mirror_offset") for e in edge_rescues)
         if primary_script in {"hebrew", "arabic"} and (total_lex3 < 5 or (total_lex3 < 10 and cur_mean_conf < 0.55)) and not has_mirror:
             alt_script = "arabic" if primary_script == "hebrew" else "hebrew"
-            alt_preset = "arabic_tarima" if alt_script == "arabic" else default_hebrew_kraken_preset()
+            alt_preset = "arabic_documentary_ft" if alt_script == "arabic" else default_hebrew_kraken_preset()
             sw_cs = enhance_patch_variants(parch_padded)["variants"]
             best_cs = None
             cs_runs: list[tuple[str, np.ndarray, bool]] = [
@@ -1876,7 +1933,9 @@ def escalate_ocr_page(
             for vname, img_cs, use_leg in cs_runs:
                 pcs = _default_kraken_runner_legacy(img_cs, alt_preset, True) if use_leg else run_ocr(img_cs, alt_preset, True)
                 sccs, lexcs = _score_page(pcs, alt_script)
-                cs_ratio = lexicon_hits(pcs.text, alt_script)["lex3_ratio"]
+                cs_stats = lexicon_hits(pcs.text, alt_script)
+                cs_ratio = cs_stats["lex3_ratio"]
+                cs_noise = _is_contrast_noise_explosion(None, pcs)
                 trace.append(
                     {
                         "stage": "stage3b_cross_script",
@@ -1887,19 +1946,21 @@ def escalate_ocr_page(
                         "lex3_ratio": cs_ratio,
                         "score": sccs,
                         "conf": pcs.confidence,
+                        "rejected_noise_explosion": cs_noise,
                     }
                 )
-                if best_cs is None or sccs > best_cs[1]:
-                    best_cs = (pcs, sccs, lexcs, cs_ratio, vname)
-            # Require BOTH real lexical density (ratio >= 0.25 AND lex3/total_words >= 0.18 so single-char
-            # Arabic hallucinations like 'ع / ل / و' never pass) AND a decisive lex3 jump!
+                if not cs_noise and (best_cs is None or sccs > best_cs[1]):
+                    best_cs = (pcs, sccs, lexcs, cs_ratio, vname, cs_stats)
+            # Require real lexical density, real content words (not just 2-3 char stop-words), and >= 0.50 conf
             if (
                 best_cs
+                and best_cs[0].confidence >= 0.50
                 and best_cs[2] >= max(7, total_lex3 + 4)
+                and best_cs[5].get("unique_content_lex3", best_cs[2]) >= 4
                 and best_cs[3] >= 0.25
                 and (best_cs[2] / max(1, len(best_cs[0].text.split()))) >= 0.18
             ):
-                pcs, sccs, lexcs, _, vname = best_cs
+                pcs, sccs, lexcs, _, vname, _ = best_cs
                 detected_script = alt_script
                 active_preset = alt_preset
                 layer_results = [
@@ -2051,11 +2112,19 @@ def escalate_ocr_page(
                 eff_rtl_beam,
                 legacy_segment=bool(r.get("_win_legacy", False)),
                 seg_model_path=eff_seg_path,
+                seg_device=eff_seg_device,
                 lexicon_json=beam_lexicon_json,
                 bigrams_json=beam_bigrams_json,
                 ensemble_model_path=use_ens,
                 ensemble_weight=0.30,
+                threads=threads,
             )
+            if p_bm is not None:
+                bm_prov = (p_bm.metadata or {}).get("model_provenance")
+                if isinstance(bm_prov, dict) and bm_prov:
+                    key = str(bm_prov.get("preset_id") or active_preset or "")
+                    if key:
+                        captured_provenance_by_preset[key] = dict(bm_prov)
             if p_bm is not None and p_bm.text.strip():
                 sc_bm, lex_bm = _score_page(p_bm, detected_script)
                 lh_bm = lexicon_hits(p_bm.text, detected_script) if detected_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": lex_bm}
@@ -2158,14 +2227,34 @@ def escalate_ocr_page(
     confs = [r["confidence"] for r in layer_results if r["word_count"] > 0]
     mean_conf = round(sum(confs) / len(confs), 4) if confs else 0.0
     total_words = sum(r["word_count"] for r in layer_results)
+    total_lines = sum(int(r.get("line_count") or 0) for r in layer_results)
+    combined_plain = "\n".join(str(r.get("text") or "") for r in layer_results if r.get("text"))
+    final_lx = (
+        lexicon_hits(combined_plain, detected_script)
+        if detected_script in {"hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin", "sanskrit", "european", "english", "german"}
+        else None
+    )
 
     reasons: list[str] = []
     if total_lex3 < min_acceptable_lex3:
         reasons.append(f"low_lex3({total_lex3}<{min_acceptable_lex3})")
     if total_words < 5 or (total_words < 10 and total_lex3 < min_acceptable_lex3):
         reasons.append(f"low_word_yield({total_words})")
-    if total_lex3 < min_acceptable_lex3 * 2 and mean_conf < 0.62:
+    if mean_conf < 0.48:
+        reasons.append(f"severe_low_confidence({mean_conf:.2f}<0.48)")
+    elif total_lex3 < min_acceptable_lex3 * 2 and mean_conf < 0.62:
         reasons.append(f"low_confidence({mean_conf:.2f}<0.62)")
+    if total_lines >= 40 and (total_words / float(max(1, total_lines))) < 1.85 and mean_conf < 0.72:
+        reasons.append(f"oversegmented_noise({total_lines}L,{total_words}W,conf={mean_conf:.2f})")
+    if (
+        final_lx is not None
+        and total_lex3 >= 12
+        and mean_conf < 0.68
+        and (float(final_lx.get("unique_content_lex3", final_lx["unique_lex3"])) / float(max(1, total_lex3))) < 0.22
+    ):
+        reasons.append(
+            f"repetitive_stopword_loop(uniq_content={final_lx.get('unique_content_lex3', 0)}/{total_lex3})"
+        )
     if contrast_probe["is_globally_faint"] and total_lex3 < min_acceptable_lex3 * 2:
         reasons.append(f"globally_faint({contrast_probe['global_contrast']:.3f})")
 
@@ -2205,6 +2294,34 @@ def escalate_ocr_page(
     ]
 
     active_meta = KRAKEN_MODELS.get(active_preset) or {}
+    rec_ver = resolve_model_version_meta(active_preset)
+    seg_ver = resolve_seg_model_version_meta(eff_seg_path or seg_model_id)
+    captured_provenance = captured_provenance_by_preset.get(active_preset) or (
+        next(iter(captured_provenance_by_preset.values())) if len(captured_provenance_by_preset) == 1 else {}
+    )
+    model_provenance: dict[str, Any] = {
+        "preset_id": active_preset,
+        "model_version": rec_ver["model_version"],
+        "model_filename": captured_provenance.get("model_filename") or Path(str(active_meta.get("path") or "")).name,
+        "model_sha256_12": captured_provenance.get("model_sha256_12", ""),
+        "model_mtime_utc": captured_provenance.get("model_mtime_utc", ""),
+        "synthetic_augmented": bool(active_meta.get("synthetic_augmented", False)),
+        "base_clean_model": str(active_meta.get("base_clean_model") or active_preset),
+        "ensemble_preset": captured_provenance.get("ensemble_preset", ""),
+        "ensemble_model_version": captured_provenance.get("ensemble_model_version", ""),
+        "ensemble_sha256_12": captured_provenance.get("ensemble_sha256_12", ""),
+        "seg_model_id": seg_ver["seg_model_id"],
+        "seg_model_version": seg_ver["seg_model_version"],
+        "seg_model_sha256_12": captured_provenance.get("seg_model_sha256_12", ""),
+        "seg_synthetic_augmented": bool(seg_ver["seg_synthetic_augmented"]),
+        "decode_mode": captured_provenance.get("decode_mode", "beam" if use_beam else "greedy"),
+        "kraken_version": captured_provenance.get("kraken_version", ""),
+        "torch_version": captured_provenance.get("torch_version", ""),
+        "seg_device_requested": captured_provenance.get("seg_device_requested", eff_seg_device),
+        "seg_device_used": captured_provenance.get("seg_device_used", "cpu"),
+        "rec_device_used": captured_provenance.get("rec_device_used", "cpu"),
+        "ocr_timestamp_utc": captured_provenance.get("ocr_timestamp_utc") or datetime.now(timezone.utc).isoformat(),
+    }
     stage0_rec = recommend_synth_mode_from_probe(
         contrast_probe,
         multi_directional=is_multi_dir,
@@ -2215,6 +2332,8 @@ def escalate_ocr_page(
         "engine": f"kraken_wsl:{active_preset}:escalate",
         "model_used": f"Kraken ({active_preset})",
         "kraken_preset": active_preset,
+        "model_version": model_provenance["model_version"],
+        "model_provenance": model_provenance,
         "synthetic_augmented": bool(active_meta.get("synthetic_augmented", False)),
         "base_clean_model": str(active_meta.get("base_clean_model") or active_preset),
         "seg_model_id": seg_model_id,

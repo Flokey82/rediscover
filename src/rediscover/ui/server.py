@@ -2116,6 +2116,30 @@ def create_app(
             raise HTTPException(status_code=502, detail=f"LLM analysis failed: {exc}")
 
     # ------------------------------------------------- research memory, timeline & workbench
+    def _attach_external_audit_fields(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        from rediscover.core.lexicon_audit import get_audit_map_for_clusters
+
+        cids = [int(it["cluster_id"]) for it in items if it.get("cluster_id")]
+        audit_map = get_audit_map_for_clusters(audit_db_path, cids) if cids else {}
+        for it in items:
+            cid = it.get("cluster_id")
+            ainfo = audit_map.get(int(cid)) if cid else None
+            if ainfo:
+                it["external_dict_signal"] = ainfo.get("external_dict_signal", "unchecked")
+                it["external_hit_count"] = ainfo.get("external_hit_count", 0)
+                it["external_top_source"] = ainfo.get("external_top_source", "")
+                it["external_top_url"] = ainfo.get("external_top_url", "")
+                it["external_found_source"] = ainfo.get("external_found_source", "")
+                it["external_found_url"] = ainfo.get("external_found_url", "")
+            else:
+                it.setdefault("external_dict_signal", "unchecked")
+                it.setdefault("external_hit_count", 0)
+                it.setdefault("external_top_source", "")
+                it.setdefault("external_top_url", "")
+                it.setdefault("external_found_source", "")
+                it.setdefault("external_found_url", "")
+        return items
+
     @app.get("/api/activity")
     def api_activity(
         active_domain: str | None = Query(None, alias="domain"),
@@ -2123,6 +2147,7 @@ def create_app(
         limit: int = Query(120, ge=1, le=400),
     ) -> dict[str, Any]:
         items = store.list_activity(domain=active_domain or None, event_type=event_type or None, limit=limit)
+        _attach_external_audit_fields(items)
         return {"count": len(items), "items": items}
 
     @app.post("/api/activity/event")
@@ -2144,7 +2169,9 @@ def create_app(
         active_domain: str | None = Query(None, alias="domain"),
         limit: int = Query(100, ge=1, le=400),
     ) -> dict[str, Any]:
-        return compute_batch_staleness(store, domain=active_domain or None, limit=limit)
+        res = compute_batch_staleness(store, domain=active_domain or None, limit=limit)
+        _attach_external_audit_fields(res.get("items") or [])
+        return res
 
     @app.get("/api/revisions")
     def api_revisions(
@@ -2153,6 +2180,7 @@ def create_app(
         limit: int = Query(60, ge=1, le=200),
     ) -> dict[str, Any]:
         items = store.list_dossier_revisions(domain=active_domain or None, variant_key=variant_key or None, limit=limit)
+        _attach_external_audit_fields(items)
         return {"count": len(items), "items": items}
 
     @app.post("/api/clusters/{cluster_id}/note")

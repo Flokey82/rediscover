@@ -3,6 +3,43 @@
 let timelineSubTab = "activity";
 let timelineEventFilter = "";
 let timelineMysteryOnly = false;
+let timelineExtFilter = ""; // "" | "zero_web" | "unchecked_web"
+
+function isLocallyUnmatchedDict(ds) {
+  return ds === "unattested" || ds === "unrecorded_variant" || ds === "dozy_only";
+}
+
+function renderExternalSignalPill(sig, topSrc, hitCnt, dictStatus, extFoundSrc) {
+  if (dictStatus === "found_externally" || sig === "confirmed_external_manual") {
+    const lbl = extFoundSrc ? `🌐 ${String(extFoundSrc).slice(0, 18)}` : "🌐 Found Ext.";
+    return `<span class="badge independent" style="background:#0d2d45;color:#79c0ff;border:1px solid #58a6ff88" title="Confirmed in external dictionary${extFoundSrc ? ": " + escapeHtml(extFoundSrc) : ""}">${escapeHtml(lbl)}</span>`;
+  }
+  if (sig === "exact_headword_hit") {
+    const tip = `Exact online headword found in ${topSrc || "online dictionary"} (${hitCnt || 1} hit${hitCnt === 1 ? "" : "s"}) — verify if local dictionary missed this word`;
+    return `<span class="badge" style="background:#3d2b07;color:#ffcf66;border:1px solid #f0b42999" title="${escapeHtml(tip)}">⚠ Online Hit</span>`;
+  }
+  if (sig === "fuzzy_or_proper_hit") {
+    const tip = `Fuzzy/encyclopedic online match in ${topSrc || "web reference"} — possible variant or proper noun`;
+    return `<span class="badge independent" style="background:#1c2538;color:#9ecbff;border:1px solid #58a6ff55" title="${escapeHtml(tip)}">🔍 Web Match</span>`;
+  }
+  if (sig === "zero_external_hits") {
+    return `<span class="badge mystery" style="background:#3a1929;color:#ff9bce;border:1px solid #f778ba88" title="Checked online dictionaries with 0 hits — strong genuinely unknown word candidate (or scribal/OCR variant)">★ 0 Web Hits</span>`;
+  }
+  if ((!sig || sig === "unchecked") && isLocallyUnmatchedDict(dictStatus)) {
+    return `<span class="badge" style="background:#21262d;color:#9ca8b8;border:1px dashed #484f58" title="External online dictionaries have not been checked for this cluster yet">? Web Unchecked</span>`;
+  }
+  return "";
+}
+
+function matchesTimelineExtFilter(it, extFilter) {
+  if (!extFilter) return true;
+  const sig = it.external_dict_signal || "unchecked";
+  if (extFilter === "zero_web") return sig === "zero_external_hits";
+  if (extFilter === "unchecked_web") {
+    return (!sig || sig === "unchecked") && isLocallyUnmatchedDict(it.dict_status);
+  }
+  return true;
+}
 
 function renderConfidencePill(conf) {
   if (!conf) return "";
@@ -51,6 +88,14 @@ function renderTimelineTagsRow(it, opts = {}) {
   if (verified) pills.push(`<span class="badge" style="background:#143322;color:#7ee787;border:1px solid #3fb95066">✓ verified</span>`);
   if (cat) pills.push(`<span class="badge category">${escapeHtml(cat)}</span>`);
   if (ds) pills.push(renderDictStatusPill(ds));
+  const extPill = renderExternalSignalPill(
+    it.external_dict_signal,
+    it.external_top_source,
+    it.external_hit_count,
+    ds,
+    it.external_found_source
+  );
+  if (extPill) pills.push(extPill);
   if (att) pills.push(`<span class="badge ${escapeHtml(att)}">${escapeHtml(att)}</span>`);
   if (homo) pills.push(`<span class="badge" style="background:#4b2b10;color:#ffa657;border:1px solid #f0883e66">⚠ homograph</span>`);
   if (triage) pills.push(`<span class="badge" style="background:#12343b;color:#56d4dd;border:1px solid #39c5cf55">⚡ ${escapeHtml(triage)}</span>`);
@@ -289,7 +334,11 @@ async function renderTimelineSubBody(staleCache, revsCache) {
     if (timelineEventFilter) q.set("event_type", timelineEventFilter);
     const data = await fetchJSON(`/api/activity?${q}`);
     const rawItems = data.items || [];
-    const items = timelineMysteryOnly ? rawItems.filter(it => Boolean(it.is_mystery)) : rawItems;
+    const items = rawItems.filter(it => {
+      if (timelineMysteryOnly && !it.is_mystery) return false;
+      if (!matchesTimelineExtFilter(it, timelineExtFilter)) return false;
+      return true;
+    });
     const filters = [
       ["", "All"],
       ["analyzed", "🧪 Analyzed"],
@@ -302,11 +351,16 @@ async function renderTimelineSubBody(staleCache, revsCache) {
     ];
     const filterBar = `<div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem">
       ${filters.map(([k, lbl]) => `<button class="preset-pill ${timelineEventFilter === k ? "active-pill" : ""}" data-ev-filter="${k}">${lbl}</button>`).join("")}
-      <button class="preset-pill ${timelineMysteryOnly ? "active-pill" : ""}" id="tlMysteryOnlyBtn" style="margin-left:auto;border-color:#bc8cff88" title="Show only timeline items flagged as Mystery">🔍 Mysteries Only</button>
+      <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-left:auto">
+        <button class="preset-pill ${timelineExtFilter === "zero_web" ? "active-pill" : ""}" id="tlZeroWebBtn" style="border-color:#f778ba88" title="Show only timeline items checked online with 0 dictionary hits">★ 0 Web Hits</button>
+        <button class="preset-pill ${timelineExtFilter === "unchecked_web" ? "active-pill" : ""}" id="tlUncheckedWebBtn" style="border-color:#484f58;border-style:dashed" title="Show only locally-unmatched timeline items not yet checked against online dictionaries">? Web Unchecked</button>
+        <button class="preset-pill ${timelineMysteryOnly ? "active-pill" : ""}" id="tlMysteryOnlyBtn" style="border-color:#bc8cff88" title="Show only timeline items flagged as Mystery">🔍 Mysteries Only</button>
+      </div>
     </div>`;
 
     if (!items.length) {
-      body.innerHTML = `${filterBar}<div class="empty-state">${timelineMysteryOnly ? "No mystery items in the recent timeline slice." : "No recorded research activity yet! Click any cluster, write a note, compare witnesses, or analyze with Lemonade — everything automatically lands on your rebuild-proof timeline here."}</div>`;
+      const hasSubFilter = timelineMysteryOnly || Boolean(timelineExtFilter);
+      body.innerHTML = `${filterBar}<div class="empty-state">${hasSubFilter ? "No items in the recent timeline slice match the active filter(s)." : "No recorded research activity yet! Click any cluster, write a note, compare witnesses, or analyze with Lemonade — everything automatically lands on your rebuild-proof timeline here."}</div>`;
     } else {
       const grouped = {};
       for (const it of items) {
@@ -350,6 +404,20 @@ async function renderTimelineSubBody(staleCache, revsCache) {
     if (mysBtn) {
       mysBtn.addEventListener("click", () => {
         timelineMysteryOnly = !timelineMysteryOnly;
+        renderTimelineSubBody(staleCache, revsCache);
+      });
+    }
+    const zeroWebBtn = document.getElementById("tlZeroWebBtn");
+    if (zeroWebBtn) {
+      zeroWebBtn.addEventListener("click", () => {
+        timelineExtFilter = timelineExtFilter === "zero_web" ? "" : "zero_web";
+        renderTimelineSubBody(staleCache, revsCache);
+      });
+    }
+    const unchkWebBtn = document.getElementById("tlUncheckedWebBtn");
+    if (unchkWebBtn) {
+      unchkWebBtn.addEventListener("click", () => {
+        timelineExtFilter = timelineExtFilter === "unchecked_web" ? "" : "unchecked_web";
         renderTimelineSubBody(staleCache, revsCache);
       });
     }
@@ -472,11 +540,25 @@ async function renderTimelineSubBody(staleCache, revsCache) {
 
   if (timelineSubTab === "evolution") {
     const revs = revsCache || await fetchJSON("/api/revisions?limit=60");
-    const items = revs.items || [];
-    body.innerHTML = items.length ? `
-      <div style="font-size:0.79rem;color:var(--muted);margin-bottom:0.65rem">
-        Showing <b>${items.length}</b> archived interpretation shift(s) where re-analyzing with new evidence produced a genuine factual or nuance evolution (mere stylistic rephrasings are filtered out automatically).
-      </div>
+    const rawItems = revs.items || [];
+    const items = rawItems.filter(r => {
+      if (timelineMysteryOnly && !(r.current_is_mystery || r.is_mystery)) return false;
+      if (!matchesTimelineExtFilter(r, timelineExtFilter)) return false;
+      return true;
+    });
+    const evoFilterBar = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem">
+        <div style="font-size:0.79rem;color:var(--muted)">
+          Showing <b>${items.length}</b>${items.length !== rawItems.length ? ` of ${rawItems.length}` : ""} archived interpretation shift(s) where re-analyzing with new evidence produced a genuine factual or nuance evolution.
+        </div>
+        <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+          <button class="preset-pill ${timelineExtFilter === "zero_web" ? "active-pill" : ""}" id="evoZeroWebBtn" style="border-color:#f778ba88" title="Show only evolved entries checked online with 0 dictionary hits">★ 0 Web Hits</button>
+          <button class="preset-pill ${timelineExtFilter === "unchecked_web" ? "active-pill" : ""}" id="evoUncheckedWebBtn" style="border-color:#484f58;border-style:dashed" title="Show only locally-unmatched evolved entries not yet checked against online dictionaries">? Web Unchecked</button>
+          <button class="preset-pill ${timelineMysteryOnly ? "active-pill" : ""}" id="evoMysteryOnlyBtn" style="border-color:#bc8cff88" title="Show only evolved entries flagged as Mystery">🔍 Mysteries Only</button>
+        </div>
+      </div>`;
+    const hasEvoFilter = timelineMysteryOnly || Boolean(timelineExtFilter);
+    body.innerHTML = evoFilterBar + (items.length ? `
       <div style="display:flex;flex-direction:column;gap:0.55rem">
         ${items.map(r => `
           <div class="occ-card" style="border-left:3px solid ${r.change_kind === "major_shift" ? "#f0883e" : "#bc8cff"}">
@@ -486,6 +568,7 @@ async function renderTimelineSubBody(staleCache, revsCache) {
                 <span class="badge ${r.change_kind === "major_shift" ? "mystery" : "category"}" style="margin-left:0.35rem">v${r.version_num} · ${escapeHtml(r.change_kind)}</span>
                 <span class="badge independent">${escapeHtml(r.domain)}</span>
                 ${renderDictStatusPill(r.dict_status)}
+                ${renderExternalSignalPill(r.external_dict_signal, r.external_top_source, r.external_hit_count, r.dict_status, r.external_found_source)}
                 ${r.attestation_kind ? `<span class="badge ${escapeHtml(r.attestation_kind)}">${escapeHtml(r.attestation_kind)}</span>` : ""}
                 ${(r.collections || []).map(c => `<span class="badge" style="background:#33280a;color:#e3b341;border:1px solid #e3b34155">⭐ ${escapeHtml(c)}</span>`).join("")}
                 ${r.triage_verdict ? `<span class="badge" style="background:#12343b;color:#56d4dd;border:1px solid #39c5cf55">⚡ ${escapeHtml(r.triage_verdict)}</span>` : ""}
@@ -520,7 +603,28 @@ async function renderTimelineSubBody(staleCache, revsCache) {
           </div>
         `).join("")}
       </div>
-    ` : `<div class="empty-state">No evolved interpretations recorded yet! When you re-analyze a stale cluster after new manuscripts or synonyms arrive—and the facts or nuance actually evolve—the old interpretation will appear here side-by-side with the new one.</div>`;
+    ` : `<div class="empty-state">${hasEvoFilter ? "No evolved interpretations in this slice match the active filter(s)." : "No evolved interpretations recorded yet! When you re-analyze a stale cluster after new manuscripts or synonyms arrive—and the facts or nuance actually evolve—the old interpretation will appear here side-by-side with the new one."}</div>`);
+    const evoMysBtn = document.getElementById("evoMysteryOnlyBtn");
+    if (evoMysBtn) {
+      evoMysBtn.addEventListener("click", () => {
+        timelineMysteryOnly = !timelineMysteryOnly;
+        renderTimelineSubBody(staleCache, revsCache);
+      });
+    }
+    const evoZeroBtn = document.getElementById("evoZeroWebBtn");
+    if (evoZeroBtn) {
+      evoZeroBtn.addEventListener("click", () => {
+        timelineExtFilter = timelineExtFilter === "zero_web" ? "" : "zero_web";
+        renderTimelineSubBody(staleCache, revsCache);
+      });
+    }
+    const evoUnchkBtn = document.getElementById("evoUncheckedWebBtn");
+    if (evoUnchkBtn) {
+      evoUnchkBtn.addEventListener("click", () => {
+        timelineExtFilter = timelineExtFilter === "unchecked_web" ? "" : "unchecked_web";
+        renderTimelineSubBody(staleCache, revsCache);
+      });
+    }
     body.querySelectorAll("[data-evo-cid]").forEach(el => {
       el.addEventListener("click", () => jumpToDomainCluster(el.dataset.evoDom, Number(el.dataset.evoCid)));
     });

@@ -398,37 +398,66 @@ def load_pgp_lexicon(script: str = "hebrew", data_root: Path | None = None, excl
     return load_script_lexicon(script=script, data_root=data_root, exclude_pgpids=exclude_pgpids)
 
 
+# Ultra-frequent 3-letter Arabic & Hebrew function/stop-words that CTC Beam Search can hallucinate
+# repeatedly on blank/noisy micro-crops (e.g., "الا الي انا انة..." or "אל אלא ולא...").
+# They still count in `lex3` for reporting compatibility, but are heavily downweighted in `lex_weighted`
+# and `lexical_page_score` so repetitive stop-word loops can never beat clean content-word readings.
+_OCR_STOPWORDS_3: dict[str, frozenset[str]] = {
+    "arabic": frozenset({
+        "الا", "الي", "الى", "انا", "اما", "اذا", "انه", "انها", "التي", "التى", "الذي",
+        "كان", "علي", "على", "هذا", "هذه", "ذلك", "اله", "الما", "ايه", "فيه", "منه",
+        "عنه", "لهم", "بها", "لها", "عليها", "اليه", "الام", "انة", "راي", "اي", "وما",
+    }),
+    "hebrew": frozenset({
+        "אלא", "ולא", "אלי", "עלי", "הוא", "היא", "אשר", "אין", "אלה", "אמא", "אנא",
+        "פיה", "מנה", "להם", "אנה", "והוא", "היה", "כאן", "איד", "ואל", "איל",
+    }),
+}
+
+
 def lexicon_hits(text: str, script: str = "hebrew", min_len: int = 3, min_freq: int = 5, lexicon: Counter | None = None) -> dict:
     """Return lexical plausibility stats of an OCR output (`lex3` = # tokens attested in the corpus)."""
-    lex = lexicon if lexicon is not None else load_pgp_lexicon(script)
-    toks = normalize_ocr_tokens(text, script)
+    sc = (script or "hebrew").strip().lower()
+    if sc in {"persian", "ottoman"}:
+        sc = "arabic"
+    lex = lexicon if lexicon is not None else load_pgp_lexicon(sc)
+    toks = normalize_ocr_tokens(text, sc)
     long_toks = [t for t in toks if len(t) >= min_len]
     hits = [t for t in long_toks if lex.get(t, 0) >= min_freq]
     hit_counts = Counter(hits)
-    # Anti-repetition cap: any single token contributes at most 3× to weighted_hits so
-    # repetitive CTC hallucination loops (e.g. "الا الا الا ...") cannot inflate page scores.
+    stops = _OCR_STOPWORDS_3.get(sc, frozenset())
+    # Anti-repetition & stop-word cap: stop-words get 0.18 weight (max 2x), while real 4+ char content
+    # words get strong weight so CTC hallucination loops ("الا الي انا ..." / "אל אלא ולא ...") never win.
     weighted_hits = 0.0
+    content_hits = 0
     for t, cnt in hit_counts.items():
-        w = 0.70 if len(t) == 3 else (1.05 if len(t) == 4 else (1.40 if len(t) == 5 else 1.70))
-        weighted_hits += w * min(cnt, 3)
+        if t in stops:
+            weighted_hits += 0.18 * min(cnt, 2)
+        else:
+            content_hits += cnt
+            w = 0.65 if len(t) == 3 else (1.10 if len(t) == 4 else (1.45 if len(t) == 5 else 1.75))
+            weighted_hits += w * min(cnt, 3)
     uniq_long = len(set(long_toks))
     uniq_hits = len(hit_counts)
+    uniq_content = sum(1 for t in hit_counts if t not in stops)
     return {
         "tokens": len(toks),
         "lex3": len(hits),
         "unique_lex3": uniq_hits,
+        "content_lex3": content_hits,
+        "unique_content_lex3": uniq_content,
         "lex3_ratio": round(len(hits) / max(1, len(long_toks)), 4),
         "unique_lex3_ratio": round(uniq_hits / max(1, uniq_long), 4),
         "lex_weighted": round(weighted_hits, 2),
-        "lex4": sum(1 for t in hits if len(t) >= 4),
+        "lex4": sum(1 for t in hits if len(t) >= 4 and t not in stops),
     }
 
 
 def lexical_page_score(text: str, confidence: float, script: str = "hebrew") -> float:
     """Selection score for competing OCR variants of the SAME page/region (higher is better).
 
-    Combines length-weighted attested word mass, lexical precision ratio (`lex3_ratio`), vocabulary
-    diversity (anti-repetition), and CTC confidence so noisy/upside-down variants cannot beat clean reads.
+    Combines length-weighted content word mass, lexical precision ratio (`lex3_ratio`), vocabulary
+    diversity (anti-repetition), and CTC confidence so noisy/stop-word-loop variants cannot beat clean reads.
     """
     sc = (script or "hebrew").strip().lower()
     if sc not in {"hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin", "sanskrit", "european", "english", "german"}:
@@ -438,5 +467,13 @@ def lexical_page_score(text: str, confidence: float, script: str = "hebrew") -> 
         return 0.0
     conf = max(0.0, min(1.0, float(confidence or 0.0)))
     ratio = float(st["lex3_ratio"])
-    div_factor = min(1.0, max(0.35, float(st["unique_lex3"]) / max(1.0, 0.35 * float(st["lex3"]))))
-    return round(st["lex_weighted"] * (0.45 + 0.55 * conf) * (0.55 + 0.45 * ratio) * div_factor, 3)
+    # Sharper penalty below conf 0.45 so ultra-low-confidence (0.08-0.38) hallucinations never outscore clean reads
+    conf_factor = (0.45 + 0.55 * conf) if conf >= 0.45 else max(0.08, 0.08 + 1.37 * conf)
+    div_raw = float(st["unique_content_lex3"] if st["content_lex3"] > 0 else st["unique_lex3"]) / max(
+        1.0, 0.35 * float(st["lex3"])
+    )
+    div_factor = min(1.0, max(0.12, div_raw))
+    # Additional damping when a long output is overwhelmingly stop-words with almost no 4+ char content words
+    if st["lex3"] >= 10 and st["lex4"] <= 1:
+        div_factor *= 0.45
+    return round(st["lex_weighted"] * conf_factor * (0.55 + 0.45 * ratio) * div_factor, 3)

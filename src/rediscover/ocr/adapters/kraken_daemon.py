@@ -11,10 +11,20 @@ import atexit
 import json
 import subprocess
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from rediscover.ocr.adapters.kraken_wsl import KRAKEN_WSL_PYTHON, windows_to_wsl_path
+from rediscover.ocr.adapters.kraken_wsl import (
+    KRAKEN_ROCM_WSL_PYTHON,
+    KRAKEN_WSL_PYTHON,
+    ROCM_BLLA_ENV,
+    is_gpu_blla_device,
+    resolve_blla_device,
+    resolve_model_version_meta,
+    resolve_seg_model_version_meta,
+    windows_to_wsl_path,
+)
 from rediscover.ocr.schema import OcrChar, OcrLine, OcrPage, OcrWord
 
 _WORKER_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "kraken_daemon_worker.py"
@@ -22,32 +32,57 @@ _DEFAULT_DATA_ROOT = Path(__file__).resolve().parents[4] / "data"
 
 
 class WarmKrakenDaemonClient:
-    """Thread-safe persistent JSONL bridge to WSL2 `scripts/kraken_daemon_worker.py`."""
+    """Thread-safe persistent JSONL bridge to WSL2 `scripts/kraken_daemon_worker.py`.
 
-    def __init__(self, *, threads: int = 8, distro: str | None = None) -> None:
+    When `use_rocm_venv=False` (default), runs strictly in CPU `~/kraken-venv` with 0% GPU contact.
+    When `use_rocm_venv=True` (opt-in via `seg_device="cuda:0"` or `REDISCOVER_KRAKEN_BLLA_DEVICE=cuda:0`),
+    spawns `~/kraken-rocm-venv` with the validated ROCm/DXG environment variables so 2D-Conv BLLA
+    segmentation runs on Radeon 890M GPU while 1D BiLSTM line recognition remains on Zen 5 CPU.
+    """
+
+    def __init__(
+        self,
+        *,
+        threads: int = 8,
+        distro: str | None = None,
+        use_rocm_venv: bool = False,
+    ) -> None:
         self.threads = max(1, int(threads))
         self.distro = distro
+        self.use_rocm_venv = bool(use_rocm_venv)
         self._lock = threading.Lock()
         self._proc: subprocess.Popen[str] | None = None
 
-    def _start_locked(self) -> None:
-        if self._proc is not None and self._proc.poll() is None:
-            return
-        self._stop_locked()
-        cmd = (
+    def build_wsl_command(self) -> list[str]:
+        py_bin = KRAKEN_ROCM_WSL_PYTHON if self.use_rocm_venv else KRAKEN_WSL_PYTHON
+        env_prefix = ""
+        if self.use_rocm_venv:
+            exports = " ".join(f"{k}={v}" for k, v in ROCM_BLLA_ENV.items())
+            env_prefix = f"export {exports}; "
+        bash_cmd = (
+            f'{env_prefix}case "$1" in "~"/*) py="$HOME/${{1:2}}" ;; *) py="$1" ;; esac; '
+            'exec "$py" "$2" --threads "$3"'
+        )
+        return (
             ["wsl.exe"]
             + (["-d", self.distro] if self.distro else [])
             + [
                 "-e",
                 "bash",
                 "-lc",
-                'case "$1" in "~"/*) py="$HOME/${1:2}" ;; *) py="$1" ;; esac; exec "$py" "$2" --threads "$3"',
+                bash_cmd,
                 "_",
-                KRAKEN_WSL_PYTHON,
+                py_bin,
                 windows_to_wsl_path(_WORKER_SCRIPT),
                 str(self.threads),
             ]
         )
+
+    def _start_locked(self) -> None:
+        if self._proc is not None and self._proc.poll() is None:
+            return
+        self._stop_locked()
+        cmd = self.build_wsl_command()
         proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
@@ -111,17 +146,20 @@ class WarmKrakenDaemonClient:
             raise RuntimeError("Warm Kraken daemon unreachable")
 
 
-_GLOBAL_DAEMON: WarmKrakenDaemonClient | None = None
+_GLOBAL_DAEMONS: dict[bool, WarmKrakenDaemonClient] = {}
 _GLOBAL_LOCK = threading.Lock()
 
 
-def get_warm_kraken_daemon(*, threads: int = 8) -> WarmKrakenDaemonClient:
-    global _GLOBAL_DAEMON
+def get_warm_kraken_daemon(*, threads: int = 8, seg_device: str | None = None) -> WarmKrakenDaemonClient:
+    """Return cached CPU-only (default) or opt-in ROCm-BLLA hybrid warm Kraken daemon."""
+    use_rocm = is_gpu_blla_device(seg_device)
     with _GLOBAL_LOCK:
-        if _GLOBAL_DAEMON is None:
-            _GLOBAL_DAEMON = WarmKrakenDaemonClient(threads=threads)
-            atexit.register(_GLOBAL_DAEMON.close)
-        return _GLOBAL_DAEMON
+        client = _GLOBAL_DAEMONS.get(use_rocm)
+        if client is None:
+            client = WarmKrakenDaemonClient(threads=threads, use_rocm_venv=use_rocm)
+            atexit.register(client.close)
+            _GLOBAL_DAEMONS[use_rocm] = client
+        return client
 
 
 def transcribe_page_kraken_warm(
@@ -130,6 +168,7 @@ def transcribe_page_kraken_warm(
     page_num: int = 1,
     model_path: str,
     seg_model_path: str | None = None,
+    seg_device: str | None = None,
     script: str = "hebrew",
     rtl: bool = True,
     legacy_segment: bool = False,
@@ -146,11 +185,17 @@ def transcribe_page_kraken_warm(
     data_root: Path | None = None,
     threads: int = 8,
 ) -> OcrPage:
-    """Run Kraken HTR via the persistent warm WSL2 daemon and return a standard `OcrPage`."""
+    """Run Kraken HTR via the persistent warm WSL2 daemon and return a standard `OcrPage`.
+
+    `seg_device` defaults to `"cpu"` (or `REDISCOVER_KRAKEN_BLLA_DEVICE`, also `"cpu"` by default)
+    so the local Radeon 890M GPU stays 100% idle unless explicitly opted in (`seg_device="cuda:0"`
+    or `REDISCOVER_KRAKEN_BLLA_DEVICE=cuda:0`). 1D BiLSTM recognition always runs on CPU.
+    """
     img_p = Path(image_path)
     sc = (script or "hebrew").strip().lower()
     if sc in {"persian", "ottoman"}:
         sc = "arabic"
+    eff_seg_device = resolve_blla_device(seg_device)
 
     lex_p = lexicon_json
     bg_p = bigrams_json
@@ -178,6 +223,7 @@ def transcribe_page_kraken_warm(
         "image_path": windows_to_wsl_path(img_p),
         "model_path": model_path,
         "seg_model_path": seg_model_path or "",
+        "seg_device": eff_seg_device,
         "ensemble_model_path": ensemble_model_path or "",
         "ensemble_weight": float(ensemble_weight),
         "script": sc,
@@ -193,7 +239,7 @@ def transcribe_page_kraken_warm(
         "alpha_bigram": float(alpha_bigram),
     }
 
-    daemon = get_warm_kraken_daemon(threads=threads)
+    daemon = get_warm_kraken_daemon(threads=threads, seg_device=eff_seg_device)
     resp = daemon.request(payload)
 
     lines: list[OcrLine] = []
@@ -235,6 +281,43 @@ def transcribe_page_kraken_warm(
     if legacy_seg:
         model_label = f"{model_label} [legacy]"
 
+    daemon_prov = dict(resp.get("provenance") or {})
+    rec_meta = resolve_model_version_meta(model_path)
+    ens_meta = resolve_model_version_meta(ensemble_model_path) if ensemble_model_path else None
+    seg_meta = resolve_seg_model_version_meta(seg_model_path)
+    rec_file = dict(daemon_prov.get("rec_model") or {})
+    ens_file = dict(daemon_prov.get("ensemble_model") or {}) if ensemble_model_path else None
+    seg_file = dict(daemon_prov.get("seg_model") or {})
+
+    model_provenance: dict[str, Any] = {
+        "preset_id": rec_meta["preset_id"],
+        "model_version": rec_meta["model_version"],
+        "model_filename": rec_file.get("filename") or Path(model_path).name,
+        "model_sha256_12": rec_file.get("sha256_12", ""),
+        "model_mtime_utc": rec_file.get("mtime_utc", ""),
+        "synthetic_augmented": bool(
+            rec_meta["synthetic_augmented"] or (ens_meta["synthetic_augmented"] if ens_meta else False)
+        ),
+        "base_clean_model": rec_meta["base_clean_model"],
+        "ensemble_preset": ens_meta["preset_id"] if ens_meta else "",
+        "ensemble_model_version": ens_meta["model_version"] if ens_meta else "",
+        "ensemble_sha256_12": (ens_file or {}).get("sha256_12", ""),
+        "ensemble_weight": float(ensemble_weight) if ensemble_model_path else 0.0,
+        "seg_model_id": seg_meta["seg_model_id"],
+        "seg_model_version": seg_meta["seg_model_version"],
+        "seg_model_sha256_12": seg_file.get("sha256_12", ""),
+        "seg_synthetic_augmented": bool(seg_meta["seg_synthetic_augmented"]),
+        "legacy_segment": bool(legacy_seg),
+        "decode_mode": decode_mode,
+        "kraken_version": daemon_prov.get("kraken_version", ""),
+        "torch_version": daemon_prov.get("torch_version", ""),
+        "seg_device_requested": daemon_prov.get("seg_device_requested", eff_seg_device),
+        "seg_device_used": daemon_prov.get("seg_device_used", "cpu"),
+        "seg_device_fallback": daemon_prov.get("seg_device_fallback", ""),
+        "rec_device_used": daemon_prov.get("rec_device_used", "cpu"),
+        "ocr_timestamp_utc": daemon_prov.get("ocr_timestamp_utc") or datetime.now(timezone.utc).isoformat(),
+    }
+
     return OcrPage(
         page_num=page_num,
         image_path=str(img_p),
@@ -248,6 +331,7 @@ def transcribe_page_kraken_warm(
             "greedy_text": resp.get("greedy_text", ""),
             "changed_lines": resp.get("changed_lines", 0),
             "total_uncertain_chars": resp.get("total_uncertain_chars", 0),
+            "model_provenance": model_provenance,
             "sec": resp.get("sec", 0.0),
             "lines_detail": resp.get("lines") or [],
         },

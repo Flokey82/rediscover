@@ -226,7 +226,7 @@ def detect_bifolium_gutter(parch: np.ndarray, mask: np.ndarray) -> dict[str, Any
     """
     H, W = parch.shape[:2]
     aspect = W / float(max(1, H))
-    if aspect < 1.15 or aspect > 2.60 or W < 480 or H < 260:
+    if aspect < 1.15 or aspect > 3.15 or W < 480 or H < 260:
         return {"is_bifolium": False, "reason": f"aspect={aspect:.2f}", "aspect": round(aspect, 2)}
 
     ink = compute_ink_darkness(parch, mask)
@@ -313,6 +313,13 @@ def detect_bifolium_gutter(parch: np.ndarray, mask: np.ndarray) -> dict[str, Any
                 and (
                     has_physical_gutter
                     or (crossing_row_frac <= 0.05 and valley_ratio <= 0.06 and ghost_valley_ratio <= 0.25)
+                    or (
+                        aspect >= 1.85
+                        and balance >= 0.30
+                        and crossing_row_frac <= 0.05
+                        and valley_ratio <= 0.12
+                        and ghost_valley_ratio <= 0.30
+                    )
                 )
             )
             or (strong_torn_spine and valley_ratio <= 0.30)

@@ -42,6 +42,8 @@ Protocol (one compact JSON object per line):
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib.metadata
 import importlib.util
 import json
 import os
@@ -49,6 +51,7 @@ import sys
 import time
 import traceback
 from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -394,6 +397,48 @@ def _project_probs_to_target_vocab(
     return out
 
 
+def _compute_file_provenance(path_str: str) -> dict[str, Any]:
+    """Compute compact cryptographic + timestamp provenance for a Kraken checkpoint file."""
+    p = Path(path_str)
+    if not path_str or not p.exists():
+        return {"filename": p.name if path_str else "", "exists": False}
+    st = p.stat()
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return {
+        "filename": p.name,
+        "resolved_path": str(p.resolve()),
+        "sha256_12": h.hexdigest()[:12],
+        "size_bytes": int(st.st_size),
+        "mtime_utc": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
+        "exists": True,
+    }
+
+
+def _resolve_seg_device(requested: str) -> tuple[str, str]:
+    """Resolve optional BLLA segmentation device.
+
+    CRITICAL: When `requested` is `"cpu"` (the default), this NEVER touches `torch.cuda`,
+    guaranteeing 0% GPU/ROCm driver contact when the GPU is busy with other workloads.
+    """
+    norm = (requested or "cpu").strip().lower()
+    if norm in {"rocm", "gpu", "cuda"}:
+        norm = "cuda:0"
+    if not norm.startswith("cuda"):
+        return "cpu", ""
+    try:
+        if torch.cuda.is_available():
+            return norm, ""
+        return "cpu", "torch.cuda.is_available() is False"
+    except Exception as exc:
+        return "cpu", f"cuda check error: {exc}"
+
+
 class WarmKrakenServer:
     def __init__(self, max_models: int = 4, threads: int = 8) -> None:
         self.max_models = max_models
@@ -402,6 +447,18 @@ class WarmKrakenServer:
         self.seg_models_cache: dict[str, Any] = {}
         self.lm_cache: dict[tuple[str, str, str], HistoricalLanguageModel] = {}
         self.rtl_rev_cache: dict[str, bool] = {}
+        self.file_prov_cache: dict[str, dict[str, Any]] = {}
+        try:
+            self.kraken_version = importlib.metadata.version("kraken")
+        except Exception:
+            self.kraken_version = "unknown"
+
+    def get_file_provenance(self, path_str: str) -> dict[str, Any]:
+        if not path_str:
+            return {}
+        if path_str not in self.file_prov_cache:
+            self.file_prov_cache[path_str] = _compute_file_provenance(path_str)
+        return dict(self.file_prov_cache[path_str])
 
     def get_seg_model(self, seg_path: str) -> Any | None:
         if not seg_path or not Path(seg_path).exists():
@@ -482,24 +539,28 @@ class WarmKrakenServer:
         im = Image.open(img_path).convert("RGB")
         seg_dir = "horizontal-rl" if rtl else "horizontal-lr"
         bdir = "R" if rtl else "L"
+        req_seg_dev = str(req.get("seg_device") or "cpu").strip().lower()
+        eff_seg_dev, seg_dev_fallback = _resolve_seg_device(req_seg_dev)
 
         if legacy_seg:
             bw = binarization.nlbin(im)
             seg = pageseg.segment(bw, text_direction=seg_dir)
             rec_im = bw
+            eff_seg_dev = "cpu"
         elif script in {"sanskrit", "devanagari"}:
             pothi_seg = _segment_devanagari_pothi(im, str(img_path))
             if pothi_seg is not None:
                 seg = pothi_seg
+                eff_seg_dev = "cpu"
             else:
-                seg = blla.segment(im, text_direction=seg_dir, device="cpu")
+                seg = blla.segment(im, text_direction=seg_dir, device=eff_seg_dev)
             rec_im = im
         else:
             seg_net = self.get_seg_model(seg_model_path) if seg_model_path else None
             if seg_net is not None:
-                seg = blla.segment(im, model=seg_net, text_direction=seg_dir, device="cpu")
+                seg = blla.segment(im, model=seg_net, text_direction=seg_dir, device=eff_seg_dev)
             else:
-                seg = blla.segment(im, text_direction=seg_dir, device="cpu")
+                seg = blla.segment(im, text_direction=seg_dir, device=eff_seg_dev)
             rec_im = im
 
         # Run primary recognizer and collect raw CTC lattices + exact per-char/word boxes (Phase 5.3c)
@@ -632,6 +693,24 @@ class WarmKrakenServer:
                     "uncertain_chars": dec["uncertain_chars"][:12],
                 })
 
+        provenance: dict[str, Any] = {
+            "kraken_version": self.kraken_version,
+            "torch_version": torch.__version__,
+            "seg_device_requested": req_seg_dev,
+            "seg_device_used": eff_seg_dev,
+            "seg_device_fallback": seg_dev_fallback,
+            "rec_device_used": "cpu",
+            "rec_model": self.get_file_provenance(model_path),
+            "ensemble_model": self.get_file_provenance(ens_path) if ens_path else None,
+            "seg_model": (
+                self.get_file_provenance(seg_model_path)
+                if seg_model_path
+                else {"filename": "blla.mlmodel (stock)", "sha256_12": "", "exists": True}
+            ),
+            "decode_mode": decode_mode,
+            "ocr_timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        }
+
         return {
             "ok": True,
             "text": "\n".join(final_lines),
@@ -643,6 +722,7 @@ class WarmKrakenServer:
             "rtl_reverse": rtl_rev,
             "sec": round(time.perf_counter() - t0, 3),
             "lines": lines_out,
+            "provenance": provenance,
         }
 
 
@@ -653,8 +733,19 @@ def main() -> None:
     torch.set_num_threads(max(1, args.threads))
 
     srv = WarmKrakenServer(max_models=4, threads=args.threads)
-    # Signal ready on stdout
-    _REAL_STDOUT.write(json.dumps({"ok": True, "ready": True, "pid": os.getpid()}) + "\n")
+    # Signal ready on stdout (0 GPU calls at startup so busy GPUs stay untouched!)
+    _REAL_STDOUT.write(
+        json.dumps(
+            {
+                "ok": True,
+                "ready": True,
+                "pid": os.getpid(),
+                "kraken_version": srv.kraken_version,
+                "torch_version": torch.__version__,
+            }
+        )
+        + "\n"
+    )
     _REAL_STDOUT.flush()
 
     for raw_line in sys.stdin:
