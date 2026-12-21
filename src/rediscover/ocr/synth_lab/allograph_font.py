@@ -3058,3 +3058,554 @@ def render_living_font_lines(
     if return_char_boxes:
         return lines_out, boxes_out
     return lines_out
+
+
+# ---------------------------------------------------------------------------
+# Cross-Author Paleographic Similarity & Multi-Scribe Style Blending
+# ---------------------------------------------------------------------------
+
+BLEND_MODES: tuple[str, ...] = ("similar", "diverse", "chimera_per_char")
+
+
+def _bank_char_template(bank: AllographBank, ch: str) -> np.ndarray | None:
+    """Return canonical 64x64 consensus template for `ch`, computing on-the-fly if absent."""
+    cm = bank.consensus_masks.get(ch)
+    if cm is not None and cm.size > 0:
+        return cm.astype(np.float32)
+    glyphs = bank.glyphs_by_char.get(ch)
+    if not glyphs:
+        return None
+    body_h = float(bank.harvest_stats.get("canonical_body_height_px") or (bank.median_line_height_px / 1.65))
+    body_h = max(16.0, body_h)
+    # Build lightweight canonical stack even for 1..4 variants
+    h_c = max(48, int(round(body_h * 2.2)))
+    w_c = max(48, int(round(body_h * 2.2)))
+    bl_c = int(round(h_c * 0.68))
+    cx_c = w_c // 2
+    acc = np.zeros((h_c, w_c), dtype=np.float32)
+    for g in glyphs:
+        af = g.alpha.astype(np.float32) / 255.0
+        gh, gw = af.shape[:2]
+        cx = int(round(_glyph_horizontal_centroid(af)))
+        ox = cx_c - cx
+        oy = bl_c - int(round(g.baseline_y))
+        y0, x0 = max(0, oy), max(0, ox)
+        y1, x1 = min(h_c, oy + gh), min(w_c, ox + gw)
+        if y1 > y0 and x1 > x0:
+            acc[y0:y1, x0:x1] += af[y0 - oy : y1 - oy, x0 - ox : x1 - ox]
+    m_doc = acc / float(max(1, len(glyphs)))
+    return _project_heatmap_to_canonical(m_doc, anchor_x=float(cx_c), anchor_y=float(bl_c), body_h=body_h)
+
+
+def _char_geom_stats(glyphs: Sequence[AllographGlyph]) -> tuple[float, float]:
+    """Return `(median_aspect_ratio_w_over_h, median_norm_stroke_radius)` for a character's glyphs."""
+    ars: list[float] = []
+    sws: list[float] = []
+    for g in glyphs:
+        gh, gw = g.alpha.shape[:2]
+        if gh < 3 or gw < 2:
+            continue
+        ars.append(float(gw) / float(gh))
+        bin_g = (g.alpha >= 64).astype(np.uint8)
+        if int(np.count_nonzero(bin_g)) >= 6:
+            dt = cv2.distanceTransform(bin_g, cv2.DIST_L2, 3)
+            vals = dt[bin_g > 0]
+            if vals.size:
+                sws.append(float(np.percentile(vals, 85)) / float(max(8, gh)))
+    ar = float(np.median(ars)) if ars else 0.75
+    sw = float(np.median(sws)) if sws else 0.12
+    return ar, sw
+
+
+def _template_pair_similarity(ma: np.ndarray, mb: np.ndarray, max_shift: int = 3) -> tuple[float, float]:
+    """Compute shift-tolerant `(shape_cosine, soft_iou)` between two canonical 64x64 templates."""
+    a = np.clip(ma.astype(np.float32), 0.0, 1.0)
+    b = np.clip(mb.astype(np.float32), 0.0, 1.0)
+    na = float(np.linalg.norm(a))
+    nb = float(np.linalg.norm(b))
+    if na < 1e-5 or nb < 1e-5:
+        return 0.0, 0.0
+
+    best_cos = 0.0
+    best_iou = 0.0
+    h, w = a.shape[:2]
+    for dy in range(-max_shift, max_shift + 1):
+        for dx in range(-max_shift, max_shift + 1):
+            ya0, ya1 = max(0, dy), min(h, h + dy)
+            xa0, xa1 = max(0, dx), min(w, w + dx)
+            yb0, yb1 = max(0, -dy), min(h, h - dy)
+            xb0, xb1 = max(0, -dx), min(w, w - dx)
+            sa = a[ya0:ya1, xa0:xa1]
+            sb = b[yb0:yb1, xb0:xb1]
+            cos = float(np.sum(sa * sb)) / (na * nb)
+            if cos > best_cos:
+                best_cos = cos
+                denom = float(np.sum(np.maximum(sa, sb)))
+                best_iou = float(np.sum(np.minimum(sa, sb))) / max(1e-5, denom)
+    return float(max(0.0, min(1.0, best_cos))), float(max(0.0, min(1.0, best_iou)))
+
+
+def compare_allograph_banks(
+    bank_a: AllographBank,
+    bank_b: AllographBank,
+    *,
+    min_variants: int = 1,
+) -> dict[str, Any]:
+    """Quantitatively compare letterform similarity between two scribal AllographBanks.
+
+    Compares every shared character across aligned 64x64 consensus templates (shape cosine +
+    soft IoU), aspect ratio, and normalized pen stroke width. Returns overall similarity in
+    `[0, 1]`, per-character breakdown, and the most similar & most divergent letters.
+    """
+    shared = sorted(
+        ch
+        for ch in (set(bank_a.glyphs_by_char.keys()) & set(bank_b.glyphs_by_char.keys()))
+        if len(bank_a.glyphs_by_char[ch]) >= min_variants and len(bank_b.glyphs_by_char[ch]) >= min_variants
+    )
+    if not shared:
+        return {
+            "bank_a": bank_a.bank_id,
+            "bank_b": bank_b.bank_id,
+            "shared_char_count": 0,
+            "overall_similarity": 0.0,
+            "shape_cosine": 0.0,
+            "soft_iou": 0.0,
+            "aspect_similarity": 0.0,
+            "stroke_similarity": 0.0,
+            "most_similar_chars": [],
+            "most_divergent_chars": [],
+            "per_char": {},
+        }
+
+    per_char: dict[str, dict[str, Any]] = {}
+    w_sum = 0.0
+    sim_acc = 0.0
+    cos_acc = 0.0
+    iou_acc = 0.0
+    ar_acc = 0.0
+    sw_acc = 0.0
+
+    for ch in shared:
+        ma = _bank_char_template(bank_a, ch)
+        mb = _bank_char_template(bank_b, ch)
+        if ma is None or mb is None:
+            continue
+        cos, iou = _template_pair_similarity(ma, mb)
+        ar_a, sw_a = _char_geom_stats(bank_a.glyphs_by_char[ch])
+        ar_b, sw_b = _char_geom_stats(bank_b.glyphs_by_char[ch])
+        ar_sim = max(0.0, 1.0 - abs(math.log(max(0.1, ar_a) / max(0.1, ar_b))) / 1.2)
+        sw_sim = max(0.0, 1.0 - abs(sw_a - sw_b) / max(0.06, max(sw_a, sw_b)))
+        score = 0.50 * cos + 0.25 * iou + 0.15 * ar_sim + 0.10 * sw_sim
+
+        na = len(bank_a.glyphs_by_char[ch])
+        nb = len(bank_b.glyphs_by_char[ch])
+        wt = math.sqrt(float(min(na, nb)))
+        w_sum += wt
+        sim_acc += wt * score
+        cos_acc += wt * cos
+        iou_acc += wt * iou
+        ar_acc += wt * ar_sim
+        sw_acc += wt * sw_sim
+
+        per_char[ch] = {
+            "char": ch,
+            "label": readable_char_label(ch),
+            "similarity": round(score, 4),
+            "shape_cosine": round(cos, 4),
+            "soft_iou": round(iou, 4),
+            "aspect_sim": round(ar_sim, 4),
+            "stroke_sim": round(sw_sim, 4),
+            "variants_a": na,
+            "variants_b": nb,
+        }
+
+    if w_sum <= 1e-6:
+        return {
+            "bank_a": bank_a.bank_id,
+            "bank_b": bank_b.bank_id,
+            "shared_char_count": 0,
+            "overall_similarity": 0.0,
+            "shape_cosine": 0.0,
+            "soft_iou": 0.0,
+            "aspect_similarity": 0.0,
+            "stroke_similarity": 0.0,
+            "most_similar_chars": [],
+            "most_divergent_chars": [],
+            "per_char": {},
+        }
+
+    # Prefer well-attested characters when ranking most-similar vs most-divergent examples
+    ranked_pool = [v for v in per_char.values() if min(v["variants_a"], v["variants_b"]) >= 2]
+    if len(ranked_pool) < 4:
+        ranked_pool = list(per_char.values())
+    ranked_hi = sorted(ranked_pool, key=lambda d: d["similarity"], reverse=True)
+    ranked_lo = sorted(ranked_pool, key=lambda d: d["similarity"])
+
+    return {
+        "bank_a": bank_a.bank_id,
+        "bank_b": bank_b.bank_id,
+        "shared_char_count": len(per_char),
+        "overall_similarity": round(sim_acc / w_sum, 4),
+        "shape_cosine": round(cos_acc / w_sum, 4),
+        "soft_iou": round(iou_acc / w_sum, 4),
+        "aspect_similarity": round(ar_acc / w_sum, 4),
+        "stroke_similarity": round(sw_acc / w_sum, 4),
+        "most_similar_chars": ranked_hi[:6],
+        "most_divergent_chars": ranked_lo[:6],
+        "per_char": per_char,
+    }
+
+
+def build_bank_similarity_matrix(
+    banks: Sequence[AllographBank],
+    *,
+    min_variants: int = 1,
+) -> dict[str, Any]:
+    """Compute full pairwise paleographic similarity matrix across a list of AllographBanks."""
+    n = len(banks)
+    ids = [b.bank_id for b in banks]
+    mat = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+    pairs: list[dict[str, Any]] = []
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            rep = compare_allograph_banks(banks[i], banks[j], min_variants=min_variants)
+            sim = float(rep["overall_similarity"])
+            mat[i][j] = sim
+            mat[j][i] = sim
+            pairs.append(rep)
+
+    pairs_sorted = sorted(pairs, key=lambda d: d["overall_similarity"], reverse=True)
+    return {
+        "bank_ids": ids,
+        "matrix": mat,
+        "pairs_by_similarity": pairs_sorted,
+    }
+
+
+def _rescale_glyph_to_body_h(
+    g: AllographGlyph,
+    src_body_h: float,
+    target_body_h: float,
+) -> AllographGlyph:
+    """Proportionally rescale an AllographGlyph so multiple donor scribes share uniform line height."""
+    sc = float(target_body_h) / max(10.0, float(src_body_h))
+    if 0.94 <= sc <= 1.06:
+        return g
+    gh, gw = g.alpha.shape[:2]
+    nw = max(2, int(round(gw * sc)))
+    nh = max(3, int(round(gh * sc)))
+    interp = cv2.INTER_AREA if sc < 1.0 else cv2.INTER_CUBIC
+    resized = cv2.resize(g.alpha, (nw, nh), interpolation=interp)
+    resized = np.clip(resized, 0, 255).astype(np.uint8)
+    new_bl = float(g.baseline_y) * (float(nh) / float(max(1, gh)))
+    new_adv = float(g.advance_px) * (float(nw) / float(max(1, gw)))
+    return AllographGlyph(
+        char=g.char,
+        alpha=resized,
+        baseline_y=_snap_glyph_baseline_y(g.char, resized, new_bl),
+        advance_px=new_adv,
+        origin_id=g.origin_id,
+        script=g.script,
+        source_stem=g.source_stem,
+        line_id=g.line_id,
+        confidence=g.confidence,
+        is_rtl=g.is_rtl,
+    )
+
+
+def blend_allograph_banks(
+    banks: Sequence[AllographBank],
+    *,
+    bank_id: str = "blended_scribe",
+    mode: str = "similar",
+    anchor_index: int = 0,
+    weights: Sequence[float] | None = None,
+    min_similarity: float = 0.55,
+    max_variants_per_char: int = 32,
+    normalize_scale: bool = True,
+    seed: int = 42,
+) -> AllographBank:
+    """Combine allographs from multiple authors/scribes into a novel blended Living Font bank.
+
+    Supported `mode` values:
+      - `similar`: keeps donors with paleographic similarity `>= min_similarity` to `banks[anchor_index]`
+        and weights sampling by similarity (produces a historically plausible unseen school hybrid).
+      - `diverse`: blends across all donors favoring *divergent* hands (`1.15 - sim` weighting) and
+        interleaves variants per occurrence (less homogeneous, maximum anti-overfitting diversity).
+      - `chimera_per_char`: assigns each character predominantly to one donor scribe (chosen
+        deterministically per letter) to invent a brand-new internally consistent "chimera" scribe
+        whose exact combination of letterforms never existed historically.
+    """
+    if not banks:
+        raise ValueError("blend_allograph_banks requires at least one AllographBank")
+    eff_mode = mode if mode in BLEND_MODES else "similar"
+    rng = random.Random(seed)
+    a_idx = max(0, min(len(banks) - 1, int(anchor_index)))
+    anchor = banks[a_idx]
+
+    # Measure similarity of every bank against the anchor scribe
+    sims_to_anchor: list[float] = []
+    for i, b in enumerate(banks):
+        if i == a_idx:
+            sims_to_anchor.append(1.0)
+        else:
+            rep = compare_allograph_banks(anchor, b)
+            sims_to_anchor.append(float(rep["overall_similarity"]))
+
+    # Choose active donors & normalized blending weights
+    if weights is not None and len(weights) == len(banks):
+        selected_indices = [i for i, w in enumerate(weights) if float(w) > 0.0]
+        raw_w = [max(0.0, float(weights[i])) for i in selected_indices]
+    elif eff_mode == "similar":
+        selected_indices = [i for i, s in enumerate(sims_to_anchor) if s >= float(min_similarity)]
+        if len(selected_indices) < min(2, len(banks)):
+            # Always keep anchor + closest neighbor so a blend happens when >=2 banks exist
+            order = sorted(range(len(banks)), key=lambda i: sims_to_anchor[i], reverse=True)
+            selected_indices = order[: min(2, len(banks))]
+        raw_w = [max(0.15, sims_to_anchor[i] ** 2) for i in selected_indices]
+    elif eff_mode == "diverse":
+        selected_indices = list(range(len(banks)))
+        # Favor divergent styles so rarer/distinct hands shine instead of being drowned out
+        raw_w = [max(0.25, 1.15 - 0.65 * sims_to_anchor[i]) if i != a_idx else 0.70 for i in selected_indices]
+    else:  # chimera_per_char
+        selected_indices = list(range(len(banks)))
+        raw_w = [1.0 for _ in selected_indices]
+
+    w_tot = sum(raw_w) or 1.0
+    donor_weights = {i: (w / w_tot) for i, w in zip(selected_indices, raw_w)}
+    used_banks = [banks[i] for i in selected_indices]
+
+    # Shared canonical body height (median across selected donors)
+    body_hs = [
+        max(16.0, float(b.harvest_stats.get("canonical_body_height_px") or (b.median_line_height_px / 1.65)))
+        for b in used_banks
+    ]
+    target_body_h = float(np.median(body_hs)) if body_hs else 40.0
+
+    # Union of all characters across selected donors (automatically fills rare missing letters!)
+    all_chars = sorted(
+        {ch for b in used_banks for ch in b.glyphs_by_char.keys()},
+        key=lambda c: ord(c[0]),
+    )
+
+    blended_glyphs: dict[str, list[AllographGlyph]] = {}
+    blended_masks: dict[str, np.ndarray] = {}
+    per_char_donor: dict[str, list[str]] = {}
+
+    for ch in all_chars:
+        avail: list[tuple[int, AllographBank, float, list[AllographGlyph]]] = []
+        for idx_pos, orig_i in enumerate(selected_indices):
+            b = banks[orig_i]
+            glist = b.glyphs_by_char.get(ch)
+            if not glist:
+                continue
+            src_bh = body_hs[idx_pos]
+            scaled = (
+                [_rescale_glyph_to_body_h(g, src_bh, target_body_h) for g in glist]
+                if normalize_scale
+                else list(glist)
+            )
+            avail.append((orig_i, b, donor_weights[orig_i], scaled))
+        if not avail:
+            continue
+
+        chosen_glyphs: list[AllographGlyph] = []
+        used_donor_ids: list[str] = []
+
+        if eff_mode == "chimera_per_char":
+            # Assign this character primarily to ONE donor scribe (consistent fictional scribe!)
+            pick_pos = rng.choices(range(len(avail)), weights=[a[2] for a in avail], k=1)[0]
+            _oi, primary_b, _pw, p_glyphs = avail[pick_pos]
+            pool_p = list(p_glyphs)
+            rng.shuffle(pool_p)
+            chosen_glyphs = pool_p[:max_variants_per_char]
+            used_donor_ids = [primary_b.bank_id]
+        else:
+            # Interleave variants from all available donors proportional to donor_weights
+            # Guarantees non-homogeneous multi-author variety on every rendered line!
+            avail_w_sum = sum(a[2] for a in avail) or 1.0
+            buckets: list[tuple[str, list[AllographGlyph]]] = []
+            for _oi, b, dw, glist in avail:
+                quota = max(1, int(round(max_variants_per_char * (dw / avail_w_sum))))
+                pool_b = list(glist)
+                rng.shuffle(pool_b)
+                buckets.append((b.bank_id, pool_b[:quota]))
+                used_donor_ids.append(b.bank_id)
+            # Round-robin interleave across donor buckets so sampling visits all authors naturally
+            max_len = max(len(b[1]) for b in buckets)
+            for k in range(max_len):
+                for _bid, b_list in buckets:
+                    if k < len(b_list) and len(chosen_glyphs) < max_variants_per_char:
+                        chosen_glyphs.append(b_list[k])
+
+        if chosen_glyphs:
+            blended_glyphs[ch] = chosen_glyphs
+            per_char_donor[ch] = used_donor_ids
+            # Compute blended consensus mask
+            m_acc = np.zeros((64, 64), dtype=np.float32)
+            m_w = 0.0
+            for _oi, b, dw, _gl in avail:
+                if b.bank_id not in used_donor_ids:
+                    continue
+                tmpl = _bank_char_template(b, ch)
+                if tmpl is not None:
+                    m_acc += tmpl * dw
+                    m_w += dw
+            if m_w > 1e-6:
+                blended_masks[ch] = (m_acc / m_w).astype(np.float32)
+
+    all_origins = sorted({oid for b in used_banks for oid in b.origin_ids})
+    med_space = float(np.median([b.space_advance_px for b in used_banks]))
+    zero_leak = all(b.zero_leakage_verified for b in used_banks)
+    eval_ov = sum(int(b.eval_overlap_count) for b in used_banks)
+
+    return AllographBank(
+        bank_id=bank_id,
+        script=anchor.script,
+        is_rtl=anchor.is_rtl,
+        origin_ids=all_origins,
+        median_line_height_px=float(target_body_h * 1.65),
+        space_advance_px=med_space,
+        glyphs_by_char=blended_glyphs,
+        consensus_masks=blended_masks,
+        zero_leakage_verified=zero_leak,
+        eval_overlap_count=eval_ov,
+        harvest_stats={
+            "backend": "cross_author_blend",
+            "blend_mode": eff_mode,
+            "anchor_bank": anchor.bank_id,
+            "donor_banks": [
+                {
+                    "bank_id": banks[i].bank_id,
+                    "weight": round(donor_weights[i], 4),
+                    "similarity_to_anchor": round(sims_to_anchor[i], 4),
+                }
+                for i in selected_indices
+            ],
+            "canonical_body_height_px": round(target_body_h, 2),
+            "final_chars": len(blended_glyphs),
+            "final_glyphs": sum(len(v) for v in blended_glyphs.values()),
+            "per_char_donor_sample": {k: per_char_donor[k] for k in list(per_char_donor.keys())[:24]},
+        },
+    )
+
+
+def render_similarity_and_blend_sheet(
+    banks: Sequence[AllographBank],
+    sim_matrix: dict[str, Any],
+    rendered_samples: Sequence[tuple[str, IsolatedLine]],
+    *,
+    title: str = "Paleographic Scribe Similarity & Cross-Author Living Font Blend",
+) -> np.ndarray:
+    """Render a clean visual diagnostic sheet with similarity heatmap + comparative Living Font lines."""
+    W = 1440
+    n = len(banks)
+    ids = list(sim_matrix.get("bank_ids") or [b.bank_id for b in banks])
+    mat = sim_matrix.get("matrix") or [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+
+    # Top panel: similarity heatmap (left) + most similar/divergent pairs summary (right)
+    cell_sz = max(56, min(88, 340 // max(1, n)))
+    top_h = max(320, 110 + n * cell_sz + 30)
+    line_row_h = 84
+    bot_h = max(140, 56 + len(rendered_samples) * line_row_h + 24)
+    H = 54 + top_h + bot_h
+
+    canvas = np.full((H, W, 3), (244, 241, 234), dtype=np.uint8)
+    # Header banner
+    cv2.rectangle(canvas, (0, 0), (W, 52), (24, 28, 36), -1)
+    cv2.putText(canvas, title[:105], (18, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (242, 244, 248), 2, cv2.LINE_AA)
+
+    # Left: Pairwise similarity heatmap
+    hm_x0 = 240
+    hm_y0 = 112
+    cv2.putText(canvas, "Pairwise Scribe Letterform Similarity (0.0 - 1.0)", (24, 82), cv2.FONT_HERSHEY_SIMPLEX, 0.56, (38, 42, 52), 1, cv2.LINE_AA)
+    for i in range(n):
+        short_lbl = ids[i][:24]
+        cv2.putText(canvas, short_lbl, (20, hm_y0 + i * cell_sz + cell_sz // 2 + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (35, 38, 46), 1, cv2.LINE_AA)
+        cv2.putText(canvas, ids[i][:10], (hm_x0 + i * cell_sz + 4, hm_y0 - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (35, 38, 46), 1, cv2.LINE_AA)
+        for j in range(n):
+            val = float(mat[i][j])
+            # Warm teal/green for high similarity, pale amber/coral for divergent styles
+            t = max(0.0, min(1.0, (val - 0.30) / 0.70))
+            b_c = int(round(90 + 95 * t))
+            g_c = int(round(125 + 95 * t))
+            r_c = int(round(220 - 140 * t))
+            x0 = hm_x0 + j * cell_sz
+            y0 = hm_y0 + i * cell_sz
+            cv2.rectangle(canvas, (x0 + 2, y0 + 2), (x0 + cell_sz - 2, y0 + cell_sz - 2), (b_c, g_c, r_c), -1)
+            cv2.rectangle(canvas, (x0 + 2, y0 + 2), (x0 + cell_sz - 2, y0 + cell_sz - 2), (180, 178, 172), 1)
+            txt_col = (20, 24, 30) if t < 0.75 else (250, 250, 252)
+            cv2.putText(canvas, f"{val:.2f}", (x0 + cell_sz // 2 - 18, y0 + cell_sz // 2 + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.48, txt_col, 1, cv2.LINE_AA)
+
+    # Right: Most Similar & Most Divergent letter highlights from the most distinct pair
+    rx0 = max(720, hm_x0 + n * cell_sz + 40)
+    pairs = sim_matrix.get("pairs_by_similarity") or []
+    if pairs:
+        div_pair = pairs[-1]
+        cv2.putText(
+            canvas,
+            f"Most Divergent Pair: {div_pair['bank_a'][:18]} vs {div_pair['bank_b'][:18]} (sim={div_pair['overall_similarity']:.2f})",
+            (rx0, 82),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            (38, 42, 52),
+            1,
+            cv2.LINE_AA,
+        )
+        y_info = 114
+        cv2.putText(canvas, "Most Similar Letters:", (rx0, y_info), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (30, 110, 65), 1, cv2.LINE_AA)
+        y_info += 24
+        for item in (div_pair.get("most_similar_chars") or [])[:5]:
+            cv2.putText(
+                canvas,
+                f"  {item['label'][:24]:24s}  sim={item['similarity']:.2f} (cos={item['shape_cosine']:.2f})",
+                (rx0, y_info),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.44,
+                (42, 46, 54),
+                1,
+                cv2.LINE_AA,
+            )
+            y_info += 22
+        y_info += 12
+        cv2.putText(canvas, "Most Divergent Letters (strongest style shift):", (rx0, y_info), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (40, 62, 165), 1, cv2.LINE_AA)
+        y_info += 24
+        for item in (div_pair.get("most_divergent_chars") or [])[:5]:
+            cv2.putText(
+                canvas,
+                f"  {item['label'][:24]:24s}  sim={item['similarity']:.2f} (cos={item['shape_cosine']:.2f})",
+                (rx0, y_info),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.44,
+                (42, 46, 54),
+                1,
+                cv2.LINE_AA,
+            )
+            y_info += 22
+
+    # Bottom panel: side-by-side rendered lines (originals vs similar / chimera / diverse blends)
+    by0 = 54 + top_h
+    cv2.line(canvas, (18, by0 - 8), (W - 18, by0 - 8), (195, 190, 180), 2)
+    cv2.putText(canvas, "Original Scribes vs. Cross-Author Blended Living Font Styles", (24, by0 + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (32, 36, 44), 1, cv2.LINE_AA)
+
+    y_row = by0 + 44
+    for label, iso in rendered_samples:
+        cv2.rectangle(canvas, (20, y_row), (W - 20, y_row + line_row_h - 8), (250, 248, 242), -1)
+        cv2.rectangle(canvas, (20, y_row), (W - 20, y_row + line_row_h - 8), (210, 205, 196), 1)
+        cv2.putText(canvas, label[:34], (30, y_row + 42), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (40, 44, 54), 1, cv2.LINE_AA)
+        img = iso.image_bgr
+        ih, iw = img.shape[:2]
+        avail_w = W - 360
+        avail_h = line_row_h - 18
+        sc = min(1.0, min(avail_w / float(max(1, iw)), avail_h / float(max(1, ih))))
+        nw = max(4, int(round(iw * sc)))
+        nh = max(4, int(round(ih * sc)))
+        resized = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA if sc < 1.0 else cv2.INTER_LINEAR)
+        px = 330
+        py = y_row + max(4, (line_row_h - 8 - nh) // 2)
+        canvas[py : py + nh, px : px + nw] = resized
+        y_row += line_row_h
+
+    return canvas
+

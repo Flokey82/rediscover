@@ -548,3 +548,101 @@ def test_harvest_from_char_boxes_ctc_api_with_quarantine() -> None:
     assert set(bank.glyphs_by_char.keys()) == {"a", "b", "c"}
     assert "x" not in bank.glyphs_by_char
     assert "z" not in bank.glyphs_by_char
+
+
+def _make_styled_bank(bank_id: str, font_face: int, thickness: int, chars: str = "abcegmnorst") -> AllographBank:
+    glyphs_by_char: dict[str, list[AllographGlyph]] = {}
+    for ch in chars:
+        glist: list[AllographGlyph] = []
+        for v in range(3):
+            patch = np.zeros((46, 36), dtype=np.uint8)
+            cv2.putText(patch, ch, (4 + (v % 2), 34), font_face, 1.05, 240, thickness, cv2.LINE_AA)
+            ys, xs = np.nonzero(patch > 20)
+            if ys.size < 4:
+                continue
+            y0, y1 = max(0, int(ys.min()) - 1), min(46, int(ys.max()) + 2)
+            x0, x1 = max(0, int(xs.min()) - 1), min(36, int(xs.max()) + 2)
+            crop = patch[y0:y1, x0:x1]
+            glist.append(
+                AllographGlyph(
+                    char=ch,
+                    alpha=crop,
+                    baseline_y=float(34 - y0),
+                    advance_px=float(crop.shape[1]),
+                    origin_id=bank_id,
+                    script="latin",
+                    source_stem=f"{bank_id}_s{v}",
+                    line_id=f"{bank_id}_l{v}",
+                    confidence=0.95,
+                    is_rtl=False,
+                )
+            )
+        if glist:
+            glyphs_by_char[ch] = glist
+    return AllographBank(
+        bank_id=bank_id,
+        script="latin",
+        is_rtl=False,
+        origin_ids=[bank_id],
+        median_line_height_px=56.0,
+        space_advance_px=16.0,
+        glyphs_by_char=glyphs_by_char,
+        zero_leakage_verified=True,
+        eval_overlap_count=0,
+    )
+
+
+def test_compare_and_blend_allograph_banks_all_modes() -> None:
+    from rediscover.ocr.synth_lab import (
+        BLEND_MODES,
+        blend_allograph_banks,
+        build_bank_similarity_matrix,
+        compare_allograph_banks,
+        render_similarity_and_blend_sheet,
+    )
+
+    # Scribe A & B share the same font family (close); Scribe C uses script italic + extra rare letter 'z'
+    bank_a = _make_styled_bank("scribe_a", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="abcegmnorst")
+    bank_b = _make_styled_bank("scribe_b", cv2.FONT_HERSHEY_SIMPLEX, 3, chars="abcegmnorst")
+    bank_c = _make_styled_bank("scribe_c", cv2.FONT_HERSHEY_SCRIPT_COMPLEX, 2, chars="abcegmnorstz")
+
+    sim_ab = compare_allograph_banks(bank_a, bank_b)
+    sim_ac = compare_allograph_banks(bank_a, bank_c)
+    assert sim_ab["shared_char_count"] >= 8
+    assert sim_ab["overall_similarity"] > sim_ac["overall_similarity"]
+    assert len(sim_ac["most_divergent_chars"]) >= 1
+
+    smat = build_bank_similarity_matrix([bank_a, bank_b, bank_c])
+    assert len(smat["matrix"]) == 3
+    assert smat["matrix"][0][0] == 1.0
+    assert smat["matrix"][0][1] == smat["matrix"][1][0]
+
+    samples = [("Original A", render_living_font_line("abce morst", bank_a, seed=1))]
+    for mode in BLEND_MODES:
+        blended = blend_allograph_banks(
+            [bank_a, bank_b, bank_c],
+            bank_id=f"blend_{mode}",
+            mode=mode,
+            min_similarity=0.60,
+            seed=17,
+        )
+        assert blended.zero_leakage_verified is True
+        assert blended.eval_overlap_count == 0
+        assert blended.harvest_stats["blend_mode"] == mode
+        if mode in {"diverse", "chimera_per_char"}:
+            # Auto-fills rare donor-only letter 'z' from Scribe C!
+            assert "z" in blended.glyphs_by_char
+        if mode == "diverse":
+            # Multiple distinct origins interleaved inside a single character's variant pool
+            a_origins = {g.origin_id for g in blended.glyphs_by_char["a"]}
+            assert len(a_origins) >= 2
+        if mode == "chimera_per_char":
+            # Each character assigned coherently to a single primary donor scribe
+            for glist in blended.glyphs_by_char.values():
+                assert len({g.origin_id for g in glist}) == 1
+        iso = render_living_font_line("abce morst", blended, seed=2)
+        assert iso.image_bgr.ndim == 3
+        samples.append((f"Blend ({mode})", iso))
+
+    sheet = render_similarity_and_blend_sheet([bank_a, bank_b, bank_c], smat, samples)
+    assert sheet.ndim == 3 and sheet.shape[0] > 400 and sheet.shape[1] == 1440

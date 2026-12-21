@@ -2562,3 +2562,72 @@ def synth_font_prior_cmd(
         f"[bold green]ScriptConsensusPrior saved:[/bold green] script={prior.script}, "
         f"{len(prior.masks_by_char)} chars from {len(prior.source_bank_ids)} corpus bank(s) -> {output_dir}"
     )
+
+
+@app.command("synth-font-blend")
+def synth_font_blend_cmd(
+    bank_dirs: list[Path] = typer.Argument(..., help="Two or more harvested AllographBank directories to compare and blend"),
+    output_dir: Path = typer.Option(Path("data/eval/synth_living_font_preview/blended_bank"), "--output-dir", "-o", help="Output directory for blended bank, similarity JSON & visual comparison sheet"),
+    mode: str = typer.Option("similar", help="Blending mode: similar (plausible school hybrid), diverse (heterogeneous eclectic hand), chimera_per_char (fictional coherent scribe)"),
+    bank_id: str = typer.Option("blended_scribe", help="Identifier for the synthesized blended hand"),
+    min_similarity: float = typer.Option(0.55, help="Minimum anchor similarity for 'similar' blending mode"),
+    sample_text: str = typer.Option("", help="Optional sample phrase to render across original & blended hands in the QC sheet"),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+) -> None:
+    """Compare paleographic letterform similarity across multiple scribes and blend them into a novel Living Font bank."""
+    import cv2
+    from PIL import Image
+    from rediscover.ocr.synth_lab import (
+        AllographBank,
+        blend_allograph_banks,
+        build_bank_similarity_matrix,
+        render_allograph_contact_sheet,
+        render_living_font_line,
+        render_similarity_and_blend_sheet,
+    )
+
+    banks = [AllographBank.load(p) for p in bank_dirs if p.exists()]
+    if len(banks) < 2:
+        raise typer.BadParameter("Provide at least two existing AllographBank directories to compare and blend")
+
+    sim_mat = build_bank_similarity_matrix(banks)
+    blended = blend_allograph_banks(
+        banks,
+        bank_id=bank_id,
+        mode=mode,
+        min_similarity=min_similarity,
+        seed=seed,
+    )
+    output_dir.mkdir(parents=True, exist_ok=True)
+    blended.save(output_dir)
+    (output_dir / "similarity_matrix.json").write_text(
+        json.dumps(sim_mat, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    sheet = render_allograph_contact_sheet(blended)
+    Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGR2RGB)).save(
+        output_dir / "alphabet_qc.jpg", format="JPEG", quality=92
+    )
+
+    txt = sample_text.strip()
+    if not txt:
+        chars = blended.sorted_chars()
+        txt = " ".join("".join(chars[(i + j) % len(chars)] for j in range(5)) for i in range(0, min(15, len(chars)), 3))
+    if txt:
+        samples = []
+        for b in banks[:4]:
+            try:
+                samples.append((f"Original: {b.bank_id}", render_living_font_line(txt, b, seed=seed)))
+            except Exception:
+                continue
+        samples.append((f"Blend ({mode}): {blended.bank_id}", render_living_font_line(txt, blended, seed=seed)))
+        cmp_sheet = render_similarity_and_blend_sheet(banks, sim_mat, samples)
+        Image.fromarray(cv2.cvtColor(cmp_sheet, cv2.COLOR_BGR2RGB)).save(
+            output_dir / "similarity_and_blend_qc.jpg", format="JPEG", quality=92
+        )
+
+    console.print(
+        f"[bold green]Cross-author Living Font blend complete:[/bold green] mode={mode}, "
+        f"{len(blended.glyphs_by_char)} chars, {sum(len(v) for v in blended.glyphs_by_char.values())} variants "
+        f"from {len(banks)} scribes -> {output_dir}"
+    )

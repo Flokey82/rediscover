@@ -80,8 +80,11 @@ Pure-CPU (`0%` GPU, `0%` WSL2) zero-leakage per-scribe handwriting harvester and
 - **Strict Zero-Leakage Guarantee:** Enforces `load_eval_exclude_stems(Path("data/eval"))` and verifies `eval_overlap_count == 0` in `bank_index.json`.
 - **Visual Alphabet Contact Sheet (`render_allograph_contact_sheet`):** Renders every harvested character with Unicode reference glyph + readable ASCII romanization/name + variant count + up to 10 harvested scribal variants composited on warm parchment aligned to a faint horizontal baseline guide (`alphabet_qc.jpg`).
 - **On-the-Fly Living Font Renderer (`render_living_font_line` / `render_living_font_lines`):** Synthesizes arbitrary novel RTL or LTR phrases with anti-repeat variant sampling, smooth random-walk baseline micro-drift (`±1.5 px`), gentle per-glyph tilt (`±2.2°`), mild scale/kerning/pressure jitter, optional mild elastic warp, exact per-character ground-truth boxes, and standard `IsolatedLine` outputs that plug directly into `compose_multi_orient_page()`.
+- **Paleographic Scribe Similarity & Cross-Author Blending (`compare_allograph_banks`, `build_bank_similarity_matrix`, `blend_allograph_banks`, `render_similarity_and_blend_sheet`):** Compares letterform templates (shape cosine + soft IoU + aspect ratio + stroke width) across multiple scribes to rank the most similar & most divergent letters, then synthesizes brand-new less-homogeneous Living Font banks in 3 modes: `similar` (plausible school hybrid), `diverse` (heterogeneous multi-century anti-overfitting hand), or `chimera_per_char` (consistent fictional scribe borrowing distinct letters from different authors).
 
 ```powershell
+rediscover synth-font-prior data\corpora_htr\latin_onb_2160_9c_carol data\corpora_htr\latin_onb_3891_13c --script latin -o data\synth_living_font_priors\latin_prior
 rediscover synth-font-harvest data\corpora_htr\hebrew_biblia_med -o data\eval\synth_living_font_preview\hebrew_bank
 rediscover synth-font-render data\eval\synth_living_font_preview\hebrew_bank --text "לכאב ראש יקח שמן זית ודבש" --compose-page -o data\eval\synth_living_font_preview\rendered
+rediscover synth-font-blend bank_a bank_b bank_c --mode chimera_per_char -o data\eval\synth_living_font_preview\chimera_bank
 ```
