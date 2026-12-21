@@ -681,7 +681,7 @@ A high-leverage synthetic data generator built directly on our existing `src/red
 
 ### 14.6 Wave 7/8 Idea — Per-Scribe Allograph "Living Font" Synthetic Handwriting Generator
 
-A generative handwriting synthesizer built from **real human-transcribed scribal letter variants** (high synergy with HeOCR & our rare-hand / low-resource script tracks):
+A generative handwriting synthesizer built from **real human-transcribed scribal letter variants** (high synergy with HeOCR & our rare-hand / low-resource script tracks; **implemented in `src/rediscover/ocr/synth_lab/allograph_font.py`**, full theory & Empirical Bayes consensus-masking guide in **`docs/LIVING_FONT_THEORY.md`**):
 
 - **Core Mechanism (Human-GT Character Harvest → Multi-Variant Allograph Bank → Arbitrary New Handwritten Lines):**
   1. **Scribe / Style Grouping:** Cluster human-transcribed manuscripts by shared scribe or paleographic hand style (reusing our existing `128-D` ONNX hand prototype vectors + `Masked-Glyph Siamese` embeddings).
