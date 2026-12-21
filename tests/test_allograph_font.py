@@ -1,0 +1,550 @@
+"""Comprehensive unit tests for Wave 7/8 Per-Scribe Allograph 'Living Font' Harvester & Renderer.
+
+Verifies:
+  1. Deterministic pure-CPU monotonic Word + Character DP harvest on synthetic LTR Latin lines
+  2. RTL Hebrew alignment accuracy + combining-mark stripping while preserving final forms (ך ם ן ף ץ)
+  3. Per-character 24x24 medoid outlier filtering
+  4. Per-character ensemble consensus mask stripping random left/right neighbor ink bleed
+     while keeping true letter strokes 100% intact
+  5. Hierarchical Document-First + Generalized Script-Prior (`ScriptConsensusPrior`) Empirical Bayes
+     consensus masking: rare letters (n=2) cleanly trimmed via prior, common letters (n>=10)
+     stay 100% document-specific
+  6. Strict zero-leakage `exclude_stems` quarantine (`eval_overlap_count == 0`)
+  7. Bit-exact `AllographBank.save` / `load` and `ScriptConsensusPrior.save` / `load` round-trips
+  8. Anti-repeat variant sampling + RTL/LTR visual laydown in `render_living_font_line`
+  9. End-to-end `IsolatedLine` -> `compose_multi_orient_page` + PAGE-XML integration
+  10. `harvest_from_char_boxes` CTC forced-alignment importer (including cursive/PAW boxes)
+  11. Readable ASCII/romanization labels & `render_allograph_contact_sheet` visual output
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from rediscover.ocr.synth_lab import (
+    AllographBank,
+    AllographGlyph,
+    IsolatedLine,
+    ScriptConsensusPrior,
+    build_script_consensus_prior,
+    compose_multi_orient_page,
+    harvest_allograph_bank,
+    harvest_from_char_boxes,
+    readable_char_label,
+    render_allograph_contact_sheet,
+    render_living_font_line,
+    render_living_font_lines,
+    strip_combining_marks,
+    trim_glyphs_via_consensus_mask,
+    write_kraken_blla_pagexml,
+)
+from rediscover.ocr.synth_lab.allograph_font import (
+    _apply_consensus_envelope_mask,
+    _prune_char_outliers_medoid,
+)
+
+
+def _make_clean_latin_line(
+    text: str,
+    *,
+    origin_id: str = "synth_lat",
+    source_stem: str = "lat_page_01",
+    line_id: str = "l0",
+) -> IsolatedLine:
+    """Render a crisp separated LTR Latin line using OpenCV Hershey font."""
+    h, w = 84, max(420, len(text) * 28 + 60)
+    img = np.full((h, w, 3), (238, 240, 242), dtype=np.uint8)
+    yb = 58
+    cv2.putText(img, text, (24, yb), cv2.FONT_HERSHEY_DUPLEX, 1.15, (22, 24, 28), 2, cv2.LINE_AA)
+    return IsolatedLine(
+        image_bgr=img,
+        baseline=[(16.0, float(yb)), (float(w - 16), float(yb))],
+        polygon=[(8.0, 8.0), (float(w - 8), 8.0), (float(w - 8), float(h - 8)), (8.0, float(h - 8))],
+        text=text,
+        origin_id=origin_id,
+        script="latin",
+        source_stem=source_stem,
+        line_id=line_id,
+    )
+
+
+def _draw_distinct_hebrew_glyph(canvas: np.ndarray, ch: str, x0: int, y_top: int, w: int, h: int) -> None:
+    """Draw a clean geometrically distinct synthetic Hebrew-like letter shape (font-independent)."""
+    col = (24, 26, 30)
+    x1 = x0 + w - 1
+    y1 = y_top + h - 1
+    xm = x0 + w // 2
+    ym = y_top + h // 2
+    if ch == "א":
+        cv2.line(canvas, (x0 + 2, y_top + 2), (x1 - 2, y1 - 2), col, 3)
+        cv2.line(canvas, (x1 - 2, y_top + 2), (xm, ym), col, 3)
+        cv2.line(canvas, (x0 + 2, y1 - 2), (xm, ym), col, 3)
+    elif ch == "ב":
+        cv2.line(canvas, (x0 + 2, y_top + 3), (x1 - 3, y_top + 3), col, 3)
+        cv2.line(canvas, (x1 - 4, y_top + 3), (x1 - 4, y1 - 3), col, 3)
+        cv2.line(canvas, (x0 + 1, y1 - 3), (x1 - 1, y1 - 3), col, 3)
+    elif ch == "י":
+        cv2.line(canvas, (xm, y_top + 2), (xm, y_top + h // 2), col, 4)
+    elif ch == "ש":
+        cv2.line(canvas, (x0 + 2, y_top + 2), (x0 + 2, y1 - 2), col, 3)
+        cv2.line(canvas, (xm, y_top + 3), (xm, y1 - 2), col, 3)
+        cv2.line(canvas, (x1 - 2, y_top + 2), (x1 - 2, y1 - 2), col, 3)
+        cv2.line(canvas, (x0 + 2, y1 - 2), (x1 - 2, y1 - 2), col, 3)
+    elif ch == "ם":
+        cv2.rectangle(canvas, (x0 + 2, y_top + 3), (x1 - 2, y1 - 3), col, 3)
+    elif ch == "ל":
+        cv2.line(canvas, (xm - 2, max(2, y_top - 12)), (xm - 2, y_top + 4), col, 3)
+        cv2.line(canvas, (x0 + 2, y_top + 4), (x1 - 2, y_top + 4), col, 3)
+        cv2.line(canvas, (x1 - 2, y_top + 4), (xm, y1 - 2), col, 3)
+    else:
+        cv2.line(canvas, (x0 + 2, y_top + 3), (x1 - 2, y_top + 3), col, 3)
+        cv2.line(canvas, (x1 - 3, y_top + 3), (x1 - 3, y1 - 2), col, 3)
+
+
+def _make_clean_hebrew_rtl_line(
+    logical_text: str,
+    *,
+    origin_id: str = "synth_heb",
+    source_stem: str = "heb_page_01",
+    line_id: str = "hl0",
+) -> IsolatedLine:
+    """Render a deterministic RTL synthetic Hebrew line (visual left-to-right = reversed logical)."""
+    clean_base = strip_combining_marks(logical_text)
+    words_vis = list(reversed(clean_base.split()))
+    y_top, body_h = 26, 36
+    yb = y_top + body_h
+    x = 24
+    # Pre-measure width
+    draw_ops: list[tuple[str, int, int]] = []
+    for wi, word in enumerate(words_vis):
+        if wi > 0:
+            x += 26
+        for ch in word[::-1]:
+            gw = 12 if ch == "י" else (28 if ch == "ש" else 22)
+            draw_ops.append((ch, x, gw))
+            x += gw + 5
+    w = x + 24
+    h = 84
+    img = np.full((h, w, 3), (236, 238, 240), dtype=np.uint8)
+    for ch, gx, gw in draw_ops:
+        _draw_distinct_hebrew_glyph(img, ch, gx, y_top, gw, body_h)
+    return IsolatedLine(
+        image_bgr=img,
+        baseline=[(14.0, float(yb)), (float(w - 14), float(yb))],
+        polygon=[(6.0, 6.0), (float(w - 6), 6.0), (float(w - 6), float(h - 6)), (6.0, float(h - 6))],
+        text=logical_text,
+        origin_id=origin_id,
+        script="hebrew",
+        source_stem=source_stem,
+        line_id=line_id,
+    )
+
+
+def _make_glyph(
+    ch: str,
+    alpha: np.ndarray,
+    *,
+    baseline_y: float = 28.0,
+    line_id: str = "l0",
+    origin_id: str = "orig_a",
+    source_stem: str = "stem_a",
+    confidence: float = 0.9,
+) -> AllographGlyph:
+    return AllographGlyph(
+        char=ch,
+        alpha=alpha.astype(np.uint8),
+        baseline_y=baseline_y,
+        advance_px=float(alpha.shape[1]),
+        origin_id=origin_id,
+        script="latin",
+        source_stem=source_stem,
+        line_id=line_id,
+        confidence=confidence,
+        is_rtl=False,
+    )
+
+
+def _draw_synthetic_letter_a(h: int = 34, w: int = 24, jitter_x: int = 0) -> np.ndarray:
+    canvas = np.zeros((h, w), dtype=np.uint8)
+    cx = w // 2 + jitter_x
+    cv2.ellipse(canvas, (cx, 20), (6, 8), 0, 0, 360, 235, 3)
+    cv2.line(canvas, (cx + 6, 11), (cx + 6, 28), 240, 3)
+    return canvas
+
+
+def test_strip_combining_marks_preserves_hebrew_finals_and_strips_niqqud() -> None:
+    vocalized = "שָׁלוֹם בֶּן־אָדָם ךָ םָ ןָ ףָ ץָ"
+    stripped = strip_combining_marks(vocalized)
+    assert "שלום" in stripped
+    for fin in ("ך", "ם", "ן", "ף", "ץ"):
+        assert fin in stripped, f"Final Hebrew letter {fin!r} must be preserved!"
+    # No niqqud code points remain
+    assert all(not (0x0591 <= ord(c) <= 0x05C7) for c in stripped)
+
+    # Greek combining accents stripped while preserving final sigma ς
+    grk = strip_combining_marks("λόγος ἀγαθός")
+    assert grk == "λογος αγαθος"
+    assert "ς" in grk
+
+
+def test_deterministic_ltr_latin_harvest_and_save_load_roundtrip(tmp_path: Path) -> None:
+    phrases = [
+        "alpha beta gamma delta",
+        "aqua pura mel oleum",
+        "beta delta alpha mel",
+        "oleum aqua gamma pura",
+        "mel alpha beta oleum",
+        "gamma pura delta aqua",
+    ]
+    lines = [
+        _make_clean_latin_line(p, origin_id="lat_scribe", source_stem=f"lat_p{i}", line_id=f"l{i}")
+        for i, p in enumerate(phrases)
+    ]
+
+    bank1 = harvest_allograph_bank(lines=lines, bank_id="lat_test", script="latin", exclude_stems=set(), seed=123)
+    bank2 = harvest_allograph_bank(lines=lines, bank_id="lat_test", script="latin", exclude_stems=set(), seed=123)
+
+    assert bank1.script == "latin"
+    assert bank1.is_rtl is False
+    assert bank1.zero_leakage_verified is True
+    assert bank1.eval_overlap_count == 0
+    assert bank1.char_count >= 10
+    assert bank1.total_glyphs == bank2.total_glyphs
+    assert bank1.sorted_chars() == bank2.sorted_chars()
+    # Core characters must be harvested with multiple variants and consensus masks
+    for ch in ("a", "e", "l", "m", "p", "u"):
+        assert ch in bank1.glyphs_by_char
+        assert len(bank1.glyphs_by_char[ch]) >= 2
+        assert ch in bank1.consensus_masks
+        assert bank1.consensus_masks[ch].shape == (64, 64)
+
+    # Verify save / load round-trip is bit-exact
+    save_dir = tmp_path / "lat_bank"
+    bank1.save(save_dir)
+    assert (save_dir / "bank_index.json").exists()
+    assert (save_dir / "glyphs.npz").exists()
+
+    reloaded = AllographBank.load(save_dir)
+    assert reloaded.bank_id == bank1.bank_id
+    assert reloaded.char_count == bank1.char_count
+    assert reloaded.total_glyphs == bank1.total_glyphs
+    assert reloaded.zero_leakage_verified is True
+    assert reloaded.eval_overlap_count == 0
+    for ch in bank1.sorted_chars():
+        assert len(reloaded.glyphs_by_char[ch]) == len(bank1.glyphs_by_char[ch])
+        assert np.array_equal(reloaded.glyphs_by_char[ch][0].alpha, bank1.glyphs_by_char[ch][0].alpha)
+        assert np.allclose(reloaded.consensus_masks[ch], bank1.consensus_masks[ch])
+
+
+def test_rtl_hebrew_harvest_aligns_visual_reversed_chars_accurately() -> None:
+    # Include niqqud in GT text to confirm combining marks are stripped while final ם is preserved
+    phrases = [
+        "שָׁלוֹם אָב לֵב",
+        "אָב שָׁלוֹם יָם",
+        "יָם לֵב אָב",
+        "שָׁלוֹם יָם בָּא",
+        "בָּא אָב שָׁלוֹם",
+    ]
+    lines = [
+        _make_clean_hebrew_rtl_line(p, origin_id="heb_scribe", source_stem=f"heb_p{i}", line_id=f"hl{i}")
+        for i, p in enumerate(phrases)
+    ]
+    bank = harvest_allograph_bank(lines=lines, bank_id="heb_rtl_test", script="hebrew", exclude_stems=set())
+
+    assert bank.is_rtl is True
+    assert bank.zero_leakage_verified is True
+    assert "ם" in bank.glyphs_by_char, "Final mem ם should be preserved and harvested"
+    assert "ש" in bank.glyphs_by_char
+    assert "י" in bank.glyphs_by_char
+    assert "א" in bank.glyphs_by_char
+
+    # Verify visual RTL ordering was correct: wide shin 'ש' must be significantly wider than narrow yod 'י'!
+    med_w_shin = float(np.median([g.alpha.shape[1] for g in bank.glyphs_by_char["ש"]]))
+    med_w_yod = float(np.median([g.alpha.shape[1] for g in bank.glyphs_by_char["י"]]))
+    assert med_w_shin > med_w_yod * 1.6, f"Expected shin ({med_w_shin:.1f}) >> yod ({med_w_yod:.1f})"
+
+
+def test_medoid_outlier_filtering_rejects_corrupted_glyphs() -> None:
+    good = [
+        _make_glyph("a", _draw_synthetic_letter_a(jitter_x=(i % 3) - 1), line_id=f"l{i}", confidence=0.88)
+        for i in range(8)
+    ]
+    # Inject 2 wildly misaligned/corrupted outliers (solid thick bar & giant horizontal blob)
+    bad1 = np.zeros((34, 48), dtype=np.uint8)
+    bad1[2:8, 2:46] = 250
+    bad2 = np.zeros((34, 10), dtype=np.uint8)
+    bad2[2:32, 3:7] = 250
+    cands = good + [
+        _make_glyph("a", bad1, line_id="bad_1", confidence=0.92),
+        _make_glyph("a", bad2, line_id="bad_2", confidence=0.92),
+    ]
+
+    kept, n_pruned = _prune_char_outliers_medoid(cands, outlier_prune_frac=0.20, max_variants_per_char=32)
+    kept_ids = {g.line_id for g in kept}
+    assert n_pruned >= 2
+    assert "bad_1" not in kept_ids
+    assert "bad_2" not in kept_ids
+    assert len(kept) >= 6
+
+
+def test_ensemble_consensus_mask_strips_random_neighbor_bleed_preserving_true_strokes() -> None:
+    # Build 8 occurrences of 'a' inside wide crops where 3 occurrences have random left/right neighbor bleed
+    glyphs: list[AllographGlyph] = []
+    core_ref = _draw_synthetic_letter_a(h=34, w=24)
+
+    for i in range(8):
+        canvas = np.zeros((34, 44), dtype=np.uint8)
+        # Place true letter 'a' centered around x=10..34
+        canvas[:, 10:34] = _draw_synthetic_letter_a(h=34, w=24, jitter_x=(i % 3) - 1)
+        if i == 0:
+            # Disconnected left neighbor fragment on far left edge
+            canvas[8:26, 0:4] = 230
+        elif i == 1:
+            # Disconnected right neighbor fragment on far right edge
+            canvas[10:28, 40:44] = 230
+        elif i == 2:
+            # Touching neighbor serif protruding far to the right
+            canvas[18:22, 26:43] = 220
+        glyphs.append(_make_glyph("a", canvas, baseline_y=28.0, line_id=f"l{i}"))
+
+    trimmed, n_trimmed = trim_glyphs_via_consensus_mask(glyphs, body_h=30.0)
+    assert n_trimmed >= 3, f"Expected all 3 bled glyphs to be trimmed, got {n_trimmed}"
+    # Bleed-contaminated glyphs must shrink cleanly back toward the true letter width (~24px, not 44px)
+    for idx in (0, 1, 2):
+        assert trimmed[idx].alpha.shape[1] <= 30, (
+            f"Glyph {idx} still too wide after consensus bleed trimming: {trimmed[idx].alpha.shape[1]}px"
+        )
+        # True interior ink mass must remain intact
+        assert int(np.count_nonzero(trimmed[idx].alpha > 80)) >= int(np.count_nonzero(core_ref > 80) * 0.72)
+
+
+def test_hierarchical_document_first_and_script_prior_consensus_masking(tmp_path: Path) -> None:
+    # 1. Build a generalized ScriptConsensusPrior from two clean origins of 'a' (narrow standard 'a')
+    origin_banks: list[AllographBank] = []
+    for o_idx, oid in enumerate(("ms_origin_1", "ms_origin_2")):
+        g_list = [
+            _make_glyph("a", _draw_synthetic_letter_a(h=34, w=24, jitter_x=(i % 3) - 1), origin_id=oid, line_id=f"{oid}_{i}")
+            for i in range(8)
+        ]
+        bank = AllographBank(
+            bank_id=oid,
+            script="latin",
+            is_rtl=False,
+            origin_ids=[oid],
+            median_line_height_px=50.0,
+            space_advance_px=16.0,
+            glyphs_by_char={"a": g_list},
+            harvest_stats={"canonical_body_height_px": 30.0},
+        )
+        origin_banks.append(bank)
+
+    prior = build_script_consensus_prior(origin_banks, script="latin")
+    assert "a" in prior.masks_by_char
+    assert prior.origin_counts["a"] == 2
+
+    # Verify ScriptConsensusPrior save/load round-trip
+    prior_dir = tmp_path / "latin_prior"
+    prior.save(prior_dir)
+    prior_loaded = ScriptConsensusPrior.load(prior_dir)
+    assert np.allclose(prior_loaded.masks_by_char["a"], prior.masks_by_char["a"])
+
+    # 2. RARE LETTER CASE (n = 2) with neighbor bleed:
+    #    - Without prior: safely skipped (mode == "skipped")
+    #    - With script_prior: Empirical Bayes shrinks toward prior -> mode == "prior_blended" & bleed stripped!
+    rare_glyphs = []
+    for i in range(2):
+        c = np.zeros((34, 44), dtype=np.uint8)
+        c[:, 10:34] = _draw_synthetic_letter_a(h=34, w=24)
+        c[8:26, 0:4] = 230  # Left neighbor bleed on BOTH rare occurrences!
+        rare_glyphs.append(_make_glyph("a", c, baseline_y=28.0, line_id=f"rare_{i}"))
+
+    _, n_no_prior, _, mode_no_prior = _apply_consensus_envelope_mask(
+        rare_glyphs, char="a", body_h=30.0, script_prior=None
+    )
+    assert mode_no_prior == "skipped"
+    assert n_no_prior == 0
+
+    trimmed_rare, n_with_prior, _, mode_with_prior = _apply_consensus_envelope_mask(
+        rare_glyphs, char="a", body_h=30.0, script_prior=prior_loaded
+    )
+    assert mode_with_prior == "prior_blended"
+    assert n_with_prior == 2
+    for g in trimmed_rare:
+        assert g.alpha.shape[1] <= 30, f"Expected rare glyph bleed stripped via script prior, got width {g.alpha.shape[1]}"
+
+    # 3. COMMON LETTER CASE (n >= 10) with a scribe's unique WIDE flourish:
+    #    Document-First rule MUST use 100% document-specific mask (mode == "doc_only")
+    #    and preserve the scribe's unique wide flourish completely untouched!
+    wide_scribe_glyphs = []
+    for i in range(12):
+        c = np.zeros((34, 42), dtype=np.uint8)
+        c[:, 6:30] = _draw_synthetic_letter_a(h=34, w=24)
+        # Consistent wide scribal tail on EVERY occurrence of this scribe's 'a'
+        cv2.line(c, (26, 26), (39, 24), 235, 3)
+        wide_scribe_glyphs.append(_make_glyph("a", c, baseline_y=28.0, line_id=f"wide_{i}"))
+
+    kept_wide, _, _, mode_wide = _apply_consensus_envelope_mask(
+        wide_scribe_glyphs, char="a", body_h=30.0, script_prior=prior_loaded, prior_blend_threshold=10
+    )
+    assert mode_wide == "doc_only"
+    # Unique scribal tail extending out to x~39 must remain preserved (width stays wide!)
+    med_w = float(np.median([g.alpha.shape[1] for g in kept_wide]))
+    assert med_w >= 33.0, f"Document-first mask should preserve scribe's wide tail (got med_w={med_w:.1f})"
+
+
+def test_zero_leakage_quarantine_blocks_eval_stems() -> None:
+    lines = [
+        _make_clean_latin_line("alpha beta gamma", source_stem="EVAL_GOLD_PAGE_001", line_id="ev1"),
+        _make_clean_latin_line("delta aqua pura", source_stem="eval-gold-page-002", line_id="ev2"),
+        _make_clean_latin_line("alpha beta delta", source_stem="train_clean_001", line_id="tr1"),
+        _make_clean_latin_line("gamma aqua alpha", source_stem="train_clean_002", line_id="tr2"),
+    ]
+    exclude = {"eval_gold_page_001", "evalgoldpage002"}
+    bank = harvest_allograph_bank(lines=lines, bank_id="quarantine_test", script="latin", exclude_stems=exclude)
+
+    assert bank.zero_leakage_verified is True
+    assert bank.eval_overlap_count == 0
+    assert bank.harvest_stats["quarantined_lines"] == 2
+    for glist in bank.glyphs_by_char.values():
+        for g in glist:
+            assert "eval" not in g.source_stem.lower()
+
+
+def test_living_font_renderer_anti_repeat_rtl_and_composer_integration(tmp_path: Path) -> None:
+    # Build a synthetic bank with 4 distinct variants per letter for both Hebrew (RTL) & Latin (LTR)
+    heb_chars = ["א", "ב", "ש", "ם", "י", "ל"]
+    heb_glyphs: dict[str, list[AllographGlyph]] = {}
+    for ch in heb_chars:
+        variants = []
+        for vi in range(4):
+            img = np.full((50, 32, 3), 240, dtype=np.uint8)
+            _draw_distinct_hebrew_glyph(img, ch, 4 + (vi % 2), 10, 22, 32)
+            a = (255 - cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)).astype(np.uint8)
+            variants.append(
+                AllographGlyph(
+                    char=ch,
+                    alpha=a,
+                    baseline_y=42.0,
+                    advance_px=24.0,
+                    origin_id="heb_o",
+                    script="hebrew",
+                    source_stem="tr_heb",
+                    line_id=f"hl_{vi}",
+                    confidence=0.92,
+                    is_rtl=True,
+                )
+            )
+        heb_glyphs[ch] = variants
+
+    heb_bank = AllographBank(
+        bank_id="heb_demo",
+        script="hebrew",
+        is_rtl=True,
+        origin_ids=["heb_o"],
+        median_line_height_px=54.0,
+        space_advance_px=18.0,
+        glyphs_by_char=heb_glyphs,
+        zero_leakage_verified=True,
+        eval_overlap_count=0,
+    )
+
+    # 1. Anti-repeat variant sampling on repeated letter string
+    iso_rep, boxes_rep = render_living_font_line("אאאאאאאא", heb_bank, seed=7, return_char_boxes=True)
+    v_indices = [b["variant_idx"] for b in boxes_rep]
+    assert len(v_indices) == 8
+    assert all(v_indices[i] != v_indices[i + 1] for i in range(len(v_indices) - 1)), (
+        f"Consecutive duplicate variant detected: {v_indices}"
+    )
+
+    # 2. RTL visual laydown order while preserving logical Unicode text
+    logical = "שלום אב"
+    iso_rtl, boxes_rtl = render_living_font_line(logical, heb_bank, seed=11, return_char_boxes=True)
+    assert iso_rtl.text == logical
+    assert iso_rtl.origin_id == "living_font_heb_demo"
+    assert iso_rtl.script == "hebrew"
+    # Visual left-to-right boxes correspond to decreasing logical indices for RTL!
+    logical_indices_ltr = [b["logical_index"] for b in boxes_rtl]
+    assert logical_indices_ltr == sorted(logical_indices_ltr, reverse=True)
+    xs_ltr = [b["bbox"][0] for b in boxes_rtl]
+    assert xs_ltr == sorted(xs_ltr)
+
+    # 3. Contact sheet & readable ASCII romanization labels
+    assert "alef" in readable_char_label("א")
+    assert "mem-fin" in readable_char_label("ם")
+    assert "alpha" in readable_char_label("α")
+    qc_path = tmp_path / "alphabet_qc.jpg"
+    sheet = render_allograph_contact_sheet(heb_bank, out_path=qc_path)
+    assert qc_path.exists()
+    assert sheet.ndim == 3 and sheet.shape[0] > 200 and sheet.shape[1] > 400
+
+    # 4. Seamless end-to-end integration with Wave 7+ `compose_multi_orient_page` + PAGE-XML
+    rendered_batch = render_living_font_lines(
+        ["שלום אב", "אב שלום", "לב אב שלום", "ים לב אב", "שלום ים אב", "אב לב ים"],
+        heb_bank,
+        seed=99,
+    )
+    canvas, placed, meta = compose_multi_orient_page(
+        rendered_batch,
+        recipe="straight_perp_margins",
+        width=900,
+        height=1200,
+        seed=5,
+        archival_defects="light",
+        use_real_swatches=False,
+    )
+    assert canvas.shape == (1200, 900, 3)
+    assert len(placed) >= 4
+    assert "living_font_heb_demo" in meta["origins"]["used_origins"]
+    xml_out = tmp_path / "lf_page.xml"
+    n_xml = write_kraken_blla_pagexml(xml_out, "lf_page.jpg", 900, 1200, placed)
+    assert n_xml == len(placed)
+    assert xml_out.exists()
+
+
+def test_harvest_from_char_boxes_ctc_api_with_quarantine() -> None:
+    # Simulate CTC forced-alignment PAW/character boxes (e.g. Arabic/Syriac/Latin)
+    img = np.full((72, 260, 3), (235, 238, 240), dtype=np.uint8)
+    cv2.putText(img, "abc", (20, 52), cv2.FONT_HERSHEY_DUPLEX, 1.2, (20, 22, 24), 2, cv2.LINE_AA)
+
+    records = [
+        {
+            "image_bgr": img,
+            "baseline_y": 52.0,
+            "origin_id": "ctc_scribe_1",
+            "source_stem": "train_ctc_001",
+            "line_id": "ctc_l0",
+            "char_boxes": [
+                {"char": "a", "bbox": [16, 18, 46, 58], "conf": 0.94},
+                {"char": "b", "bbox": [48, 12, 78, 58], "conf": 0.91},
+                {"char": "c", "bbox": [80, 18, 108, 58], "conf": 0.89},
+                {"char": "x", "bbox": [110, 18, 130, 58], "conf": 0.10},  # Below min_conf
+            ],
+        },
+        {
+            # Held-out eval stem -> MUST be quarantined!
+            "image_bgr": img,
+            "baseline_y": 52.0,
+            "origin_id": "ctc_scribe_1",
+            "source_stem": "heldout_eval_stem_99",
+            "line_id": "ctc_ev",
+            "char_boxes": [{"char": "z", "bbox": [16, 18, 46, 58], "conf": 0.99}],
+        },
+    ]
+
+    bank = harvest_from_char_boxes(
+        records,
+        bank_id="ctc_demo",
+        script="latin",
+        exclude_stems={"heldout_eval_stem_99"},
+        min_conf=0.30,
+    )
+    assert bank.zero_leakage_verified is True
+    assert bank.eval_overlap_count == 0
+    assert bank.harvest_stats["quarantined_records"] == 1
+    assert set(bank.glyphs_by_char.keys()) == {"a", "b", "c"}
+    assert "x" not in bank.glyphs_by_char
+    assert "z" not in bank.glyphs_by_char

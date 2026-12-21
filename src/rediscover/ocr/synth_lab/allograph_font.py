@@ -1,0 +1,3015 @@
+"""Wave 7/8 Per-Scribe Allograph 'Living Font' Synthetic Handwriting Harvester & Renderer.
+
+Pure-CPU (0% GPU, 0% WSL2) zero-leakage scribal handwriting synthesizer (`§14.6`):
+  1. **Zero-Leakage Allograph Harvester (`harvest_allograph_bank` & `harvest_from_char_boxes`):**
+     - Strictly enforces `load_eval_exclude_stems(Path("data/eval"))` so zero held-out eval
+       manuscripts ever enter a scribal glyph bank (`eval_overlap_count == 0`).
+     - Dual alignment backend:
+       (a) Pure-CPU Monotonic Word-Gate + Character-Level DP Aligner (default) with
+           vertical ink-projection valley scoring, script-aware character width priors,
+           automatic hanging-topline vs bottom-baseline normalization, detached niqqud
+           cleanup, and per-character `24x24` medoid outlier pruning.
+       (b) Clean CTC forced-alignment importer (`harvest_from_char_boxes`) accepting
+           pre-aligned character/PAW boxes so cursive joining scripts (Arabic/Syriac/Kurrent)
+           can plug straight in once Wave 6 recognition models are ready.
+  2. **Visual Alphabet Contact Sheet (`render_allograph_contact_sheet`):**
+     - Renders every harvested character with Unicode reference glyph + readable ASCII
+       romanization/name + variant count + up to 10 harvested scribal allographs composited
+       on warm parchment with a faint horizontal baseline guide for immediate visual QC.
+  3. **On-the-Fly 'Living Font' Line Renderer (`render_living_font_line` & `render_living_font_lines`):**
+     - Synthesizes arbitrary novel text in a real medieval scribe's hand with RTL/LTR ordering,
+       anti-repeat variant sampling, smooth random-walk baseline micro-drift, kerning/tilt/scale/
+       pressure jitter, optional mild elastic warp, exact per-character bounding boxes, and
+       standard `IsolatedLine` output ready for `compose_multi_orient_page()`.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import re
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Sequence
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+from rediscover.ocr.synth_lab.multi_orient_composer import (
+    IsolatedLine,
+    _build_exclude_lookup,
+    _is_stem_excluded,
+    extract_ink_layer,
+    infer_script_from_text,
+    load_eval_exclude_stems,
+    load_isolated_line_bank,
+)
+
+# ---------------------------------------------------------------------------
+# Script Metadata, Readable Romanization Labels & Width Priors
+# ---------------------------------------------------------------------------
+
+RTL_SCRIPTS: frozenset[str] = frozenset({"hebrew", "arabic", "syriac", "aramaic", "thaana"})
+
+# Hebrew combining marks (niqqud, cantillation, dagesh, shin/sin dots, rafe)
+_HEBREW_COMBINING_LO = 0x0591
+_HEBREW_COMBINING_HI = 0x05C7
+
+# Readable ASCII romanization / short names for non-Latin scripts (AGENTS.md accessibility)
+_HEBREW_LABELS: dict[str, str] = {
+    "\u05d0": "alef (')",
+    "\u05d1": "bet (b/v)",
+    "\u05d2": "gimel (g)",
+    "\u05d3": "dalet (d)",
+    "\u05d4": "he (h)",
+    "\u05d5": "vav (v/w)",
+    "\u05d6": "zayin (z)",
+    "\u05d7": "het (ch)",
+    "\u05d8": "tet (t)",
+    "\u05d9": "yod (y)",
+    "\u05da": "kaf-fin (-kh)",
+    "\u05db": "kaf (k/kh)",
+    "\u05dc": "lamed (l)",
+    "\u05dd": "mem-fin (-m)",
+    "\u05de": "mem (m)",
+    "\u05df": "nun-fin (-n)",
+    "\u05e0": "nun (n)",
+    "\u05e1": "samekh (s)",
+    "\u05e2": "ayin (')",
+    "\u05e3": "pe-fin (-f)",
+    "\u05e4": "pe (p/f)",
+    "\u05e5": "tsadi-fin (-ts)",
+    "\u05e6": "tsadi (ts)",
+    "\u05e7": "qof (q)",
+    "\u05e8": "resh (r)",
+    "\u05e9": "shin (sh/s)",
+    "\u05ea": "tav (t)",
+}
+
+_GREEK_LABELS: dict[str, str] = {
+    "α": "alpha (a)",
+    "β": "beta (b)",
+    "γ": "gamma (g)",
+    "δ": "delta (d)",
+    "ε": "epsilon (e)",
+    "ζ": "zeta (z)",
+    "η": "eta (e)",
+    "θ": "theta (th)",
+    "ι": "iota (i)",
+    "κ": "kappa (k)",
+    "λ": "lambda (l)",
+    "μ": "mu (m)",
+    "ν": "nu (n)",
+    "ξ": "xi (x)",
+    "ο": "omicron (o)",
+    "π": "pi (p)",
+    "ρ": "rho (r)",
+    "ς": "sigma-fin (-s)",
+    "σ": "sigma (s)",
+    "τ": "tau (t)",
+    "υ": "upsilon (u)",
+    "φ": "phi (ph)",
+    "χ": "chi (ch)",
+    "ψ": "psi (ps)",
+    "ω": "omega (o)",
+    "Α": "Alpha (A)",
+    "Β": "Beta (B)",
+    "Γ": "Gamma (G)",
+    "Δ": "Delta (D)",
+    "Ε": "Epsilon (E)",
+    "Ζ": "Zeta (Z)",
+    "Η": "Eta (E)",
+    "Θ": "Theta (Th)",
+    "Ι": "Iota (I)",
+    "Κ": "Kappa (K)",
+    "Λ": "Lambda (L)",
+    "Μ": "Mu (M)",
+    "Ν": "Nu (N)",
+    "Ξ": "Xi (X)",
+    "Ο": "Omicron (O)",
+    "Π": "Pi (P)",
+    "Ρ": "Rho (R)",
+    "Σ": "Sigma (S)",
+    "Τ": "Tau (T)",
+    "Υ": "Upsilon (U)",
+    "Φ": "Phi (Ph)",
+    "Χ": "Chi (Ch)",
+    "Ψ": "Psi (Ps)",
+    "Ω": "Omega (O)",
+}
+
+# Relative character advance width priors for monotonic DP character segmentation
+_CHAR_WIDTH_PRIORS: dict[str, float] = {
+    # Hebrew (square medieval book hand)
+    "\u05d9": 0.46,  # yod
+    "\u05d5": 0.50,  # vav
+    "\u05df": 0.50,  # nun-final
+    "\u05d6": 0.56,  # zayin
+    "\u05e0": 0.76,  # nun
+    "\u05d2": 0.78,  # gimel
+    "\u05e8": 0.86,  # resh
+    "\u05d3": 0.88,  # dalet
+    "\u05db": 0.88,  # kaf
+    "\u05da": 0.88,  # kaf-final
+    "\u05dc": 0.90,  # lamed
+    "\u05e3": 0.90,  # pe-final
+    "\u05e5": 0.92,  # tsadi-final
+    "\u05e4": 0.96,  # pe
+    "\u05e6": 0.96,  # tsadi
+    "\u05e2": 0.96,  # ayin
+    "\u05d1": 1.00,  # bet
+    "\u05d4": 1.04,  # he
+    "\u05d7": 1.04,  # het
+    "\u05e1": 1.04,  # samekh
+    "\u05e7": 1.04,  # qof
+    "\u05d8": 1.08,  # tet
+    "\u05de": 1.08,  # mem
+    "\u05dd": 1.08,  # mem-final
+    "\u05ea": 1.08,  # tav
+    "\u05d0": 1.08,  # alef
+    "\u05e9": 1.28,  # shin
+    # Latin lowercase
+    "i": 0.44,
+    "l": 0.48,
+    "j": 0.50,
+    "t": 0.68,
+    "f": 0.68,
+    "r": 0.70,
+    "s": 0.82,
+    "ſ": 0.62,
+    "c": 0.86,
+    "e": 0.88,
+    "v": 0.92,
+    "x": 0.92,
+    "z": 0.88,
+    "a": 0.98,
+    "b": 0.98,
+    "d": 0.98,
+    "g": 0.98,
+    "h": 0.98,
+    "k": 0.96,
+    "n": 1.00,
+    "o": 0.96,
+    "p": 0.98,
+    "q": 0.98,
+    "u": 1.00,
+    "y": 0.94,
+    "m": 1.48,
+    "w": 1.42,
+    # Latin uppercase
+    "I": 0.54,
+    "J": 0.72,
+    "L": 0.95,
+    "T": 1.02,
+    "F": 0.96,
+    "M": 1.56,
+    "W": 1.56,
+    # Greek
+    "ι": 0.46,
+    "ρ": 0.84,
+    "ς": 0.82,
+    "τ": 0.88,
+    "υ": 0.92,
+    "λ": 0.92,
+    "μ": 1.22,
+    "ω": 1.36,
+    "Μ": 1.45,
+    "Ω": 1.38,
+}
+
+_EDITORIAL_NOISE_RE = re.compile(r"[\[\]\(\)<>\{\}\?\*\|/\\]")
+
+
+def is_rtl_script(script: str, sample_text: str = "") -> bool:
+    """Return True if the script (or sample text) reads right-to-left."""
+    sc = (script or "").strip().lower()
+    if sc in RTL_SCRIPTS:
+        return True
+    if sc and sc != "unknown":
+        return False
+    inferred = infer_script_from_text(sample_text)
+    return inferred in RTL_SCRIPTS
+
+
+def char_width_prior(ch: str) -> float:
+    """Return relative horizontal advance prior for character `ch` (1.0 = normal letter)."""
+    if ch in _CHAR_WIDTH_PRIORS:
+        return _CHAR_WIDTH_PRIORS[ch]
+    if ch.isupper() and len(ch) == 1 and ord(ch) < 128:
+        return 1.18
+    return 1.0
+
+
+def readable_char_label(ch: str) -> str:
+    """Return an ASCII-readable romanization / Unicode name label for any script glyph."""
+    if not ch:
+        return "?"
+    cp = ord(ch[0])
+    if len(ch) == 1 and ch in _HEBREW_LABELS:
+        return f"{_HEBREW_LABELS[ch]} [U+{cp:04X}]"
+    if len(ch) == 1 and ch in _GREEK_LABELS:
+        return f"{_GREEK_LABELS[ch]} [U+{cp:04X}]"
+    if len(ch) == 1 and 0x21 <= cp <= 0x7E:
+        return f"'{ch}' [U+{cp:04X}]"
+    # General Unicode fallback: compact ASCII name
+    try:
+        uname = unicodedata.name(ch[0])
+        for prefix in (
+            "HEBREW LETTER ",
+            "ARABIC LETTER ",
+            "SYRIAC LETTER ",
+            "GREEK SMALL LETTER ",
+            "GREEK CAPITAL LETTER ",
+            "COPTIC SMALL LETTER ",
+            "COPTIC CAPITAL LETTER ",
+            "LATIN SMALL LETTER ",
+            "LATIN CAPITAL LETTER ",
+            "CYRILLIC SMALL LETTER ",
+            "CYRILLIC CAPITAL LETTER ",
+        ):
+            if uname.startswith(prefix):
+                uname = uname[len(prefix) :]
+                break
+        uname = uname.lower().replace(" ", "-")[:18]
+    except ValueError:
+        uname = f"char-{cp:04x}"
+    return f"{uname} [U+{cp:04X}]"
+
+
+def strip_combining_marks(text: str, *, preserve_hebrew_finals: bool = True) -> str:
+    """Strip combining diacritics/niqqud/cantillation while preserving base & final forms.
+
+    Preserves Hebrew final forms (`ך ם ן ף ץ`) and Greek final sigma (`ς`) as distinct
+    base letters (never applies NFKC compatibility collapsing).
+    """
+    _ = preserve_hebrew_finals  # Always preserved by using NFD (canonical decomposition only)
+    out: list[str] = []
+    for ch in text or "":
+        cp = ord(ch)
+        if _HEBREW_COMBINING_LO <= cp <= _HEBREW_COMBINING_HI:
+            continue
+        # Canonical NFD splits Latin/Greek precomposed accented chars into base + Mn marks,
+        # without collapsing Hebrew final letters (ך ם ן ף ץ) or Greek ς!
+        decomp = unicodedata.normalize("NFD", ch)
+        for sub in decomp:
+            scp = ord(sub)
+            if _HEBREW_COMBINING_LO <= scp <= _HEBREW_COMBINING_HI:
+                continue
+            if unicodedata.category(sub) in {"Mn", "Me", "Cf"}:
+                continue
+            out.append(sub)
+    return "".join(out)
+
+
+def _is_base_letter(ch: str) -> bool:
+    if not ch or len(ch) != 1:
+        return False
+    cat = unicodedata.category(ch)
+    return cat.startswith("L")
+
+
+# ---------------------------------------------------------------------------
+# Data Models: AllographGlyph & AllographBank
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class AllographGlyph:
+    """A single harvested scribal allograph glyph with exact baseline & provenance."""
+
+    char: str
+    alpha: np.ndarray  # uint8 HxW ink alpha in 0..255
+    baseline_y: float  # y-coordinate of canonical bottom baseline relative to alpha row 0
+    advance_px: float
+    origin_id: str
+    script: str
+    source_stem: str
+    line_id: str
+    confidence: float
+    is_rtl: bool
+
+    def __post_init__(self) -> None:
+        if self.alpha.dtype != np.uint8:
+            self.alpha = np.clip(np.round(self.alpha), 0, 255).astype(np.uint8)
+        if self.alpha.ndim == 3:
+            self.alpha = self.alpha[:, :, 0]
+
+
+# Canonical normalized canvas geometry for per-character consensus heatmaps & cross-bank priors
+CANONICAL_CONSENSUS_SIZE: int = 64
+CANONICAL_CONSENSUS_ANCHOR_X: int = 32
+CANONICAL_CONSENSUS_ANCHOR_Y: int = 44  # 44px above baseline (ascenders), 20px below (descenders)
+CANONICAL_CONSENSUS_BODY_H: float = 30.0
+
+
+@dataclass
+class ScriptConsensusPrior:
+    """Generalized per-script consensus support heatmaps pooled across multiple manuscripts/origins.
+
+    Every mask `masks_by_char[ch]` is a `float32` `(64, 64)` array in `[0, 1]` anchored at
+    `(anchor_x=32, anchor_y=44)` with canonical body height `30.0 px`, allowing exact
+    Empirical Bayes shrinkage with any document-specific consensus map `M_doc(c)`.
+    """
+
+    script: str
+    masks_by_char: dict[str, np.ndarray] = field(default_factory=dict)
+    sample_counts: dict[str, int] = field(default_factory=dict)
+    origin_counts: dict[str, int] = field(default_factory=dict)
+    source_bank_ids: list[str] = field(default_factory=list)
+    canonical_size: int = CANONICAL_CONSENSUS_SIZE
+    anchor_xy: tuple[int, int] = (CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y)
+    canonical_body_h: float = CANONICAL_CONSENSUS_BODY_H
+
+    def save(self, out_dir: Path) -> Path:
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        arrays: dict[str, np.ndarray] = {}
+        char_index: dict[str, dict[str, Any]] = {}
+        for idx, ch in enumerate(sorted(self.masks_by_char.keys(), key=lambda c: (ord(c[0]) if c else 0, c))):
+            key = f"pm_{idx:05d}"
+            arrays[key] = np.ascontiguousarray(self.masks_by_char[ch], dtype=np.float32)
+            char_index[ch] = {
+                "key": key,
+                "sample_count": int(self.sample_counts.get(ch, 0)),
+                "origin_count": int(self.origin_counts.get(ch, 0)),
+            }
+        np.savez_compressed(out_dir / "prior_masks.npz", **arrays)
+        payload = {
+            "version": 1,
+            "script": self.script,
+            "canonical_size": int(self.canonical_size),
+            "anchor_xy": [int(self.anchor_xy[0]), int(self.anchor_xy[1])],
+            "canonical_body_h": float(self.canonical_body_h),
+            "source_bank_ids": list(self.source_bank_ids),
+            "char_count": len(char_index),
+            "chars": char_index,
+        }
+        (out_dir / "prior_index.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return out_dir
+
+    @classmethod
+    def load(cls, prior_dir: Path) -> "ScriptConsensusPrior":
+        prior_dir = Path(prior_dir)
+        data = json.loads((prior_dir / "prior_index.json").read_text(encoding="utf-8"))
+        masks_by_char: dict[str, np.ndarray] = {}
+        sample_counts: dict[str, int] = {}
+        origin_counts: dict[str, int] = {}
+        with np.load(prior_dir / "prior_masks.npz") as npz:
+            for ch, rec in (data.get("chars") or {}).items():
+                key = rec["key"]
+                if key not in npz:
+                    continue
+                masks_by_char[ch] = np.asarray(npz[key], dtype=np.float32)
+                sample_counts[ch] = int(rec.get("sample_count", 0))
+                origin_counts[ch] = int(rec.get("origin_count", 0))
+        anch = data.get("anchor_xy") or [CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y]
+        return cls(
+            script=str(data.get("script", "unknown")),
+            masks_by_char=masks_by_char,
+            sample_counts=sample_counts,
+            origin_counts=origin_counts,
+            source_bank_ids=list(data.get("source_bank_ids") or []),
+            canonical_size=int(data.get("canonical_size", CANONICAL_CONSENSUS_SIZE)),
+            anchor_xy=(int(anch[0]), int(anch[1])),
+            canonical_body_h=float(data.get("canonical_body_h", CANONICAL_CONSENSUS_BODY_H)),
+        )
+
+
+@dataclass
+class AllographBank:
+    """Per-scribe / per-corpus bank of real harvested allograph glyphs."""
+
+    bank_id: str
+    script: str
+    is_rtl: bool
+    origin_ids: list[str]
+    median_line_height_px: float
+    space_advance_px: float
+    glyphs_by_char: dict[str, list[AllographGlyph]] = field(default_factory=dict)
+    consensus_masks: dict[str, np.ndarray] = field(default_factory=dict)
+    zero_leakage_verified: bool = False
+    eval_overlap_count: int = 0
+    harvest_stats: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def total_glyphs(self) -> int:
+        return sum(len(v) for v in self.glyphs_by_char.values())
+
+    @property
+    def char_count(self) -> int:
+        return len(self.glyphs_by_char)
+
+    def sorted_chars(self) -> list[str]:
+        return sorted(self.glyphs_by_char.keys(), key=lambda c: (ord(c[0]) if c else 0, c))
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "bank_id": self.bank_id,
+            "script": self.script,
+            "is_rtl": self.is_rtl,
+            "origin_ids": list(self.origin_ids),
+            "char_count": self.char_count,
+            "total_glyphs": self.total_glyphs,
+            "consensus_mask_count": len(self.consensus_masks),
+            "median_line_height_px": round(float(self.median_line_height_px), 2),
+            "space_advance_px": round(float(self.space_advance_px), 2),
+            "zero_leakage_verified": bool(self.zero_leakage_verified),
+            "eval_overlap_count": int(self.eval_overlap_count),
+            "chars_per_variant_min": min((len(v) for v in self.glyphs_by_char.values()), default=0),
+            "chars_per_variant_median": float(
+                np.median([len(v) for v in self.glyphs_by_char.values()]) if self.glyphs_by_char else 0.0
+            ),
+            "harvest_stats": dict(self.harvest_stats),
+        }
+
+    def save(self, out_dir: Path) -> Path:
+        """Persist bank metadata (`bank_index.json`) and compressed bitmaps + consensus masks (`glyphs.npz`)."""
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        arrays: dict[str, np.ndarray] = {}
+        glyphs_index: dict[str, list[dict[str, Any]]] = {}
+        g_idx = 0
+
+        for ch in self.sorted_chars():
+            recs: list[dict[str, Any]] = []
+            for g in self.glyphs_by_char[ch]:
+                key = f"g_{g_idx:06d}"
+                g_idx += 1
+                arrays[key] = np.ascontiguousarray(g.alpha, dtype=np.uint8)
+                recs.append(
+                    {
+                        "key": key,
+                        "char": g.char,
+                        "height": int(g.alpha.shape[0]),
+                        "width": int(g.alpha.shape[1]),
+                        "baseline_y": round(float(g.baseline_y), 3),
+                        "advance_px": round(float(g.advance_px), 3),
+                        "origin_id": g.origin_id,
+                        "script": g.script,
+                        "source_stem": g.source_stem,
+                        "line_id": g.line_id,
+                        "confidence": round(float(g.confidence), 4),
+                        "is_rtl": bool(g.is_rtl),
+                    }
+                )
+            glyphs_index[ch] = recs
+
+        consensus_index: dict[str, str] = {}
+        for cm_idx, ch in enumerate(sorted(self.consensus_masks.keys(), key=lambda c: (ord(c[0]) if c else 0, c))):
+            cm_key = f"cm_{cm_idx:05d}"
+            arrays[cm_key] = np.ascontiguousarray(self.consensus_masks[ch], dtype=np.float32)
+            consensus_index[ch] = cm_key
+
+        npz_path = out_dir / "glyphs.npz"
+        np.savez_compressed(npz_path, **arrays)
+
+        index_payload = {
+            "version": 2,
+            "bank_id": self.bank_id,
+            "script": self.script,
+            "is_rtl": bool(self.is_rtl),
+            "origin_ids": list(self.origin_ids),
+            "median_line_height_px": round(float(self.median_line_height_px), 3),
+            "space_advance_px": round(float(self.space_advance_px), 3),
+            "zero_leakage_verified": bool(self.zero_leakage_verified),
+            "eval_overlap_count": int(self.eval_overlap_count),
+            "char_count": len(glyphs_index),
+            "total_glyphs": g_idx,
+            "consensus_mask_geometry": {
+                "size": CANONICAL_CONSENSUS_SIZE,
+                "anchor_xy": [CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y],
+                "canonical_body_h": CANONICAL_CONSENSUS_BODY_H,
+            },
+            "consensus_masks": consensus_index,
+            "harvest_stats": dict(self.harvest_stats),
+            "glyphs_by_char": glyphs_index,
+        }
+        idx_path = out_dir / "bank_index.json"
+        idx_path.write_text(json.dumps(index_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return out_dir
+
+    @classmethod
+    def load(cls, bank_dir: Path) -> "AllographBank":
+        """Load a saved `AllographBank` from `bank_index.json` + `glyphs.npz`."""
+        bank_dir = Path(bank_dir)
+        idx_path = bank_dir / "bank_index.json"
+        npz_path = bank_dir / "glyphs.npz"
+        if not idx_path.exists():
+            raise FileNotFoundError(f"Missing bank_index.json in {bank_dir}")
+        if not npz_path.exists():
+            raise FileNotFoundError(f"Missing glyphs.npz in {bank_dir}")
+
+        data = json.loads(idx_path.read_text(encoding="utf-8"))
+        glyphs_by_char: dict[str, list[AllographGlyph]] = {}
+        consensus_masks: dict[str, np.ndarray] = {}
+        with np.load(npz_path) as npz:
+            for ch, recs in (data.get("glyphs_by_char") or {}).items():
+                loaded: list[AllographGlyph] = []
+                for rec in recs:
+                    key = rec["key"]
+                    if key not in npz:
+                        continue
+                    arr = np.asarray(npz[key], dtype=np.uint8)
+                    loaded.append(
+                        AllographGlyph(
+                            char=str(rec.get("char", ch)),
+                            alpha=arr,
+                            baseline_y=float(rec["baseline_y"]),
+                            advance_px=float(rec["advance_px"]),
+                            origin_id=str(rec.get("origin_id", "")),
+                            script=str(rec.get("script", data.get("script", "unknown"))),
+                            source_stem=str(rec.get("source_stem", "")),
+                            line_id=str(rec.get("line_id", "")),
+                            confidence=float(rec.get("confidence", 0.5)),
+                            is_rtl=bool(rec.get("is_rtl", data.get("is_rtl", False))),
+                        )
+                    )
+                if loaded:
+                    glyphs_by_char[ch] = loaded
+            for ch, cm_key in (data.get("consensus_masks") or {}).items():
+                if cm_key in npz:
+                    consensus_masks[ch] = np.asarray(npz[cm_key], dtype=np.float32)
+
+        return cls(
+            bank_id=str(data["bank_id"]),
+            script=str(data.get("script", "unknown")),
+            is_rtl=bool(data.get("is_rtl", False)),
+            origin_ids=list(data.get("origin_ids") or []),
+            median_line_height_px=float(data.get("median_line_height_px", 48.0)),
+            space_advance_px=float(data.get("space_advance_px", 18.0)),
+            glyphs_by_char=glyphs_by_char,
+            consensus_masks=consensus_masks,
+            zero_leakage_verified=bool(data.get("zero_leakage_verified", False)),
+            eval_overlap_count=int(data.get("eval_overlap_count", 0)),
+            harvest_stats=dict(data.get("harvest_stats") or {}),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Line Rectification, Body-Band Analysis & Ink Cleanup Helpers
+# ---------------------------------------------------------------------------
+
+
+def _rectify_line_alpha(
+    alpha: np.ndarray,
+    baseline: Sequence[tuple[float, float]],
+) -> tuple[np.ndarray, float]:
+    """Deskew a slightly tilted line alpha map so vertical cuts are perpendicular to writing.
+
+    Returns `(rectified_alpha, baseline_y_scalar)`.
+    """
+    h, w = alpha.shape[:2]
+    if len(baseline) >= 2:
+        pts = np.asarray(sorted(baseline, key=lambda p: p[0]), dtype=np.float64)
+        dx = float(pts[-1, 0] - pts[0, 0])
+        dy = float(pts[-1, 1] - pts[0, 1])
+        if abs(dx) > 10.0:
+            slope = dy / dx
+            angle_deg = math.degrees(math.atan(slope))
+            bl_mid_y = float(np.median(pts[:, 1]))
+            if 0.45 < abs(angle_deg) <= 12.0:
+                cx, cy = (w - 1) * 0.5, bl_mid_y
+                # Rotate by +angle_deg (OpenCV CCW positive) to cancel positive-downward slope
+                M = cv2.getRotationMatrix2D((cx, cy), angle_deg, 1.0)
+                rect = cv2.warpAffine(
+                    alpha,
+                    M,
+                    (w, h),
+                    flags=cv2.INTER_LINEAR,
+                    borderMode=cv2.BORDER_CONSTANT,
+                    borderValue=0.0,
+                )
+                return np.clip(rect, 0.0, 1.0), float(bl_mid_y)
+            return alpha, float(bl_mid_y)
+    return alpha, float(0.74 * (h - 1))
+
+
+def _estimate_core_body_band(
+    alpha: np.ndarray,
+    raw_bl_y: float,
+    *,
+    script: str,
+) -> tuple[int, int, float, float]:
+    """Locate the core x-height letter band `[y_top, y_bot]` and canonical bottom baseline.
+
+    Handles both standard bottom-baseline corpora (Latin/Greek/Arabic) AND medieval
+    Hebrew hanging-topline corpora (where XML `<Baseline>` runs along the top bar of letters
+    while niqqud dots sit detached underneath).
+
+    Returns `(y_body_top, y_body_bot, canonical_bottom_bl_y, body_height_px)`.
+    """
+    h, w = alpha.shape[:2]
+    row_sum = np.sum(alpha, axis=1)
+    peak = float(np.max(row_sum)) if row_sum.size else 0.0
+    if peak < 1e-4:
+        yb = max(4.0, min(float(h - 2), raw_bl_y))
+        bh = max(12.0, 0.45 * h)
+        return max(0, int(round(yb - bh))), min(h, int(round(yb + 2))), yb, bh
+
+    # Smooth vertical ink profile lightly
+    row_sm = cv2.GaussianBlur(row_sum.reshape(-1, 1).astype(np.float32), (1, 5), 0).ravel()
+    peak_sm = float(np.max(row_sm))
+    peak_y = int(np.argmax(row_sm))
+
+    # Find contiguous core band around the vertical ink density peak (>= 28% of peak row ink).
+    # Detached niqqud bands have a dip below 25% of peak between letter bottoms and dots!
+    thresh = 0.28 * peak_sm
+    y0 = peak_y
+    while y0 > 0 and row_sm[y0 - 1] >= thresh:
+        y0 -= 1
+    y1 = peak_y
+    while y1 < h - 1 and row_sm[y1 + 1] >= thresh:
+        y1 += 1
+
+    body_h = float(max(8, y1 - y0 + 1))
+
+    # For scripts with detached lower vocalization (Hebrew), double check if raw_bl_y is a hanging topline
+    if script == "hebrew":
+        # If XML baseline sits near the top half of the body band (hanging topline),
+        # canonical bottom baseline is y1 (bottom of core square letters, above niqqud).
+        if raw_bl_y <= y0 + 0.52 * body_h:
+            canon_bl = float(y1)
+        else:
+            # Already a bottom baseline: blend smoothly with detected y1
+            canon_bl = float(min(max(raw_bl_y, y0 + 0.65 * body_h), y1 + 0.15 * body_h))
+    else:
+        # Latin/Greek/etc.: XML baseline usually sits tightly on bottom of x-height letters
+        if y0 <= raw_bl_y <= y1 + 0.35 * body_h:
+            canon_bl = float(raw_bl_y)
+        else:
+            canon_bl = float(y1)
+
+    return int(y0), int(y1), float(canon_bl), float(body_h)
+
+
+def _strip_detached_sub_baseline_marks(
+    alpha: np.ndarray,
+    y_body_top: int,
+    y_body_bot: int,
+) -> np.ndarray:
+    """Remove detached niqqud/cantillation dots below the Hebrew main letter body band.
+
+    Connected descenders (`ך ן ף ץ ק`) overlap the main body band `[y_body_top, y_body_bot]`
+    and are 100% preserved; tiny detached dots strictly below `y_body_bot` are cleared so
+    harvested base letters are clean and reusable in arbitrary new words.
+    """
+    h, w = alpha.shape[:2]
+    body_h = max(8.0, float(y_body_bot - y_body_top + 1))
+    bin_mask = (alpha > 0.14).astype(np.uint8)
+    n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
+    if n_lbl <= 1:
+        return alpha
+
+    out = alpha.copy()
+    sub_cut = y_body_bot + max(1, int(round(0.02 * body_h)))
+    sup_cut = y_body_top - max(3, int(round(0.18 * body_h)))
+
+    for lbl in range(1, n_lbl):
+        ly = int(stats[lbl, cv2.CC_STAT_TOP])
+        lh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
+        lw = int(stats[lbl, cv2.CC_STAT_WIDTH])
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+        # Detached mark completely below the letter bottoms (niqqud / te'amim)
+        if ly >= sub_cut:
+            out[labels == lbl] = 0.0
+            continue
+        # Small detached niqqud dash/dot sitting right at/below the lower rim of the body band
+        if ly >= y_body_bot - max(2, int(round(0.10 * body_h))) and lh <= 0.34 * body_h and area < int(0.28 * body_h * body_h):
+            out[labels == lbl] = 0.0
+            continue
+        # Tiny detached cantillation mark floating well above the topline (keep lamed ascender which touches body!)
+        if (ly + lh - 1) <= sup_cut and lh < 0.45 * body_h and area < int(0.5 * body_h * body_h):
+            out[labels == lbl] = 0.0
+            continue
+        # Tiny isolated noise speck anywhere
+        if area <= 3 and lw <= 2 and lh <= 2:
+            out[labels == lbl] = 0.0
+
+    return out
+
+
+def _clean_glyph_edge_slivers(glyph_alpha: np.ndarray) -> np.ndarray:
+    """Drop tiny clipped neighbor-letter slivers touching only the extreme left/right cut edge."""
+    h, w = glyph_alpha.shape[:2]
+    if h < 6 or w < 6:
+        return glyph_alpha
+
+    bin_mask = (glyph_alpha > 0.12).astype(np.uint8)
+    total_area = int(np.count_nonzero(bin_mask))
+    if total_area < 12:
+        return glyph_alpha
+
+    n_lbl, labels, stats, centroids = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
+    if n_lbl <= 2:
+        return glyph_alpha
+
+    out = glyph_alpha.copy()
+    max_sliver_w = max(2, int(round(0.20 * w)))
+    for lbl in range(1, n_lbl):
+        lx = int(stats[lbl, cv2.CC_STAT_LEFT])
+        lw = int(stats[lbl, cv2.CC_STAT_WIDTH])
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+        cx = float(centroids[lbl, 0])
+        touches_left = lx == 0
+        touches_right = (lx + lw) >= w
+        if not (touches_left ^ touches_right):
+            continue
+        near_edge = (touches_left and cx < 0.16 * w) or (touches_right and cx > 0.84 * w)
+        if near_edge and lw <= max_sliver_w and area < 0.13 * total_area:
+            out[labels == lbl] = 0.0
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Stage B & C: Monotonic Word-Level Gate + Character-Level DP Aligner
+# ---------------------------------------------------------------------------
+
+
+_ABBREV_COMBINING_RE = re.compile(r"[\u0303\u0304\u0305\u033e\u1dc0-\u1dff]")
+
+
+def _parse_gt_tokens(text: str) -> list[dict[str, Any]] | None:
+    """Parse GT line text into visual tokens; return None if line has editorial markup."""
+    if not text or _EDITORIAL_NOISE_RE.search(text):
+        return None
+    raw_tokens = text.strip().split()
+    if not raw_tokens:
+        return None
+
+    parsed: list[dict[str, Any]] = []
+    for tok in raw_tokens:
+        has_abbrev_mark = bool(_ABBREV_COMBINING_RE.search(unicodedata.normalize("NFD", tok)))
+        stripped = strip_combining_marks(tok)
+        letters = [ch for ch in stripped if _is_base_letter(ch)]
+        if not letters:
+            # Standalone punctuation token like ':' or '·' makes word-count mapping ambiguous
+            return None
+        has_punct = has_abbrev_mark or (len(letters) != len(stripped))
+        clean_letters = "".join(letters)
+        parsed.append(
+            {
+                "raw": tok,
+                "letters": clean_letters,
+                "has_punct": has_punct,
+                "width_prior": sum(char_width_prior(c) for c in clean_letters),
+            }
+        )
+    return parsed
+
+
+def _find_ink_gaps(col_ink: np.ndarray, x_start: int, x_end: int) -> list[tuple[int, int, float]]:
+    """Return all candidate white/valley gaps `(gx0, gx1, min_norm_ink)` inside `[x_start, x_end]`."""
+    sub = col_ink[x_start : x_end + 1]
+    pos = sub[sub > 1e-4]
+    if pos.size < 6:
+        return []
+    scale = float(np.percentile(pos, 80))
+    if scale < 1e-4:
+        return []
+    norm = sub / scale
+
+    # Zero / near-zero valley columns in thresholded body projection
+    is_gap = norm <= 0.085
+    gaps: list[tuple[int, int, float]] = []
+    i = 0
+    n = len(is_gap)
+    while i < n:
+        if is_gap[i]:
+            j = i
+            while j < n and is_gap[j]:
+                j += 1
+            # Ignore leading/trailing margin gaps
+            if i > 0 and j < n:
+                gaps.append((x_start + i, x_start + j, float(np.min(norm[i:j]))))
+            i = j
+        else:
+            i += 1
+    return gaps
+
+
+def _align_words_monotonic(
+    col_ink: np.ndarray,
+    gt_tokens_vis: list[dict[str, Any]],
+    body_h: float,
+    *,
+    is_rtl: bool = False,
+) -> tuple[list[tuple[int, int]], list[bool], float, float] | None:
+    """Align visual ink spans to `gt_tokens_vis` (already in left-to-right visual order).
+
+    Returns `(word_spans, word_ok_flags, median_word_gap_px, alignment_score)` or `None`.
+    Individual words with extreme justification dilation (e.g. flush-left Hebrew dilated `ר/ד`)
+    or medieval abbreviations (`propter` -> `pp`) are flagged `word_ok=False` so clean words
+    on the same line still harvest cleanly without corrupting alignment.
+    """
+    nz = np.nonzero(col_ink > max(0.05, 0.05 * float(np.max(col_ink))))[0]
+    if nz.size < 12:
+        return None
+    x_start, x_end = int(nz[0]), int(nz[-1])
+    total_vis_w = float(x_end - x_start + 1)
+    if total_vis_w < max(20.0, body_h * 0.7):
+        return None
+
+    n_words = len(gt_tokens_vis)
+    gt_priors = np.asarray([max(0.5, float(t["width_prior"])) for t in gt_tokens_vis], dtype=np.float64)
+    gt_sum = float(np.sum(gt_priors))
+    if gt_sum <= 0.0:
+        return None
+
+    if n_words == 1:
+        # Reject if there is a massive internal gap suggesting multiple words
+        gaps = _find_ink_gaps(col_ink, x_start, x_end)
+        est_pitch = total_vis_w / max(1.0, gt_sum)
+        if any((g1 - g0) > max(14.0, 1.85 * est_pitch) for g0, g1, _ in gaps):
+            return None
+        return [(x_start, x_end + 1)], [True], max(10.0, est_pitch * 0.72), 0.90
+
+    gaps = _find_ink_gaps(col_ink, x_start, x_end)
+    n_needed = n_words - 1
+    if len(gaps) < n_needed:
+        return None
+
+    # Estimate expected character pitch to set sensible minimum word-gap width
+    est_pitch = total_vis_w / max(1.0, gt_sum + 0.75 * n_needed)
+    min_word_gap = max(2.0, 0.22 * est_pitch)
+
+    cand_gaps = [g for g in gaps if (g[1] - g[0]) >= min_word_gap]
+    if len(cand_gaps) < n_needed:
+        cand_gaps = sorted(gaps, key=lambda g: -(g[1] - g[0]))[: max(n_needed + 6, n_needed * 2)]
+        cand_gaps.sort(key=lambda g: g[0])
+    elif len(cand_gaps) > max(28, n_needed * 5):
+        cand_gaps = sorted(cand_gaps, key=lambda g: -(g[1] - g[0]))[: max(28, n_needed * 5)]
+        cand_gaps.sort(key=lambda g: g[0])
+
+    M = len(cand_gaps)
+    if M < n_needed:
+        return None
+
+    gap_widths = np.asarray([float(g[1] - g[0]) for g in cand_gaps], dtype=np.float64)
+    # Use 90th percentile instead of max so one huge hemistich caesura doesn't crush normal word gaps
+    ref_gw = max(4.0, float(np.percentile(gap_widths, 90)))
+    gap_scores = np.clip(gap_widths / ref_gw, 0.05, 1.0)
+    gt_fracs = gt_priors / gt_sum
+
+    INF = 1e18
+    dp = np.full((n_needed + 1, M), INF, dtype=np.float64)
+    parent = np.full((n_needed + 1, M), -1, dtype=np.int32)
+
+    est_gap_total = float(np.sum(np.sort(gap_widths)[-n_needed:]))
+    est_words_total = max(12.0, total_vis_w - est_gap_total)
+
+    # Allow wider tolerance on flush-left Hebrew word (visual idx 0) where scribes stretch justification letters
+    tol_word0 = 1.05 if is_rtl else 0.78
+
+    exp_w0 = gt_fracs[0] * est_words_total
+    for j in range(M - n_needed + 1):
+        w0 = float(cand_gaps[j][0] - x_start)
+        if w0 < max(4.0, 0.32 * exp_w0):
+            continue
+        ratio_err = abs(math.log(max(1.0, w0) / max(1.0, exp_w0)))
+        if ratio_err > tol_word0:
+            continue
+        gap_pen = 0.65 * (1.0 - gap_scores[j])
+        dp[1, j] = ratio_err * ratio_err * 2.0 + gap_pen
+
+    for k in range(2, n_needed + 1):
+        exp_wk = gt_fracs[k - 1] * est_words_total
+        for j in range(k - 1, M - (n_needed - k)):
+            best_val = INF
+            best_p = -1
+            gx0 = cand_gaps[j][0]
+            gap_pen = 0.65 * (1.0 - gap_scores[j])
+            for p in range(k - 2, j):
+                if dp[k - 1, p] >= INF * 0.5:
+                    continue
+                wk = float(gx0 - cand_gaps[p][1])
+                if wk < max(4.0, 0.32 * exp_wk):
+                    continue
+                ratio_err = abs(math.log(max(1.0, wk) / max(1.0, exp_wk)))
+                if ratio_err > 0.78:
+                    continue
+                cand_val = dp[k - 1, p] + ratio_err * ratio_err * 2.0 + gap_pen
+                if cand_val < best_val:
+                    best_val = cand_val
+                    best_p = p
+            dp[k, j] = best_val
+            parent[k, j] = best_p
+
+    exp_wlast = gt_fracs[-1] * est_words_total
+    best_final = INF
+    best_last_j = -1
+    for j in range(n_needed - 1, M):
+        if dp[n_needed, j] >= INF * 0.5:
+            continue
+        wlast = float(x_end + 1 - cand_gaps[j][1])
+        if wlast < max(4.0, 0.32 * exp_wlast):
+            continue
+        ratio_err = abs(math.log(max(1.0, wlast) / max(1.0, exp_wlast)))
+        if ratio_err > 0.78:
+            continue
+        tot = dp[n_needed, j] + ratio_err * ratio_err * 2.0
+        if tot < best_final:
+            best_final = tot
+            best_last_j = j
+
+    if best_last_j < 0:
+        return None
+
+    chosen_idx: list[int] = [0] * n_needed
+    cur = best_last_j
+    for k in range(n_needed, 0, -1):
+        chosen_idx[k - 1] = cur
+        cur = int(parent[k, cur])
+
+    chosen_gaps = [cand_gaps[i] for i in chosen_idx]
+    spans: list[tuple[int, int]] = []
+    prev_x = x_start
+    for g0, g1, _ in chosen_gaps:
+        spans.append((prev_x, g0))
+        prev_x = g1
+    spans.append((prev_x, x_end + 1))
+
+    # Strict Word-Level Alignment Gate using robust median pitch (immune to 1 dilated/abbreviated word!)
+    vis_widths = np.asarray([float(max(1, s1 - s0)) for s0, s1 in spans], dtype=np.float64)
+    per_word_pitch = vis_widths / gt_priors
+    med_pitch = float(np.median(per_word_pitch))
+    if med_pitch < 0.25 * body_h or med_pitch > 1.50 * body_h:
+        return None
+
+    word_ratios = per_word_pitch / max(1e-4, med_pitch)
+    word_ok = [bool(0.75 <= float(r_i) <= 1.32) for r_i in word_ratios]
+    # Require majority of words on the line to have consistent character pitch
+    if sum(word_ok) < max(1, int(math.ceil(n_words * 0.60))):
+        return None
+
+    # Median relative error over clean words must be tight
+    clean_errs = [abs(float(r_i) - 1.0) for r_i, ok in zip(word_ratios, word_ok) if ok]
+    mean_clean_err = float(np.mean(clean_errs)) if clean_errs else 1.0
+    if mean_clean_err > 0.20:
+        return None
+
+    chosen_gws = np.asarray([float(g1 - g0) for g0, g1, _ in chosen_gaps], dtype=np.float64)
+    med_word_gap = float(np.median(chosen_gws))
+    chosen_set = set(chosen_idx)
+    unchosen_gws = [float(cand_gaps[i][1] - cand_gaps[i][0]) for i in range(M) if i not in chosen_set]
+    if unchosen_gws and max(unchosen_gws) > max(med_word_gap * 2.1, med_pitch * 1.9):
+        return None
+
+    align_score = float(max(0.0, min(1.0, 1.0 - mean_clean_err * 2.5)))
+    return spans, word_ok, med_word_gap, align_score
+
+
+def _segment_word_chars_dp(
+    word_alpha_body: np.ndarray,
+    chars_vis: str,
+    body_h: float,
+) -> tuple[list[tuple[int, int]], list[float], float] | None:
+    """Monotonic character-level DP inside a single matched visual word.
+
+    Uses:
+      (a) Vertical ink-projection valley depth (strongly penalizing cuts through dense ink),
+      (b) Character-class relative width priors (`char_width_prior`),
+      (c) Non-empty ink mass per character slice & consistent stroke pitch.
+
+    Returns `(char_spans_local, char_confs, mean_cut_density)` or `None` if gated out.
+    """
+    K = len(chars_vis)
+    h, w = word_alpha_body.shape[:2]
+    if K == 0 or w < max(4, K * 3) or h < 6:
+        return None
+
+    body_clean = np.where(word_alpha_body > 0.14, word_alpha_body, 0.0)
+    col_raw = np.sum(body_clean, axis=0).astype(np.float64)
+    pos = col_raw[col_raw > 1e-4]
+    if pos.size < max(4, K * 2):
+        return None
+
+    # Tightly trim leading/trailing empty columns of this word
+    nz = np.nonzero(col_raw > max(0.04, 0.03 * float(np.percentile(pos, 75))))[0]
+    if nz.size < max(4, K * 2):
+        return None
+    trim_l, trim_r = int(nz[0]), int(nz[-1]) + 1
+    W = trim_r - trim_l
+    if W < max(4, K * 3):
+        return None
+
+    if K == 1:
+        # Single-letter word: check plausible width
+        if W < max(3, int(0.18 * body_h)) or W > int(2.2 * body_h):
+            return None
+        return [(trim_l, trim_r)], [0.88], 0.0
+
+    priors = np.asarray([char_width_prior(c) for c in chars_vis], dtype=np.float64)
+    prior_sum = float(np.sum(priors))
+    unit_px = W / max(0.5, prior_sum)
+
+    # Plausible pitch relative to body height (rejects abbreviated words or wildly stretched words!)
+    if unit_px < 0.24 * body_h or unit_px > 1.55 * body_h:
+        return None
+    exp_w = priors * unit_px
+
+    sub_col = col_raw[trim_l:trim_r]
+    p85 = float(np.percentile(sub_col[sub_col > 1e-4], 85)) if np.any(sub_col > 1e-4) else 1.0
+    col_norm = np.clip(sub_col / max(1e-4, p85), 0.0, 2.0)
+
+    # Valley cut cost at boundary x in [0..W]: evaluate minimum across [x-1, x] so exact crack wins
+    cut_dens = np.zeros(W + 1, dtype=np.float64)
+    for x in range(1, W):
+        c_here = min(col_norm[x - 1], col_norm[x])
+        c_avg = 0.5 * (col_norm[x - 1] + col_norm[x])
+        cut_dens[x] = 0.65 * c_here + 0.35 * c_avg
+
+    # Prefix sum of ink mass for O(1) non-empty slice checks
+    ink_prefix = np.concatenate([[0.0], np.cumsum(col_norm)])
+    mean_col_ink = max(0.05, float(ink_prefix[-1]) / float(W))
+
+    # DP table: dp[k, x] = min cost to place first k chars ending at x (0..W)
+    INF = 1e18
+    dp = np.full((K + 1, W + 1), INF, dtype=np.float64)
+    parent = np.full((K + 1, W + 1), -1, dtype=np.int32)
+    dp[0, 0] = 0.0
+
+    # Precompute cumulative min/max feasible x bounds to keep DP super fast
+    w_mins = [max(3, int(math.floor(0.45 * ew))) for ew in exp_w]
+    w_maxs = [max(w_mins[i] + 2, int(math.ceil(1.68 * ew))) for i, ew in enumerate(exp_w)]
+    cum_min = np.concatenate([[0], np.cumsum(w_mins)])
+    cum_max = np.concatenate([[0], np.cumsum(w_maxs)])
+    rem_min = np.concatenate([np.cumsum(w_mins[::-1])[::-1], [0]])
+    rem_max = np.concatenate([np.cumsum(w_maxs[::-1])[::-1], [0]])
+
+    # Cost weights
+    lambda_w = 2.6
+    lambda_cut = 3.2
+
+    for k in range(1, K + 1):
+        ew = float(exp_w[k - 1])
+        w_lo = w_mins[k - 1]
+        w_hi = w_maxs[k - 1]
+        x_lo = max(int(cum_min[k]), int(W - rem_max[k]))
+        x_hi = min(int(cum_max[k]), int(W - rem_min[k]))
+        if x_lo > x_hi:
+            return None
+
+        inv_ew = 1.0 / max(4.0, ew)
+        is_internal_cut = k < K
+
+        for x in range(x_lo, x_hi + 1):
+            px_lo = max(0, x - w_hi)
+            px_hi = min(x - w_lo, W)
+            if px_lo > px_hi:
+                continue
+
+            prev_costs = dp[k - 1, px_lo : px_hi + 1]
+            if float(np.min(prev_costs)) >= INF * 0.5:
+                continue
+
+            seg_ws = (x - np.arange(px_lo, px_hi + 1, dtype=np.float64))
+            w_cost = lambda_w * (((seg_ws - ew) * inv_ew) ** 2)
+
+            # Penalize nearly empty slices so narrow letters don't land in empty space
+            seg_ink = (ink_prefix[x] - ink_prefix[px_lo : px_hi + 1]) / np.maximum(1.0, seg_ws)
+            empty_pen = np.where(seg_ink < 0.16 * mean_col_ink, 6.0, 0.0)
+
+            v_cost = 0.0
+            if is_internal_cut:
+                cd = cut_dens[x]
+                # Nonlinear penalty: 0 for true white valleys, steep penalty for cutting vertical stems
+                v_cost = lambda_cut * (cd ** 1.35) + (4.5 if cd > 0.72 else 0.0)
+
+            total = prev_costs + w_cost + empty_pen + v_cost
+            bi = int(np.argmin(total))
+            dp[k, x] = float(total[bi])
+            parent[k, x] = int(px_lo + bi)
+
+    if dp[K, W] >= INF * 0.5:
+        return None
+
+    # Backtrack optimal character boundaries
+    cuts = [0] * (K + 1)
+    cuts[K] = W
+    cur_x = W
+    for k in range(K, 0, -1):
+        prev_x = int(parent[k, cur_x])
+        if prev_x < 0:
+            return None
+        cuts[k - 1] = prev_x
+        cur_x = prev_x
+
+    internal_cut_dens = [float(cut_dens[cuts[i]]) for i in range(1, K)]
+    mean_cut_d = float(np.mean(internal_cut_dens)) if internal_cut_dens else 0.0
+    max_cut_d = float(np.max(internal_cut_dens)) if internal_cut_dens else 0.0
+
+    # Strict cut quality gate: reject words where cuts slice across solid ink
+    if mean_cut_d > 0.42 or max_cut_d > 0.88:
+        return None
+
+    spans_out: list[tuple[int, int]] = []
+    confs_out: list[float] = []
+    for i in range(K):
+        c0, c1 = cuts[i], cuts[i + 1]
+        seg_w = float(c1 - c0)
+        seg_ink = float(ink_prefix[c1] - ink_prefix[c0]) / max(1.0, seg_w)
+        if seg_ink < 0.12 * mean_col_ink:
+            return None
+        l_cut = float(cut_dens[c0]) if i > 0 else 0.0
+        r_cut = float(cut_dens[c1]) if i < K - 1 else 0.0
+        w_err = abs(seg_w - exp_w[i]) / max(4.0, exp_w[i])
+        conf = max(0.05, min(1.0, 1.0 - 0.55 * max(l_cut, r_cut) - 0.35 * w_err))
+        spans_out.append((trim_l + c0, trim_l + c1))
+        confs_out.append(float(conf))
+
+    return spans_out, confs_out, mean_cut_d
+
+
+# ---------------------------------------------------------------------------
+# Stage D: Per-Character 24x24 Medoid Outlier Pruning
+# ---------------------------------------------------------------------------
+
+
+def _embed_glyph_24x24(alpha_u8: np.ndarray) -> np.ndarray:
+    """Embed a glyph alpha bitmap into an aspect-preserving centered 24x24 float32 patch."""
+    h, w = alpha_u8.shape[:2]
+    if h <= 0 or w <= 0:
+        return np.zeros((24, 24), dtype=np.float32)
+    scale = 20.0 / float(max(h, w))
+    nw = max(1, min(22, int(round(w * scale))))
+    nh = max(1, min(22, int(round(h * scale))))
+    interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
+    resized = cv2.resize(alpha_u8.astype(np.float32) / 255.0, (nw, nh), interpolation=interp)
+    canvas = np.zeros((24, 24), dtype=np.float32)
+    y0 = (24 - nh) // 2
+    x0 = (24 - nw) // 2
+    canvas[y0 : y0 + nh, x0 : x0 + nw] = resized
+    return canvas
+
+
+def _prune_char_outliers_medoid(
+    candidates: list[AllographGlyph],
+    *,
+    outlier_prune_frac: float = 0.18,
+    max_variants_per_char: int = 32,
+) -> tuple[list[AllographGlyph], int]:
+    """Prune misaligned outliers per character via 24x24 cosine+L1+aspect medoid distance.
+
+    Returns `(kept_glyphs, pruned_count)`.
+    """
+    n = len(candidates)
+    if n == 0:
+        return [], 0
+    if n < 5:
+        kept = sorted(candidates, key=lambda g: -g.confidence)[:max_variants_per_char]
+        return kept, max(0, n - len(kept))
+
+    # Build 24x24 normalized feature vectors + aspect ratios + baseline-normalized height
+    feats = np.stack([_embed_glyph_24x24(g.alpha).ravel() for g in candidates], axis=0)  # (n, 576)
+    norms = np.linalg.norm(feats, axis=1, keepdims=True)
+    unit_feats = feats / np.maximum(norms, 1e-6)
+
+    aspects = np.asarray(
+        [float(max(1, g.alpha.shape[1])) / float(max(1, g.alpha.shape[0])) for g in candidates],
+        dtype=np.float64,
+    )
+    advances = np.asarray([max(1.0, float(g.advance_px)) for g in candidates], dtype=np.float64)
+    med_adv = float(np.median(advances))
+
+    # Pairwise distance matrix: 0.55 * cosine_dist + 0.35 * mean_L1 + 0.10 * |log(aspect_i/aspect_j)|
+    cos_sim = np.clip(unit_feats @ unit_feats.T, -1.0, 1.0)
+    cos_dist = 1.0 - cos_sim
+    # Vectorized L1 distance (fast because n is typically 5..250; cap pairwise matrix if huge)
+    if n > 260:
+        # Pre-select top 260 by confidence to keep O(n^2) instantaneous on CPU
+        top_idx = np.argsort([-g.confidence for g in candidates])[:260]
+        sub_cands = [candidates[int(i)] for i in top_idx]
+        kept, sub_pruned = _prune_char_outliers_medoid(
+            sub_cands,
+            outlier_prune_frac=outlier_prune_frac,
+            max_variants_per_char=max_variants_per_char,
+        )
+        return kept, (n - len(kept))
+
+    l1_dist = np.mean(np.abs(feats[:, None, :] - feats[None, :, :]), axis=2)
+    # Normalize L1 to roughly [0, 1] scale
+    l1_scale = max(0.05, float(np.percentile(l1_dist, 80)))
+    l1_norm = np.clip(l1_dist / l1_scale, 0.0, 2.0) * 0.5
+    log_asp = np.log(np.maximum(0.05, aspects))
+    asp_dist = np.abs(log_asp[:, None] - log_asp[None, :])
+
+    dist_mat = 0.55 * cos_dist + 0.30 * l1_norm + 0.15 * asp_dist
+    medoid_idx = int(np.argmin(np.sum(dist_mat, axis=1)))
+    d_to_med = dist_mat[:, medoid_idx]
+
+    # Also add mild penalty for extreme advance outliers (e.g. dilated justification letter!)
+    adv_err = np.abs(np.log(advances / max(1.0, med_adv)))
+    score_dist = d_to_med + 0.25 * adv_err
+
+    # Prune top `outlier_prune_frac` furthest candidates, plus any extreme outliers (> med + 2.2*IQR)
+    n_keep_prune = max(4, int(round(n * (1.0 - max(0.0, min(0.45, outlier_prune_frac))))))
+    order = list(np.argsort(score_dist))
+    med_d = float(np.median(score_dist))
+    mad_d = float(np.median(np.abs(score_dist - med_d)))
+    hard_cap = med_d + max(0.28, 3.0 * mad_d)
+
+    survivors = [int(i) for i in order[:n_keep_prune] if float(score_dist[int(i)]) <= hard_cap or len(order) <= 5]
+    if len(survivors) < min(4, n):
+        survivors = [int(i) for i in order[: min(4, n)]]
+
+    # Rank survivors by combined medoid centrality + alignment confidence, preferring line diversity
+    ranked = sorted(
+        survivors,
+        key=lambda i: float(score_dist[i]) - 0.25 * float(candidates[i].confidence),
+    )
+
+    # Diversity-preserving selection up to `max_variants_per_char`
+    selected: list[AllographGlyph] = []
+    seen_lines: dict[str, int] = defaultdict(int)
+    # First pass: at most 2 variants per line so bank captures broad scribal variation
+    for idx in ranked:
+        if len(selected) >= max_variants_per_char:
+            break
+        g = candidates[idx]
+        if seen_lines[g.line_id] < 2:
+            selected.append(g)
+            seen_lines[g.line_id] += 1
+    # Second pass: fill remaining slots if needed
+    if len(selected) < max_variants_per_char:
+        selected_ids = {id(g) for g in selected}
+        for idx in ranked:
+            if len(selected) >= max_variants_per_char:
+                break
+            g = candidates[idx]
+            if id(g) not in selected_ids:
+                selected.append(g)
+
+    pruned_count = max(0, n - len(selected))
+    return selected, pruned_count
+
+
+def _glyph_horizontal_centroid(alpha_f: np.ndarray) -> float:
+    """Compute robust horizontal ink center (alpha-weighted median x, resistant to edge bleed)."""
+    mask = alpha_f > 0.12
+    if np.any(mask):
+        col_mass = np.sum(np.where(mask, alpha_f, 0.0), axis=0, dtype=np.float64)
+        total = float(np.sum(col_mass))
+        if total > 1e-6:
+            cum = np.cumsum(col_mass)
+            return float(int(np.searchsorted(cum, 0.5 * total)))
+    return 0.5 * (alpha_f.shape[1] - 1)
+
+
+def _project_heatmap_to_canonical(
+    heatmap: np.ndarray,
+    anchor_x: float,
+    anchor_y: float,
+    body_h: float,
+    *,
+    canonical_size: int = CANONICAL_CONSENSUS_SIZE,
+    canonical_anchor: tuple[int, int] = (CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y),
+    canonical_body_h: float = CANONICAL_CONSENSUS_BODY_H,
+) -> np.ndarray:
+    """Warp a local consensus heatmap into the canonical `(64, 64)` anchored frame."""
+    sc = float(canonical_body_h) / max(8.0, float(body_h))
+    cax, cay = float(canonical_anchor[0]), float(canonical_anchor[1])
+    M = np.array(
+        [
+            [sc, 0.0, cax - sc * float(anchor_x)],
+            [0.0, sc, cay - sc * float(anchor_y)],
+        ],
+        dtype=np.float32,
+    )
+    out = cv2.warpAffine(
+        heatmap.astype(np.float32),
+        M,
+        (canonical_size, canonical_size),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    return np.clip(out, 0.0, 1.0)
+
+
+def _project_canonical_to_local(
+    canon_heatmap: np.ndarray,
+    out_w: int,
+    out_h: int,
+    anchor_x: float,
+    anchor_y: float,
+    body_h: float,
+    *,
+    canonical_anchor: tuple[int, int] = (CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y),
+    canonical_body_h: float = CANONICAL_CONSENSUS_BODY_H,
+) -> np.ndarray:
+    """Warp a canonical `(64, 64)` script prior heatmap into a document's local `(out_h, out_w)` frame."""
+    sc = max(8.0, float(body_h)) / float(canonical_body_h)
+    cax, cay = float(canonical_anchor[0]), float(canonical_anchor[1])
+    M = np.array(
+        [
+            [sc, 0.0, float(anchor_x) - sc * cax],
+            [0.0, sc, float(anchor_y) - sc * cay],
+        ],
+        dtype=np.float32,
+    )
+    out = cv2.warpAffine(
+        canon_heatmap.astype(np.float32),
+        M,
+        (int(out_w), int(out_h)),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    return np.clip(out, 0.0, 1.0)
+
+
+def _compute_canonical_consensus_map(
+    glyphs: Sequence[AllographGlyph],
+    *,
+    body_h: float,
+    max_shift_px: int = 3,
+) -> np.ndarray | None:
+    """Compute a normalized canonical `(64, 64)` consensus heatmap `M_c` for a group of glyphs."""
+    n = len(glyphs)
+    if n == 0:
+        return None
+    alphas_f = [g.alpha.astype(np.float32) / 255.0 for g in glyphs]
+    centroids_x = [_glyph_horizontal_centroid(af) for af in alphas_f]
+
+    pad = max_shift_px + 6
+    max_left = max(int(math.ceil(cx)) for cx in centroids_x)
+    max_right = max(int(math.ceil(g.alpha.shape[1] - cx)) for g, cx in zip(glyphs, centroids_x))
+    max_above = max(int(math.ceil(max(0.0, g.baseline_y))) for g in glyphs)
+    max_below = max(int(math.ceil(max(0.0, g.alpha.shape[0] - g.baseline_y))) for g in glyphs)
+
+    anchor_x = max_left + pad
+    anchor_y = max_above + pad
+    W_c = anchor_x + max_right + pad
+    H_c = anchor_y + max_below + pad
+    if H_c < 6 or W_c < 6 or H_c > 512 or W_c > 512:
+        return None
+
+    stack = np.zeros((n, H_c, W_c), dtype=np.float32)
+    for i, (g, af, cx) in enumerate(zip(glyphs, alphas_f, centroids_x)):
+        gh, gw = af.shape[:2]
+        ox = int(round(anchor_x - cx))
+        oy = int(round(anchor_y - g.baseline_y))
+        dy0, dy1 = max(0, oy), min(H_c, oy + gh)
+        dx0, dx1 = max(0, ox), min(W_c, ox + gw)
+        if dy1 > dy0 and dx1 > dx0:
+            stack[i, dy0:dy1, dx0:dx1] = af[dy0 - oy : dy1 - oy, dx0 - ox : dx1 - ox]
+
+    if n >= 3 and max_shift_px > 0:
+        ref = np.median(stack, axis=0)
+        if float(np.linalg.norm(ref)) > 1e-4:
+            max_dy = min(3, max_shift_px)
+            aligned = np.zeros_like(stack)
+            for i in range(n):
+                cur = stack[i]
+                best_sc = -1.0
+                bdx, bdy = 0, 0
+                for dy in range(-max_dy, max_dy + 1):
+                    for dx in range(-max_shift_px, max_shift_px + 1):
+                        sy0, sy1 = max(0, -dy), min(H_c, H_c - dy)
+                        sx0, sx1 = max(0, -dx), min(W_c, W_c - dx)
+                        ry0, ry1 = max(0, dy), min(H_c, H_c + dy)
+                        rx0, rx1 = max(0, dx), min(W_c, W_c + dx)
+                        sc = float(np.sum(cur[sy0:sy1, sx0:sx1] * ref[ry0:ry1, rx0:rx1]))
+                        if sc > best_sc:
+                            best_sc = sc
+                            bdx, bdy = dx, dy
+                sy0, sy1 = max(0, -bdy), min(H_c, H_c - bdy)
+                sx0, sx1 = max(0, -bdx), min(W_c, W_c - bdx)
+                ry0, ry1 = max(0, bdy), min(H_c, H_c + bdy)
+                rx0, rx1 = max(0, bdx), min(W_c, W_c + bdx)
+                aligned[i, ry0:ry1, rx0:rx1] = cur[sy0:sy1, sx0:sx1]
+            stack = aligned
+
+    presence = np.mean((stack > 0.14).astype(np.float32), axis=0)
+    mean_a = np.mean(stack, axis=0)
+    m_local = 0.68 * presence + 0.32 * mean_a
+    return _project_heatmap_to_canonical(m_local, anchor_x, anchor_y, body_h)
+
+
+def build_script_consensus_prior(
+    banks: Sequence[AllographBank],
+    *,
+    script: str | None = None,
+    max_weight_per_origin: int = 24,
+) -> ScriptConsensusPrior:
+    """Pool normalized per-character consensus heatmaps across multiple banks/origins of a script.
+
+    Weights each bank's contribution by `min(n_variants, max_weight_per_origin)` so no single
+    large manuscript dominates the generalized script prior.
+    """
+    eff_script = (script or "").strip().lower()
+    if not eff_script:
+        for b in banks:
+            if b.script and b.script != "unknown":
+                eff_script = b.script.lower()
+                break
+        if not eff_script:
+            eff_script = "unknown"
+
+    accum: dict[str, np.ndarray] = {}
+    weight_sum: dict[str, float] = defaultdict(float)
+    sample_counts: dict[str, int] = defaultdict(int)
+    origin_counts: dict[str, int] = defaultdict(int)
+    bank_ids: list[str] = []
+
+    for bank in banks:
+        if eff_script != "unknown" and bank.script.lower() not in {eff_script, "unknown"}:
+            continue
+        bank_ids.append(bank.bank_id)
+        body_h = max(16.0, float(bank.harvest_stats.get("canonical_body_height_px") or (bank.median_line_height_px / 1.65)))
+        chars = set(bank.consensus_masks.keys()) | set(bank.glyphs_by_char.keys())
+        for ch in chars:
+            glist = bank.glyphs_by_char.get(ch) or []
+            n_g = len(glist)
+            cm = bank.consensus_masks.get(ch)
+            if cm is None and n_g > 0:
+                cm = _compute_canonical_consensus_map(glist, body_h=body_h)
+            if cm is None or cm.shape != (CANONICAL_CONSENSUS_SIZE, CANONICAL_CONSENSUS_SIZE):
+                continue
+            w = float(min(max(1, n_g), max(1, int(max_weight_per_origin))))
+            if ch not in accum:
+                accum[ch] = np.zeros((CANONICAL_CONSENSUS_SIZE, CANONICAL_CONSENSUS_SIZE), dtype=np.float64)
+            accum[ch] += cm.astype(np.float64) * w
+            weight_sum[ch] += w
+            sample_counts[ch] += max(1, n_g)
+            origin_counts[ch] += 1
+
+    masks_out: dict[str, np.ndarray] = {}
+    for ch, acc in accum.items():
+        ws = max(1e-6, weight_sum[ch])
+        masks_out[ch] = np.clip((acc / ws).astype(np.float32), 0.0, 1.0)
+
+    return ScriptConsensusPrior(
+        script=eff_script,
+        masks_by_char=masks_out,
+        sample_counts=dict(sample_counts),
+        origin_counts=dict(origin_counts),
+        source_bank_ids=bank_ids,
+    )
+
+
+def _apply_consensus_envelope_mask(
+    glyphs: list[AllographGlyph],
+    *,
+    char: str = "",
+    body_h: float = 40.0,
+    script_prior: ScriptConsensusPrior | None = None,
+    min_group_size: int = 5,
+    prior_blend_threshold: int = 10,
+    prior_k: float = 6.0,
+    consensus_low_thresh: float = 0.26,
+    dilate_radius_px: int = 3,
+    max_shift_px: int = 4,
+) -> tuple[list[AllographGlyph], int, np.ndarray | None, str]:
+    """Hierarchical (Document-First + Empirical Bayes Script-Prior Fallback) consensus trimming.
+
+    Document-First Blending Rule:
+      - If `n_doc >= prior_blend_threshold` (default 10): use 100% document-specific `M_doc`
+        (`mode="doc_only"`), preserving that scribe's unique slant, width, and flourishes untouched.
+      - Else if `script_prior` contains `char`: blend via Empirical Bayes shrinkage
+        `w_doc = n_doc / (n_doc + prior_k)` -> `M_eff = w_doc * M_doc + (1 - w_doc) * M_script`
+        (`mode="prior_blended"`), cleanly de-bleeding even rare letters with `n_doc = 1..9`!
+      - Else if `n_doc >= min_group_size` (default 5): use 100% `M_doc` (`mode="doc_only"`).
+      - Else: safely skip trimming (`mode="skipped"`) while still returning canonical `M_doc`.
+
+    Returns `(trimmed_glyphs, trimmed_count, canonical_m_doc, mode)`.
+    """
+    n = len(glyphs)
+    if n == 0:
+        return [], 0, None, "skipped"
+
+    ch_key = char or glyphs[0].char
+    prior_canon = (
+        script_prior.masks_by_char.get(ch_key)
+        if (script_prior is not None and ch_key in script_prior.masks_by_char)
+        else None
+    )
+
+    # Step 1: Compute per-glyph horizontal ink centroid and baseline anchor
+    alphas_f = [g.alpha.astype(np.float32) / 255.0 for g in glyphs]
+    centroids_x = [_glyph_horizontal_centroid(af) for af in alphas_f]
+
+    # Compute shared canvas bounds accommodating all glyphs + micro-shift + prior margin
+    pad = max_shift_px + dilate_radius_px + max(6, int(round(body_h * 0.25)))
+    max_left = max(int(math.ceil(cx)) for cx in centroids_x)
+    max_right = max(int(math.ceil(g.alpha.shape[1] - cx)) for g, cx in zip(glyphs, centroids_x))
+    max_above = max(int(math.ceil(max(0.0, g.baseline_y))) for g in glyphs)
+    max_below = max(int(math.ceil(max(0.0, g.alpha.shape[0] - g.baseline_y))) for g in glyphs)
+
+    anchor_x = max_left + pad
+    anchor_y = max_above + pad
+    W_c = anchor_x + max_right + pad
+    H_c = anchor_y + max_below + pad
+    if H_c < 8 or W_c < 8 or H_c > 512 or W_c > 512:
+        return list(glyphs), 0, None, "skipped"
+
+    # Step 2: Initial placement onto shared canvas
+    stack = np.zeros((n, H_c, W_c), dtype=np.float32)
+    base_offsets: list[tuple[int, int]] = []
+    for i, (g, af, cx) in enumerate(zip(glyphs, alphas_f, centroids_x)):
+        gh, gw = af.shape[:2]
+        ox = int(round(anchor_x - cx))
+        oy = int(round(anchor_y - g.baseline_y))
+        base_offsets.append((ox, oy))
+        dy0, dy1 = max(0, oy), min(H_c, oy + gh)
+        dx0, dx1 = max(0, ox), min(W_c, ox + gw)
+        if dy1 > dy0 and dx1 > dx0:
+            stack[i, dy0:dy1, dx0:dx1] = af[dy0 - oy : dy1 - oy, dx0 - ox : dx1 - ox]
+
+    # Project generalized script prior into this document's local canvas frame (if available)
+    prior_local: np.ndarray | None = None
+    if prior_canon is not None:
+        prior_local = _project_canonical_to_local(
+            prior_canon,
+            W_c,
+            H_c,
+            anchor_x,
+            anchor_y,
+            body_h,
+            canonical_anchor=script_prior.anchor_xy if script_prior is not None else (CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y),
+            canonical_body_h=script_prior.canonical_body_h if script_prior is not None else CANONICAL_CONSENSUS_BODY_H,
+        )
+
+    # Decide hierarchical mode BEFORE micro-shift alignment so rare letters (n < 5) align to prior!
+    if n >= prior_blend_threshold:
+        mode = "doc_only"
+        w_doc = 1.0
+    elif prior_local is not None:
+        mode = "prior_blended"
+        w_doc = float(n) / float(n + max(0.5, float(prior_k)))
+    elif n >= min_group_size:
+        mode = "doc_only"
+        w_doc = 1.0
+    else:
+        mode = "skipped"
+        w_doc = 1.0
+
+    # Step 3: Micro-shift alignment against robust target (document median, or script prior for rare n < 4)
+    if mode == "prior_blended" and n < 5 and prior_local is not None:
+        ref = prior_local
+    else:
+        ref = np.median(stack, axis=0)
+
+    ref_norm = float(np.linalg.norm(ref))
+    shifts: list[tuple[int, int]] = [(0, 0)] * n
+    if ref_norm > 1e-4 and max_shift_px > 0 and (n >= 3 or (mode == "prior_blended" and prior_local is not None)):
+        # Allow enough horizontal travel to recover from one-sided neighbor bleed shifting the initial center
+        eff_max_dx = max(max_shift_px, min(10, int(round(0.20 * body_h)))) + (
+            2 if (mode == "prior_blended" and n < 5) else 0
+        )
+        max_dy = min(3, max_shift_px)
+        aligned = np.zeros_like(stack)
+        for i in range(n):
+            cur = stack[i]
+            best_score = -1.0
+            best_dx, best_dy = 0, 0
+            for dy in range(-max_dy, max_dy + 1):
+                for dx in range(-eff_max_dx, eff_max_dx + 1):
+                    sy0, sy1 = max(0, -dy), min(H_c, H_c - dy)
+                    sx0, sx1 = max(0, -dx), min(W_c, W_c - dx)
+                    ry0, ry1 = max(0, dy), min(H_c, H_c + dy)
+                    rx0, rx1 = max(0, dx), min(W_c, W_c + dx)
+                    sc = float(np.sum(cur[sy0:sy1, sx0:sx1] * ref[ry0:ry1, rx0:rx1]))
+                    if sc > best_score:
+                        best_score = sc
+                        best_dx, best_dy = dx, dy
+            shifts[i] = (best_dx, best_dy)
+            sy0, sy1 = max(0, -best_dy), min(H_c, H_c - best_dy)
+            sx0, sx1 = max(0, -best_dx), min(W_c, W_c - best_dx)
+            ry0, ry1 = max(0, best_dy), min(H_c, H_c + best_dy)
+            rx0, rx1 = max(0, best_dx), min(W_c, W_c + best_dx)
+            aligned[i, ry0:ry1, rx0:rx1] = cur[sy0:sy1, sx0:sx1]
+    else:
+        aligned = stack
+
+    # Step 4: Document consensus heatmap M_doc(y, x) & canonical export
+    presence_freq = np.mean((aligned > 0.14).astype(np.float32), axis=0)
+    mean_alpha = np.mean(aligned, axis=0)
+    m_doc = (0.68 * presence_freq + 0.32 * mean_alpha).astype(np.float32)
+    canonical_m_doc = _project_heatmap_to_canonical(m_doc, anchor_x, anchor_y, body_h)
+
+    if mode == "skipped":
+        return list(glyphs), 0, canonical_m_doc, "skipped"
+
+    # Effective consensus heatmap M_eff: 100% document-specific when n >= 10, Empirical Bayes blend when rare
+    if mode == "prior_blended" and prior_local is not None:
+        m_eff = (w_doc * m_doc + (1.0 - w_doc) * prior_local).astype(np.float32)
+    else:
+        m_eff = m_doc
+
+    core_mask = (m_eff >= float(consensus_low_thresh)).astype(np.uint8)
+    if int(np.count_nonzero(core_mask)) < 8:
+        peak_m = float(np.max(m_eff))
+        if peak_m < 1e-4:
+            return list(glyphs), 0, canonical_m_doc, mode
+        core_mask = (m_eff >= 0.45 * peak_m).astype(np.uint8)
+
+    # Dilate generously so real scribal variation inside the character is 100% untouched
+    k_sz = max(3, int(dilate_radius_px) * 2 + 1)
+    dil_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_sz, k_sz))
+    envelope = cv2.dilate(core_mask, dil_kernel, iterations=1)
+
+    # Smooth 1.5px soft falloff outside E_c (identically 1.0 everywhere inside E_c!)
+    dist_out = cv2.distanceTransform(1 - (envelope > 0).astype(np.uint8), cv2.DIST_L2, 3)
+    soft_support = np.clip(1.0 - dist_out / 1.8, 0.0, 1.0).astype(np.float32)
+
+    # Step 5: Map envelope back to each glyph's individual frame & trim only exterior neighbor bleed
+    trimmed_out: list[AllographGlyph] = []
+    trimmed_count = 0
+
+    for i, (g, af) in enumerate(zip(glyphs, alphas_f)):
+        gh, gw = af.shape[:2]
+        ox, oy = base_offsets[i]
+        dx, dy = shifts[i]
+        cy0 = oy + dy
+        cx0 = ox + dx
+        env_local = np.zeros((gh, gw), dtype=np.uint8)
+        soft_local = np.zeros((gh, gw), dtype=np.float32)
+
+        y_dst0 = max(0, -cy0)
+        x_dst0 = max(0, -cx0)
+        y_src0 = max(0, cy0)
+        x_src0 = max(0, cx0)
+        copy_h = min(gh - y_dst0, H_c - y_src0)
+        copy_w = min(gw - x_dst0, W_c - x_src0)
+        if copy_h <= 0 or copy_w <= 0:
+            trimmed_out.append(g)
+            continue
+
+        env_local[y_dst0 : y_dst0 + copy_h, x_dst0 : x_dst0 + copy_w] = envelope[
+            y_src0 : y_src0 + copy_h, x_src0 : x_src0 + copy_w
+        ]
+        soft_local[y_dst0 : y_dst0 + copy_h, x_dst0 : x_dst0 + copy_w] = soft_support[
+            y_src0 : y_src0 + copy_h, x_src0 : x_src0 + copy_w
+        ]
+
+        orig_mass = float(np.sum(af))
+        if orig_mass < 1e-4:
+            trimmed_out.append(g)
+            continue
+
+        cleaned = af.copy()
+
+        # First drop any disconnected component whose ink lies mostly (> 65%) outside the envelope
+        bin_g = (af > 0.12).astype(np.uint8)
+        n_cc, cc_lbl, _, _ = cv2.connectedComponentsWithStats(bin_g, connectivity=8)
+        if n_cc > 2:
+            for lbl in range(1, n_cc):
+                comp_mask = cc_lbl == lbl
+                comp_mass = float(np.sum(af[comp_mask]))
+                if comp_mass <= 1e-5:
+                    continue
+                in_env_mass = float(np.sum(af[comp_mask & (env_local > 0)]))
+                if (in_env_mass / comp_mass) < 0.35:
+                    cleaned[comp_mask] = 0.0
+
+        # Apply soft envelope support (1.0 everywhere inside E_c -> zero blur/averaging of true strokes!)
+        cleaned = cleaned * soft_local
+
+        new_mass = float(np.sum(cleaned))
+        if new_mass < 0.45 * orig_mass or int(np.count_nonzero(cleaned > 0.10)) < 6:
+            trimmed_out.append(g)
+            continue
+
+        ys, xs = np.nonzero(cleaned > 0.08)
+        if ys.size < 4:
+            trimmed_out.append(g)
+            continue
+        py0 = max(0, int(ys.min()) - 1)
+        py1 = min(gh, int(ys.max()) + 2)
+        px0 = max(0, int(xs.min()) - 1)
+        px1 = min(gw, int(xs.max()) + 2)
+        tight = cleaned[py0:py1, px0:px1]
+        if tight.shape[0] < 4 or tight.shape[1] < 2:
+            trimmed_out.append(g)
+            continue
+
+        removed_frac = (orig_mass - new_mass) / orig_mass
+        width_shrank = tight.shape[1] < gw
+        # Snap slightly floating/sinking variants smoothly onto the character's consensus baseline via dy
+        snapped_bl = float(g.baseline_y + dy - py0)
+        if removed_frac >= 0.012 or width_shrank or abs(dy) >= 2:
+            if removed_frac >= 0.012 or width_shrank:
+                trimmed_count += 1
+            new_u8 = np.clip(np.round(tight * 255.0), 0, 255).astype(np.uint8)
+            new_adv = float(tight.shape[1]) if width_shrank else float(g.advance_px)
+            trimmed_out.append(
+                AllographGlyph(
+                    char=g.char,
+                    alpha=new_u8,
+                    baseline_y=snapped_bl,
+                    advance_px=new_adv,
+                    origin_id=g.origin_id,
+                    script=g.script,
+                    source_stem=g.source_stem,
+                    line_id=g.line_id,
+                    confidence=g.confidence,
+                    is_rtl=g.is_rtl,
+                )
+            )
+        else:
+            trimmed_out.append(g)
+
+    return trimmed_out, trimmed_count, canonical_m_doc, mode
+
+
+def trim_glyphs_via_consensus_mask(
+    glyphs: list[AllographGlyph],
+    *,
+    body_h: float = 40.0,
+    script_prior: ScriptConsensusPrior | None = None,
+    min_group_size: int = 5,
+    prior_blend_threshold: int = 10,
+    prior_k: float = 6.0,
+    consensus_low_thresh: float = 0.26,
+    dilate_radius_px: int = 3,
+    max_shift_px: int = 4,
+) -> tuple[list[AllographGlyph], int]:
+    """Strip rare left/right neighbor-letter bleed using hierarchical document+prior consensus masking.
+
+    Returns `(trimmed_glyphs, consensus_trimmed_count)`.
+    """
+    trimmed, n_trim, _cm, _mode = _apply_consensus_envelope_mask(
+        glyphs,
+        body_h=body_h,
+        script_prior=script_prior,
+        min_group_size=min_group_size,
+        prior_blend_threshold=prior_blend_threshold,
+        prior_k=prior_k,
+        consensus_low_thresh=consensus_low_thresh,
+        dilate_radius_px=dilate_radius_px,
+        max_shift_px=max_shift_px,
+    )
+    return trimmed, n_trim
+
+
+# ---------------------------------------------------------------------------
+# Public Harvesters: Monotonic DP (`harvest_allograph_bank`) & CTC Box API
+# ---------------------------------------------------------------------------
+
+
+def _crop_glyph_from_alpha(
+    alpha: np.ndarray,
+    x0: int,
+    x1: int,
+    canon_bl_y: float,
+    y_body_top: int,
+    y_body_bot: int,
+    *,
+    is_hebrew_clean: bool = False,
+) -> tuple[np.ndarray, float, float] | None:
+    """Slice a single character column `[x0, x1]`, clean edge slivers, and return `(alpha_u8, bl_y, adv_px)`."""
+    h, w = alpha.shape[:2]
+    cx0 = max(0, int(x0))
+    cx1 = min(w, int(x1))
+    if cx1 - cx0 < 2:
+        return None
+
+    body_h = max(8.0, float(y_body_bot - y_body_top + 1))
+    # Generous vertical window capturing ascenders (lamed, d, l) and descenders (qof, final kaf/nun, g, p, q)
+    vy0 = max(0, int(math.floor(y_body_top - 1.15 * body_h)))
+    vy1 = min(h, int(math.ceil(y_body_bot + 1.05 * body_h)))
+    patch = alpha[vy0:vy1, cx0:cx1].copy()
+    if patch.size == 0:
+        return None
+
+    patch = _clean_glyph_edge_slivers(patch)
+    if is_hebrew_clean:
+        # Remove any tiny detached fragment below local body bottom
+        local_top = max(0, y_body_top - vy0)
+        local_bot = min(patch.shape[0] - 1, y_body_bot - vy0)
+        patch = _strip_detached_sub_baseline_marks(patch, local_top, local_bot)
+
+    ink_mask = patch > 0.10
+    if int(np.count_nonzero(ink_mask)) < 6:
+        return None
+
+    ys, xs = np.nonzero(ink_mask)
+    py0 = max(0, int(ys.min()) - 2)
+    py1 = min(patch.shape[0], int(ys.max()) + 3)
+    px0 = max(0, int(xs.min()) - 1)
+    px1 = min(patch.shape[1], int(xs.max()) + 2)
+    tight = patch[py0:py1, px0:px1]
+    if tight.shape[0] < 4 or tight.shape[1] < 2:
+        return None
+
+    # Reject wildly clipped or bloated aspect ratios
+    if tight.shape[1] > int(2.6 * body_h) or tight.shape[0] > int(3.2 * body_h):
+        return None
+
+    # Exact baseline_y relative to row 0 of `tight`
+    local_bl_y = float(canon_bl_y - (vy0 + py0))
+    advance_px = float(max(tight.shape[1], cx1 - cx0))
+    alpha_u8 = np.clip(np.round(tight * 255.0), 0, 255).astype(np.uint8)
+    return alpha_u8, local_bl_y, advance_px
+
+
+def harvest_allograph_bank(
+    sources: Path | Sequence[Path] | None = None,
+    *,
+    lines: Sequence[IsolatedLine] | None = None,
+    bank_id: str | None = None,
+    script: str | None = None,
+    is_rtl: bool | None = None,
+    eval_root: Path | None = Path("data/eval"),
+    exclude_stems: set[str] | None = None,
+    script_prior: ScriptConsensusPrior | None = None,
+    max_lines: int = 400,
+    max_lines_per_origin: int = 250,
+    max_variants_per_char: int = 32,
+    min_variants_per_char: int = 1,
+    outlier_prune_frac: float = 0.18,
+    target_body_height_px: float | None = None,
+    seed: int = 42,
+) -> AllographBank:
+    """Harvest a zero-leakage per-scribe `AllographBank` via Pure-CPU Monotonic Word+Char DP.
+
+    Either `sources` (PAGE-XML / ALTO-XML / line-pair directory) or pre-loaded `lines`
+    must be provided. Strictly enforces `exclude_stems` (loaded automatically from
+    `eval_root` when not explicitly passed) so `eval_overlap_count == 0`.
+    """
+    quarantine_enforced = False
+    if exclude_stems is not None:
+        eff_exclude = set(exclude_stems)
+        quarantine_enforced = True
+    elif eval_root is not None and Path(eval_root).exists():
+        eff_exclude = load_eval_exclude_stems(Path(eval_root))
+        quarantine_enforced = True
+    else:
+        eff_exclude = set()
+
+    raw_ex, norm_ex = _build_exclude_lookup(eff_exclude)
+
+    if lines is not None:
+        loaded_lines = [
+            ln for ln in lines if not _is_stem_excluded(ln.source_stem, raw_ex, norm_ex)
+        ]
+        quarantined_lines = len(lines) - len(loaded_lines)
+        default_bank_id = bank_id or (loaded_lines[0].origin_id if loaded_lines else "custom_bank")
+    elif sources is not None:
+        src_list = [Path(sources)] if isinstance(sources, (str, Path)) else [Path(s) for s in sources]
+        loaded_lines = load_isolated_line_bank(
+            src_list,
+            max_lines=max_lines,
+            max_lines_per_origin=max_lines_per_origin,
+            exclude_stems=eff_exclude,
+            default_script=script,
+            seed=seed,
+        )
+        quarantined_lines = 0
+        default_bank_id = bank_id or (src_list[0].name if src_list else "harvested_bank")
+    else:
+        raise ValueError("Either `sources` or `lines` must be provided")
+
+    # Determine script & direction
+    if script:
+        eff_script = script.strip().lower()
+    else:
+        script_counts: dict[str, int] = defaultdict(int)
+        for ln in loaded_lines:
+            sc = ln.script if (ln.script and ln.script != "unknown") else infer_script_from_text(ln.text)
+            script_counts[sc] += 1
+        eff_script = max(script_counts.items(), key=lambda kv: kv[1])[0] if script_counts else "unknown"
+
+    eff_rtl = is_rtl if is_rtl is not None else is_rtl_script(eff_script)
+    clean_bank_id = re.sub(r"[^a-zA-Z0-9_\-]+", "_", default_bank_id).strip("_") or f"{eff_script}_bank"
+
+    # Pass 1: extract rectified ink alpha and measure body heights across lines for uniform scaling
+    prepared: list[tuple[IsolatedLine, np.ndarray, int, int, float, float, list[dict[str, Any]]]] = []
+    body_heights: list[float] = []
+    skipped_markup = 0
+    skipped_low_ink = 0
+
+    for ln in loaded_lines:
+        tokens = _parse_gt_tokens(ln.text)
+        if not tokens:
+            skipped_markup += 1
+            continue
+        alpha_raw = extract_ink_layer(ln.image_bgr)
+        if float(np.max(alpha_raw)) < 0.25 or int(np.count_nonzero(alpha_raw > 0.14)) < 40:
+            skipped_low_ink += 1
+            continue
+        alpha_rect, raw_bl_y = _rectify_line_alpha(alpha_raw, ln.baseline)
+        y_top, y_bot, canon_bl, body_h = _estimate_core_body_band(alpha_rect, raw_bl_y, script=eff_script)
+        if body_h < 8.0:
+            skipped_low_ink += 1
+            continue
+        if eff_script == "hebrew":
+            alpha_rect = _strip_detached_sub_baseline_marks(alpha_rect, y_top, y_bot)
+        prepared.append((ln, alpha_rect, y_top, y_bot, canon_bl, body_h, tokens))
+        body_heights.append(body_h)
+
+    if not prepared:
+        return AllographBank(
+            bank_id=clean_bank_id,
+            script=eff_script,
+            is_rtl=eff_rtl,
+            origin_ids=sorted({ln.origin_id for ln in loaded_lines}),
+            median_line_height_px=48.0,
+            space_advance_px=18.0,
+            glyphs_by_char={},
+            zero_leakage_verified=quarantine_enforced,
+            eval_overlap_count=0,
+            harvest_stats={
+                "backend": "monotonic_dp_cpu",
+                "lines_loaded": len(loaded_lines),
+                "lines_prepared": 0,
+                "lines_word_aligned": 0,
+                "words_aligned": 0,
+                "words_char_segmented": 0,
+                "raw_glyphs_harvested": 0,
+                "glyphs_pruned_medoid": 0,
+                "quarantined_lines": quarantined_lines,
+                "skipped_markup": skipped_markup,
+                "skipped_low_ink": skipped_low_ink,
+            },
+        )
+
+    med_body_h = float(np.median(body_heights))
+    canon_body_h = float(
+        target_body_height_px
+        if target_body_height_px is not None
+        else max(28.0, min(58.0, med_body_h))
+    )
+
+    raw_by_char: dict[str, list[AllographGlyph]] = defaultdict(list)
+    word_gaps_norm: list[float] = []
+    lines_word_aligned = 0
+    words_total = 0
+    words_segmented = 0
+    origin_set: set[str] = set()
+
+    # Pass 2: align words -> segment characters via monotonic DP -> scale-normalize glyphs
+    for ln, alpha_rect, y_top, y_bot, canon_bl, body_h, tokens in prepared:
+        # Reject extreme size outlier lines (footnotes / display headers)
+        if body_h < 0.52 * med_body_h or body_h > 1.85 * med_body_h:
+            continue
+
+        # Normalize line alpha cleanly to `canon_body_h` so every glyph in the bank shares one scribal scale
+        scale = canon_body_h / max(6.0, body_h)
+        if abs(scale - 1.0) > 0.03:
+            nh = max(12, int(round(alpha_rect.shape[0] * scale)))
+            nw = max(16, int(round(alpha_rect.shape[1] * scale)))
+            interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
+            alpha_s = cv2.resize(alpha_rect, (nw, nh), interpolation=interp)
+            y_top_s = max(0, min(nh - 2, int(round(y_top * scale))))
+            y_bot_s = max(y_top_s + 4, min(nh - 1, int(round(y_bot * scale))))
+            canon_bl_s = float(canon_bl * scale)
+            body_h_s = float(canon_body_h)
+        else:
+            alpha_s = alpha_rect
+            y_top_s, y_bot_s, canon_bl_s, body_h_s = y_top, y_bot, canon_bl, body_h
+
+        # Build clean thresholded body vertical projection (eliminates low-alpha grain/bleed in word gaps!)
+        pad_v = max(2, int(round(0.14 * body_h_s)))
+        by0 = max(0, y_top_s - pad_v)
+        by1 = min(alpha_s.shape[0], y_bot_s + pad_v + 1)
+        body_slice = alpha_s[by0:by1, :]
+        body_thresh = np.where(body_slice > 0.16, body_slice, 0.0)
+        col_ink = np.sum(body_thresh, axis=0)
+        # Tiny 1D smoothing bridges single-pixel ink breaks without filling real valleys
+        col_ink = cv2.GaussianBlur(col_ink.reshape(1, -1).astype(np.float32), (3, 1), 0.50).ravel()
+
+        # Visual left-to-right token order
+        tokens_vis = list(reversed(tokens)) if eff_rtl else list(tokens)
+        word_res = _align_words_monotonic(col_ink, tokens_vis, body_h_s, is_rtl=eff_rtl)
+        if word_res is None:
+            continue
+
+        word_spans, word_ok_flags, med_gap, word_align_score = word_res
+        lines_word_aligned += 1
+        word_gaps_norm.append(med_gap)
+
+        for tok, (wx0, wx1), w_ok in zip(tokens_vis, word_spans, word_ok_flags):
+            words_total += 1
+            # Skip pitch-outlier words (dilated justification words / medieval abbreviations) & punct tokens
+            if not w_ok or tok["has_punct"]:
+                continue
+            letters = tok["letters"]
+            if len(letters) < 1 or len(letters) > 16:
+                continue
+            chars_vis = letters[::-1] if eff_rtl else letters
+            word_body = body_slice[:, wx0:wx1]
+            seg_res = _segment_word_chars_dp(word_body, chars_vis, body_h_s)
+            if seg_res is None:
+                continue
+            char_spans_local, char_confs, _mean_cut = seg_res
+            words_segmented += 1
+
+            for ch, (lx0, lx1), c_conf in zip(chars_vis, char_spans_local, char_confs):
+                gx0 = wx0 + lx0
+                gx1 = wx0 + lx1
+                cropped = _crop_glyph_from_alpha(
+                    alpha_s,
+                    gx0,
+                    gx1,
+                    canon_bl_s,
+                    y_top_s,
+                    y_bot_s,
+                    is_hebrew_clean=(eff_script == "hebrew"),
+                )
+                if cropped is None:
+                    continue
+                alpha_u8, local_bl, adv_px = cropped
+                final_conf = float(0.65 * c_conf + 0.35 * word_align_score)
+                raw_by_char[ch].append(
+                    AllographGlyph(
+                        char=ch,
+                        alpha=alpha_u8,
+                        baseline_y=local_bl,
+                        advance_px=adv_px,
+                        origin_id=ln.origin_id,
+                        script=eff_script,
+                        source_stem=ln.source_stem,
+                        line_id=ln.line_id,
+                        confidence=final_conf,
+                        is_rtl=eff_rtl,
+                    )
+                )
+                origin_set.add(ln.origin_id)
+
+    # Pass 3: Per-character 24x24 medoid outlier pruning + hierarchical consensus edge-bleed trimming
+    raw_total = sum(len(v) for v in raw_by_char.values())
+    pruned_total = 0
+    medoid_by_char: dict[str, list[AllographGlyph]] = {}
+    for ch in sorted(raw_by_char.keys(), key=lambda c: ord(c[0])):
+        kept, n_pruned = _prune_char_outliers_medoid(
+            raw_by_char[ch],
+            outlier_prune_frac=outlier_prune_frac,
+            max_variants_per_char=max_variants_per_char,
+        )
+        pruned_total += n_pruned
+        if kept:
+            medoid_by_char[ch] = kept
+
+    # Auto-build in-memory cross-origin ScriptConsensusPrior when multiple origins are harvested together
+    eff_prior = script_prior
+    if eff_prior is None and len(origin_set) >= 2:
+        by_origin: dict[str, dict[str, list[AllographGlyph]]] = defaultdict(lambda: defaultdict(list))
+        for ch, glist in medoid_by_char.items():
+            for g in glist:
+                by_origin[g.origin_id][ch].append(g)
+        sub_banks: list[AllographBank] = []
+        for oid, omap in by_origin.items():
+            sub_banks.append(
+                AllographBank(
+                    bank_id=oid,
+                    script=eff_script,
+                    is_rtl=eff_rtl,
+                    origin_ids=[oid],
+                    median_line_height_px=float(canon_body_h * 1.65),
+                    space_advance_px=float(max(12.0, canon_body_h * 0.48)),
+                    glyphs_by_char=dict(omap),
+                    harvest_stats={"canonical_body_height_px": canon_body_h},
+                )
+            )
+        if len(sub_banks) >= 2:
+            eff_prior = build_script_consensus_prior(sub_banks, script=eff_script)
+
+    consensus_trimmed_total = 0
+    consensus_doc_only_chars = 0
+    consensus_prior_blended_chars = 0
+    consensus_masks: dict[str, np.ndarray] = {}
+    final_by_char: dict[str, list[AllographGlyph]] = {}
+
+    for ch in sorted(medoid_by_char.keys(), key=lambda c: ord(c[0])):
+        kept, n_trimmed, canon_mask, c_mode = _apply_consensus_envelope_mask(
+            medoid_by_char[ch],
+            char=ch,
+            body_h=canon_body_h,
+            script_prior=eff_prior,
+        )
+        consensus_trimmed_total += n_trimmed
+        if c_mode == "doc_only":
+            consensus_doc_only_chars += 1
+        elif c_mode == "prior_blended":
+            consensus_prior_blended_chars += 1
+        if canon_mask is not None:
+            consensus_masks[ch] = canon_mask
+        if len(kept) >= min_variants_per_char:
+            final_by_char[ch] = kept
+
+    # Independent final zero-leakage verification over every single kept glyph
+    eval_overlap = 0
+    if raw_ex or norm_ex:
+        for glist in final_by_char.values():
+            for g in glist:
+                if _is_stem_excluded(g.source_stem, raw_ex, norm_ex):
+                    eval_overlap += 1
+
+    med_space = (
+        float(np.median(word_gaps_norm))
+        if word_gaps_norm
+        else float(max(12.0, canon_body_h * 0.48))
+    )
+    med_space = float(max(canon_body_h * 0.30, min(canon_body_h * 1.15, med_space)))
+    median_line_h = float(canon_body_h * 1.65)
+
+    return AllographBank(
+        bank_id=clean_bank_id,
+        script=eff_script,
+        is_rtl=eff_rtl,
+        origin_ids=sorted(origin_set) if origin_set else sorted({ln.origin_id for ln in loaded_lines}),
+        median_line_height_px=median_line_h,
+        space_advance_px=med_space,
+        glyphs_by_char=final_by_char,
+        consensus_masks=consensus_masks,
+        zero_leakage_verified=bool(quarantine_enforced and eval_overlap == 0),
+        eval_overlap_count=int(eval_overlap),
+        harvest_stats={
+            "backend": "monotonic_dp_cpu",
+            "lines_loaded": len(loaded_lines),
+            "lines_prepared": len(prepared),
+            "lines_word_aligned": lines_word_aligned,
+            "words_aligned": words_total,
+            "words_char_segmented": words_segmented,
+            "raw_glyphs_harvested": raw_total,
+            "glyphs_pruned_medoid": pruned_total,
+            "consensus_trimmed_count": consensus_trimmed_total,
+            "consensus_doc_only_chars": consensus_doc_only_chars,
+            "consensus_prior_blended_chars": consensus_prior_blended_chars,
+            "final_glyphs": sum(len(v) for v in final_by_char.values()),
+            "final_chars": len(final_by_char),
+            "canonical_body_height_px": round(canon_body_h, 2),
+            "quarantined_lines": quarantined_lines,
+            "skipped_markup": skipped_markup,
+            "skipped_low_ink": skipped_low_ink,
+        },
+    )
+
+
+def harvest_from_char_boxes(
+    line_records: Sequence[dict[str, Any]],
+    *,
+    bank_id: str,
+    script: str = "unknown",
+    is_rtl: bool | None = None,
+    eval_root: Path | None = Path("data/eval"),
+    exclude_stems: set[str] | None = None,
+    script_prior: ScriptConsensusPrior | None = None,
+    min_conf: float = 0.25,
+    max_variants_per_char: int = 32,
+    outlier_prune_frac: float = 0.18,
+    strip_diacritics: bool = False,
+    target_body_height_px: float | None = None,
+) -> AllographBank:
+    """CTC Forced-Alignment Importer: harvest an `AllographBank` from pre-aligned char/PAW boxes.
+
+    Each item in `line_records` is a dict containing:
+      - `image_bgr`: `np.ndarray` (H, W, 3) OR `image_path`: `Path | str`
+      - `char_boxes`: list of `{"char": str, "bbox": [x0, y0, x1, y1], "conf": float (optional)}`
+      - `baseline_y`: float OR `baseline`: list of `(x, y)` points
+      - Optional: `origin_id`, `source_stem`, `line_id`, `script`.
+
+    Designed so joining cursive scripts (Arabic / Syriac / German Kurrent PAWs) produced by
+    CTC forced alignment can plug straight into the same `AllographBank` & Living Font renderer.
+    """
+    quarantine_enforced = False
+    if exclude_stems is not None:
+        eff_exclude = set(exclude_stems)
+        quarantine_enforced = True
+    elif eval_root is not None and Path(eval_root).exists():
+        eff_exclude = load_eval_exclude_stems(Path(eval_root))
+        quarantine_enforced = True
+    else:
+        eff_exclude = set()
+
+    raw_ex, norm_ex = _build_exclude_lookup(eff_exclude)
+    eff_script = (script or "unknown").strip().lower()
+    eff_rtl = is_rtl if is_rtl is not None else is_rtl_script(eff_script)
+    clean_bank_id = re.sub(r"[^a-zA-Z0-9_\-]+", "_", bank_id).strip("_") or f"{eff_script}_ctc_bank"
+
+    raw_by_char: dict[str, list[AllographGlyph]] = defaultdict(list)
+    box_heights: list[float] = []
+    space_gaps: list[float] = []
+    origin_set: set[str] = set()
+    quarantined_records = 0
+    processed_records = 0
+
+    for idx, rec in enumerate(line_records):
+        src_stem = str(rec.get("source_stem") or "")
+        if not src_stem and rec.get("image_path"):
+            src_stem = Path(rec["image_path"]).stem
+        if src_stem and _is_stem_excluded(src_stem, raw_ex, norm_ex):
+            quarantined_records += 1
+            continue
+
+        img_bgr = rec.get("image_bgr")
+        if img_bgr is None and rec.get("image_path"):
+            p = Path(rec["image_path"])
+            if p.exists():
+                data = np.fromfile(str(p), dtype=np.uint8)
+                img_bgr = cv2.imdecode(data, cv2.IMREAD_COLOR)
+        if img_bgr is None or img_bgr.size == 0:
+            continue
+
+        char_boxes = rec.get("char_boxes") or []
+        if not char_boxes:
+            continue
+
+        alpha = extract_ink_layer(img_bgr)
+        h, w = alpha.shape[:2]
+
+        bl_pts = rec.get("baseline")
+        if rec.get("baseline_y") is not None:
+            bl_y = float(rec["baseline_y"])
+        elif bl_pts and len(bl_pts) >= 1:
+            bl_y = float(np.median([p[1] for p in bl_pts]))
+        else:
+            bl_y = float(0.75 * (h - 1))
+
+        origin_id = str(rec.get("origin_id") or clean_bank_id)
+        line_id = str(rec.get("line_id") or f"ctc_l{idx:04d}")
+        rec_script = str(rec.get("script") or eff_script)
+        processed_records += 1
+
+        # Sort boxes left-to-right to measure inter-word gaps if spaces present
+        sorted_boxes = sorted(char_boxes, key=lambda b: float(b["bbox"][0]))
+        prev_x1: float | None = None
+
+        for b in sorted_boxes:
+            ch_raw = str(b.get("char") or "")
+            conf = float(b.get("conf", 1.0))
+            if conf < min_conf:
+                continue
+            bbox = b.get("bbox")
+            if not bbox or len(bbox) != 4:
+                continue
+            x0, y0, x1, y1 = [int(round(float(v))) for v in bbox]
+            x0 = max(0, min(w - 1, x0))
+            x1 = max(x0 + 1, min(w, x1))
+            y0 = max(0, min(h - 1, y0))
+            y1 = max(y0 + 1, min(h, y1))
+
+            if ch_raw.isspace():
+                space_gaps.append(float(x1 - x0))
+                prev_x1 = float(x1)
+                continue
+
+            ch = strip_combining_marks(ch_raw) if strip_diacritics else ch_raw
+            if not ch:
+                continue
+
+            if prev_x1 is not None and (x0 - prev_x1) > 0.35 * (y1 - y0):
+                space_gaps.append(float(x0 - prev_x1))
+            prev_x1 = float(x1)
+
+            patch = alpha[y0:y1, x0:x1]
+            if patch.size == 0 or int(np.count_nonzero(patch > 0.10)) < 4:
+                continue
+
+            # Tight vertical crop inside box
+            ys, xs = np.nonzero(patch > 0.10)
+            py0 = max(0, int(ys.min()) - 1)
+            py1 = min(patch.shape[0], int(ys.max()) + 2)
+            px0 = max(0, int(xs.min()) - 1)
+            px1 = min(patch.shape[1], int(xs.max()) + 2)
+            tight = patch[py0:py1, px0:px1]
+            if tight.shape[0] < 3 or tight.shape[1] < 2:
+                continue
+
+            local_bl = float(bl_y - (y0 + py0))
+            adv = float(max(tight.shape[1], x1 - x0))
+            box_heights.append(float(y1 - y0))
+
+            alpha_u8 = np.clip(np.round(tight * 255.0), 0, 255).astype(np.uint8)
+            raw_by_char[ch].append(
+                AllographGlyph(
+                    char=ch,
+                    alpha=alpha_u8,
+                    baseline_y=local_bl,
+                    advance_px=adv,
+                    origin_id=origin_id,
+                    script=rec_script,
+                    source_stem=src_stem,
+                    line_id=line_id,
+                    confidence=conf,
+                    is_rtl=eff_rtl,
+                )
+            )
+            origin_set.add(origin_id)
+
+    # Optional scale normalization if target_body_height_px is specified
+    med_h = float(np.median(box_heights)) if box_heights else 40.0
+    if target_body_height_px is not None and med_h > 4.0:
+        sc = float(target_body_height_px) / med_h
+        if abs(sc - 1.0) > 0.04:
+            for ch, glist in raw_by_char.items():
+                for g in glist:
+                    nh = max(3, int(round(g.alpha.shape[0] * sc)))
+                    nw = max(2, int(round(g.alpha.shape[1] * sc)))
+                    interp = cv2.INTER_AREA if sc < 1.0 else cv2.INTER_LINEAR
+                    g.alpha = cv2.resize(g.alpha, (nw, nh), interpolation=interp)
+                    g.baseline_y *= sc
+                    g.advance_px *= sc
+            med_h = float(target_body_height_px)
+            space_gaps = [sg * sc for sg in space_gaps]
+
+    raw_total = sum(len(v) for v in raw_by_char.values())
+    pruned_total = 0
+    consensus_trimmed_total = 0
+    consensus_doc_only_chars = 0
+    consensus_prior_blended_chars = 0
+    consensus_masks: dict[str, np.ndarray] = {}
+    final_by_char: dict[str, list[AllographGlyph]] = {}
+    for ch in sorted(raw_by_char.keys(), key=lambda c: (ord(c[0]) if c else 0, c)):
+        kept, n_pruned = _prune_char_outliers_medoid(
+            raw_by_char[ch],
+            outlier_prune_frac=outlier_prune_frac,
+            max_variants_per_char=max_variants_per_char,
+        )
+        pruned_total += n_pruned
+        kept, n_trimmed, canon_mask, c_mode = _apply_consensus_envelope_mask(
+            kept,
+            char=ch,
+            body_h=med_h,
+            script_prior=script_prior,
+        )
+        consensus_trimmed_total += n_trimmed
+        if c_mode == "doc_only":
+            consensus_doc_only_chars += 1
+        elif c_mode == "prior_blended":
+            consensus_prior_blended_chars += 1
+        if canon_mask is not None:
+            consensus_masks[ch] = canon_mask
+        if kept:
+            final_by_char[ch] = kept
+
+    eval_overlap = 0
+    if raw_ex or norm_ex:
+        for glist in final_by_char.values():
+            for g in glist:
+                if g.source_stem and _is_stem_excluded(g.source_stem, raw_ex, norm_ex):
+                    eval_overlap += 1
+
+    med_space = float(np.median(space_gaps)) if space_gaps else float(max(12.0, med_h * 0.48))
+    return AllographBank(
+        bank_id=clean_bank_id,
+        script=eff_script,
+        is_rtl=eff_rtl,
+        origin_ids=sorted(origin_set) if origin_set else [clean_bank_id],
+        median_line_height_px=float(med_h * 1.45),
+        space_advance_px=med_space,
+        glyphs_by_char=final_by_char,
+        consensus_masks=consensus_masks,
+        zero_leakage_verified=bool(quarantine_enforced and eval_overlap == 0),
+        eval_overlap_count=int(eval_overlap),
+        harvest_stats={
+            "backend": "ctc_char_boxes",
+            "records_input": len(line_records),
+            "records_processed": processed_records,
+            "quarantined_records": quarantined_records,
+            "raw_glyphs_harvested": raw_total,
+            "glyphs_pruned_medoid": pruned_total,
+            "consensus_trimmed_count": consensus_trimmed_total,
+            "consensus_doc_only_chars": consensus_doc_only_chars,
+            "consensus_prior_blended_chars": consensus_prior_blended_chars,
+            "canonical_body_height_px": round(med_h, 2),
+            "final_glyphs": sum(len(v) for v in final_by_char.values()),
+            "final_chars": len(final_by_char),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Visual Alphabet Contact Sheet (`render_allograph_contact_sheet`)
+# ---------------------------------------------------------------------------
+
+
+def _load_unicode_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Locate a crisp Unicode-capable TrueType font (supports Hebrew, Greek, Latin, Arabic)."""
+    candidates = [
+        Path("C:/Windows/Fonts/arial.ttf"),
+        Path("C:/Windows/Fonts/segoeui.ttf"),
+        Path("C:/Windows/Fonts/times.ttf"),
+        Path("C:/Windows/Fonts/DejaVuSans.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path("/usr/share/fonts/truetype/freefont/FreeSans.ttf"),
+    ]
+    for fp in candidates:
+        if fp.exists():
+            try:
+                return ImageFont.truetype(str(fp), size=size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def render_allograph_contact_sheet(
+    bank: AllographBank,
+    out_path: Path | None = None,
+    *,
+    max_variants_shown: int = 10,
+    cell_w: int = 62,
+    row_h: int = 68,
+    parchment_rgb: tuple[int, int, int] = (242, 234, 216),
+    ink_rgb: tuple[int, int, int] = (34, 28, 22),
+) -> np.ndarray:
+    """Render a visual alphabet contact sheet with readable ASCII/romanization labels & baseline guide.
+
+    Each row displays:
+      - Reference Unicode glyph + readable ASCII romanization/name + `(N vars)`
+      - Up to `max_variants_shown` harvested scribal variants composited onto warm parchment
+        aligned to a faint horizontal baseline guide line.
+
+    Returns BGR `np.ndarray` (and optionally saves to `out_path`).
+    """
+    chars = bank.sorted_chars()
+    label_w = 270
+    n_cols_cells = max(1, int(max_variants_shown))
+    block_w = label_w + n_cols_cells * cell_w + 16
+    header_h = 64
+
+    # Use 2 side-by-side columns when there are many characters so the sheet stays legible
+    n_panel_cols = 2 if len(chars) > 28 else 1
+    n_rows_per_col = max(1, int(math.ceil(len(chars) / float(n_panel_cols)))) if chars else 1
+    total_w = n_panel_cols * block_w + (n_panel_cols - 1) * 14
+    total_h = header_h + n_rows_per_col * row_h + 16
+
+    img_pil = Image.new("RGB", (total_w, total_h), (28, 30, 35))
+    draw = ImageDraw.Draw(img_pil)
+
+    font_title = _load_unicode_font(19)
+    font_sub = _load_unicode_font(13)
+    font_glyph_ref = _load_unicode_font(28)
+    font_lbl = _load_unicode_font(13)
+
+    # Header banner
+    zl_badge = (
+        f"ZERO-LEAKAGE OK (eval_overlap={bank.eval_overlap_count})"
+        if bank.zero_leakage_verified and bank.eval_overlap_count == 0
+        else f"UNVERIFIED / overlap={bank.eval_overlap_count}"
+    )
+    dir_str = "RTL" if bank.is_rtl else "LTR"
+    title = f"Living Font Allograph Bank: {bank.bank_id}  [{bank.script.upper()} | {dir_str}]"
+    sub = (
+        f"Chars: {bank.char_count}  |  Total Variants: {bank.total_glyphs}  |  "
+        f"Space: {bank.space_advance_px:.1f}px  |  {zl_badge}"
+    )
+    draw.text((14, 10), title, fill=(246, 240, 224), font=font_title)
+    draw.text(
+        (14, 38),
+        sub,
+        fill=(132, 232, 152) if (bank.zero_leakage_verified and bank.eval_overlap_count == 0) else (246, 178, 96),
+        font=font_sub,
+    )
+
+    if not chars:
+        draw.text((20, header_h + 20), "(No glyphs harvested)", fill=(220, 200, 180), font=font_title)
+        bgr = cv2.cvtColor(np.asarray(img_pil, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+        if out_path is not None:
+            Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+            img_pil.save(out_path, quality=92)
+        return bgr
+
+    # Convert to numpy RGB for crisp alpha compositing of scribal glyphs, then back to PIL for labels
+    canvas_rgb = np.asarray(img_pil, dtype=np.uint8).copy()
+
+    # Baseline sits at 70% down each cell row so ascenders & descenders both have breathing room
+    cell_bl_offset = int(round(row_h * 0.70))
+    # Target scale so the bank's typical body height fits comfortably inside ~52% of row_h
+    est_body_h = max(16.0, bank.median_line_height_px / 1.65)
+    display_scale = min(1.15, (row_h * 0.50) / est_body_h)
+
+    ink_arr = np.asarray(ink_rgb, dtype=np.float32)[None, None, :]
+
+    for idx, ch in enumerate(chars):
+        panel_col = idx // n_rows_per_col
+        panel_row = idx % n_rows_per_col
+        bx0 = panel_col * (block_w + 14)
+        ry0 = header_h + panel_row * row_h
+
+        # Alternating subtle parchment tint on the variant strip
+        strip_bg = parchment_rgb if (panel_row % 2 == 0) else (
+            max(0, parchment_rgb[0] - 8),
+            max(0, parchment_rgb[1] - 8),
+            max(0, parchment_rgb[2] - 8),
+        )
+        # Label column dark slate card
+        canvas_rgb[ry0 : ry0 + row_h - 2, bx0 : bx0 + label_w] = (38, 42, 48) if (panel_row % 2 == 0) else (44, 48, 55)
+        # Parchment strip for glyph cells
+        sx0 = bx0 + label_w
+        sx1 = bx0 + block_w - 8
+        canvas_rgb[ry0 : ry0 + row_h - 2, sx0:sx1] = strip_bg
+
+        # Faint horizontal baseline guide across the parchment strip
+        bl_row_y = ry0 + cell_bl_offset
+        if 0 <= bl_row_y < total_h:
+            canvas_rgb[bl_row_y, sx0:sx1] = (198, 176, 152)
+
+        # Subtle vertical cell dividers
+        for c_i in range(n_cols_cells):
+            vx = sx0 + c_i * cell_w
+            canvas_rgb[ry0 : ry0 + row_h - 2, vx : vx + 1] = (218, 206, 184)
+
+        variants = bank.glyphs_by_char.get(ch) or []
+        for v_i, g in enumerate(variants[:n_cols_cells]):
+            gh, gw = g.alpha.shape[:2]
+            if gh < 2 or gw < 2:
+                continue
+            sc = display_scale
+            # Ensure unusually tall or wide variants never overflow their cell
+            sc = min(sc, (cell_w - 10) / float(gw), (row_h - 10) / float(gh))
+            nh = max(2, int(round(gh * sc)))
+            nw = max(2, int(round(gw * sc)))
+            interp = cv2.INTER_AREA if sc < 1.0 else cv2.INTER_LINEAR
+            a_rs = cv2.resize(g.alpha.astype(np.float32) / 255.0, (nw, nh), interpolation=interp)
+            bl_scaled = g.baseline_y * sc
+
+            cell_x0 = sx0 + v_i * cell_w
+            gx = cell_x0 + (cell_w - nw) // 2
+            gy = int(round(bl_row_y - bl_scaled))
+            # Clamp gently inside row if extreme ascender/descender
+            gy = max(ry0 + 2, min(ry0 + row_h - 4 - nh, gy))
+
+            # Composite ink onto parchment cell
+            dy0 = max(ry0, gy)
+            dy1 = min(ry0 + row_h - 2, gy + nh)
+            dx0 = max(cell_x0, gx)
+            dx1 = min(cell_x0 + cell_w, gx + nw)
+            if dy1 <= dy0 or dx1 <= dx0:
+                continue
+            sy0_g = dy0 - gy
+            sx0_g = dx0 - gx
+            a_crop = a_rs[sy0_g : sy0_g + (dy1 - dy0), sx0_g : sx0_g + (dx1 - dx0), None]
+            bg_roi = canvas_rgb[dy0:dy1, dx0:dx1].astype(np.float32)
+            blended = bg_roi * (1.0 - a_crop) + ink_arr * a_crop
+            canvas_rgb[dy0:dy1, dx0:dx1] = np.clip(np.round(blended), 0, 255).astype(np.uint8)
+
+    # Render Unicode reference glyphs + readable ASCII romanization labels via PIL
+    final_pil = Image.fromarray(canvas_rgb)
+    draw2 = ImageDraw.Draw(final_pil)
+    for idx, ch in enumerate(chars):
+        panel_col = idx // n_rows_per_col
+        panel_row = idx % n_rows_per_col
+        bx0 = panel_col * (block_w + 14)
+        ry0 = header_h + panel_row * row_h
+        n_vars = len(bank.glyphs_by_char.get(ch) or [])
+        lbl = readable_char_label(ch)
+
+        # Reference Unicode glyph badge on left
+        draw2.text((bx0 + 12, ry0 + 14), ch, fill=(248, 224, 156), font=font_glyph_ref)
+        # Readable ASCII label + variant count
+        draw2.text((bx0 + 54, ry0 + 15), lbl[:28], fill=(236, 238, 242), font=font_lbl)
+        draw2.text((bx0 + 54, ry0 + 36), f"{n_vars} variants", fill=(148, 206, 244), font=font_lbl)
+
+    if out_path is not None:
+        out_path = Path(out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if out_path.suffix.lower() == ".png":
+            final_pil.save(out_path, format="PNG")
+        else:
+            final_pil.save(out_path, format="JPEG", quality=92)
+
+    return cv2.cvtColor(np.asarray(final_pil, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+
+
+# ---------------------------------------------------------------------------
+# On-the-Fly "Living Font" Line Renderer (`render_living_font_line`)
+# ---------------------------------------------------------------------------
+
+
+def _order_text_visual(text: str, is_rtl: bool) -> list[tuple[str, int]]:
+    """Return `[(char, logical_index), ...]` in visual left-to-right laydown order."""
+    indexed = [(ch, idx) for idx, ch in enumerate(text)]
+    if not is_rtl:
+        return indexed
+    # Reverse full sequence for RTL, while keeping embedded ASCII digit runs left-to-right
+    rev = list(reversed(indexed))
+    out: list[tuple[str, int]] = []
+    i = 0
+    while i < len(rev):
+        if rev[i][0].isascii() and rev[i][0].isdigit():
+            j = i
+            while j < len(rev) and rev[j][0].isascii() and rev[j][0].isdigit():
+                j += 1
+            out.extend(reversed(rev[i:j]))
+            i = j
+        else:
+            out.append(rev[i])
+            i += 1
+    return out
+
+
+def _lookup_char_variants(
+    ch: str,
+    bank: AllographBank,
+) -> tuple[str | None, list[AllographGlyph], float]:
+    """Resolve a character to available allograph variants + optional scale factor."""
+    if ch in bank.glyphs_by_char and bank.glyphs_by_char[ch]:
+        return ch, bank.glyphs_by_char[ch], 1.0
+    stripped = strip_combining_marks(ch)
+    if stripped and stripped in bank.glyphs_by_char and bank.glyphs_by_char[stripped]:
+        return stripped, bank.glyphs_by_char[stripped], 1.0
+    # Case fallback for bicameral scripts (Latin / Greek / Cyrillic)
+    if stripped:
+        lo = stripped.lower()
+        if lo in bank.glyphs_by_char and bank.glyphs_by_char[lo]:
+            return lo, bank.glyphs_by_char[lo], (1.14 if stripped.isupper() else 1.0)
+        up = stripped.upper()
+        if up in bank.glyphs_by_char and bank.glyphs_by_char[up]:
+            return up, bank.glyphs_by_char[up], (0.88 if stripped.islower() else 1.0)
+    return None, [], 1.0
+
+
+def _apply_mild_elastic_warp(
+    alpha_f: np.ndarray,
+    rng: random.Random,
+    *,
+    amplitude_px: float = 0.65,
+) -> np.ndarray:
+    """Apply subtle low-frequency elastic displacement so strokes feel naturally handwritten."""
+    h, w = alpha_f.shape[:2]
+    if h < 12 or w < 24 or amplitude_px <= 0.05:
+        return alpha_f
+    np_rng = np.random.default_rng(rng.randint(0, 2**31 - 1))
+    gw = max(4, w // 48)
+    gh = max(3, h // 24)
+    dx = cv2.resize(
+        np_rng.normal(0.0, amplitude_px, size=(gh, gw)).astype(np.float32),
+        (w, h),
+        interpolation=cv2.INTER_CUBIC,
+    )
+    dy = cv2.resize(
+        np_rng.normal(0.0, amplitude_px * 0.75, size=(gh, gw)).astype(np.float32),
+        (w, h),
+        interpolation=cv2.INTER_CUBIC,
+    )
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    warped = cv2.remap(
+        alpha_f,
+        xx + dx,
+        yy + dy,
+        interpolation=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    return np.clip(warped, 0.0, 1.0)
+
+
+def _synth_punct_glyph(ch: str, body_h: float) -> tuple[np.ndarray, float, float] | None:
+    """Synthesize a clean ink-style punctuation mark (period, comma, colon) when not in bank."""
+    r = max(2, int(round(body_h * 0.075)))
+    if ch == ".":
+        sz = r * 2 + 3
+        a = np.zeros((sz, sz), dtype=np.float32)
+        cv2.circle(a, (sz // 2, sz // 2), r, 0.90, -1, lineType=cv2.LINE_AA)
+        return a, float(sz - 1), float(sz + 3)
+    if ch == ":":
+        hh = max(10, int(round(body_h * 0.55)))
+        ww = r * 2 + 3
+        a = np.zeros((hh, ww), dtype=np.float32)
+        cv2.circle(a, (ww // 2, r + 1), r, 0.88, -1, lineType=cv2.LINE_AA)
+        cv2.circle(a, (ww // 2, hh - r - 2), r, 0.88, -1, lineType=cv2.LINE_AA)
+        return a, float(hh), float(ww + 4)
+    if ch == ",":
+        hh = r * 4 + 3
+        ww = r * 2 + 4
+        a = np.zeros((hh, ww), dtype=np.float32)
+        cv2.circle(a, (ww // 2, r + 1), r, 0.88, -1, lineType=cv2.LINE_AA)
+        cv2.line(a, (ww // 2 + r // 2, r + 2), (ww // 2 - r // 2, hh - 2), 0.78, max(1, r - 1), lineType=cv2.LINE_AA)
+        return a, float(r * 2 + 1), float(ww + 3)
+    return None
+
+
+def render_living_font_line(
+    text: str,
+    bank: AllographBank,
+    *,
+    rng: random.Random | None = None,
+    seed: int = 42,
+    line_id: str | None = None,
+    baseline_drift_px: float = 1.5,
+    tilt_deg_max: float = 2.2,
+    scale_jitter: float = 0.05,
+    kerning_jitter: float = 0.10,
+    opacity_range: tuple[float, float] = (0.85, 1.0),
+    elastic_warp: bool = True,
+    bg_bgr: tuple[int, int, int] = (238, 241, 244),
+    ink_bgr: tuple[int, int, int] = (26, 30, 36),
+    return_char_boxes: bool = False,
+) -> IsolatedLine | tuple[IsolatedLine, list[dict[str, Any]]]:
+    """Render arbitrary `text` on-the-fly in a harvested scribe's allograph hand.
+
+    Features:
+      - Exact RTL (`bank.is_rtl=True`) vs LTR visual glyph laydown while keeping logical
+        Unicode order verbatim in `IsolatedLine.text`.
+      - Anti-repeat variant sampling: never reuses the identical allograph bitmap on
+        consecutive occurrences when `>= 2` variants exist.
+      - Subtle organic scribal variation: smooth random-walk baseline micro-drift, per-glyph
+        tilt, scale jitter, kerning jitter, pressure/opacity variation, and optional elastic warp.
+      - Outputs a clean parchment-ready `IsolatedLine` (`origin_id=f"living_font_{bank.bank_id}"`)
+        that plugs directly into `compose_multi_orient_page()`, plus optional exact per-character
+        ground-truth boxes (`return_char_boxes=True`).
+    """
+    if not bank.glyphs_by_char:
+        raise ValueError(f"AllographBank '{bank.bank_id}' has no harvested glyphs")
+
+    r = rng if rng is not None else random.Random(seed)
+    logical_text = (text or "").strip()
+    if not logical_text:
+        raise ValueError("Cannot render empty text")
+
+    visual_seq = _order_text_visual(logical_text, bank.is_rtl)
+    body_h = max(16.0, bank.median_line_height_px / 1.65)
+    inter_glyph_gap = max(1.0, body_h * 0.06)
+
+    # Anti-repeat tracking: last chosen variant index per bank key + unused pool preference
+    last_idx: dict[str, int] = {}
+    used_counts: dict[str, list[int]] = {}
+
+    # Stage 1: Sample & transform each glyph, compute exact layout positions
+    placements: list[dict[str, Any]] = []
+    cursor_x = 14.0
+    drift_y = 0.0
+    global_slope = math.tan(math.radians(r.uniform(-0.35, 0.35)))
+
+    for ch, logical_idx in visual_seq:
+        if ch.isspace():
+            sp = bank.space_advance_px * r.uniform(0.86, 1.18)
+            cursor_x += max(6.0, sp)
+            # Gentle baseline drift step across word space
+            drift_y = max(-baseline_drift_px, min(baseline_drift_px, 0.65 * drift_y + r.gauss(0.0, 0.45)))
+            continue
+
+        resolved_key, variants, fallback_scale = _lookup_char_variants(ch, bank)
+        if not variants:
+            # Handle simple punctuation cleanly if missing from bank
+            punct = _synth_punct_glyph(ch, body_h)
+            if punct is not None:
+                p_alpha, p_bl, p_adv = punct
+                placements.append(
+                    {
+                        "char": ch,
+                        "logical_index": logical_idx,
+                        "variant_idx": -1,
+                        "alpha": p_alpha,
+                        "x0": cursor_x,
+                        "bl_y": drift_y + global_slope * cursor_x,
+                        "glyph_bl_y": p_bl,
+                        "opacity": r.uniform(opacity_range[0], opacity_range[1]),
+                    }
+                )
+                cursor_x += p_adv
+            continue
+
+        assert resolved_key is not None
+        n_v = len(variants)
+        if resolved_key not in used_counts:
+            used_counts[resolved_key] = [0] * n_v
+
+        if n_v == 1:
+            v_idx = 0
+        else:
+            prev_i = last_idx.get(resolved_key, -1)
+            # Strongly avoid immediate repeat AND prefer least-used variants for rich variety
+            min_use = min(used_counts[resolved_key][i] for i in range(n_v) if i != prev_i)
+            pool = [i for i in range(n_v) if i != prev_i and used_counts[resolved_key][i] <= min_use + 1]
+            if not pool:
+                pool = [i for i in range(n_v) if i != prev_i]
+            v_idx = r.choice(pool)
+
+        last_idx[resolved_key] = v_idx
+        used_counts[resolved_key][v_idx] += 1
+        glyph = variants[v_idx]
+
+        # Subtle per-glyph scale + tilt jitter + uniform inkwell optical-density normalization
+        sc = fallback_scale * r.uniform(1.0 - scale_jitter, 1.0 + scale_jitter)
+        tilt = r.uniform(-tilt_deg_max, tilt_deg_max)
+        g_alpha = glyph.alpha.astype(np.float32) / 255.0
+        ink_px = g_alpha[g_alpha > 0.14]
+        if ink_px.size >= 8:
+            p92 = float(np.percentile(ink_px, 92))
+            if 0.25 < p92 < 0.96:
+                g_alpha = np.clip(g_alpha / p92, 0.0, 1.0)
+        gh, gw = g_alpha.shape[:2]
+
+        # Rotate & scale around glyph center while tracking exact baseline_y
+        nw = max(2, int(math.ceil(gw * sc)) + 4)
+        nh = max(2, int(math.ceil(gh * sc)) + 4)
+        cx_in, cy_in = (gw - 1) * 0.5, (gh - 1) * 0.5
+        cx_out, cy_out = (nw - 1) * 0.5, (nh - 1) * 0.5
+        M = cv2.getRotationMatrix2D((cx_in, cy_in), tilt, sc)
+        M[0, 2] += cx_out - cx_in
+        M[1, 2] += cy_out - cy_in
+        g_xform = cv2.warpAffine(
+            g_alpha,
+            M,
+            (nw, nh),
+            flags=cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_CONSTANT,
+            borderValue=0.0,
+        )
+        g_xform = np.clip(g_xform, 0.0, 1.0)
+        # Transform glyph baseline anchor point (cx_in, glyph.baseline_y)
+        new_bl_y = float(M[1, 0] * cx_in + M[1, 1] * glyph.baseline_y + M[1, 2])
+
+        # Trim zero-alpha padding after affine warp
+        nz_y, nz_x = np.nonzero(g_xform > 0.04)
+        if nz_y.size > 0:
+            ty0, ty1 = int(nz_y.min()), int(nz_y.max()) + 1
+            tx0, tx1 = int(nz_x.min()), int(nz_x.max()) + 1
+            g_xform = g_xform[ty0:ty1, tx0:tx1]
+            new_bl_y -= float(ty0)
+
+        # Smooth random-walk baseline micro-drift
+        drift_y = 0.72 * drift_y + r.gauss(0.0, baseline_drift_px * 0.35)
+        drift_y = max(-baseline_drift_px, min(baseline_drift_px, drift_y))
+        target_bl = drift_y + global_slope * cursor_x
+
+        placements.append(
+            {
+                "char": ch,
+                "logical_index": logical_idx,
+                "variant_idx": v_idx,
+                "alpha": g_xform,
+                "x0": cursor_x,
+                "bl_y": target_bl,
+                "glyph_bl_y": new_bl_y,
+                "opacity": r.uniform(opacity_range[0], opacity_range[1]),
+            }
+        )
+
+        # Kerning / advance jitter
+        base_adv = max(float(g_xform.shape[1]), glyph.advance_px * sc * 0.92)
+        adv_step = base_adv * r.uniform(1.0 - kerning_jitter, 1.0 + kerning_jitter) + inter_glyph_gap
+        cursor_x += max(3.0, adv_step)
+
+    if not placements:
+        raise ValueError(f"None of the characters in {logical_text!r} could be rendered from bank '{bank.bank_id}'")
+
+    # Stage 2: Compute tight canvas bounding box with generous breathing margin
+    pad_x = 14
+    pad_y = max(10, int(round(body_h * 0.25)))
+    min_y = min(p["bl_y"] - p["glyph_bl_y"] for p in placements)
+    max_y = max(p["bl_y"] - p["glyph_bl_y"] + p["alpha"].shape[0] for p in placements)
+    max_x = max(p["x0"] + p["alpha"].shape[1] for p in placements)
+
+    y_shift = float(-math.floor(min_y) + pad_y)
+    canvas_h = max(24, int(math.ceil(max_y + y_shift)) + pad_y)
+    canvas_w = max(40, int(math.ceil(max_x)) + pad_x)
+
+    alpha_canvas = np.zeros((canvas_h, canvas_w), dtype=np.float32)
+    char_boxes: list[dict[str, Any]] = []
+    bl_samples: list[tuple[float, float]] = []
+
+    for p in placements:
+        ga = p["alpha"] * float(p["opacity"])
+        gh, gw = ga.shape[:2]
+        ix0 = int(round(p["x0"]))
+        iy0 = int(round(p["bl_y"] + y_shift - p["glyph_bl_y"]))
+
+        dy0 = max(0, iy0)
+        dy1 = min(canvas_h, iy0 + gh)
+        dx0 = max(0, ix0)
+        dx1 = min(canvas_w, ix0 + gw)
+        if dy1 <= dy0 or dx1 <= dx0:
+            continue
+
+        sy0 = dy0 - iy0
+        sx0 = dx0 - ix0
+        sub_a = ga[sy0 : sy0 + (dy1 - dy0), sx0 : sx0 + (dx1 - dx0)]
+        # Max/screen compositing prevents unnatural dark double-stamping if serifs slightly kiss
+        roi = alpha_canvas[dy0:dy1, dx0:dx1]
+        alpha_canvas[dy0:dy1, dx0:dx1] = np.clip(roi + sub_a - roi * sub_a, 0.0, 1.0)
+
+        char_boxes.append(
+            {
+                "char": p["char"],
+                "logical_index": int(p["logical_index"]),
+                "variant_idx": int(p["variant_idx"]),
+                "bbox": [int(dx0), int(dy0), int(dx1), int(dy1)],
+            }
+        )
+        bl_samples.append((0.5 * (dx0 + dx1), float(p["bl_y"] + y_shift)))
+
+    if elastic_warp:
+        alpha_canvas = _apply_mild_elastic_warp(alpha_canvas, r, amplitude_px=0.55)
+
+    # Composite alpha_canvas onto clean uniform background so extract_ink_layer recovers it cleanly
+    bg_arr = np.asarray(bg_bgr, dtype=np.float32)[None, None, :]
+    ink_arr = np.asarray(ink_bgr, dtype=np.float32)[None, None, :]
+    a3 = alpha_canvas[:, :, None]
+    img_bgr = np.clip(np.round(bg_arr * (1.0 - a3) + ink_arr * a3), 0, 255).astype(np.uint8)
+
+    # Construct smooth exact baseline polyline across the rendered text span
+    x_left = max(4.0, float(min(b["bbox"][0] for b in char_boxes)) - 2.0)
+    x_right = min(float(canvas_w - 5), float(max(b["bbox"][2] for b in char_boxes)) + 2.0)
+    bl_samples.sort(key=lambda pt: pt[0])
+    sx_arr = np.asarray([pt[0] for pt in bl_samples], dtype=np.float64)
+    sy_arr = np.asarray([pt[1] for pt in bl_samples], dtype=np.float64)
+    n_bl_pts = max(4, min(18, int(round((x_right - x_left) / 36.0)) + 2))
+    sample_xs = np.linspace(x_left, x_right, num=n_bl_pts)
+    sample_ys = np.interp(sample_xs, sx_arr, sy_arr)
+    # Clip baseline strictly inside image bounds
+    baseline = [
+        (float(x), float(max(2.0, min(canvas_h - 3.0, y))))
+        for x, y in zip(sample_xs, sample_ys)
+    ]
+
+    # Tight outer polygon around rendered ink
+    y_top_poly = max(2.0, float(min(b["bbox"][1] for b in char_boxes)) - 4.0)
+    y_bot_poly = min(float(canvas_h - 3), float(max(b["bbox"][3] for b in char_boxes)) + 4.0)
+    polygon = [
+        (x_left, y_top_poly),
+        (x_right, y_top_poly),
+        (x_right, y_bot_poly),
+        (x_left, y_bot_poly),
+    ]
+
+    iso = IsolatedLine(
+        image_bgr=img_bgr,
+        baseline=baseline,
+        polygon=polygon,
+        text=logical_text,
+        origin_id=f"living_font_{bank.bank_id}",
+        script=bank.script,
+        source_stem=f"living_font_{bank.bank_id}",
+        line_id=line_id or f"lf_{bank.bank_id}_{r.randint(10000, 99999)}",
+    )
+    if return_char_boxes:
+        return iso, char_boxes
+    return iso
+
+
+def render_living_font_lines(
+    texts: Sequence[str],
+    bank: AllographBank,
+    *,
+    seed: int = 42,
+    return_char_boxes: bool = False,
+    **kwargs: Any,
+) -> list[IsolatedLine] | tuple[list[IsolatedLine], list[list[dict[str, Any]]]]:
+    """Batch-render a sequence of arbitrary strings in `bank`'s scribal hand."""
+    rng = random.Random(seed)
+    lines_out: list[IsolatedLine] = []
+    boxes_out: list[list[dict[str, Any]]] = []
+
+    for idx, txt in enumerate(texts):
+        clean = (txt or "").strip()
+        if not clean:
+            continue
+        lid = f"lf_{bank.bank_id}_l{idx:04d}"
+        res = render_living_font_line(
+            clean,
+            bank,
+            rng=rng,
+            line_id=lid,
+            return_char_boxes=return_char_boxes,
+            **kwargs,
+        )
+        if return_char_boxes:
+            iso, cboxes = res  # type: ignore[misc]
+            lines_out.append(iso)
+            boxes_out.append(cboxes)
+        else:
+            lines_out.append(res)  # type: ignore[arg-type]
+
+    if return_char_boxes:
+        return lines_out, boxes_out
+    return lines_out

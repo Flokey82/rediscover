@@ -2367,3 +2367,155 @@ def synth_survey_cmd(
         f"(eval_overlap_count={lib['eval_overlap_count']}) -> {library_dir}"
     )
     console.print(f"Reports: {rep['md_path']} | {rep['json_path']} | Atlas QC: {s.get('atlas_qc_path')}")
+
+
+@app.command("synth-font-harvest")
+def synth_font_harvest_cmd(
+    source_dirs: list[Path] = typer.Argument(..., help="One or more human-GT PAGE-XML, ALTO-XML, or line-pair corpus directories"),
+    output_dir: Path = typer.Option(
+        DEFAULT_DATA_DIR / "eval" / "synth_living_font_preview" / "bank",
+        "--output-dir",
+        "-o",
+        help="Output directory for bank_index.json, glyphs.npz, and alphabet_qc.jpg",
+    ),
+    bank_id: Optional[str] = typer.Option(None, help="Identifier for this scribal allograph bank (defaults to first source dir name)"),
+    script: Optional[str] = typer.Option(None, help="Override script name (e.g. hebrew, latin, greek, coptic)"),
+    max_lines: int = typer.Option(320, help="Max total isolated lines loaded for harvesting"),
+    max_lines_per_origin: int = typer.Option(240, help="Max lines sampled per manuscript origin"),
+    max_variants: int = typer.Option(32, help="Max diverse allograph variants retained per character"),
+    outlier_prune_frac: float = typer.Option(0.18, help="Fraction of furthest medoid outliers pruned per character (when >= 5 candidates)"),
+    eval_root: Optional[Path] = typer.Option(DEFAULT_DATA_DIR / "eval", help="Eval root for strict zero-leakage stem quarantine"),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+) -> None:
+    """Harvest a zero-leakage Per-Scribe Allograph 'Living Font' bank on pure CPU (0% GPU / 0% WSL2)."""
+    from rediscover.ocr.synth_lab import (
+        harvest_allograph_bank,
+        render_allograph_contact_sheet,
+    )
+
+    bank = harvest_allograph_bank(
+        sources=source_dirs,
+        bank_id=bank_id,
+        script=script,
+        eval_root=eval_root,
+        max_lines=max_lines,
+        max_lines_per_origin=max_lines_per_origin,
+        max_variants_per_char=max_variants,
+        outlier_prune_frac=outlier_prune_frac,
+        seed=seed,
+    )
+    bank.save(output_dir)
+    qc_path = output_dir / "alphabet_qc.jpg"
+    render_allograph_contact_sheet(bank, out_path=qc_path)
+    s = bank.summary()
+    console.print(
+        f"[bold green]Allograph Living Font harvested:[/bold green] {s['bank_id']} "
+        f"({s['script']}, {'RTL' if s['is_rtl'] else 'LTR'}) — "
+        f"{s['char_count']} chars, {s['total_glyphs']} variants "
+        f"(zero_leakage={s['zero_leakage_verified']}, eval_overlap={s['eval_overlap_count']})"
+    )
+    console.print(f"Saved: {output_dir / 'bank_index.json'} | {output_dir / 'glyphs.npz'} | QC: {qc_path}")
+
+
+@app.command("synth-font-render")
+def synth_font_render_cmd(
+    bank_dir: Path = typer.Argument(..., help="Directory containing a saved AllographBank (bank_index.json + glyphs.npz)"),
+    texts: list[str] = typer.Option([], "--text", "-t", help="Text line(s) to synthesize (repeatable)"),
+    text_file: Optional[Path] = typer.Option(None, "--text-file", "-f", help="UTF-8 file with one line of text per row to synthesize"),
+    output_dir: Path = typer.Option(
+        DEFAULT_DATA_DIR / "eval" / "synth_living_font_preview" / "rendered",
+        "--output-dir",
+        "-o",
+        help="Output directory for rendered line crops (or composed multi-orientation manuscript page)",
+    ),
+    compose_page: bool = typer.Option(
+        False,
+        "--compose-page/--lines-only",
+        help="Also compose rendered Living Font lines into a full Wave 7+ multi-orientation manuscript page + QC overlay",
+    ),
+    secondary_bank_dir: Optional[Path] = typer.Option(
+        None,
+        help="Optional second AllographBank for multi-origin / multi-script margins when --compose-page is enabled",
+    ),
+    recipe: str = typer.Option("wrapping_arc_margins", help="Wave 7+ page recipe when --compose-page is enabled"),
+    archival_defects: str = typer.Option("auto", help="Archival defects profile for --compose-page (none|light|auto|heavy)"),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+) -> None:
+    """Render arbitrary novel text on-the-fly using a harvested Per-Scribe Allograph 'Living Font' bank."""
+    import cv2
+    from PIL import Image
+    from rediscover.ocr.synth_lab import (
+        AllographBank,
+        compose_multi_orient_page,
+        draw_multi_orient_qc_overlay,
+        render_living_font_lines,
+        write_kraken_blla_pagexml,
+    )
+
+    bank = AllographBank.load(bank_dir)
+    all_texts: list[str] = [t.strip() for t in texts if t and t.strip()]
+    if text_file is not None and text_file.exists():
+        all_texts.extend(
+            ln.strip() for ln in text_file.read_text(encoding="utf-8").splitlines() if ln.strip()
+        )
+    if not all_texts:
+        raise typer.BadParameter("Provide at least one --text or --text-file line to render")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    rendered_lines, boxes_list = render_living_font_lines(
+        all_texts, bank, seed=seed, return_char_boxes=True
+    )
+    meta_records: list[dict[str, object]] = []
+    for idx, (iso, cboxes) in enumerate(zip(rendered_lines, boxes_list)):
+        stem = f"lf_{idx:04d}"
+        img_p = output_dir / f"{stem}.png"
+        Image.fromarray(cv2.cvtColor(iso.image_bgr, cv2.COLOR_BGR2RGB)).save(img_p, format="PNG")
+        (output_dir / f"{stem}.gt.txt").write_text(iso.text, encoding="utf-8")
+        meta_records.append(
+            {
+                "line_id": iso.line_id,
+                "image_path": str(img_p),
+                "text": iso.text,
+                "script": iso.script,
+                "origin_id": iso.origin_id,
+                "baseline": [[round(x, 2), round(y, 2)] for x, y in iso.baseline],
+                "polygon": [[round(x, 2), round(y, 2)] for x, y in iso.polygon],
+                "char_boxes": cboxes,
+            }
+        )
+    (output_dir / "living_font_lines.json").write_text(
+        json.dumps({"bank_id": bank.bank_id, "script": bank.script, "lines": meta_records}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    if compose_page:
+        pool = list(rendered_lines)
+        if secondary_bank_dir is not None and secondary_bank_dir.exists():
+            bank2 = AllographBank.load(secondary_bank_dir)
+            # Reuse texts if same script, otherwise synthesize short glyph samples from bank2
+            chars2 = bank2.sorted_chars()
+            sec_texts = [
+                " ".join("".join(chars2[(k + j) % len(chars2)] for j in range(5)) for k in range(i * 3, i * 3 + 3))
+                for i in range(6)
+            ] if chars2 else []
+            if sec_texts:
+                pool.extend(render_living_font_lines(sec_texts, bank2, seed=seed + 101))
+        canvas, placed, pmeta = compose_multi_orient_page(
+            pool,
+            recipe=recipe,
+            seed=seed,
+            archival_defects=archival_defects,
+        )
+        page_p = output_dir / "living_font_composed_page.jpg"
+        qc_p = output_dir / "living_font_composed_page_qc.jpg"
+        xml_p = output_dir / "living_font_composed_page.xml"
+        Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).save(page_p, format="JPEG", quality=92)
+        qc_img = draw_multi_orient_qc_overlay(canvas, placed, recipe=recipe, origins_info=pmeta["origins"])
+        Image.fromarray(cv2.cvtColor(qc_img, cv2.COLOR_BGR2RGB)).save(qc_p, format="JPEG", quality=90)
+        write_kraken_blla_pagexml(xml_p, page_p.name, canvas.shape[1], canvas.shape[0], placed)
+        console.print(f"[bold cyan]Composed Living Font page:[/bold cyan] {page_p} ({len(placed)} lines) | QC: {qc_p}")
+
+    console.print(
+        f"[bold green]Living Font rendered {len(rendered_lines)} line(s)[/bold green] "
+        f"from '{bank.bank_id}' -> {output_dir}"
+    )
