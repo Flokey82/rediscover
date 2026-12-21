@@ -223,8 +223,8 @@ _CHAR_WIDTH_PRIORS: dict[str, float] = {
     "N": 1.38,
     "H": 1.40,
     "Q": 1.40,
-    "M": 1.66,
-    "W": 1.66,
+    "M": 1.82,
+    "W": 1.82,
     # Greek
     "ι": 0.46,
     "ρ": 0.84,
@@ -5783,6 +5783,397 @@ def scout_and_build_hybrid_fonts(
         "unclustered_bank_ids": unclustered_ids,
         "skipped_license_bank_ids": skipped_license_ids,
     }
+
+
+_CANONICAL_ALPHABETS: dict[str, str] = {
+    "latin": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "greek": "αβγδεζηθικλμνξοπρςστυφχψω",
+    "hebrew": "אבגדהוזחטיךכלםמןנסעףפץצקרשת",
+    "coptic": "ⲁⲃⲅⲇⲉⲍⲏⲑⲓⲕⲗⲙⲛⲝⲟⲡⲣⲥⲧⲩⲫⲭⲯⲱϣϥϧϩϫϭϯ",
+}
+
+
+def _adapt_glyph_to_hand_style(
+    g: AllographGlyph,
+    donor_style: dict[str, Any],
+    target_style: dict[str, Any],
+    *,
+    target_p50: float = 0.72,
+    adapt_slant: bool = True,
+    adapt_stroke_weight: bool = True,
+    adapt_tonal_curve: bool = True,
+    donor_bank_id: str = "",
+) -> AllographGlyph:
+    """Physically adapt a borrowed donor glyph into a target scribe's hand style (0% GPU).
+
+    Applies four clean paleographic transforms while preserving real human stroke topology:
+      1. Exact core x-height proportional rescaling (`target_core_xh / donor_core_xh`)
+      2. Baseline-anchored forward/backward slant shear (`target_slant_deg - donor_slant_deg`)
+      3. Gentle sub-pixel pen-nib stroke weight adaptation (morphological thicken/thin)
+      4. Tonal-curve midtone optical-density harmonization (`_harmonize_glyph_tonal_curve`)
+    """
+    src_xh = max(10.0, float(donor_style.get("core_xheight_px", 30.0)))
+    tgt_xh = max(10.0, float(target_style.get("core_xheight_px", 30.0)))
+
+    # 1. Core x-height proportional rescaling
+    cur = _rescale_single_glyph_factor(g, tgt_xh / src_xh, resnap_baseline=False)
+    alpha_u8 = cur.alpha.copy()
+    bl_y = float(cur.baseline_y)
+
+    # 2. Baseline-anchored slant shear adaptation (`+deg` leans top to the right `/`)
+    if adapt_slant:
+        src_sl = float(donor_style.get("slant_deg", 0.0))
+        tgt_sl = float(target_style.get("slant_deg", 0.0))
+        delta_deg = max(-18.0, min(18.0, 0.82 * (tgt_sl - src_sl)))
+        if abs(delta_deg) >= 2.5:
+            shear_x = math.tan(math.radians(delta_deg))
+            gh, gw = alpha_u8.shape[:2]
+            pad_x = max(2, int(math.ceil(abs(shear_x) * gh)) + 2)
+            # x' = x - shear_x * (y - bl_y) + pad_x  (keeps baseline fixed while tilting top!)
+            M = np.array(
+                [
+                    [1.0, -shear_x, float(pad_x) + shear_x * bl_y],
+                    [0.0, 1.0, 0.0],
+                ],
+                dtype=np.float32,
+            )
+            warped = cv2.warpAffine(
+                alpha_u8.astype(np.float32),
+                M,
+                (gw + 2 * pad_x, gh),
+                flags=cv2.INTER_CUBIC,
+                borderMode=cv2.BORDER_CONSTANT,
+                borderValue=0.0,
+            )
+            warped = np.clip(warped, 0.0, 255.0)
+            warped = np.where(warped >= 22.0, warped, 0.0)
+            ys, xs = np.nonzero(warped >= 30.0)
+            if ys.size >= 4:
+                py0, py1 = max(0, int(ys.min()) - 1), min(warped.shape[0], int(ys.max()) + 2)
+                px0, px1 = max(0, int(xs.min()) - 1), min(warped.shape[1], int(xs.max()) + 2)
+                alpha_u8 = np.clip(np.round(warped[py0:py1, px0:px1]), 0, 255).astype(np.uint8)
+                bl_y -= float(py0)
+
+    # 3. Gentle sub-pixel pen-nib stroke weight adaptation
+    if adapt_stroke_weight:
+        src_sw = max(0.04, float(donor_style.get("stroke_weight", 0.12)))
+        tgt_sw = max(0.04, float(target_style.get("stroke_weight", 0.12)))
+        sw_ratio = tgt_sw / src_sw
+        af = alpha_u8.astype(np.float32) / 255.0
+        if sw_ratio >= 1.18:
+            # Thicken fine strokes smoothly toward broad-nib target
+            r_px = min(2.0, max(0.35, (tgt_sw - src_sw) * tgt_xh * 0.72))
+            k_sz = 3 if r_px <= 1.15 else 5
+            ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_sz, k_sz))
+            pad_d = k_sz // 2
+            af_pad = np.pad(af, ((pad_d, pad_d), (pad_d, pad_d)), mode="constant", constant_values=0.0)
+            dil = cv2.dilate(af_pad, ker, iterations=1)
+            blend_w = min(0.85, r_px / (1.0 if k_sz == 3 else 2.0))
+            mixed = np.clip((1.0 - blend_w) * af_pad + blend_w * dil, 0.0, 1.0)
+            mixed = np.where(mixed >= 0.10, mixed, 0.0)
+            ys, xs = np.nonzero(mixed >= 0.14)
+            if ys.size >= 4:
+                py0, py1 = max(0, int(ys.min()) - 1), min(mixed.shape[0], int(ys.max()) + 2)
+                px0, px1 = max(0, int(xs.min()) - 1), min(mixed.shape[1], int(xs.max()) + 2)
+                alpha_u8 = np.clip(np.round(mixed[py0:py1, px0:px1] * 255.0), 0, 255).astype(np.uint8)
+                bl_y = bl_y + float(pad_d - py0)
+        elif sw_ratio <= 0.84:
+            # Thin heavy broad-nib strokes smoothly without breaking delicate loops
+            ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+            ero = cv2.erode(af, ker, iterations=1)
+            # Only thin where eroded stroke still retains substantial ink mass (prevents hairline breakage)
+            if float(np.sum(ero > 0.20)) >= 0.42 * max(1.0, float(np.sum(af > 0.20))):
+                blend_w = min(0.65, (1.0 - sw_ratio) * 1.4)
+                mixed = np.clip((1.0 - blend_w) * af + blend_w * ero, 0.0, 1.0)
+                alpha_u8 = np.clip(np.round(mixed * 255.0), 0, 255).astype(np.uint8)
+
+    # 4. Tonal-curve optical density alignment
+    if adapt_tonal_curve:
+        alpha_u8, _ = _harmonize_glyph_tonal_curve(alpha_u8, target_p50=target_p50)
+
+    bl_final = _snap_glyph_baseline_y(cur.char, alpha_u8, bl_y)
+    base_q = float(cur.quality_score) if cur.quality_score > 0.0 else float(cur.confidence)
+    # Slight priority discount so genuine native glyphs rank ahead of backfilled ones when both exist
+    adapted_q = round(max(0.35, min(0.92, base_q * 0.88)), 4)
+    src_tag = donor_bank_id or cur.origin_id
+    return AllographGlyph(
+        char=cur.char,
+        alpha=alpha_u8,
+        baseline_y=bl_final,
+        advance_px=float(alpha_u8.shape[1]),
+        origin_id=f"backfill_adapted::{src_tag}",
+        script=cur.script,
+        source_stem=cur.source_stem,
+        line_id=cur.line_id,
+        confidence=round(float(cur.confidence) * 0.92, 4),
+        is_rtl=cur.is_rtl,
+        left_char=cur.left_char,
+        right_char=cur.right_char,
+        quality_score=adapted_q,
+    )
+
+
+def _synthesize_compound_glyph(
+    ch: str,
+    bank: AllographBank,
+    *,
+    glyph_pool_override: dict[str, list[AllographGlyph]] | None = None,
+    max_variants: int = 4,
+) -> list[AllographGlyph]:
+    """Synthesize paleographically authentic compound glyphs directly from the scribe's own strokes.
+
+    Currently supports medieval `w` / `W` synthesized as a tight *double-u* (`v`+`v` or `u`+`u`)
+    from distinct high-ranking variants of the target scribe's own pen (using uppercase `V`/`U`
+    first for capital `W`, or scaling lowercase `v`/`u` up to capital height if capitals are absent).
+    """
+    if ch not in {"w", "W"}:
+        return []
+    src_map = glyph_pool_override if glyph_pool_override is not None else bank.glyphs_by_char
+    pair_sources = ("v", "u") if ch == "w" else ("V", "U", "v", "u")
+    base_pool: list[AllographGlyph] = []
+    chosen_src = ""
+    for src_c in pair_sources:
+        gl = src_map.get(src_c) or []
+        if gl:
+            base_pool = list(gl)
+            chosen_src = src_c
+            break
+    if not base_pool:
+        return []
+    scale_cap = 1.36 if (ch == "W" and chosen_src.islower()) else 1.0
+
+    out: list[AllographGlyph] = []
+    n_p = len(base_pool)
+    for k in range(min(max_variants, max(1, n_p))):
+        g1 = base_pool[k % n_p]
+        g2 = base_pool[(k + 1) % n_p] if n_p >= 2 else g1
+        a1 = g1.alpha.astype(np.float32) / 255.0
+        a2 = g2.alpha.astype(np.float32) / 255.0
+        h1, w1 = a1.shape[:2]
+        h2, w2 = a2.shape[:2]
+        overlap = max(1, int(round(0.14 * min(w1, w2))))
+        top1, bot1 = int(round(g1.baseline_y)), h1 - int(round(g1.baseline_y))
+        top2, bot2 = int(round(g2.baseline_y)), h2 - int(round(g2.baseline_y))
+        max_top = max(top1, top2)
+        max_bot = max(bot1, bot2)
+        H = max(4, max_top + max_bot)
+        W = max(4, w1 + w2 - overlap)
+        canvas = np.zeros((H, W), dtype=np.float32)
+        y1 = max_top - top1
+        y2 = max_top - top2
+        canvas[y1 : y1 + h1, :w1] = np.maximum(canvas[y1 : y1 + h1, :w1], a1)
+        x2 = max(0, w1 - overlap)
+        canvas[y2 : y2 + h2, x2 : x2 + w2] = np.maximum(canvas[y2 : y2 + h2, x2 : x2 + w2], a2)
+        a_u8 = np.clip(np.round(canvas * 255.0), 0, 255).astype(np.uint8)
+        bl_est = float(max_top)
+        if abs(scale_cap - 1.0) > 0.02:
+            nh = max(6, int(round(a_u8.shape[0] * scale_cap)))
+            nw = max(6, int(round(a_u8.shape[1] * scale_cap)))
+            a_u8 = cv2.resize(a_u8, (nw, nh), interpolation=cv2.INTER_CUBIC)
+            bl_est *= scale_cap
+        bl_y = _snap_glyph_baseline_y(ch, a_u8, bl_est)
+        q_avg = 0.5 * (
+            (g1.quality_score or g1.confidence) + (g2.quality_score or g2.confidence)
+        )
+        out.append(
+            AllographGlyph(
+                char=ch,
+                alpha=a_u8,
+                baseline_y=bl_y,
+                advance_px=float(a_u8.shape[1]),
+                origin_id=f"compound_synth::{bank.bank_id}",
+                script=bank.script,
+                source_stem=g1.source_stem,
+                line_id=f"synth_{ch}_{k}",
+                confidence=round(min(g1.confidence, g2.confidence) * 0.90, 4),
+                is_rtl=bank.is_rtl,
+                quality_score=round(max(0.40, min(0.90, q_avg * 0.86)), 4),
+            )
+        )
+    return out
+
+
+def backfill_missing_glyphs(
+    target_bank: AllographBank,
+    donor_banks: Sequence[AllographBank],
+    *,
+    target_chars: Sequence[str] | str | None = None,
+    min_variants: int = 2,
+    max_backfill_per_char: int = 6,
+    license_policy: str = "same_license",
+    ignore_licenses: bool = False,
+    adapt_slant: bool = True,
+    adapt_stroke_weight: bool = True,
+    adapt_tonal_curve: bool = True,
+    allow_compound_synthesis: bool = True,
+    new_bank_id: str | None = None,
+) -> tuple[AllographBank, dict[str, Any]]:
+    """Fill missing or under-attested letters in `target_bank` via Tier-1 style-adapted cross-donor backfill.
+
+    Borrows real human-penned glyphs strictly from license-compatible donors ranked by physical
+    hand-style compatibility (`compare_hand_styles`), adapts each glyph's x-height, forward slant,
+    pen-nib stroke weight, and tonal curve to match `target_bank`, and optionally synthesizes
+    compositional medieval letters (such as `w`/`W` from the scribe's own `v`+`v`/`u`+`u`) when no
+    eligible donor carries them.
+
+    Returns `(filled_bank, backfill_report)` with full license & attribution provenance.
+    """
+    eff_policy = "any" if ignore_licenses else (license_policy or "same_license").strip().lower()
+    if eff_policy not in LICENSE_POLICIES:
+        raise ValueError(f"Unsupported license_policy '{eff_policy}'; choose one of {LICENSE_POLICIES}")
+
+    sc = (target_bank.script or "unknown").strip().lower()
+    tgt_style = describe_hand_style(target_bank)
+    tgt_p50 = float((target_bank.ink_color_stats or {}).get("target_p50_density", 0.72))
+    tgt_lic_norm = _norm_license_bucket(target_bank.license)
+
+    # Filter eligible donor banks by script + license policy
+    eligible_donors: list[tuple[float, AllographBank, dict[str, Any]]] = []
+    skipped_donors: list[str] = []
+    for db in donor_banks:
+        if db.bank_id == target_bank.bank_id or not db.glyphs_by_char:
+            continue
+        if sc != "unknown" and (db.script or "unknown").strip().lower() not in {sc, "unknown"}:
+            continue
+        d_lic_norm = _norm_license_bucket(db.license)
+        if eff_policy == "same_license":
+            if d_lic_norm != tgt_lic_norm or d_lic_norm in {"UNKNOWN", "UNSPECIFIED", "PROPRIETARY"}:
+                skipped_donors.append(db.bank_id)
+                continue
+        elif eff_policy == "commercial_safe":
+            if not (db.commercial_safe and is_license_commercial_safe(db.license)):
+                skipped_donors.append(db.bank_id)
+                continue
+        d_style = describe_hand_style(db)
+        st_sim = compare_hand_styles(tgt_style, d_style)
+        eligible_donors.append((st_sim, db, d_style))
+
+    eligible_donors.sort(key=lambda t: -t[0])
+
+    # Determine desired character set
+    if target_chars is None:
+        desired = list(_CANONICAL_ALPHABETS.get(sc, ""))
+        if not desired:
+            desired = sorted({c for _, db, _ in eligible_donors for c in db.glyphs_by_char.keys()})
+    elif isinstance(target_chars, str):
+        desired = list(dict.fromkeys(ch for ch in target_chars if not ch.isspace()))
+    else:
+        desired = list(dict.fromkeys(str(ch) for ch in target_chars if str(ch).strip()))
+
+    # Deep copy mutable glyph dict & consensus masks so original `target_bank` stays untouched
+    new_glyphs: dict[str, list[AllographGlyph]] = {ch: list(gl) for ch, gl in target_bank.glyphs_by_char.items()}
+    new_masks: dict[str, np.ndarray] = {ch: m.copy() for ch, m in target_bank.consensus_masks.items()}
+    used_donor_banks: dict[str, AllographBank] = {}
+    backfill_log: dict[str, dict[str, Any]] = {}
+    still_missing: list[str] = []
+
+    for ch in desired:
+        existing = new_glyphs.get(ch) or []
+        if len(existing) >= int(min_variants):
+            continue
+        need = max(0, min(int(max_backfill_per_char), max(int(min_variants), int(max_backfill_per_char)) - len(existing)))
+        if need <= 0:
+            continue
+
+        added: list[AllographGlyph] = []
+        donors_used_here: list[str] = []
+        for st_sim, db, d_style in eligible_donors:
+            if len(added) >= need:
+                break
+            d_gl = db.glyphs_by_char.get(ch) or []
+            if not d_gl:
+                continue
+            # Take highest-ranking donor glyphs first
+            ranked_d = sorted(d_gl, key=lambda gg: (-gg.quality_score, -gg.confidence))
+            for dg in ranked_d[: need - len(added)]:
+                adapted = _adapt_glyph_to_hand_style(
+                    dg,
+                    d_style,
+                    tgt_style,
+                    target_p50=tgt_p50,
+                    adapt_slant=adapt_slant,
+                    adapt_stroke_weight=adapt_stroke_weight,
+                    adapt_tonal_curve=adapt_tonal_curve,
+                    donor_bank_id=db.bank_id,
+                )
+                added.append(adapted)
+            donors_used_here.append(db.bank_id)
+            used_donor_banks[db.bank_id] = db
+            if ch not in new_masks and ch in db.consensus_masks:
+                new_masks[ch] = db.consensus_masks[ch].copy()
+
+        method = "donor_style_adapted"
+        if not added and allow_compound_synthesis:
+            synth_gl = _synthesize_compound_glyph(
+                ch,
+                target_bank,
+                glyph_pool_override=new_glyphs,
+                max_variants=min(4, need),
+            )
+            if synth_gl:
+                added.extend(synth_gl)
+                method = "compound_synthesis"
+
+        if added:
+            merged = list(existing) + added
+            merged.sort(key=lambda gg: (-gg.quality_score, -gg.confidence))
+            new_glyphs[ch] = merged
+            backfill_log[ch] = {
+                "method": method,
+                "existing_before": len(existing),
+                "added": len(added),
+                "donors": donors_used_here,
+            }
+        elif not existing:
+            still_missing.append(ch)
+
+    # Combine provenance & licenses cleanly across target + actually-used donors only!
+    all_used = [target_bank] + list(used_donor_banks.values())
+    comb_lic, comb_safe = combine_licenses([b.license for b in all_used])
+    comb_attrs = _dedupe_attributions([a for b in all_used for a in b.source_attributions])
+    comb_origins = sorted({oid for b in all_used for oid in b.origin_ids})
+    new_stats = dict(target_bank.harvest_stats)
+    new_stats["backfill_license_policy"] = eff_policy
+    new_stats["backfill_chars_filled"] = len(backfill_log)
+    new_stats["backfill_glyphs_added"] = sum(v["added"] for v in backfill_log.values())
+    new_stats["backfill_donors_used"] = sorted(used_donor_banks.keys())
+    new_stats["final_chars"] = len(new_glyphs)
+    new_stats["final_glyphs"] = sum(len(v) for v in new_glyphs.values())
+
+    filled = AllographBank(
+        bank_id=new_bank_id or f"{target_bank.bank_id}_filled",
+        script=target_bank.script,
+        is_rtl=target_bank.is_rtl,
+        origin_ids=comb_origins,
+        median_line_height_px=target_bank.median_line_height_px,
+        space_advance_px=target_bank.space_advance_px,
+        glyphs_by_char=new_glyphs,
+        consensus_masks=new_masks,
+        zero_leakage_verified=all(b.zero_leakage_verified for b in all_used),
+        eval_overlap_count=sum(int(b.eval_overlap_count) for b in all_used),
+        spacing_stats=dict(target_bank.spacing_stats),
+        ink_color_stats=dict(target_bank.ink_color_stats),
+        license=comb_lic,
+        commercial_safe=comb_safe,
+        source_attributions=comb_attrs,
+        harvest_stats=new_stats,
+    )
+    report = {
+        "target_bank_id": target_bank.bank_id,
+        "filled_bank_id": filled.bank_id,
+        "license_policy": eff_policy,
+        "inherited_license": comb_lic,
+        "commercial_safe": comb_safe,
+        "chars_before": target_bank.char_count,
+        "chars_after": filled.char_count,
+        "chars_filled": len(backfill_log),
+        "glyphs_added": sum(v["added"] for v in backfill_log.values()),
+        "donors_used": sorted(used_donor_banks.keys()),
+        "donors_skipped_license": skipped_donors,
+        "still_missing": still_missing,
+        "details": backfill_log,
+    }
+    return filled, report
 
 
 def render_similarity_and_blend_sheet(

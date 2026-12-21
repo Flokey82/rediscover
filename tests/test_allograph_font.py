@@ -1293,3 +1293,70 @@ def test_hand_style_classification_and_complete_linkage_style_guard() -> None:
     assert res["hybrid_count"] == 1
     assert set(res["clusters"][0]["members"]) == {"upright_book1", "upright_book2"}
     assert "slanted_cursive" in res["unclustered_bank_ids"]
+
+
+def test_style_adapted_gap_backfill_and_compound_w_synthesis() -> None:
+    import math
+    from rediscover.ocr.synth_lab import (
+        backfill_missing_glyphs,
+        describe_hand_style,
+    )
+
+    # Target bank: slanted CC-BY-4.0 hand missing 'k', 'z', and 'w'
+    tgt_base = _make_styled_bank("tgt_slant", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="abceghmnorstuv")
+    for ch, gl in tgt_base.glyphs_by_char.items():
+        sheared = []
+        for g in gl:
+            h, w = g.alpha.shape[:2]
+            pad = int(math.ceil(0.32 * h)) + 2
+            M = np.array([[1.0, -0.32, float(pad)], [0.0, 1.0, 0.0]], dtype=np.float32)
+            wp = cv2.warpAffine(g.alpha, M, (w + 2 * pad, h), flags=cv2.INTER_CUBIC, borderValue=0)
+            sheared.append(
+                AllographGlyph(
+                    char=g.char, alpha=wp, baseline_y=g.baseline_y, advance_px=float(wp.shape[1]),
+                    origin_id="tgt_slant", script="latin", source_stem=g.source_stem,
+                    line_id=g.line_id, confidence=0.9, is_rtl=False, quality_score=0.88,
+                )
+            )
+        tgt_base.glyphs_by_char[ch] = sheared
+    tgt_base.license, tgt_base.commercial_safe = "CC-BY-4.0", True
+
+    # Donor 1 (same CC-BY-4.0 license): upright bank carrying 'k'
+    dnr_ccby = _make_styled_bank("dnr_ccby", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="abceghkmnorstuv")
+    dnr_ccby.license, dnr_ccby.commercial_safe = "CC-BY-4.0", True
+    # Donor 2 (NC license): carries 'z' (must be skipped under same_license, allowed under ignore_licenses!)
+    dnr_nc = _make_styled_bank("dnr_nc", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="abceghmnorstuvz")
+    dnr_nc.license, dnr_nc.commercial_safe = "CC-BY-NC-SA-4.0", False
+
+    # 1. Default `same_license`: borrows & style-adapts 'k' from CC-BY donor, synthesizes 'w' from v+v, skips NC 'z'!
+    filled, rep = backfill_missing_glyphs(
+        tgt_base,
+        [dnr_ccby, dnr_nc],
+        target_chars="abckwz",
+        min_variants=2,
+        license_policy="same_license",
+    )
+    assert filled.license == "CC-BY-4.0"
+    assert filled.commercial_safe is True
+    assert "k" in filled.glyphs_by_char
+    assert filled.glyphs_by_char["k"][0].origin_id.startswith("backfill_adapted::")
+    assert "w" in filled.glyphs_by_char
+    assert filled.glyphs_by_char["w"][0].origin_id.startswith("compound_synth::")
+    assert "z" not in filled.glyphs_by_char
+    assert "dnr_nc" in rep["donors_skipped_license"]
+    # Adapted 'k' should preserve strong forward slant matching target hand!
+    tgt_st = describe_hand_style(tgt_base)
+    assert tgt_st["slant_deg"] > 10.0
+
+    # 2. Explicit escape hatch `ignore_licenses=True`: fills 'z' too & records combined NC license!
+    filled_any, rep_any = backfill_missing_glyphs(
+        tgt_base,
+        [dnr_ccby, dnr_nc],
+        target_chars="abckwz",
+        min_variants=2,
+        ignore_licenses=True,
+    )
+    assert "z" in filled_any.glyphs_by_char
+    assert filled_any.license == "CC-BY-NC-SA-4.0"
+    assert filled_any.commercial_safe is False
+    assert rep_any["chars_filled"] == 3

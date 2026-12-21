@@ -2705,3 +2705,46 @@ def synth_font_scout_cmd(
         f"(ignore_licenses={res['ignore_licenses']}), {res['hybrid_count']} hybrid font(s) built "
         f"from {res['input_bank_count']} banks -> {output_dir}"
     )
+
+
+@app.command("synth-font-backfill")
+def synth_font_backfill_cmd(
+    target_bank_dir: Path = typer.Argument(..., help="Target AllographBank directory with missing/rare letters to fill"),
+    donor_bank_dirs: list[Path] = typer.Argument(..., help="One or more donor AllographBank directories to borrow style-adapted letters from"),
+    output_dir: Path = typer.Option(Path("data/eval/synth_living_font_preview/backfilled_bank"), "--output-dir", "-o", help="Output directory for gap-filled bank, backfill report & alphabet QC sheet"),
+    min_variants: int = typer.Option(2, help="Backfill any character with fewer than this many native variants"),
+    max_backfill: int = typer.Option(6, help="Maximum adapted variants added per backfilled character"),
+    chars: str = typer.Option("", help="Optional explicit characters to ensure (default: full canonical script alphabet)"),
+    license_policy: str = typer.Option("same_license", help="License grouping policy: same_license (default), commercial_safe, or any"),
+    ignore_license: bool = typer.Option(False, "--ignore-license", help="Explicit escape hatch: ignore license boundaries when borrowing missing letters"),
+) -> None:
+    """Fill missing letters in a Living Font bank by borrowing & physically style-adapting real donor glyphs (slant, stroke weight, x-height, tonal curve) + compound synthesis."""
+    import cv2
+    from PIL import Image
+    from rediscover.ocr.synth_lab import (
+        AllographBank,
+        backfill_missing_glyphs,
+        render_allograph_contact_sheet,
+    )
+
+    tgt = AllographBank.load(target_bank_dir)
+    donors = [AllographBank.load(p) for p in donor_bank_dirs if p.exists()]
+    filled, rep = backfill_missing_glyphs(
+        tgt,
+        donors,
+        target_chars=(chars if chars.strip() else None),
+        min_variants=min_variants,
+        max_backfill_per_char=max_backfill,
+        license_policy=license_policy,
+        ignore_licenses=ignore_license,
+    )
+    output_dir.mkdir(parents=True, exist_ok=True)
+    filled.save(output_dir)
+    (output_dir / "backfill_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+    qc = render_allograph_contact_sheet(filled)
+    Image.fromarray(cv2.cvtColor(qc, cv2.COLOR_BGR2RGB)).save(output_dir / "alphabet_qc.jpg", format="JPEG", quality=92)
+    console.print(
+        f"[bold green]Living Font gap backfill complete:[/bold green] "
+        f"{rep['chars_before']} -> {rep['chars_after']} chars (+{rep['glyphs_added']} adapted glyphs, "
+        f"license={rep['inherited_license']}, still_missing={len(rep['still_missing'])}) -> {output_dir}"
+    )

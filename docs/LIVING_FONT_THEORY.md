@@ -139,6 +139,12 @@ $$w_i = \frac{\max(0.15,\; q_i)^{\beta}}{1 + 0.65 \cdot u_i} \qquad (\text{defau
 
 where $u_i$ is how many times variant $i$ has already been used on the line (and $i \ne i_{\text{prev}}$ whenever $\ge 2$ variants exist). Museum-grade top variants appear most often while quirkier authentic allographs still appear organically without rubber-stamping.
 
+### 5.4 Tier-1 Style-Adapted Gap Backfilling (`backfill_missing_glyphs`)
+When a manuscript or hybrid bank lacks rare characters (e.g., medieval capitals `B, F, K`, Greek `ψ`, or cross-language `w`), `backfill_missing_glyphs()` fills gaps cleanly at **0% GPU** without generative hallucination:
+1. Selects the most style-compatible **license-compliant** donor bank (`license_policy="same_license"` by default, or `"commercial_safe"`, or `--ignore-license` escape hatch).
+2. Physically adapts each borrowed real glyph into the target scribe's `describe_hand_style()` profile — **exact core x-height rescale**, **baseline-anchored slant shear** (`target_slant - donor_slant`), **sub-pixel pen-nib stroke weight thicken/thin**, and **tonal-curve harmonization** — tagging every adapted glyph transparently (`origin_id="backfill_adapted::..."`).
+3. For compositional medieval gaps when no eligible donor carries the letter (e.g. `w`/`W`), synthesizes a tight *double-u* (`v`+`v` or `u`+`u`) directly from distinct variants of the target scribe's own pen (`origin_id="compound_synth::..."`).
+
 ---
 
 ## 6. Measured Inter-Letter Spacing, Vertical Cadence & Natural Rendering Physics
