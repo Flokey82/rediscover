@@ -896,3 +896,66 @@ def test_template_overlay_sanity_audit_catches_broken_glyph() -> None:
     assert rep["total_glyphs_checked"] == 2
     assert rep["flagged_count"] == 1
     assert rep["flagged_glyphs"][0]["source_stem"] == "bad_stem"
+
+
+def test_adjacent_line_ink_stripping_preserves_descenders_and_cleans_non_descenders() -> None:
+    from rediscover.ocr.synth_lab.allograph_font import _strip_detached_adjacent_line_ink
+
+    # 1. Non-descender 'b' with a disconnected ascender cap from the line below at the bottom edge
+    b_patch = np.zeros((62, 28), dtype=np.float32)
+    cv2.rectangle(b_patch, (4, 6), (8, 36), 0.92, -1)  # stem of 'b'
+    cv2.circle(b_patch, (15, 29), 8, 0.90, 3)  # bowl of 'b' sitting on baseline y=36
+    cv2.circle(b_patch, (18, 57), 5, 0.88, -1)  # detached line-below intrusion!
+    cleaned_b = _strip_detached_adjacent_line_ink(b_patch, 18, 36, 36.0, char="b")
+    assert float(np.max(cleaned_b[50:, :])) == 0.0, "Line-below blob below 'b' must be stripped"
+    assert float(np.sum(cleaned_b[6:38, :])) > 0.9 * float(np.sum(b_patch[6:38, :]))
+
+    # 2. Real descender 'p' keeps its connected tail below baseline while dropping a detached line-below blob
+    p_patch = np.zeros((66, 28), dtype=np.float32)
+    cv2.rectangle(p_patch, (6, 18), (10, 50), 0.92, -1)  # connected stem descending below baseline y=36
+    cv2.circle(p_patch, (16, 27), 8, 0.90, 3)  # bowl of 'p'
+    cv2.circle(p_patch, (20, 62), 4, 0.88, -1)  # detached line-below intrusion at bottom edge!
+    cleaned_p = _strip_detached_adjacent_line_ink(p_patch, 18, 36, 36.0, char="p")
+    assert float(np.max(cleaned_p[40:50, 6:10])) > 0.85, "Connected descender of 'p' must be preserved"
+    assert float(np.max(cleaned_p[58:, 16:])) == 0.0, "Detached bottom-edge blob under 'p' must be stripped"
+
+
+def test_rival_template_confusion_gate_prunes_cropped_m_as_n() -> None:
+    from rediscover.ocr.synth_lab.allograph_font import (
+        _bank_char_template,
+        _prune_rival_confused_glyphs,
+    )
+
+    bank = _make_styled_bank("rival_gate_test", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="mn")
+    # Build canonical consensus templates for 'm' and 'n' (and ensure >= 6 variants so both are well-attested)
+    for ch in ("m", "n"):
+        while len(bank.glyphs_by_char[ch]) < 6:
+            bank.glyphs_by_char[ch].append(bank.glyphs_by_char[ch][0])
+        tmpl = _bank_char_template(bank, ch)
+        assert tmpl is not None
+        bank.consensus_masks[ch] = tmpl
+
+    # Inject a genuine 'n' glyph mislabeled into the 'm' bucket (just like a 2-minim cropped 'm')
+    fake_m = AllographGlyph(
+        char="m",
+        alpha=bank.glyphs_by_char["n"][0].alpha.copy(),
+        baseline_y=bank.glyphs_by_char["n"][0].baseline_y,
+        advance_px=bank.glyphs_by_char["n"][0].advance_px,
+        origin_id="rival_gate_test",
+        script="latin",
+        source_stem="cropped_m_stem",
+        line_id="bad_m",
+        confidence=0.80,
+        is_rtl=False,
+    )
+    bank.glyphs_by_char["m"].append(fake_m)
+    before_n = len(bank.glyphs_by_char["m"])
+
+    cleaned, n_pruned = _prune_rival_confused_glyphs(
+        bank.glyphs_by_char,
+        bank.consensus_masks,
+        body_h=float(bank.median_line_height_px / 1.65),
+    )
+    assert n_pruned >= 1
+    assert len(cleaned["m"]) == before_n - 1
+    assert all(g.source_stem != "cropped_m_stem" for g in cleaned["m"])

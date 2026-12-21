@@ -198,16 +198,16 @@ _CHAR_WIDTH_PRIORS: dict[str, float] = {
     "q": 0.98,
     "u": 1.00,
     "y": 0.94,
-    "m": 1.48,
-    "w": 1.42,
+    "m": 1.58,
+    "w": 1.50,
     # Latin uppercase
     "I": 0.54,
     "J": 0.72,
     "L": 0.95,
     "T": 1.02,
     "F": 0.96,
-    "M": 1.56,
-    "W": 1.56,
+    "M": 1.62,
+    "W": 1.62,
     # Greek
     "ι": 0.46,
     "ρ": 0.84,
@@ -958,6 +958,99 @@ def _clean_glyph_edge_slivers(glyph_alpha: np.ndarray) -> np.ndarray:
     return out
 
 
+def _strip_detached_adjacent_line_ink(
+    glyph_alpha: np.ndarray,
+    local_body_top: int,
+    local_body_bot: int,
+    local_baseline_y: float,
+    *,
+    char: str = "",
+) -> np.ndarray:
+    """Strip disconnected ascender/descender intrusions from adjacent lines above or below.
+
+    In densely packed medieval manuscripts (e.g. 13th-century Paris Bible Gothic Textura),
+    vertical crop windows routinely catch ascender caps from the line below or descender tips
+    from the line above. Because authentic letter strokes (including real descenders like
+    `g p q y f x`) connect continuously through the main body band, any disconnected island
+    floating strictly below the baseline or clipped to the top/bottom crop edge with a clear
+    gap from the primary glyph body is cleanly removed.
+    """
+    h, w = glyph_alpha.shape[:2]
+    if h < 6 or w < 3:
+        return glyph_alpha
+
+    bin_mask = (glyph_alpha > 0.12).astype(np.uint8)
+    n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
+    if n_lbl <= 2:
+        return glyph_alpha
+
+    body_h = max(8.0, float(local_body_bot - local_body_top + 1))
+    has_descender = (char in _DESCENDER_CHARS) or (char in {"x", "X"})
+
+    # Identify primary body components (overlapping the core x-height band, or largest overall)
+    primary_labels: set[int] = set()
+    max_lbl = 1
+    max_area = -1
+    for lbl in range(1, n_lbl):
+        ly = int(stats[lbl, cv2.CC_STAT_TOP])
+        lh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+        if area > max_area:
+            max_area = area
+            max_lbl = lbl
+        # Component overlaps core vertical body band `[local_body_top, local_body_bot]`
+        if (ly + lh - 1) >= local_body_top and ly <= local_body_bot:
+            primary_labels.add(lbl)
+    if not primary_labels:
+        primary_labels.add(max_lbl)
+
+    primary_bot = max(
+        int(stats[lbl, cv2.CC_STAT_TOP]) + int(stats[lbl, cv2.CC_STAT_HEIGHT]) - 1
+        for lbl in primary_labels
+    )
+
+    out = glyph_alpha.copy()
+    bl_i = float(local_baseline_y)
+    sub_gap_min = max(3, int(round(0.12 * body_h)))
+    sup_cut = local_body_top - max(3, int(round(0.16 * body_h)))
+
+    for lbl in range(1, n_lbl):
+        if lbl in primary_labels:
+            continue
+        ly = int(stats[lbl, cv2.CC_STAT_TOP])
+        lh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
+        lw = int(stats[lbl, cv2.CC_STAT_WIDTH])
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+        ly1 = ly + lh - 1
+
+        # Tiny isolated dust speck anywhere
+        if area <= 4 and lw <= 2 and lh <= 2:
+            out[labels == lbl] = 0.0
+            continue
+
+        # Disconnected component strictly below baseline -> ascender cap from the line below!
+        if not has_descender:
+            if ly >= int(round(bl_i)) + 1 or (ly >= local_body_bot + 1 and ly1 >= h - 2):
+                out[labels == lbl] = 0.0
+                continue
+        else:
+            # For descender letters (g, p, q, y, f, x), keep broken strokes closely hugging
+            # the primary stroke, but strip disconnected line-below blobs touching bottom edge
+            # or separated by a clear whitespace gap below the primary stroke / baseline.
+            if ly >= int(round(bl_i)) + max(2, int(round(0.10 * body_h))):
+                gap_below_primary = ly - primary_bot
+                if ly1 >= h - 2 or gap_below_primary >= sub_gap_min:
+                    out[labels == lbl] = 0.0
+                    continue
+
+        # Disconnected component clipped at the very top edge far above body band -> line-above descender!
+        if ly <= 1 and ly1 <= sup_cut:
+            out[labels == lbl] = 0.0
+            continue
+
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Stage B & C: Monotonic Word-Level Gate + Character-Level DP Aligner
 # ---------------------------------------------------------------------------
@@ -1267,8 +1360,12 @@ def _segment_word_chars_dp(
     dp[0, 0] = 0.0
 
     # Precompute cumulative min/max feasible x bounds to keep DP super fast
-    w_mins = [max(3, int(math.floor(0.45 * ew))) for ew in exp_w]
-    w_maxs = [max(w_mins[i] + 2, int(math.ceil(1.68 * ew))) for i, ew in enumerate(exp_w)]
+    # Wide 3-minim letters (m/w/M/W) keep a tighter lower floor (>= 0.62 * ew) so DP never crops 3 minims to 2!
+    w_mins = [
+        max(3, int(math.floor((0.62 if float(priors[i]) >= 1.35 else 0.48) * ew)))
+        for i, ew in enumerate(exp_w)
+    ]
+    w_maxs = [max(w_mins[i] + 2, int(math.ceil(1.52 * ew))) for i, ew in enumerate(exp_w)]
     cum_min = np.concatenate([[0], np.cumsum(w_mins)])
     cum_max = np.concatenate([[0], np.cumsum(w_maxs)])
     rem_min = np.concatenate([np.cumsum(w_mins[::-1])[::-1], [0]])
@@ -2207,9 +2304,10 @@ def _crop_glyph_from_alpha(
     y_body_top: int,
     y_body_bot: int,
     *,
+    char: str = "",
     is_hebrew_clean: bool = False,
 ) -> tuple[np.ndarray, float, float] | None:
-    """Slice a single character column `[x0, x1]`, clean edge slivers, and return `(alpha_u8, bl_y, adv_px)`."""
+    """Slice a single character column `[x0, x1]`, clean edge slivers & adjacent-line bleed, return `(alpha_u8, bl_y, adv_px)`."""
     h, w = alpha.shape[:2]
     cx0 = max(0, int(x0))
     cx1 = min(w, int(x1))
@@ -2217,18 +2315,27 @@ def _crop_glyph_from_alpha(
         return None
 
     body_h = max(8.0, float(y_body_bot - y_body_top + 1))
-    # Generous vertical window capturing ascenders (lamed, d, l) and descenders (qof, final kaf/nun, g, p, q)
+    has_desc = (char in _DESCENDER_CHARS) or (char in {"x", "X"}) or (not char)
+    # Tighter lower margin for non-descenders so dense codices don't grab ascenders from the line below
     vy0 = max(0, int(math.floor(y_body_top - 1.15 * body_h)))
-    vy1 = min(h, int(math.ceil(y_body_bot + 1.05 * body_h)))
+    vy1 = min(h, int(math.ceil(y_body_bot + (1.00 if has_desc else 0.42) * body_h)))
     patch = alpha[vy0:vy1, cx0:cx1].copy()
     if patch.size == 0:
         return None
 
     patch = _clean_glyph_edge_slivers(patch)
+    local_top = max(0, y_body_top - vy0)
+    local_bot = min(patch.shape[0] - 1, y_body_bot - vy0)
+    local_bl_patch = float(canon_bl_y - vy0)
+    patch = _strip_detached_adjacent_line_ink(
+        patch,
+        local_top,
+        local_bot,
+        local_bl_patch,
+        char=char,
+    )
     if is_hebrew_clean:
-        # Remove any tiny detached fragment below local body bottom
-        local_top = max(0, y_body_top - vy0)
-        local_bot = min(patch.shape[0] - 1, y_body_bot - vy0)
+        # Also remove any detached Hebrew niqqud / te'amim dots below local body bottom
         patch = _strip_detached_sub_baseline_marks(patch, local_top, local_bot)
 
     # Zero ultra-faint dust halos (< 0.10) before tight ink bounding-box crop
@@ -2356,6 +2463,13 @@ def harvest_allograph_bank(
     skipped_low_ink = 0
 
     for ln in loaded_lines:
+        # When harvesting a specific script (e.g. "latin"), skip lines belonging to a different script
+        # (prevents mixed-script datasets like TranscriboQuest from leaking Greek letters into a Latin bank).
+        if eff_script and eff_script != "unknown":
+            line_sc = infer_script_from_text(ln.text)
+            if line_sc and line_sc != "unknown" and line_sc != eff_script:
+                skipped_markup += 1
+                continue
         tokens = _parse_gt_tokens(ln.text)
         if not tokens:
             skipped_markup += 1
@@ -2517,6 +2631,7 @@ def harvest_allograph_bank(
                     canon_bl_s,
                     y_top_s,
                     y_bot_s,
+                    char=ch,
                     is_hebrew_clean=(eff_script == "hebrew"),
                 )
                 if cropped is None:
@@ -2639,6 +2754,15 @@ def harvest_allograph_bank(
 
             if len(snapped) >= min_variants_per_char:
                 final_by_char[ch] = snapped
+
+    # Cross-character rival-template confusion gate: prune misaligned variants that match a different
+    # letter's template decisively better (e.g., 2-minim cropped 'm' -> 'n', mis-sliced 'e' -> 'a'/'o'/'s')
+    final_by_char, rival_confused_pruned_total = _prune_rival_confused_glyphs(
+        final_by_char,
+        consensus_masks,
+        canon_body_h,
+        script_prior=eff_prior,
+    )
 
     # Bank-wide mild sharpness + tonal-curve harmonization: bring soft/pale/heavy outlier glyphs
     # gently into the same coherent optical density & crispness region (zero exterior halos!)
@@ -2771,6 +2895,7 @@ def harvest_allograph_bank(
             "raw_glyphs_harvested": raw_total,
             "glyphs_pruned_medoid": pruned_total,
             "glyphs_pruned_broken_template": broken_template_pruned_total,
+            "glyphs_pruned_rival_confused": rival_confused_pruned_total,
             "consensus_trimmed_count": consensus_trimmed_total,
             "consensus_doc_only_chars": consensus_doc_only_chars,
             "consensus_prior_blended_chars": consensus_prior_blended_chars,
@@ -3762,6 +3887,117 @@ def _prune_broken_glyphs_against_template(
         else:
             kept.append(g)
     return kept, len(flagged), flagged
+
+
+# Legitimate paleographic twin pairs whose medieval letterforms naturally overlap closely
+# (e.g. Gothic minims `u`/`n`, `u`/`v`, Hebrew `ד`/`ר`, `ה`/`ח`) — exempt from rival-template pruning.
+_PALEOGRAPHIC_TWIN_PAIRS: frozenset[frozenset[str]] = frozenset(
+    {
+        frozenset(("u", "n")),
+        frozenset(("u", "v")),
+        frozenset(("i", "l")),
+        frozenset(("I", "l")),
+        frozenset(("I", "j")),
+        frozenset(("c", "e")),
+        frozenset(("ד", "ר")),
+        frozenset(("ה", "ח")),
+        frozenset(("ו", "ז")),
+        frozenset(("ב", "כ")),
+        frozenset(("ן", "ו")),
+        frozenset(("ν", "υ")),
+    }
+)
+
+
+def _prune_rival_confused_glyphs(
+    final_by_char: dict[str, list[AllographGlyph]],
+    consensus_masks: dict[str, np.ndarray],
+    body_h: float,
+    *,
+    script_prior: ScriptConsensusPrior | None = None,
+    min_cos_margin: float = 0.08,
+    min_iou_margin: float = 0.05,
+    min_rival_samples: int = 6,
+    max_shift: int = 4,
+) -> tuple[dict[str, list[AllographGlyph]], int]:
+    """Prune misaligned glyphs that match a DIFFERENT character's template decisively better than their own.
+
+    Catches classic DP-shift mistakes that single-template checks miss — such as a 2-minim cropped `'m'`
+    matching `'n'` (`+0.13` cosine), a mis-sliced `'x'` matching `'r'` (`+0.15`), or an `'a'`/`'o'`/`'s'`
+    landing in the `'e'` bucket (`+0.08–0.14`).
+    """
+    # Collect well-attested same-bank rival templates
+    rival_templates: dict[str, np.ndarray] = {}
+    for ch, glist in final_by_char.items():
+        if len(glist) >= min_rival_samples and ch in consensus_masks:
+            rival_templates[ch] = consensus_masks[ch].astype(np.float32)
+
+    if len(rival_templates) < 2:
+        return final_by_char, 0
+
+    pruned_total = 0
+    cleaned_map: dict[str, list[AllographGlyph]] = {}
+    for ch, glist in final_by_char.items():
+        own_tmpl = consensus_masks.get(ch)
+        pr_mask = script_prior.masks_by_char.get(ch) if script_prior is not None else None
+        pr_cnt = int(script_prior.sample_counts.get(ch, 0)) if script_prior is not None else 0
+        if pr_mask is not None and pr_cnt >= 6:
+            if own_tmpl is not None and len(glist) >= 6:
+                own_ref = (0.55 * own_tmpl + 0.45 * pr_mask).astype(np.float32)
+            else:
+                own_ref = pr_mask.astype(np.float32)
+        elif own_tmpl is not None and len(glist) >= 5:
+            own_ref = own_tmpl.astype(np.float32)
+        else:
+            cleaned_map[ch] = list(glist)
+            continue
+
+        # Only compete against rivals of the same case (for bicameral scripts) and not twin pairs
+        ch_is_upper = ch.isupper()
+        ch_is_lower = ch.islower()
+        cand_rivals = [
+            (rch, rtmpl)
+            for rch, rtmpl in rival_templates.items()
+            if rch != ch
+            and frozenset((ch, rch)) not in _PALEOGRAPHIC_TWIN_PAIRS
+            and (not (ch_is_upper or ch_is_lower) or (rch.isupper() == ch_is_upper and rch.islower() == ch_is_lower))
+        ]
+        if not cand_rivals:
+            cleaned_map[ch] = list(glist)
+            continue
+
+        kept: list[AllographGlyph] = []
+        scored_all: list[tuple[float, AllographGlyph]] = []
+        for g in glist:
+            g_can = _glyph_to_canonical_64(g, body_h)
+            own_cos, own_iou = _template_pair_similarity(g_can, own_ref, max_shift=max_shift)
+            is_confused = False
+            worst_margin = -1.0
+            for _rch, rtmpl in cand_rivals:
+                r_cos, r_iou = _template_pair_similarity(g_can, rtmpl, max_shift=max_shift)
+                cm = r_cos - own_cos
+                im = r_iou - own_iou
+                if cm > worst_margin:
+                    worst_margin = cm
+                if cm >= float(min_cos_margin) and im >= float(min_iou_margin):
+                    is_confused = True
+                    break
+            scored_all.append((own_cos - max(0.0, worst_margin), g))
+            if not is_confused:
+                kept.append(g)
+
+        if kept:
+            pruned_total += len(glist) - len(kept)
+            cleaned_map[ch] = kept
+        elif scored_all:
+            # Always keep the single cleanest fallback rather than emptying a rare character completely
+            best_g = max(scored_all, key=lambda kv: kv[0])[1]
+            pruned_total += max(0, len(glist) - 1)
+            cleaned_map[ch] = [best_g]
+        else:
+            cleaned_map[ch] = list(glist)
+
+    return cleaned_map, pruned_total
 
 
 def audit_bank_glyph_integrity(
