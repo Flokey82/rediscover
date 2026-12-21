@@ -730,7 +730,26 @@ def load_isolated_line_bank(
             txt = gt_p.read_text(encoding="utf-8", errors="replace").strip()
             if not txt:
                 continue
-            bgr = _read_bgr(ip)
+            if ip.suffix.lower() == ".png":
+                try:
+                    raw_u = cv2.imdecode(np.fromfile(str(ip), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+                except Exception:
+                    raw_u = None
+                if raw_u is not None and raw_u.ndim == 3 and raw_u.shape[2] == 4:
+                    # Composite transparent polygon-masked PNG border onto local parchment instead of black!
+                    a_ch = raw_u[:, :, 3].astype(np.float32) / 255.0
+                    rgb_f = raw_u[:, :, :3].astype(np.float32)
+                    op = a_ch >= 0.85
+                    bg_c = (
+                        np.percentile(rgb_f[op], 85, axis=0).astype(np.float32)
+                        if int(np.count_nonzero(op)) >= 24
+                        else np.array([225.0, 232.0, 238.0], dtype=np.float32)
+                    )
+                    bgr = np.clip(np.round(rgb_f * a_ch[:, :, None] + bg_c[None, None, :] * (1.0 - a_ch[:, :, None])), 0, 255).astype(np.uint8)
+                else:
+                    bgr = _read_bgr(ip)
+            else:
+                bgr = _read_bgr(ip)
             if bgr is None or bgr.shape[0] < min_line_height or bgr.shape[1] < min_line_width:
                 continue
             ch, cw = bgr.shape[:2]
@@ -1069,10 +1088,36 @@ def extract_ink_layer(
     """Estimate and remove source paper background to yield a seamless ink alpha layer in [0, 1].
 
     Background pixels strictly map to `0.0` so zero rectangular crop-box seams
-    can ever transfer onto a target parchment canvas.
+    can ever transfer onto a target parchment canvas. Automatically detects and
+    ignores pure-black (`<= 4`) border-connected polygon-mask padding (common in
+    CATMuS / eScriptorium / Kraken line PNG exports).
     """
-    img_f = image_bgr.astype(np.float32)
+    img_f = image_bgr.astype(np.float32).copy()
     h, w = img_f.shape[:2]
+
+    # Detect border-connected pure-black polygon padding (e.g. CATMuS / eScriptorium masked PNGs)
+    eff_valid_mask = valid_mask.astype(np.float32).copy() if valid_mask is not None else None
+    is_pure_black = np.max(image_bgr, axis=2) <= 4
+    if int(np.count_nonzero(is_pure_black)) >= 12:
+        n_cc, cc_lbl, cc_stats, _ = cv2.connectedComponentsWithStats(is_pure_black.astype(np.uint8), connectivity=8)
+        pad_mask = np.zeros((h, w), dtype=bool)
+        for lbl in range(1, n_cc):
+            lx = int(cc_stats[lbl, cv2.CC_STAT_LEFT])
+            ly = int(cc_stats[lbl, cv2.CC_STAT_TOP])
+            lw = int(cc_stats[lbl, cv2.CC_STAT_WIDTH])
+            lh = int(cc_stats[lbl, cv2.CC_STAT_HEIGHT])
+            area = int(cc_stats[lbl, cv2.CC_STAT_AREA])
+            touches_border = (lx == 0) or (ly == 0) or (lx + lw >= w) or (ly + lh >= h)
+            if touches_border and area >= 12:
+                pad_mask |= cc_lbl == lbl
+        if np.any(pad_mask) and int(np.count_nonzero(~pad_mask)) >= 32:
+            # Fill pure-black polygon border with local parchment color BEFORE background estimation
+            parch_bgr = np.percentile(img_f[~pad_mask], 85, axis=0).astype(np.float32)
+            img_f[pad_mask] = parch_bgr
+            # Dilate mask by 1px to kill 1px anti-aliased dark fringe along polygon cut edge
+            pad_fringe = cv2.dilate(pad_mask.astype(np.uint8), np.ones((3, 3), dtype=np.uint8), iterations=1) > 0
+            valid_poly = (~pad_fringe).astype(np.float32)
+            eff_valid_mask = valid_poly if eff_valid_mask is None else (eff_valid_mask * valid_poly)
 
     # Local paper background estimation via morphological closing + smoothing
     # Kernel sized to bridge stroke thickness while tracking gradual illumination shifts
@@ -1083,8 +1128,8 @@ def extract_ink_layer(
     bg_local = cv2.GaussianBlur(closed, (blur_k, blur_k), 0)
 
     # Guard against large solid ink blobs dragging bg_local down
-    if valid_mask is not None and np.any(valid_mask > 0.5):
-        p90 = np.percentile(img_f[valid_mask > 0.5], 90, axis=0).astype(np.float32)
+    if eff_valid_mask is not None and np.any(eff_valid_mask > 0.5):
+        p90 = np.percentile(img_f[eff_valid_mask > 0.5], 90, axis=0).astype(np.float32)
     else:
         p90 = np.percentile(img_f, 90, axis=(0, 1)).astype(np.float32)
     bg_est = np.maximum(bg_local, np.maximum(p90 * 0.82, 32.0))
@@ -1095,8 +1140,8 @@ def extract_ink_layer(
     ch_density = 1.0 - np.min(trans, axis=2)
     raw_density = np.maximum(lum_density, 0.85 * ch_density)
 
-    if valid_mask is not None:
-        sample_vals = raw_density[valid_mask > 0.5]
+    if eff_valid_mask is not None and np.any(eff_valid_mask > 0.5):
+        sample_vals = raw_density[eff_valid_mask > 0.5]
     else:
         sample_vals = raw_density.ravel()
 
@@ -1122,8 +1167,8 @@ def extract_ink_layer(
     # Restore rich stroke opacity smoothly above noise floor
     alpha = np.where(alpha > 0.0, np.power(alpha, 0.78), 0.0).astype(np.float32)
 
-    if valid_mask is not None:
-        alpha *= np.clip(valid_mask.astype(np.float32), 0.0, 1.0)
+    if eff_valid_mask is not None:
+        alpha *= np.clip(eff_valid_mask.astype(np.float32), 0.0, 1.0)
     return alpha
 
 

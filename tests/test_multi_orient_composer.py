@@ -473,3 +473,19 @@ def test_prune_neighbor_line_bleed_removes_adjacent_tips_keeps_diacritics() -> N
     # Stray neighbor-line tips below baseline & touching top rim must be pruned back to paper luminance!
     assert float(gray[76 - 6 : 87 - 6, 70 - 8 : 162 - 8].min()) > 180.0
     assert float(gray[10 - 6 : 18 - 6, 117 - 8 : 126 - 8].min()) > 180.0
+
+
+def test_extract_ink_layer_ignores_black_polygon_border_padding() -> None:
+    """Pure-black border-connected polygon masks (e.g. CATMuS/eScriptorium PNGs) map strictly to alpha=0."""
+    img = np.zeros((64, 240, 3), dtype=np.uint8)  # pure-black outer polygon border!
+    # Interior warm parchment strip with crisp dark text
+    img[12:52, 14:226] = (198, 212, 224)
+    cv2.putText(img, "alpha beta", (24, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (34, 40, 48), 2, cv2.LINE_AA)
+
+    alpha = extract_ink_layer(img)
+    # Outer black polygon border must stay strictly zero!
+    assert float(alpha[:10, :].max()) == 0.0
+    assert float(alpha[54:, :].max()) == 0.0
+    assert float(alpha[:, :12].max()) == 0.0
+    # Real interior ink must remain strong and clean!
+    assert float(alpha[16:48, 20:210].max()) > 0.70
