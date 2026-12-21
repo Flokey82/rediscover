@@ -187,9 +187,34 @@ rediscover synth-font-harvest data\corpora_htr\latin_onb_2160_9c_carol --script 
 # 3. Scout paleographically similar hands (same parent license by default; --ignore-license to opt out) & build quality-ranked hybrids
 rediscover synth-font-scout bank_9c bank_13c_a bank_13c_b bank_15c --license-policy same_license -o data\eval\synth_living_font_preview\scouted_hybrids
 
-# 4. Compare paleographic similarity across scribes & blend into a new chimera / diverse hand
+# 4. Backfill missing letters (Tier-1 style-adapted donors + Tier-2 diacritics, ligatures, small-caps & medieval equivs)
+rediscover synth-font-backfill bank_gothic bank_cursive --license-policy same_license -o data\eval\synth_living_font_preview\gothic_filled
+
+# 5. Compare paleographic similarity across scribes & blend into a new chimera / diverse hand
 rediscover synth-font-blend bank_9c bank_13c bank_15c --mode chimera_per_char --commercial-safe-only -o data\eval\synth_living_font_preview\chimera_latin
 
-# 5. Render brand-new historical phrases & compose a full Wave 7+ multi-orientation manuscript page
+# 6. Render brand-new historical phrases & compose a full Wave 7+ multi-orientation manuscript page
 rediscover synth-font-render data\eval\synth_living_font_preview\latin_carol_bank --text "recipe oleum et mel pro dolore capitis" --compose-page -o data\eval\synth_living_font_preview\rendered
 ```
+
+---
+
+## 9. Roadmap: Cursive Scripts & Next-Wave Improvements
+
+While discrete and semi-joining scripts (Medieval Latin, Polytonic Greek, Medieval Hebrew, Coptic, Armenian, Ethiopic) now work end-to-end at 0% GPU, the following upgrades remain queued on `OCR_ROADMAP.md` (`§14.6`):
+
+### 9.1 Joining & Cursive Scripts (Arabic, Syriac, Devanagari, German *Kurrent*)
+1. **CTC Forced-Alignment Harvester Bridge (Post-Wave 6):** Extract exact character & PAW boxes from Wave 6 `PP-OCRv6` / Kraken `(T, C)` log-probs forced-aligned strictly against **human ground-truth transcripts** (zero OCR feedback loop!) and feed directly into `harvest_from_char_boxes()`.
+2. **Arabic & Syriac Contextual Shaping + PAW Grafting:**
+   - Bucket glyphs by contextual joining form (`iso / init / med / fin`) via Unicode joining rules.
+   - Harvest atomic **PAW (Piece-of-Arabic-Word) & calligraphic ligature chunks** (`لا`, `لم`, `في`, Syriac *Taw-Alaph*) for natural *Naskh* / *Nastaʿlīq* / *Riqʿa* / *Serto* flow.
+   - Measure entry/exit stroke anchor heights `(y_in, y_out)` per positional glyph and bridge joining seams with ink-density-matched sub-pixel *kashida* connectors.
+   - Optionally separate *rasm* skeletons from floating *iʿjām* dot clusters (`1/2/3` dots) and *ḥarakāt* / Syriac *seyame*.
+3. **Devanagari *Shirorekhā* & Conjunct *Akṣara* Harvesting:** Segment complete grapheme clusters (*akṣaras*: consonant + virama conjuncts + *mātrā* signs), anchor to the hanging *shirorekhā* topline, and bridge continuous word-wide headline bars.
+4. **German *Kurrent* / *Sütterlin* & Cursive Bigram Grafting:** Harvest top-K ligature bigrams (`ch`, `ck`, `st`, `sch`, `qu`, `en`, `er`, Greek `στ`/`ου`, Hebrew `אל`) alongside entry/exit upstroke tangent matching.
+
+### 9.2 Quality, Coverage & Downstream Training Integration
+5. **Opt-In `preserve_diacritics=True` in `harvest_allograph_bank`:** Keep precomposed accents intact during DP harvesting so `_harvest_diacritic_bank()` extracts 100% real scribe-drawn accents and Greek breathings directly from the folio before falling back to quill-nib synthesis.
+6. **Versioned Commercial-Safe Scribe Library:** Scout and backfill clean `CC0` / `CC-BY-4.0` / `PDM` banks across Latin, Greek, Hebrew (`Sofer Mahir` / `Tikkoun Sofrim`), Arabic, and Syriac.
+7. **Tier-3 Optional Neural Calligraphic Inpainting (Post-Wave 6 GPU):** Opt-in local ComfyUI/ControlNet or `One-DM` / `DiffusionPen` fallback strictly for unattested non-homomorphic capitals (`B, D, G, H, R`) or scarce cursive hands (`origin_id="neural_inpaint::..."`, quarantined to `synthetic_augmented: True` weights).
+8. **Wave 7+ Full-Page Training & Zero-Leakage A/B Gating:** Compose Living Font OOV historical-vocabulary pages through the Multi-Orientation Composer + Archival Defects/3D Curl pipeline, verify `Realism Alignment Score ≥ 80/100` via `rediscover synth-calibrate`, and run strict zero-leakage A/B benchmarks for `blla_wave5` and `*_synth` recognizers before promotion.
