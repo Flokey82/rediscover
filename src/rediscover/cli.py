@@ -2645,3 +2645,59 @@ def synth_font_blend_cmd(
         f"{len(blended.glyphs_by_char)} chars, {sum(len(v) for v in blended.glyphs_by_char.values())} variants "
         f"from {len(banks)} scribes -> {output_dir}"
     )
+
+
+@app.command("synth-font-scout")
+def synth_font_scout_cmd(
+    bank_dirs: list[Path] = typer.Argument(..., help="Two or more harvested AllographBank directories to scout and cluster into hybrid fonts"),
+    output_dir: Path = typer.Option(Path("data/eval/synth_living_font_preview/scouted_hybrids"), "--output-dir", "-o", help="Output directory for scout report & quality-ranked hybrid banks"),
+    min_similarity: float = typer.Option(0.68, help="Minimum paleographic similarity threshold to cluster two scribes"),
+    max_donors: int = typer.Option(4, help="Maximum donor manuscripts merged into a single hybrid font"),
+    blend_mode: str = typer.Option("similar", help="Blend mode for each scouted cluster: similar, diverse, chimera_per_char"),
+    max_variants: int = typer.Option(28, help="Top-K highest-ranking variants retained per character"),
+    license_policy: str = typer.Option("same_license", help="License grouping policy: same_license (default, clean inheritance), commercial_safe, or any"),
+    ignore_license: bool = typer.Option(False, "--ignore-license", help="Explicit escape hatch: ignore license boundaries when clustering (still records combined license & attributions)"),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+) -> None:
+    """Scout paleographically similar manuscripts (prioritizing identical parent licenses) and build quality-ranked hybrid Living Fonts."""
+    import cv2
+    from PIL import Image
+    from rediscover.ocr.synth_lab import (
+        AllographBank,
+        render_allograph_contact_sheet,
+        scout_and_build_hybrid_fonts,
+    )
+
+    banks = [AllographBank.load(p) for p in bank_dirs if p.exists()]
+    if len(banks) < 2:
+        raise typer.BadParameter("Provide at least two existing AllographBank directories to scout")
+
+    res = scout_and_build_hybrid_fonts(
+        banks,
+        min_similarity=min_similarity,
+        max_donors_per_hybrid=max_donors,
+        blend_mode=blend_mode,
+        max_variants_per_char=max_variants,
+        license_policy=license_policy,
+        ignore_licenses=ignore_license,
+        seed=seed,
+    )
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for hyb in res["hybrids"]:
+        h_dir = output_dir / hyb.bank_id
+        hyb.save(h_dir)
+        sheet = render_allograph_contact_sheet(hyb)
+        Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGR2RGB)).save(
+            h_dir / "alphabet_qc.jpg", format="JPEG", quality=92
+        )
+
+    report_payload = {k: v for k, v in res.items() if k != "hybrids"}
+    (output_dir / "scout_report.json").write_text(
+        json.dumps(report_payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    console.print(
+        f"[bold green]Living Font scout complete:[/bold green] policy={res['license_policy']} "
+        f"(ignore_licenses={res['ignore_licenses']}), {res['hybrid_count']} hybrid font(s) built "
+        f"from {res['input_bank_count']} banks -> {output_dir}"
+    )

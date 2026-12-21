@@ -1052,3 +1052,111 @@ def test_template_guided_pass2_and_bigram_fusion_gate() -> None:
     assert any(f["fused_bigram"] == "ex" for f in flagged)
     assert all(g.source_stem != "fused_ex_stem" for g in cleaned["x"])
     assert len(cleaned["x"]) == len(clean_xs)
+
+
+def test_quality_ranking_probabilistic_sampling_and_license_aware_scouting(tmp_path: Path) -> None:
+    from rediscover.ocr.synth_lab import scout_and_build_hybrid_fonts
+
+    # 1. Harvested bank computes composite `quality_score`, sorts best-first, and persists through save/load
+    phrases = [
+        "alpha beta gamma delta",
+        "aqua oleum et mel",
+        "radix herba et cortex",
+        "mercurius et sulphur",
+        "dextra manus et pes",
+        "semen alba et nigra",
+    ]
+    lines = [_make_clean_latin_line(p, source_stem=f"q_s{i}", line_id=f"q_l{i}") for i, p in enumerate(phrases)]
+    bank = harvest_allograph_bank(lines=lines, bank_id="q_rank_test", script="latin", exclude_stems=set(), seed=13)
+    assert bank.harvest_stats.get("mean_quality_score", 0.0) > 0.4
+    for glist in bank.glyphs_by_char.values():
+        qs = [g.quality_score for g in glist]
+        assert all(0.05 <= q <= 1.0 for q in qs)
+        assert qs == sorted(qs, reverse=True), "Variants must be sorted best-first by quality_score"
+
+    saved = bank.save(tmp_path / "q_bank")
+    reloaded = AllographBank.load(saved)
+    for ch in bank.glyphs_by_char:
+        assert [round(g.quality_score, 3) for g in reloaded.glyphs_by_char[ch]] == [
+            round(g.quality_score, 3) for g in bank.glyphs_by_char[ch]
+        ]
+
+    # 2. Quality-weighted probabilistic sampling favors top-ranked variants while keeping strict anti-repeat!
+    sbank = _make_styled_bank("q_sample", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="a")
+    while len(sbank.glyphs_by_char["a"]) < 5:
+        src_g = sbank.glyphs_by_char["a"][0]
+        sbank.glyphs_by_char["a"].append(
+            AllographGlyph(
+                char=src_g.char,
+                alpha=src_g.alpha.copy(),
+                baseline_y=src_g.baseline_y,
+                advance_px=src_g.advance_px,
+                origin_id=src_g.origin_id,
+                script=src_g.script,
+                source_stem=f"{src_g.source_stem}_dup{len(sbank.glyphs_by_char['a'])}",
+                line_id=src_g.line_id,
+                confidence=src_g.confidence,
+                is_rtl=src_g.is_rtl,
+            )
+        )
+    sbank.glyphs_by_char["a"][0].quality_score = 0.98
+    sbank.glyphs_by_char["a"][1].quality_score = 0.94
+    for g_lo in sbank.glyphs_by_char["a"][2:]:
+        g_lo.quality_score = 0.25
+    _, boxes = render_living_font_line("a" * 40, sbank, seed=42, quality_power=3.5, return_char_boxes=True)
+    v_ids = [b["variant_idx"] for b in boxes]
+    assert all(v_ids[i] != v_ids[i + 1] for i in range(len(v_ids) - 1)), "Anti-repeat must hold under quality sampling"
+    top2_hits = sum(1 for v in v_ids if v in (0, 1))
+    assert top2_hits >= 28, f"Expected strong preference for high-quality variants (got {top2_hits}/40)"
+
+    # 3. License-aware scouting: `same_license` keeps CC-BY-4.0 & CC-BY-NC-SA-4.0 cleanly separated!
+    b_ccby_1 = _make_styled_bank("latin_ccby_1", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="abcegmnorst")
+    b_ccby_2 = _make_styled_bank("latin_ccby_2", cv2.FONT_HERSHEY_SIMPLEX, 3, chars="abcegmnorst")
+    b_nc_1 = _make_styled_bank("latin_nc_1", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="abcegmnorst")
+    b_nc_2 = _make_styled_bank("latin_nc_2", cv2.FONT_HERSHEY_SIMPLEX, 3, chars="abcegmnorst")
+    b_ccby_1.license, b_ccby_1.commercial_safe = "CC-BY-4.0", True
+    b_ccby_2.license, b_ccby_2.commercial_safe = "CC-BY-4.0", True
+    b_nc_1.license, b_nc_1.commercial_safe = "CC-BY-NC-SA-4.0", False
+    b_nc_2.license, b_nc_2.commercial_safe = "CC-BY-NC-SA-4.0", False
+
+    # Same-license default -> 2 clean clusters, each inheriting its exact parent license!
+    scout_same = scout_and_build_hybrid_fonts(
+        [b_ccby_1, b_nc_1, b_ccby_2, b_nc_2],
+        min_similarity=0.60,
+        license_policy="same_license",
+    )
+    assert scout_same["hybrid_count"] == 2
+    inherited = {h.license for h in scout_same["hybrids"]}
+    assert inherited == {"CC-BY-4.0", "CC-BY-NC-SA-4.0"}
+    ccby_h = next(h for h in scout_same["hybrids"] if h.license == "CC-BY-4.0")
+    assert ccby_h.commercial_safe is True
+    assert set(ccby_h.harvest_stats["scout_cluster_members"]) == {"latin_ccby_1", "latin_ccby_2"}
+    # Blended hybrid variants are quality-ranked descending!
+    for glist in ccby_h.glyphs_by_char.values():
+        qs = [g.quality_score for g in glist]
+        assert qs == sorted(qs, reverse=True)
+
+    # Commercial-safe policy -> excludes NC banks cleanly!
+    scout_safe = scout_and_build_hybrid_fonts(
+        [b_ccby_1, b_nc_1, b_ccby_2, b_nc_2],
+        min_similarity=0.60,
+        license_policy="commercial_safe",
+    )
+    assert scout_safe["hybrid_count"] == 1
+    assert scout_safe["hybrids"][0].commercial_safe is True
+    assert set(scout_safe["skipped_license_bank_ids"]) == {"latin_nc_1", "latin_nc_2"}
+
+    # Explicit escape hatch `ignore_licenses=True` -> merges across all 4 similar banks & records strictest combined license!
+    scout_any = scout_and_build_hybrid_fonts(
+        [b_ccby_1, b_nc_1, b_ccby_2, b_nc_2],
+        min_similarity=0.60,
+        max_donors_per_hybrid=4,
+        ignore_licenses=True,
+    )
+    assert scout_any["license_policy"] == "any"
+    assert scout_any["ignore_licenses"] is True
+    assert scout_any["hybrid_count"] == 1
+    merged = scout_any["hybrids"][0]
+    assert len(merged.harvest_stats["scout_cluster_members"]) == 4
+    assert merged.license == "CC-BY-NC-SA-4.0"
+    assert merged.commercial_safe is False

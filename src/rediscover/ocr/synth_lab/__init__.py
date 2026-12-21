@@ -18,6 +18,7 @@ safely alongside active Wave 3 Kraken training:
 
 from rediscover.ocr.synth_lab.allograph_font import (
     BLEND_MODES,
+    LICENSE_POLICIES,
     RTL_SCRIPTS,
     AllographBank,
     AllographGlyph,
@@ -39,6 +40,7 @@ from rediscover.ocr.synth_lab.allograph_font import (
     render_living_font_lines,
     render_similarity_and_blend_sheet,
     resolve_corpus_license,
+    scout_and_build_hybrid_fonts,
     strip_combining_marks,
     trim_glyphs_via_consensus_mask,
 )
@@ -107,6 +109,7 @@ __all__ = [
     "FRAMING_MODES",
     "INK_STYLES",
     "LAYOUT_TEMPLATES",
+    "LICENSE_POLICIES",
     "MATERIAL_TO_COMPOSER_SUBSTRATE",
     "MULTI_ORIENT_RECIPES",
     "RTL_SCRIPTS",
@@ -165,6 +168,7 @@ __all__ = [
     "render_substrate_survey_markdown",
     "resolve_corpus_license",
     "run_substrate_survey",
+    "scout_and_build_hybrid_fonts",
     "strip_combining_marks",
     "synthesize_layout_page",
     "trim_glyphs_via_consensus_mask",

@@ -333,6 +333,7 @@ class AllographGlyph:
     is_rtl: bool
     left_char: str = ""
     right_char: str = ""
+    quality_score: float = 0.0
 
     def __post_init__(self) -> None:
         if self.alpha.dtype != np.uint8:
@@ -678,6 +679,7 @@ class AllographBank:
                         "source_stem": g.source_stem,
                         "line_id": g.line_id,
                         "confidence": round(float(g.confidence), 4),
+                        "quality_score": round(float(g.quality_score), 4),
                         "is_rtl": bool(g.is_rtl),
                         **(
                             {"left_char": g.left_char} if g.left_char else {}
@@ -764,6 +766,7 @@ class AllographBank:
                             is_rtl=bool(rec.get("is_rtl", data.get("is_rtl", False))),
                             left_char=str(rec.get("left_char", "")),
                             right_char=str(rec.get("right_char", "")),
+                            quality_score=float(rec.get("quality_score", 0.0)),
                         )
                     )
                 if loaded:
@@ -3052,6 +3055,17 @@ def harvest_allograph_bank(
                     updated.append(g)
             final_by_char[ch] = updated
 
+    # Score every final glyph with composite paleographic `quality_score` and sort variants best-first
+    final_by_char = _score_and_rank_bank_glyphs(
+        final_by_char,
+        consensus_masks,
+        canon_body_h,
+        script_prior=eff_prior,
+        max_variants_per_char=max_variants_per_char,
+    )
+    all_q = [g.quality_score for gl in final_by_char.values() for g in gl if g.quality_score > 0.0]
+    mean_q = round(float(np.mean(all_q)), 4) if all_q else 0.0
+
     # Summarize real manuscript ink CIE L*a*b* & HSV saturation region
     if ink_bgr_samples:
         med_bgr_arr = np.median(np.stack(ink_bgr_samples, axis=0), axis=0)
@@ -3142,6 +3156,7 @@ def harvest_allograph_bank(
             "glyphs_sharpness_harmonized": sharp_harmonized_count,
             "bank_target_p50_density": round(target_p50, 3),
             "glyphs_curve_harmonized": curve_harmonized_count,
+            "mean_quality_score": mean_q,
             "final_glyphs": sum(len(v) for v in final_by_char.values()),
             "final_chars": len(final_by_char),
             "canonical_body_height_px": round(canon_body_h, 2),
@@ -3708,6 +3723,7 @@ def render_living_font_line(
     ink_bgr: tuple[int, int, int] = (26, 30, 36),
     use_measured_ink_color: bool = False,
     color_jitter_lab: float = 2.5,
+    quality_power: float = 2.5,
     return_char_boxes: bool = False,
 ) -> IsolatedLine | tuple[IsolatedLine, list[dict[str, Any]]]:
     """Render arbitrary `text` on-the-fly in a harvested scribe's allograph hand.
@@ -3811,12 +3827,23 @@ def render_living_font_line(
             v_idx = 0
         else:
             prev_i = last_idx.get(resolved_key, -1)
-            # Strongly avoid immediate repeat AND prefer least-used variants for rich variety
-            min_use = min(used_counts[resolved_key][i] for i in range(n_v) if i != prev_i)
-            pool = [i for i in range(n_v) if i != prev_i and used_counts[resolved_key][i] <= min_use + 1]
-            if not pool:
-                pool = [i for i in range(n_v) if i != prev_i]
-            v_idx = r.choice(pool)
+            cands = [i for i in range(n_v) if i != prev_i]
+            has_q = any(float(variants[i].quality_score) > 0.0 for i in cands)
+            if float(quality_power) > 0.0 and has_q:
+                # Quality-weighted probabilistic sampling with gentle usage decay + strict anti-repeat:
+                # highest-ranking variants are drawn most often while preserving genuine scribal diversity!
+                qp = max(0.0, float(quality_power))
+                weights = [
+                    (max(0.15, float(variants[i].quality_score) if variants[i].quality_score > 0.0 else float(variants[i].confidence)) ** qp)
+                    / (1.0 + 0.65 * float(used_counts[resolved_key][i]))
+                    for i in cands
+                ]
+                v_idx = r.choices(cands, weights=weights, k=1)[0]
+            else:
+                # Uniform anti-repeat least-used pool when quality_power == 0 or legacy unranked bank
+                min_use = min(used_counts[resolved_key][i] for i in cands)
+                pool = [i for i in cands if used_counts[resolved_key][i] <= min_use + 1] or cands
+                v_idx = r.choice(pool)
 
         last_idx[resolved_key] = v_idx
         used_counts[resolved_key][v_idx] += 1
@@ -4394,6 +4421,114 @@ def _prune_fused_bigram_glyphs(
     return cleaned_map, pruned_total, flagged_log
 
 
+def _score_and_rank_bank_glyphs(
+    glyphs_by_char: dict[str, list[AllographGlyph]],
+    consensus_masks: dict[str, np.ndarray],
+    body_h: float,
+    *,
+    script_prior: ScriptConsensusPrior | None = None,
+    max_variants_per_char: int | None = None,
+) -> dict[str, list[AllographGlyph]]:
+    """Compute a composite paleographic `quality_score` in `[0, 1]` for every glyph and sort best-first.
+
+    Combines four signals:
+      - `0.42`: Template fidelity (`0.60 * cosine + 0.40 * min(1, soft_iou / 0.65)`) vs consensus template
+      - `0.20`: Normalized ink-edge sharpness (`_glyph_edge_sharpness / bank_p85_sharpness`)
+      - `0.20`: Alignment confidence (`g.confidence`)
+      - `0.18`: Rival-letter safety margin (how cleanly the glyph beats non-twin rival templates)
+
+    Variants are returned strictly sorted by descending `quality_score` so top-ranked glyphs lead
+    and quality-weighted sampling (`quality_power`) favors museum-grade forms while retaining variety.
+    """
+    all_sh = [
+        _glyph_edge_sharpness(g.alpha)
+        for gl in glyphs_by_char.values()
+        for g in gl
+    ]
+    pos_sh = [s for s in all_sh if s > 0.05]
+    ref_sh = float(max(0.32, float(np.percentile(pos_sh, 85)))) if pos_sh else 0.55
+
+    # Well-attested rival templates (top-12 most frequent characters keep scoring fast on CPU)
+    rival_pool: list[tuple[str, np.ndarray]] = [
+        (ch, consensus_masks[ch].astype(np.float32))
+        for ch, gl in sorted(glyphs_by_char.items(), key=lambda kv: -len(kv[1]))
+        if len(gl) >= 5 and ch in consensus_masks
+    ][:14]
+
+    ranked_out: dict[str, list[AllographGlyph]] = {}
+    for ch, glist in glyphs_by_char.items():
+        if not glist:
+            continue
+        cm = consensus_masks.get(ch)
+        pr = script_prior.masks_by_char.get(ch) if script_prior is not None else None
+        pr_cnt = int(script_prior.sample_counts.get(ch, 0)) if script_prior is not None else 0
+        own_ref: np.ndarray | None = None
+        if cm is not None and len(glist) >= 5:
+            if pr is not None and pr_cnt >= 6:
+                own_ref = (0.60 * cm + 0.40 * pr).astype(np.float32)
+            else:
+                own_ref = cm.astype(np.float32)
+        elif pr is not None and pr_cnt >= 6:
+            own_ref = pr.astype(np.float32)
+        elif cm is not None:
+            own_ref = cm.astype(np.float32)
+
+        ch_up, ch_lo = ch.isupper(), ch.islower()
+        cand_rivals = [
+            (rch, rtmpl)
+            for rch, rtmpl in rival_pool
+            if rch != ch
+            and frozenset((ch, rch)) not in _PALEOGRAPHIC_TWIN_PAIRS
+            and (not (ch_up or ch_lo) or (rch.isupper() == ch_up and rch.islower() == ch_lo))
+        ][:8]
+
+        scored: list[AllographGlyph] = []
+        for g in glist:
+            sh_norm = min(1.0, _glyph_edge_sharpness(g.alpha) / ref_sh)
+            conf_norm = max(0.0, min(1.0, float(g.confidence)))
+
+            tmpl_fid = 0.68
+            rival_safety = 0.72
+            if own_ref is not None:
+                g_can = _glyph_to_canonical_64(g, body_h)
+                o_cos, o_iou = _template_pair_similarity(g_can, own_ref, max_shift=3)
+                tmpl_fid = max(0.0, min(1.0, 0.60 * o_cos + 0.40 * min(1.0, o_iou / 0.65)))
+                if cand_rivals:
+                    best_rc = max(
+                        _template_pair_similarity(g_can, rtmpl, max_shift=2)[0]
+                        for _rch, rtmpl in cand_rivals
+                    )
+                    margin = o_cos - best_rc
+                    rival_safety = max(0.0, min(1.0, 0.68 + 2.2 * margin))
+
+            q_score = round(
+                max(0.05, min(1.0, 0.42 * tmpl_fid + 0.20 * sh_norm + 0.20 * conf_norm + 0.18 * rival_safety)),
+                4,
+            )
+            scored.append(
+                AllographGlyph(
+                    char=g.char,
+                    alpha=g.alpha,
+                    baseline_y=g.baseline_y,
+                    advance_px=g.advance_px,
+                    origin_id=g.origin_id,
+                    script=g.script,
+                    source_stem=g.source_stem,
+                    line_id=g.line_id,
+                    confidence=g.confidence,
+                    is_rtl=g.is_rtl,
+                    left_char=g.left_char,
+                    right_char=g.right_char,
+                    quality_score=q_score,
+                )
+            )
+        scored.sort(key=lambda gg: (-gg.quality_score, -gg.confidence))
+        if max_variants_per_char is not None and max_variants_per_char > 0:
+            scored = scored[: int(max_variants_per_char)]
+        ranked_out[ch] = scored
+    return ranked_out
+
+
 def audit_bank_glyph_integrity(
     bank: AllographBank,
     *,
@@ -4709,6 +4844,9 @@ def _rescale_glyph_to_body_h(
         line_id=g.line_id,
         confidence=g.confidence,
         is_rtl=g.is_rtl,
+        left_char=g.left_char,
+        right_char=g.right_char,
+        quality_score=g.quality_score,
     )
 
 
@@ -4827,22 +4965,21 @@ def blend_allograph_banks(
         used_donor_ids: list[str] = []
 
         if eff_mode == "chimera_per_char":
-            # Assign this character primarily to ONE donor scribe (consistent fictional scribe!)
+            # Assign this character primarily to ONE donor scribe (consistent fictional scribe!),
+            # picking that donor's highest-ranking variants first!
             pick_pos = rng.choices(range(len(avail)), weights=[a[2] for a in avail], k=1)[0]
             _oi, primary_b, _pw, p_glyphs = avail[pick_pos]
-            pool_p = list(p_glyphs)
-            rng.shuffle(pool_p)
+            pool_p = sorted(p_glyphs, key=lambda gg: (-gg.quality_score, -gg.confidence))
             chosen_glyphs = pool_p[:max_variants_per_char]
             used_donor_ids = [primary_b.bank_id]
         else:
-            # Interleave variants from all available donors proportional to donor_weights
-            # Guarantees non-homogeneous multi-author variety on every rendered line!
+            # Take highest-ranking variants from each available donor proportional to donor_weights
+            # so multi-author hybrids combine the cleanest allographs across every donor!
             avail_w_sum = sum(a[2] for a in avail) or 1.0
             buckets: list[tuple[str, list[AllographGlyph]]] = []
             for _oi, b, dw, glist in avail:
                 quota = max(1, int(round(max_variants_per_char * (dw / avail_w_sum))))
-                pool_b = list(glist)
-                rng.shuffle(pool_b)
+                pool_b = sorted(glist, key=lambda gg: (-gg.quality_score, -gg.confidence))
                 buckets.append((b.bank_id, pool_b[:quota]))
                 used_donor_ids.append(b.bank_id)
             # Round-robin interleave across donor buckets so sampling visits all authors naturally
@@ -4912,9 +5049,22 @@ def blend_allograph_banks(
                     line_id=g.line_id,
                     confidence=g.confidence,
                     is_rtl=g.is_rtl,
+                    left_char=g.left_char,
+                    right_char=g.right_char,
+                    quality_score=g.quality_score,
                 )
                 for g in glist
             ]
+
+    # Re-score & rank the merged hybrid glyph pool best-first against the unified hybrid consensus
+    blended_glyphs = _score_and_rank_bank_glyphs(
+        blended_glyphs,
+        blended_masks,
+        target_body_h,
+        max_variants_per_char=max_variants_per_char,
+    )
+    bl_q = [g.quality_score for gl in blended_glyphs.values() for g in gl if g.quality_score > 0.0]
+    bl_mean_q = round(float(np.mean(bl_q)), 4) if bl_q else 0.0
 
     # Blend measured horizontal & vertical spacing statistics across donor scribes
     sp_donors = [(b.spacing_stats, donor_weights[i]) for i, b in zip(selected_indices, used_banks) if int((b.spacing_stats or {}).get("pair_count", 0)) >= 5]
@@ -4964,11 +5114,234 @@ def blend_allograph_banks(
                 for i in selected_indices
             ],
             "canonical_body_height_px": round(target_body_h, 2),
+            "mean_quality_score": bl_mean_q,
             "final_chars": len(blended_glyphs),
             "final_glyphs": sum(len(v) for v in blended_glyphs.values()),
             "per_char_donor_sample": {k: per_char_donor[k] for k in list(per_char_donor.keys())[:24]},
         },
     )
+
+
+LICENSE_POLICIES: tuple[str, ...] = ("same_license", "commercial_safe", "any")
+
+
+def _norm_license_bucket(lic: str) -> str:
+    s = re.sub(r"\s+", "-", (lic or "").strip()).upper()
+    return s if s else "UNKNOWN"
+
+
+def scout_and_build_hybrid_fonts(
+    banks: Sequence[AllographBank],
+    *,
+    min_similarity: float = 0.68,
+    max_donors_per_hybrid: int = 4,
+    min_cluster_size: int = 2,
+    include_singletons: bool = False,
+    blend_mode: str = "similar",
+    max_variants_per_char: int = 28,
+    license_policy: str = "same_license",
+    ignore_licenses: bool = False,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Scout paleographically similar manuscripts and assemble quality-ranked hybrid Living Fonts.
+
+    License Inheritance Policy:
+      - `"same_license"` *(default)*: Strictly groups manuscripts sharing the **exact same parent
+        license** (e.g. `CC-BY-4.0` with `CC-BY-4.0`, `CC0-1.0` with `CC0-1.0`, `CC-BY-NC-SA-4.0`
+        with `CC-BY-NC-SA-4.0`) so every generated hybrid cleanly inherits its parent license without
+        viral downgrading (skipping `UNKNOWN` unless `ignore_licenses=True`).
+      - `"commercial_safe"`: Keeps only commercial-safe open licenses, prioritizing exact-license
+        clusters first and then allowing remaining commercial-safe hands (e.g. `CC0-1.0` + `CC-BY-4.0`)
+        to merge cleanly.
+      - `"any"` (or explicit escape hatch `ignore_licenses=True`): Ignores license boundaries during
+        paleographic clustering while still accurately computing & recording the strictest combined
+        derivative license and full upstream `source_attributions` on each output bank.
+
+    Within each partition, builds a pairwise similarity matrix (`build_bank_similarity_matrix`),
+    greedily forms paleographic school / same-scribe clusters (`avg_sim >= min_similarity`), blends
+    each cluster into a unified, tonal-harmonized, quality-ranked `AllographBank`, and returns all
+    hybrids + structured scout metadata.
+    """
+    eff_policy = "any" if ignore_licenses else (license_policy or "same_license").strip().lower()
+    if eff_policy not in LICENSE_POLICIES:
+        raise ValueError(f"Unsupported license_policy '{eff_policy}'; choose one of {LICENSE_POLICIES}")
+
+    valid_banks = [b for b in banks if b.glyphs_by_char]
+    skipped_license_ids: list[str] = []
+
+    # Step 1: Partition candidate banks by script + license policy
+    # Each partition is `(partition_label, list[AllographBank])`
+    partitions: list[tuple[str, list[AllographBank]]] = []
+    by_script: dict[str, list[AllographBank]] = defaultdict(list)
+    for b in valid_banks:
+        by_script[(b.script or "unknown").lower()].append(b)
+
+    for sc, sc_banks in sorted(by_script.items()):
+        if eff_policy == "any":
+            partitions.append((f"{sc}_all_licenses", sc_banks))
+        elif eff_policy == "same_license":
+            by_lic: dict[str, list[AllographBank]] = defaultdict(list)
+            for b in sc_banks:
+                lk = _norm_license_bucket(b.license)
+                if lk in {"UNKNOWN", "UNSPECIFIED", "PROPRIETARY", "ALL-RIGHTS-RESERVED"}:
+                    skipped_license_ids.append(b.bank_id)
+                    continue
+                by_lic[lk].append(b)
+            # Prioritize commercial-safe licenses first, then larger license buckets
+            for lk, lbanks in sorted(
+                by_lic.items(),
+                key=lambda kv: (not is_license_commercial_safe(kv[0]), -len(kv[1]), kv[0]),
+            ):
+                partitions.append((f"{sc}_{lk.lower()}", lbanks))
+        else:
+            # `commercial_safe`: filter strictly to commercial-safe open corpora, prioritizing same-license first
+            safe_banks: list[AllographBank] = []
+            for b in sc_banks:
+                if b.commercial_safe and is_license_commercial_safe(b.license):
+                    safe_banks.append(b)
+                else:
+                    skipped_license_ids.append(b.bank_id)
+            if safe_banks:
+                partitions.append((f"{sc}_commercial_safe", safe_banks))
+
+    hybrids: list[AllographBank] = []
+    cluster_reports: list[dict[str, Any]] = []
+    unclustered_ids: list[str] = []
+
+    def _cluster_partition(
+        part_banks: list[AllographBank],
+        prefer_same_license_bonus: float = 0.0,
+    ) -> tuple[list[tuple[list[AllographBank], float]], list[AllographBank]]:
+        if len(part_banks) < 2:
+            return [], list(part_banks)
+        smat = build_bank_similarity_matrix(part_banks)
+        mat = smat["matrix"]
+        n = len(part_banks)
+
+        # Rank all candidate seed pairs above `min_similarity` (with optional same-license priority bonus)
+        pair_list: list[tuple[float, float, int, int]] = []
+        for i in range(n):
+            for j in range(i + 1, n):
+                raw_sim = float(mat[i][j])
+                if raw_sim < float(min_similarity):
+                    continue
+                same_lic = _norm_license_bucket(part_banks[i].license) == _norm_license_bucket(part_banks[j].license)
+                rank_sc = raw_sim + (prefer_same_license_bonus if same_lic else 0.0)
+                pair_list.append((rank_sc, raw_sim, i, j))
+        pair_list.sort(key=lambda t: (-t[0], -t[1]))
+
+        assigned: set[int] = set()
+        clusters_out: list[tuple[list[AllographBank], float]] = []
+
+        for _rsc, _raw, i, j in pair_list:
+            if i in assigned or j in assigned:
+                continue
+            members = [i, j]
+            assigned.add(i)
+            assigned.add(j)
+
+            # Greedily grow cluster with remaining unassigned banks whose mean similarity >= min_similarity
+            while len(members) < max(2, int(max_donors_per_hybrid)):
+                best_cand = -1
+                best_rank = -1.0
+                for cand in range(n):
+                    if cand in assigned:
+                        continue
+                    avg_s = float(np.mean([mat[cand][m] for m in members]))
+                    if avg_s < float(min_similarity):
+                        continue
+                    same_all = all(
+                        _norm_license_bucket(part_banks[cand].license) == _norm_license_bucket(part_banks[m].license)
+                        for m in members
+                    )
+                    rk = avg_s + (prefer_same_license_bonus if same_all else 0.0)
+                    if rk > best_rank:
+                        best_rank = rk
+                        best_cand = cand
+                if best_cand < 0:
+                    break
+                members.append(best_cand)
+                assigned.add(best_cand)
+
+            # Order anchor first by highest (char_count * centrality_similarity)
+            def _anchor_key(m_idx: int) -> tuple[float, int]:
+                cent = float(np.mean([mat[m_idx][o] for o in members if o != m_idx]))
+                return (cent * math.sqrt(max(1, part_banks[m_idx].char_count)), part_banks[m_idx].total_glyphs)
+
+            members.sort(key=_anchor_key, reverse=True)
+            pair_sims = [
+                float(mat[members[a]][members[b]])
+                for a in range(len(members))
+                for b in range(a + 1, len(members))
+            ]
+            mean_sim = float(np.mean(pair_sims)) if pair_sims else 1.0
+            clusters_out.append(([part_banks[m] for m in members], mean_sim))
+
+        leftovers = [part_banks[idx] for idx in range(n) if idx not in assigned]
+        return clusters_out, leftovers
+
+    cluster_idx = 0
+    for part_label, part_banks in partitions:
+        # Inside `commercial_safe`, give a small priority boost so identical-license hands cluster first
+        bonus = 0.05 if eff_policy == "commercial_safe" else 0.0
+        clusters, leftovers = _cluster_partition(part_banks, prefer_same_license_bonus=bonus)
+
+        for mem_banks, mean_sim in clusters:
+            if len(mem_banks) < max(1, int(min_cluster_size)):
+                unclustered_ids.extend(b.bank_id for b in mem_banks)
+                continue
+            cluster_idx += 1
+            sc_tag = (mem_banks[0].script or "unknown").lower()
+            lic_slug = re.sub(r"[^a-z0-9]+", "_", combine_licenses([b.license for b in mem_banks])[0].lower()).strip("_")
+            hybrid_id = f"hybrid_{sc_tag}_{cluster_idx:02d}_{lic_slug}"
+            hybrid = blend_allograph_banks(
+                mem_banks,
+                bank_id=hybrid_id,
+                mode=blend_mode,
+                anchor_index=0,
+                min_similarity=max(0.0, float(min_similarity) * 0.85),
+                max_variants_per_char=max_variants_per_char,
+                commercial_safe_only=(eff_policy == "commercial_safe"),
+                seed=seed + cluster_idx,
+            )
+            hybrid.harvest_stats["scout_partition"] = part_label
+            hybrid.harvest_stats["scout_license_policy"] = eff_policy
+            hybrid.harvest_stats["scout_ignore_licenses"] = bool(ignore_licenses)
+            hybrid.harvest_stats["scout_mean_similarity"] = round(mean_sim, 4)
+            hybrid.harvest_stats["scout_cluster_members"] = [b.bank_id for b in mem_banks]
+            hybrids.append(hybrid)
+            cluster_reports.append(
+                {
+                    "hybrid_id": hybrid.bank_id,
+                    "script": hybrid.script,
+                    "members": [b.bank_id for b in mem_banks],
+                    "member_licenses": [b.license for b in mem_banks],
+                    "inherited_license": hybrid.license,
+                    "commercial_safe": hybrid.commercial_safe,
+                    "mean_similarity": round(mean_sim, 4),
+                    "char_count": hybrid.char_count,
+                    "total_glyphs": hybrid.total_glyphs,
+                    "mean_quality_score": hybrid.harvest_stats.get("mean_quality_score", 0.0),
+                }
+            )
+
+        for solo in leftovers:
+            if include_singletons:
+                hybrids.append(solo)
+            else:
+                unclustered_ids.append(solo.bank_id)
+
+    return {
+        "license_policy": eff_policy,
+        "ignore_licenses": bool(ignore_licenses),
+        "min_similarity": float(min_similarity),
+        "input_bank_count": len(valid_banks),
+        "hybrid_count": len(hybrids),
+        "hybrids": hybrids,
+        "clusters": cluster_reports,
+        "unclustered_bank_ids": unclustered_ids,
+        "skipped_license_bank_ids": skipped_license_ids,
+    }
 
 
 def render_similarity_and_blend_sheet(

@@ -121,14 +121,23 @@ Running `build_bank_similarity_matrix` across Rediscover's multi-century corpora
 - **Latin (9th–15th c.):** The two 13th-century Gothic codices (`13c_gothic_onb3891` ↔ `13c_paris_bible`) achieved the highest similarity (**`0.81`**), cleanly highlighting `m (0.62)`, `a (0.66)`, and `c (0.67)` as the classic Carolingian-to-Gothic letterform shifts.
 - **Byzantine Greek (10th–16th c.):** Same-monastery Mount Athos hands (`14c_stavronikita` ↔ `15c_stavronikita` = **`0.79`**) and late Byzantine/Renaissance hands (`15c_stavronikita` ↔ `16c_eparchos` = **`0.79`**) formed a smooth chronological gradient separated from early 10th-century Palatine minuscule (`0.58–0.62`).
 
-### 5.2 Multi-Scribe Style Blending (`blend_allograph_banks`)
-Single-scribe synthetic lines can still be *too consistent* if a recognizer memorizes one scribe's exact habits. Blending donor scribes (after rescaling all donor glyphs to a shared canonical body height and auto-filling missing rare characters from available donors) produces **brand-new synthetic hands** across three regimes:
+### 5.2 Multi-Scribe Style Blending (`blend_allograph_banks`) & License-Aware Scouting (`scout_and_build_hybrid_fonts`)
+Single-scribe synthetic lines can still be *too consistent* — and individual manuscripts often lack enough samples of rare letters (`x`, `k`, `z`, `ψ`, `ף`). **`scout_and_build_hybrid_fonts()`** automates the end-to-end discovery workflow:
+1. **License-Aware Partitioning (Clean License Inheritance):** By default (`license_policy="same_license"`), candidate manuscripts are partitioned strictly by identical normalized parent license (`CC-BY-4.0` with `CC-BY-4.0`, `CC0-1.0` with `CC0-1.0`, `CC-BY-NC-SA-4.0` with `CC-BY-NC-SA-4.0`) so every generated hybrid font cleanly inherits its parent license without viral downgrading. Alternative policies support `"commercial_safe"` (prioritizing identical licenses first while allowing `CC0`+`CC-BY` merges) or an explicit opt-out escape hatch (`--ignore-license` / `ignore_licenses=True` / `license_policy="any"`) that clusters purely by paleographic similarity while still accurately recording the combined derivative license & full upstream attributions.
+2. **Paleographic Clustering & Top-Ranked Variant Selection:** Within each partition, greedy similarity clustering groups hands above `min_similarity`, rescales donor glyphs to a shared canonical body height, harmonizes tonal curves & CIE L\*a\*b\* ink chromaticity, and selects the **highest-ranking variants** from each donor across three blending regimes:
 
 | Mode | Selection & Sampling Mechanism | Training & Research Use Case |
 |---|---|---|
-| **`similar`** | Retains donors with similarity $\ge \tau_{\text{sim}}$ to the anchor scribe, weighted by $\text{sim}^2$. | Generates a **historically plausible unseen scribe** from the same paleographic school/century. |
+| **`similar`** | Retains donors with similarity $\ge \tau_{\text{sim}}$ to the anchor scribe, weighted by $\text{sim}^2$. | Generates a **historically plausible unseen scribe** from the same paleographic school/century with rich coverage of rare letters. |
 | **`chimera_per_char`** | Deterministically assigns each character $c$ to a single donor scribe (e.g., Gothic vertical shafts + Carolingian round bowls). | Invents a **coherent fictional scribe** whose exact combination of letterforms never existed — testing compositional generalization. |
 | **`diverse`** | Retains all donors with divergent-favoring weights $(1.15 - 0.65 \cdot \text{sim})$ and interleaves donors round-robin per letter. | Produces an **intentionally less homogeneous, eclectic hand** where repeated letters shift across styles mid-line — maximum anti-overfitting pressure. |
+
+### 5.3 Composite Glyph Quality Ranking & Probabilistic Sampling (`quality_score`, `quality_power`)
+Every harvested and blended `AllographGlyph` is scored with a composite paleographic **`quality_score ∈ [0, 1]`** combining template fidelity (`0.42`), normalized edge sharpness (`0.20`), DP alignment confidence (`0.20`), and rival-letter safety margin (`0.18`), and variants are stored sorted **best-first**. During rendering (`render_living_font_line`), variants are sampled probabilistically with **quality weighting + gentle usage decay + strict anti-repeat**:
+
+$$w_i = \frac{\max(0.15,\; q_i)^{\beta}}{1 + 0.65 \cdot u_i} \qquad (\text{default } \beta = \texttt{quality\_power} = 2.5)$$
+
+where $u_i$ is how many times variant $i$ has already been used on the line (and $i \ne i_{\text{prev}}$ whenever $\ge 2$ variants exist). Museum-grade top variants appear most often while quirkier authentic allographs still appear organically without rubber-stamping.
 
 ---
 
@@ -167,9 +176,12 @@ rediscover synth-font-prior data\corpora_htr\latin_onb_2160_9c_carol data\corpor
 # 2. Harvest a per-scribe Living Font bank (with visual alphabet contact sheet & license badge)
 rediscover synth-font-harvest data\corpora_htr\latin_onb_2160_9c_carol --script latin -o data\eval\synth_living_font_preview\latin_carol_bank
 
-# 3. Compare paleographic similarity across scribes & blend into a new chimera / diverse hand
+# 3. Scout paleographically similar hands (same parent license by default; --ignore-license to opt out) & build quality-ranked hybrids
+rediscover synth-font-scout bank_9c bank_13c_a bank_13c_b bank_15c --license-policy same_license -o data\eval\synth_living_font_preview\scouted_hybrids
+
+# 4. Compare paleographic similarity across scribes & blend into a new chimera / diverse hand
 rediscover synth-font-blend bank_9c bank_13c bank_15c --mode chimera_per_char --commercial-safe-only -o data\eval\synth_living_font_preview\chimera_latin
 
-# 4. Render brand-new historical phrases & compose a full Wave 7+ multi-orientation manuscript page
+# 5. Render brand-new historical phrases & compose a full Wave 7+ multi-orientation manuscript page
 rediscover synth-font-render data\eval\synth_living_font_preview\latin_carol_bank --text "recipe oleum et mel pro dolore capitis" --compose-page -o data\eval\synth_living_font_preview\rendered
 ```
