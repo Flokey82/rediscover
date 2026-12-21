@@ -2651,7 +2651,9 @@ def synth_font_blend_cmd(
 def synth_font_scout_cmd(
     bank_dirs: list[Path] = typer.Argument(..., help="Two or more harvested AllographBank directories to scout and cluster into hybrid fonts"),
     output_dir: Path = typer.Option(Path("data/eval/synth_living_font_preview/scouted_hybrids"), "--output-dir", "-o", help="Output directory for scout report & quality-ranked hybrid banks"),
-    min_similarity: float = typer.Option(0.68, help="Minimum paleographic similarity threshold to cluster two scribes"),
+    min_similarity: float = typer.Option(0.74, help="Complete-linkage minimum paleographic similarity threshold across every pair in a cluster"),
+    min_style_similarity: float = typer.Option(0.72, help="Minimum hand-style compatibility (slant, stroke weight, ascender ratio, angularity)"),
+    allow_mixed_styles: bool = typer.Option(False, "--allow-mixed-styles", help="Explicit escape hatch: allow mixing divergent hand styles (e.g., Gothic bookhand + cursive)"),
     max_donors: int = typer.Option(4, help="Maximum donor manuscripts merged into a single hybrid font"),
     blend_mode: str = typer.Option("similar", help="Blend mode for each scouted cluster: similar, diverse, chimera_per_char"),
     max_variants: int = typer.Option(28, help="Top-K highest-ranking variants retained per character"),
@@ -2659,7 +2661,7 @@ def synth_font_scout_cmd(
     ignore_license: bool = typer.Option(False, "--ignore-license", help="Explicit escape hatch: ignore license boundaries when clustering (still records combined license & attributions)"),
     seed: int = typer.Option(42, help="Deterministic RNG seed"),
 ) -> None:
-    """Scout paleographically similar manuscripts (prioritizing identical parent licenses) and build quality-ranked hybrid Living Fonts."""
+    """Scout paleographically similar manuscripts (prioritizing identical hand style & parent license) and build quality-ranked hybrid Living Fonts."""
     import cv2
     from PIL import Image
     from rediscover.ocr.synth_lab import (
@@ -2675,6 +2677,8 @@ def synth_font_scout_cmd(
     res = scout_and_build_hybrid_fonts(
         banks,
         min_similarity=min_similarity,
+        min_style_similarity=min_style_similarity,
+        allow_mixed_styles=allow_mixed_styles,
         max_donors_per_hybrid=max_donors,
         blend_mode=blend_mode,
         max_variants_per_char=max_variants,

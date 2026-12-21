@@ -200,14 +200,31 @@ _CHAR_WIDTH_PRIORS: dict[str, float] = {
     "y": 0.94,
     "m": 1.58,
     "w": 1.50,
-    # Latin uppercase
-    "I": 0.54,
-    "J": 0.72,
-    "L": 0.95,
-    "T": 1.02,
-    "F": 0.96,
-    "M": 1.62,
-    "W": 1.62,
+    # Latin uppercase (medieval initials & Lombardic/Humanist capitals are noticeably wider than lowercase)
+    "I": 0.58,
+    "J": 0.78,
+    "L": 1.05,
+    "F": 1.12,
+    "S": 1.18,
+    "T": 1.24,
+    "B": 1.26,
+    "C": 1.24,
+    "E": 1.26,
+    "P": 1.26,
+    "V": 1.28,
+    "X": 1.30,
+    "K": 1.32,
+    "R": 1.32,
+    "A": 1.34,
+    "D": 1.34,
+    "U": 1.34,
+    "G": 1.36,
+    "O": 1.36,
+    "N": 1.38,
+    "H": 1.40,
+    "Q": 1.40,
+    "M": 1.66,
+    "W": 1.66,
     # Greek
     "ι": 0.46,
     "ρ": 0.84,
@@ -239,8 +256,8 @@ def char_width_prior(ch: str) -> float:
     """Return relative horizontal advance prior for character `ch` (1.0 = normal letter)."""
     if ch in _CHAR_WIDTH_PRIORS:
         return _CHAR_WIDTH_PRIORS[ch]
-    if ch.isupper() and len(ch) == 1 and ord(ch) < 128:
-        return 1.18
+    if ch.isupper() and len(ch) == 1:
+        return 1.28
     return 1.0
 
 
@@ -1473,7 +1490,10 @@ def _segment_word_chars_dp(
         )
         for i, ew in enumerate(exp_w)
     ]
-    w_maxs = [max(w_mins[i] + 2, int(math.ceil(1.52 * ew))) for i, ew in enumerate(exp_w)]
+    w_maxs = [
+        max(w_mins[i] + 2, int(math.ceil((1.78 if chars_vis[i].isupper() else 1.52) * ew)))
+        for i, ew in enumerate(exp_w)
+    ]
     cum_min = np.concatenate([[0], np.cumsum(w_mins)])
     cum_max = np.concatenate([[0], np.cumsum(w_maxs)])
     rem_min = np.concatenate([np.cumsum(w_mins[::-1])[::-1], [0]])
@@ -4403,12 +4423,13 @@ def _prune_rival_confused_glyphs(
         own_tmpl = consensus_masks.get(ch)
         pr_mask = script_prior.masks_by_char.get(ch) if script_prior is not None else None
         pr_cnt = int(script_prior.sample_counts.get(ch, 0)) if script_prior is not None else 0
+        min_doc_own = 4 if ch.isupper() else 5
         if pr_mask is not None and pr_cnt >= 6:
             if own_tmpl is not None and len(glist) >= 6:
                 own_ref = (0.55 * own_tmpl + 0.45 * pr_mask).astype(np.float32)
             else:
                 own_ref = pr_mask.astype(np.float32)
-        elif own_tmpl is not None and len(glist) >= 5:
+        elif own_tmpl is not None and len(glist) >= min_doc_own:
             own_ref = own_tmpl.astype(np.float32)
         else:
             cleaned_map[ch] = list(glist)
@@ -4431,9 +4452,14 @@ def _prune_rival_confused_glyphs(
         kept: list[AllographGlyph] = []
         scored_all: list[tuple[float, AllographGlyph]] = []
         is_wide_char = char_width_prior(ch) >= 0.90
+        is_wide_upper = ch_is_upper and char_width_prior(ch) >= 1.15
         single_minim_rivals = frozenset("ilιו")
         has_pr = pr_mask is not None and pr_cnt >= 6
         for g in glist:
+            # Reject severely clipped narrow slivers pretending to be wide capitals (e.g., half-clipped H/N/Q)
+            if is_wide_upper and float(g.alpha.shape[1]) < 0.50 * body_h:
+                scored_all.append((0.1, g))
+                continue
             g_can = _glyph_to_canonical_64(g, body_h)
             own_cos, own_iou = _template_pair_similarity(g_can, own_ref, max_shift=max_shift)
             pr_cos, pr_iou = (
@@ -4450,6 +4476,11 @@ def _prune_rival_confused_glyphs(
                 if cm > worst_margin:
                     worst_margin = cm
                 if cm >= float(min_cos_margin) and im >= float(min_iou_margin):
+                    is_confused = True
+                    break
+                # Extra guard for rare uppercase letters: if a rival capital (e.g. 'A') matches strongly
+                # (>= 0.78) and beats a weak own consensus (>= +0.05), evict the mislabeled capital!
+                if ch_is_upper and r_cos >= 0.78 and cm >= 0.05 and im >= 0.03:
                     is_confused = True
                     break
                 # Extra guard: a wide/2-minim letter (like 'u', 'n', 'm', 'a', 'o') must NEVER collapse
@@ -4872,6 +4903,128 @@ def _template_pair_similarity(ma: np.ndarray, mb: np.ndarray, max_shift: int = 3
     return float(max(0.0, min(1.0, best_cos))), float(max(0.0, min(1.0, best_iou)))
 
 
+_ASCENDER_CHARS_BY_SCRIPT: dict[str, frozenset[str]] = {
+    "latin": frozenset("bdhkl"),
+    "greek": frozenset("βδθλ"),
+    "hebrew": frozenset("ל"),
+    "coptic": frozenset("ⲃⲇⲑⲗ"),
+}
+
+
+def describe_hand_style(bank: AllographBank) -> dict[str, Any]:
+    """Automatically extract quantitative paleographic hand-style descriptors from raw glyph pixels.
+
+    Requires zero date or catalog metadata — measures directly from the harvested glyphs:
+      - `slant_deg`: forward cursive/italic stroke slant in degrees (`0°` = upright, `+12°..+25°` = cursive)
+      - `ascender_ratio`: median height of ascender letters (`b d h k l` / `β δ θ λ` / `ל`) / `core_xheight`
+      - `stroke_weight`: normalized pen-nib stroke radius relative to `core_xheight`
+      - `vertical_dominance`: fraction of vertical stroke energy `|gx| / (|gx| + |gy|)` (high in Gothic Textura)
+      - `core_aspect_ratio`: median width/height of core x-height letters
+      - `hand_style_archetype`: human-readable paleographic style class (e.g. `heavy_upright_compact_bookhand`)
+    """
+    sc = (bank.script or "unknown").strip().lower()
+    core_set = _core_xheight_set_for_script(sc)
+    asc_set = _ASCENDER_CHARS_BY_SCRIPT.get(sc, frozenset("bdhklβδθλλ"))
+
+    fallback_bh = max(16.0, float(bank.harvest_stats.get("canonical_body_height_px") or (bank.median_line_height_px / 1.65)))
+    core_xh = _measure_bank_core_xheight(bank.glyphs_by_char, sc, fallback_bh)
+
+    slant_samples: list[float] = []
+    stroke_rads: list[float] = []
+    vert_doms: list[float] = []
+    core_ars: list[float] = []
+    asc_heights: list[float] = []
+
+    for ch, glist in bank.glyphs_by_char.items():
+        if not glist:
+            continue
+        is_core = ch in core_set
+        is_asc = ch in asc_set
+        if not (is_core or is_asc or ch in {"i", "l", "f", "t", "r", "ι", "ρ"}):
+            continue
+        for g in glist[:10]:
+            gh, gw = g.alpha.shape[:2]
+            if gh < 8 or gw < 3:
+                continue
+            af = g.alpha.astype(np.float32) / 255.0
+            gx = cv2.Sobel(af, cv2.CV_32F, 1, 0, ksize=3)
+            gy = cv2.Sobel(af, cv2.CV_32F, 0, 1, ksize=3)
+            mag = np.hypot(gx, gy)
+            # Strong vertical-ish edge pixels measure exact stroke slant (`+deg` = forward italic `/`)
+            strong = mag > max(0.35, float(np.percentile(mag, 78)))
+            vert_e = strong & (np.abs(gx) > 0.45 * mag)
+            if int(np.count_nonzero(vert_e)) >= 8:
+                sgn = np.where(gx[vert_e] >= 0.0, 1.0, -1.0)
+                ang = np.degrees(np.arctan2(gy[vert_e] * sgn, np.abs(gx[vert_e]) + 1e-6))
+                slant_samples.append(float(np.median(ang)))
+
+            if is_core:
+                ih = _glyph_primary_ink_height(g.alpha)
+                core_ars.append(float(gw) / max(4.0, ih))
+                if int(np.count_nonzero(strong)) >= 8:
+                    sum_gx = float(np.sum(np.abs(gx[strong])))
+                    sum_gy = float(np.sum(np.abs(gy[strong])))
+                    vert_doms.append(sum_gx / max(1e-5, sum_gx + sum_gy))
+                bin_g = (g.alpha >= 64).astype(np.uint8)
+                if int(np.count_nonzero(bin_g)) >= 8:
+                    dt = cv2.distanceTransform(bin_g, cv2.DIST_L2, 3)
+                    vals = dt[bin_g > 0]
+                    if vals.size:
+                        stroke_rads.append(float(np.percentile(vals, 85)) / max(8.0, core_xh))
+            if is_asc:
+                asc_heights.append(_glyph_primary_ink_height(g.alpha))
+
+    slant_deg = float(np.median(slant_samples)) if slant_samples else 0.0
+    stroke_weight = float(np.median(stroke_rads)) if stroke_rads else 0.12
+    vertical_dom = float(np.median(vert_doms)) if vert_doms else 0.54
+    core_ar = float(np.median(core_ars)) if core_ars else 0.85
+    asc_ratio = (float(np.median(asc_heights)) / max(8.0, core_xh)) if len(asc_heights) >= 2 else 1.48
+    touch_rate = float((bank.spacing_stats or {}).get("touch_rate", 0.50))
+
+    # Classify into interpretable paleographic hand-style archetype
+    if slant_deg >= 7.5:
+        archetype = "slanted_fine_cursive" if stroke_weight <= 0.135 else "slanted_bookhand"
+    elif stroke_weight >= 0.135:
+        archetype = (
+            "heavy_upright_compact_bookhand"
+            if asc_ratio <= 1.62
+            else "heavy_upright_tall_bookhand"
+        )
+    else:
+        archetype = (
+            "upright_fine_minuscule"
+            if asc_ratio <= 1.65
+            else "tall_fine_minuscule"
+        )
+
+    return {
+        "bank_id": bank.bank_id,
+        "script": bank.script,
+        "hand_style_archetype": archetype,
+        "slant_deg": round(slant_deg, 2),
+        "ascender_ratio": round(asc_ratio, 3),
+        "stroke_weight": round(stroke_weight, 4),
+        "vertical_dominance": round(vertical_dom, 4),
+        "core_aspect_ratio": round(core_ar, 3),
+        "core_xheight_px": round(core_xh, 2),
+        "touch_rate": round(touch_rate, 3),
+    }
+
+
+def compare_hand_styles(style_a: dict[str, Any], style_b: dict[str, Any]) -> float:
+    """Compute paleographic hand-style compatibility in `[0, 1]` from two `describe_hand_style` profiles."""
+    sl_a, sl_b = float(style_a.get("slant_deg", 0.0)), float(style_b.get("slant_deg", 0.0))
+    sw_a, sw_b = float(style_a.get("stroke_weight", 0.12)), float(style_b.get("stroke_weight", 0.12))
+    ar_a, ar_b = float(style_a.get("ascender_ratio", 1.5)), float(style_b.get("ascender_ratio", 1.5))
+    vd_a, vd_b = float(style_a.get("vertical_dominance", 0.54)), float(style_b.get("vertical_dominance", 0.54))
+
+    slant_sim = max(0.0, 1.0 - abs(sl_a - sl_b) / 16.0)
+    stroke_sim = max(0.0, 1.0 - abs(sw_a - sw_b) / max(0.055, max(sw_a, sw_b)))
+    asc_sim = max(0.0, 1.0 - abs(ar_a - ar_b) / 0.72)
+    vert_sim = max(0.0, 1.0 - abs(vd_a - vd_b) / 0.16)
+    return round(0.32 * slant_sim + 0.28 * stroke_sim + 0.22 * asc_sim + 0.18 * vert_sim, 4)
+
+
 def compare_allograph_banks(
     bank_a: AllographBank,
     bank_b: AllographBank,
@@ -4983,11 +5136,21 @@ def compare_allograph_banks(
         s_dy = max(0.0, 1.0 - abs(dy_a - dy_b) / max(2.5, max(dy_a, dy_b)))
         spacing_sim = round(0.40 * s_dx + 0.30 * s_tr + 0.30 * s_dy, 4)
 
+    style_a = describe_hand_style(bank_a)
+    style_b = describe_hand_style(bank_b)
+    hand_style_sim = compare_hand_styles(style_a, style_b)
+    letterform_sim = sim_acc / w_sum
+    overall_sim = 0.80 * letterform_sim + 0.20 * hand_style_sim
+
     return {
         "bank_a": bank_a.bank_id,
         "bank_b": bank_b.bank_id,
         "shared_char_count": len(per_char),
-        "overall_similarity": round(sim_acc / w_sum, 4),
+        "overall_similarity": round(overall_sim, 4),
+        "letterform_similarity": round(letterform_sim, 4),
+        "hand_style_similarity": round(hand_style_sim, 4),
+        "hand_style_a": style_a["hand_style_archetype"],
+        "hand_style_b": style_b["hand_style_archetype"],
         "shape_cosine": round(cos_acc / w_sum, 4),
         "soft_iou": round(iou_acc / w_sum, 4),
         "aspect_similarity": round(ar_acc / w_sum, 4),
@@ -5364,45 +5527,47 @@ def _norm_license_bucket(lic: str) -> str:
 def scout_and_build_hybrid_fonts(
     banks: Sequence[AllographBank],
     *,
-    min_similarity: float = 0.68,
+    min_similarity: float = 0.74,
+    min_style_similarity: float = 0.72,
+    allow_mixed_styles: bool = False,
     max_donors_per_hybrid: int = 4,
     min_cluster_size: int = 2,
     include_singletons: bool = False,
     blend_mode: str = "similar",
     max_variants_per_char: int = 28,
+    min_quality_score: float = 0.56,
     license_policy: str = "same_license",
     ignore_licenses: bool = False,
     script_prior: ScriptConsensusPrior | None = None,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Scout paleographically similar manuscripts and assemble quality-ranked hybrid Living Fonts.
+    """Scout paleographically similar manuscripts (matching both hand style & license) and build quality-ranked hybrids.
+
+    Style-First Complete-Linkage Clustering:
+      - Automatically classifies every manuscript's physical hand style (`describe_hand_style`: slant,
+        ascender ratio, stroke weight, vertical dominance -> archetype such as
+        `heavy_upright_compact_bookhand` vs `slanted_fine_cursive`).
+      - Uses **complete-linkage** clustering: every pair of manuscripts in a hybrid cluster must satisfy
+        `overall_similarity >= min_similarity` AND (unless `allow_mixed_styles=True`)
+        `hand_style_similarity >= min_style_similarity`, so upright Gothic bookhands never mix with
+        slanted Humanist cursive.
 
     License Inheritance Policy:
       - `"same_license"` *(default)*: Strictly groups manuscripts sharing the **exact same parent
-        license** (e.g. `CC-BY-4.0` with `CC-BY-4.0`, `CC0-1.0` with `CC0-1.0`, `CC-BY-NC-SA-4.0`
-        with `CC-BY-NC-SA-4.0`) so every generated hybrid cleanly inherits its parent license without
-        viral downgrading (skipping `UNKNOWN` unless `ignore_licenses=True`).
-      - `"commercial_safe"`: Keeps only commercial-safe open licenses, prioritizing exact-license
-        clusters first and then allowing remaining commercial-safe hands (e.g. `CC0-1.0` + `CC-BY-4.0`)
-        to merge cleanly.
+        license** so every hybrid cleanly inherits its parent license without viral downgrading.
+      - `"commercial_safe"`: Keeps only commercial-safe open licenses, prioritizing exact-license pairs.
       - `"any"` (or explicit escape hatch `ignore_licenses=True`): Ignores license boundaries during
-        paleographic clustering while still accurately computing & recording the strictest combined
-        derivative license and full upstream `source_attributions` on each output bank.
-
-    Within each partition, builds a pairwise similarity matrix (`build_bank_similarity_matrix`),
-    greedily forms paleographic school / same-scribe clusters (`avg_sim >= min_similarity`), blends
-    each cluster into a unified, tonal-harmonized, quality-ranked `AllographBank`, and returns all
-    hybrids + structured scout metadata.
+        clustering while still accurately recording the strictest combined derivative license & attributions.
     """
     eff_policy = "any" if ignore_licenses else (license_policy or "same_license").strip().lower()
     if eff_policy not in LICENSE_POLICIES:
         raise ValueError(f"Unsupported license_policy '{eff_policy}'; choose one of {LICENSE_POLICIES}")
 
     valid_banks = [b for b in banks if b.glyphs_by_char]
+    hand_style_map: dict[str, dict[str, Any]] = {b.bank_id: describe_hand_style(b) for b in valid_banks}
     skipped_license_ids: list[str] = []
 
     # Step 1: Partition candidate banks by script + license policy
-    # Each partition is `(partition_label, list[AllographBank])`
     partitions: list[tuple[str, list[AllographBank]]] = []
     by_script: dict[str, list[AllographBank]] = defaultdict(list)
     for b in valid_banks:
@@ -5419,14 +5584,12 @@ def scout_and_build_hybrid_fonts(
                     skipped_license_ids.append(b.bank_id)
                     continue
                 by_lic[lk].append(b)
-            # Prioritize commercial-safe licenses first, then larger license buckets
             for lk, lbanks in sorted(
                 by_lic.items(),
                 key=lambda kv: (not is_license_commercial_safe(kv[0]), -len(kv[1]), kv[0]),
             ):
                 partitions.append((f"{sc}_{lk.lower()}", lbanks))
         else:
-            # `commercial_safe`: filter strictly to commercial-safe open corpora, prioritizing same-license first
             safe_banks: list[AllographBank] = []
             for b in sc_banks:
                 if b.commercial_safe and is_license_commercial_safe(b.license):
@@ -5443,27 +5606,34 @@ def scout_and_build_hybrid_fonts(
     def _cluster_partition(
         part_banks: list[AllographBank],
         prefer_same_license_bonus: float = 0.0,
-    ) -> tuple[list[tuple[list[AllographBank], float]], list[AllographBank]]:
+    ) -> tuple[list[tuple[list[AllographBank], float, float]], list[AllographBank]]:
         if len(part_banks) < 2:
             return [], list(part_banks)
         smat = build_bank_similarity_matrix(part_banks)
         mat = smat["matrix"]
         n = len(part_banks)
+        styles = [hand_style_map[b.bank_id] for b in part_banks]
+        s_mat = [[1.0 if i == j else compare_hand_styles(styles[i], styles[j]) for j in range(n)] for i in range(n)]
 
-        # Rank all candidate seed pairs above `min_similarity` (with optional same-license priority bonus)
+        # Rank candidate seed pairs above both `min_similarity` and `min_style_similarity`
+        # (giving an extra priority bonus when both hands share the exact same paleographic archetype!)
         pair_list: list[tuple[float, float, int, int]] = []
         for i in range(n):
             for j in range(i + 1, n):
                 raw_sim = float(mat[i][j])
+                st_sim = float(s_mat[i][j])
                 if raw_sim < float(min_similarity):
                     continue
+                if not allow_mixed_styles and st_sim < float(min_style_similarity):
+                    continue
                 same_lic = _norm_license_bucket(part_banks[i].license) == _norm_license_bucket(part_banks[j].license)
-                rank_sc = raw_sim + (prefer_same_license_bonus if same_lic else 0.0)
+                same_arch = styles[i]["hand_style_archetype"] == styles[j]["hand_style_archetype"]
+                rank_sc = raw_sim + (0.04 if same_arch else 0.0) + (prefer_same_license_bonus if same_lic else 0.0)
                 pair_list.append((rank_sc, raw_sim, i, j))
         pair_list.sort(key=lambda t: (-t[0], -t[1]))
 
         assigned: set[int] = set()
-        clusters_out: list[tuple[list[AllographBank], float]] = []
+        clusters_out: list[tuple[list[AllographBank], float, float]] = []
 
         for _rsc, _raw, i, j in pair_list:
             if i in assigned or j in assigned:
@@ -5472,21 +5642,29 @@ def scout_and_build_hybrid_fonts(
             assigned.add(i)
             assigned.add(j)
 
-            # Greedily grow cluster with remaining unassigned banks whose mean similarity >= min_similarity
+            # Complete-linkage growth: EVERY member pair must satisfy similarity + hand-style compatibility!
             while len(members) < max(2, int(max_donors_per_hybrid)):
                 best_cand = -1
                 best_rank = -1.0
                 for cand in range(n):
                     if cand in assigned:
                         continue
-                    avg_s = float(np.mean([mat[cand][m] for m in members]))
-                    if avg_s < float(min_similarity):
+                    min_pair_s = min(float(mat[cand][m]) for m in members)
+                    min_style_s = min(float(s_mat[cand][m]) for m in members)
+                    if min_pair_s < float(min_similarity):
                         continue
-                    same_all = all(
+                    if not allow_mixed_styles and min_style_s < float(min_style_similarity):
+                        continue
+                    avg_s = float(np.mean([mat[cand][m] for m in members]))
+                    same_all_lic = all(
                         _norm_license_bucket(part_banks[cand].license) == _norm_license_bucket(part_banks[m].license)
                         for m in members
                     )
-                    rk = avg_s + (prefer_same_license_bonus if same_all else 0.0)
+                    same_all_arch = all(
+                        styles[cand]["hand_style_archetype"] == styles[m]["hand_style_archetype"]
+                        for m in members
+                    )
+                    rk = avg_s + (0.04 if same_all_arch else 0.0) + (prefer_same_license_bonus if same_all_lic else 0.0)
                     if rk > best_rank:
                         best_rank = rk
                         best_cand = cand
@@ -5506,19 +5684,24 @@ def scout_and_build_hybrid_fonts(
                 for a in range(len(members))
                 for b in range(a + 1, len(members))
             ]
+            pair_st_sims = [
+                float(s_mat[members[a]][members[b]])
+                for a in range(len(members))
+                for b in range(a + 1, len(members))
+            ]
             mean_sim = float(np.mean(pair_sims)) if pair_sims else 1.0
-            clusters_out.append(([part_banks[m] for m in members], mean_sim))
+            mean_st_sim = float(np.mean(pair_st_sims)) if pair_st_sims else 1.0
+            clusters_out.append(([part_banks[m] for m in members], mean_sim, mean_st_sim))
 
         leftovers = [part_banks[idx] for idx in range(n) if idx not in assigned]
         return clusters_out, leftovers
 
     cluster_idx = 0
     for part_label, part_banks in partitions:
-        # Inside `commercial_safe`, give a small priority boost so identical-license hands cluster first
         bonus = 0.05 if eff_policy == "commercial_safe" else 0.0
         clusters, leftovers = _cluster_partition(part_banks, prefer_same_license_bonus=bonus)
 
-        for mem_banks, mean_sim in clusters:
+        for mem_banks, mean_sim, mean_st_sim in clusters:
             if len(mem_banks) < max(1, int(min_cluster_size)):
                 unclustered_ids.extend(b.bank_id for b in mem_banks)
                 continue
@@ -5537,21 +5720,43 @@ def scout_and_build_hybrid_fonts(
                 script_prior=script_prior,
                 seed=seed + cluster_idx,
             )
+            # Prune low-quality clipped/noisy rare outliers below `min_quality_score` (always keeping >=1 clean
+            # lowercase glyph, while allowing genuinely noisy rare uppercase fragments to be dropped!)
+            if float(min_quality_score) > 0.0:
+                q_floor = float(min_quality_score)
+                for ch_k in list(hybrid.glyphs_by_char.keys()):
+                    gl = hybrid.glyphs_by_char[ch_k]
+                    good = [g for g in gl if (g.quality_score <= 0.0 or g.quality_score >= q_floor)]
+                    if good:
+                        hybrid.glyphs_by_char[ch_k] = good
+                    elif ch_k.isupper() and len(gl) <= 3:
+                        # Drop badly clipped/corrupted rare capitals rather than polluting the hybrid!
+                        del hybrid.glyphs_by_char[ch_k]
+                    else:
+                        hybrid.glyphs_by_char[ch_k] = gl[:1]
+
+            hyb_style = describe_hand_style(hybrid)
             hybrid.harvest_stats["scout_partition"] = part_label
             hybrid.harvest_stats["scout_license_policy"] = eff_policy
             hybrid.harvest_stats["scout_ignore_licenses"] = bool(ignore_licenses)
             hybrid.harvest_stats["scout_mean_similarity"] = round(mean_sim, 4)
+            hybrid.harvest_stats["scout_mean_style_similarity"] = round(mean_st_sim, 4)
             hybrid.harvest_stats["scout_cluster_members"] = [b.bank_id for b in mem_banks]
+            hybrid.harvest_stats["hand_style"] = hyb_style
             hybrids.append(hybrid)
             cluster_reports.append(
                 {
                     "hybrid_id": hybrid.bank_id,
                     "script": hybrid.script,
+                    "hand_style_archetype": hyb_style["hand_style_archetype"],
+                    "hand_style": hyb_style,
                     "members": [b.bank_id for b in mem_banks],
+                    "member_styles": [hand_style_map[b.bank_id]["hand_style_archetype"] for b in mem_banks],
                     "member_licenses": [b.license for b in mem_banks],
                     "inherited_license": hybrid.license,
                     "commercial_safe": hybrid.commercial_safe,
                     "mean_similarity": round(mean_sim, 4),
+                    "mean_style_similarity": round(mean_st_sim, 4),
                     "char_count": hybrid.char_count,
                     "total_glyphs": hybrid.total_glyphs,
                     "mean_quality_score": hybrid.harvest_stats.get("mean_quality_score", 0.0),
@@ -5567,8 +5772,11 @@ def scout_and_build_hybrid_fonts(
     return {
         "license_policy": eff_policy,
         "ignore_licenses": bool(ignore_licenses),
+        "allow_mixed_styles": bool(allow_mixed_styles),
         "min_similarity": float(min_similarity),
+        "min_style_similarity": float(min_style_similarity),
         "input_bank_count": len(valid_banks),
+        "hand_styles": hand_style_map,
         "hybrid_count": len(hybrids),
         "hybrids": hybrids,
         "clusters": cluster_reports,

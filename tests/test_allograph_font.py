@@ -1219,3 +1219,77 @@ def test_script_aware_neighborhood_scale_drift_and_ascender_preservation() -> No
     h_map, n_h = _harmonize_char_height_outliers(o_pool)
     assert n_h == 1
     assert _glyph_primary_ink_height(h_map["o"][-1].alpha) >= h_before + 3.0
+
+
+def test_hand_style_classification_and_complete_linkage_style_guard() -> None:
+    import math
+    from rediscover.ocr.synth_lab import (
+        compare_hand_styles,
+        describe_hand_style,
+        scout_and_build_hybrid_fonts,
+    )
+
+    def _shear_bank(bank: AllographBank, shear_x: float, new_id: str) -> AllographBank:
+        """Apply forward italic slant (`shear_x > 0`) to every glyph in a bank."""
+        out_g: dict[str, list[AllographGlyph]] = {}
+        for ch, gl in bank.glyphs_by_char.items():
+            sheared: list[AllographGlyph] = []
+            for g in gl:
+                h, w = g.alpha.shape[:2]
+                pad = int(math.ceil(abs(shear_x) * h)) + 2
+                M = np.array([[1.0, -shear_x, float(pad)], [0.0, 1.0, 0.0]], dtype=np.float32)
+                warped = cv2.warpAffine(g.alpha, M, (w + 2 * pad, h), flags=cv2.INTER_CUBIC, borderValue=0)
+                sheared.append(
+                    AllographGlyph(
+                        char=g.char,
+                        alpha=warped,
+                        baseline_y=g.baseline_y,
+                        advance_px=float(warped.shape[1]),
+                        origin_id=new_id,
+                        script=g.script,
+                        source_stem=g.source_stem,
+                        line_id=g.line_id,
+                        confidence=g.confidence,
+                        is_rtl=g.is_rtl,
+                    )
+                )
+            out_g[ch] = sheared
+        return AllographBank(
+            bank_id=new_id,
+            script=bank.script,
+            is_rtl=bank.is_rtl,
+            origin_ids=[new_id],
+            median_line_height_px=bank.median_line_height_px,
+            space_advance_px=bank.space_advance_px,
+            glyphs_by_char=out_g,
+            license=bank.license,
+            commercial_safe=bank.commercial_safe,
+            zero_leakage_verified=True,
+        )
+
+    b_up1 = _make_styled_bank("upright_book1", cv2.FONT_HERSHEY_SIMPLEX, 3, chars="abceghlmnorstu")
+    b_up2 = _make_styled_bank("upright_book2", cv2.FONT_HERSHEY_SIMPLEX, 3, chars="abceghlmnorstu")
+    b_cur_base = _make_styled_bank("cursive_base", cv2.FONT_HERSHEY_SIMPLEX, 1, chars="abceghlmnorstu")
+    b_cur = _shear_bank(b_cur_base, shear_x=0.35, new_id="slanted_cursive")
+    for b in (b_up1, b_up2, b_cur):
+        b.license, b.commercial_safe = "CC-BY-4.0", True
+
+    st_up1 = describe_hand_style(b_up1)
+    st_up2 = describe_hand_style(b_up2)
+    st_cur = describe_hand_style(b_cur)
+    assert abs(st_up1["slant_deg"]) < 6.0
+    assert st_cur["slant_deg"] > 10.0, f"Sheared cursive must register strong forward slant (got {st_cur})"
+    assert "slanted" in st_cur["hand_style_archetype"]
+    assert compare_hand_styles(st_up1, st_up2) > 0.90
+    assert compare_hand_styles(st_up1, st_cur) < 0.70
+
+    # Style-first complete-linkage scout groups the 2 upright hands together and keeps the slanted cursive out!
+    res = scout_and_build_hybrid_fonts(
+        [b_up1, b_up2, b_cur],
+        min_similarity=0.65,
+        min_style_similarity=0.72,
+        license_policy="same_license",
+    )
+    assert res["hybrid_count"] == 1
+    assert set(res["clusters"][0]["members"]) == {"upright_book1", "upright_book2"}
+    assert "slanted_cursive" in res["unclustered_bank_ids"]
