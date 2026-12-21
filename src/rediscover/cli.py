@@ -2710,15 +2710,19 @@ def synth_font_scout_cmd(
 @app.command("synth-font-backfill")
 def synth_font_backfill_cmd(
     target_bank_dir: Path = typer.Argument(..., help="Target AllographBank directory with missing/rare letters to fill"),
-    donor_bank_dirs: list[Path] = typer.Argument(..., help="One or more donor AllographBank directories to borrow style-adapted letters from"),
+    donor_bank_dirs: Optional[list[Path]] = typer.Argument(None, help="Optional donor AllographBank directories (omit for pure Tier-2 zero-donor component synthesis)"),
     output_dir: Path = typer.Option(Path("data/eval/synth_living_font_preview/backfilled_bank"), "--output-dir", "-o", help="Output directory for gap-filled bank, backfill report & alphabet QC sheet"),
     min_variants: int = typer.Option(2, help="Backfill any character with fewer than this many native variants"),
     max_backfill: int = typer.Option(6, help="Maximum adapted variants added per backfilled character"),
     chars: str = typer.Option("", help="Optional explicit characters to ensure (default: full canonical script alphabet)"),
     license_policy: str = typer.Option("same_license", help="License grouping policy: same_license (default), commercial_safe, or any"),
     ignore_license: bool = typer.Option(False, "--ignore-license", help="Explicit escape hatch: ignore license boundaries when borrowing missing letters"),
+    diacritics: bool = typer.Option(True, "--diacritics/--no-diacritics", help="Tier-2a: synthesize accented/polytonic letters from base + harvested/nib-matched marks"),
+    compounds: bool = typer.Option(True, "--compounds/--no-compounds", help="Tier-2b: synthesize medieval compounds & ligatures (w/W, æ/Æ, œ/Œ, ĳ/Ĳ)"),
+    smallcaps: bool = typer.Option(True, "--smallcaps/--no-smallcaps", help="Tier-2c: synthesize homomorphic missing capitals (C,K,O,P,S,U,V,W,X,Y,Z; Greek Κ,Ο,Τ,Χ)"),
+    medieval_equivs: bool = typer.Option(True, "--medieval-equivs/--no-medieval-equivs", help="Tier-2d: allow historically exact medieval fallbacks (Latin U<->V, I<->J)"),
 ) -> None:
-    """Fill missing letters in a Living Font bank by borrowing & physically style-adapting real donor glyphs (slant, stroke weight, x-height, tonal curve) + compound synthesis."""
+    """Fill missing letters in a Living Font bank via Tier-1 style-adapted donor borrowing + Tier-2 paleographic component synthesis (0% GPU)."""
     import cv2
     from PIL import Image
     from rediscover.ocr.synth_lab import (
@@ -2728,7 +2732,7 @@ def synth_font_backfill_cmd(
     )
 
     tgt = AllographBank.load(target_bank_dir)
-    donors = [AllographBank.load(p) for p in donor_bank_dirs if p.exists()]
+    donors = [AllographBank.load(p) for p in (donor_bank_dirs or []) if p.exists()]
     filled, rep = backfill_missing_glyphs(
         tgt,
         donors,
@@ -2737,6 +2741,10 @@ def synth_font_backfill_cmd(
         max_backfill_per_char=max_backfill,
         license_policy=license_policy,
         ignore_licenses=ignore_license,
+        allow_compound_synthesis=compounds,
+        allow_diacritic_synthesis=diacritics,
+        allow_smallcaps_synthesis=smallcaps,
+        allow_medieval_equivalents=medieval_equivs,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     filled.save(output_dir)
@@ -2745,6 +2753,7 @@ def synth_font_backfill_cmd(
     Image.fromarray(cv2.cvtColor(qc, cv2.COLOR_BGR2RGB)).save(output_dir / "alphabet_qc.jpg", format="JPEG", quality=92)
     console.print(
         f"[bold green]Living Font gap backfill complete:[/bold green] "
-        f"{rep['chars_before']} -> {rep['chars_after']} chars (+{rep['glyphs_added']} adapted glyphs, "
-        f"license={rep['inherited_license']}, still_missing={len(rep['still_missing'])}) -> {output_dir}"
+        f"{rep['chars_before']} -> {rep['chars_after']} chars (+{rep['glyphs_added']} glyphs, "
+        f"methods={rep['method_counts']}, license={rep['inherited_license']}, "
+        f"still_missing={len(rep['still_missing'])}) -> {output_dir}"
     )

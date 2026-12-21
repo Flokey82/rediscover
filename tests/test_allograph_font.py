@@ -1360,3 +1360,88 @@ def test_style_adapted_gap_backfill_and_compound_w_synthesis() -> None:
     assert filled_any.license == "CC-BY-NC-SA-4.0"
     assert filled_any.commercial_safe is False
     assert rep_any["chars_filled"] == 3
+
+
+def test_tier2_diacritic_harvest_smallcaps_ligatures_and_medieval_equivalents() -> None:
+    from rediscover.ocr.synth_lab import backfill_missing_glyphs
+
+    # 1. Pure Tier-2 (zero external donors!) on a Latin bank with a real accented `ā`
+    bank = _make_styled_bank("latin_tier2", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="aeiouvxzI")
+    bank.license, bank.commercial_safe = "CC-BY-4.0", True
+    # Add genuine `ā` (base `a` + distinct detached macron bar strictly above crown)
+    a_g = bank.glyphs_by_char["a"][0]
+    ah, aw = a_g.alpha.shape[:2]
+    a_mac = np.zeros((ah + 12, aw), dtype=np.uint8)
+    a_mac[12:, :] = a_g.alpha
+    cv2.line(a_mac, (3, 4), (max(5, aw - 4), 4), 235, thickness=3)
+    bank.glyphs_by_char["ā"] = [
+        AllographGlyph(
+            char="ā",
+            alpha=a_mac,
+            baseline_y=a_g.baseline_y + 12.0,
+            advance_px=float(aw),
+            origin_id="latin_tier2",
+            script="latin",
+            source_stem="s0",
+            line_id="l_amac",
+            confidence=0.92,
+            is_rtl=False,
+            quality_score=0.90,
+        )
+    ]
+
+    filled, rep = backfill_missing_glyphs(
+        bank,
+        donor_banks=(),
+        target_chars="ēōéæœVXJBA",
+        min_variants=2,
+        license_policy="same_license",
+    )
+    assert filled.license == "CC-BY-4.0"
+    assert filled.commercial_safe is True
+    # Real macron harvested directly from `ā` -> used to build `ē` and `ō`!
+    assert rep["harvested_diacritic_marks"].get("U+0304", 0) >= 1
+    assert rep["details"]["ē"]["method"] == "diacritic_harvested_synthesis"
+    assert filled.glyphs_by_char["ē"][0].origin_id.startswith("diacritic_synth_harvested::")
+    assert filled.glyphs_by_char["ē"][0].alpha.shape[0] > bank.glyphs_by_char["e"][0].alpha.shape[0]
+    # Unattested acute (`é`) falls back cleanly to quill-nib-matched stroke
+    assert rep["details"]["é"]["method"] == "diacritic_nib_synthesis"
+    assert filled.glyphs_by_char["é"][0].origin_id.startswith("diacritic_synth_nib::")
+    # Medieval ligatures (`æ`, `œ`) built from scribe's own `a+e` / `o+e`
+    assert rep["details"]["æ"]["method"] == "compound_synthesis"
+    assert rep["details"]["œ"]["method"] == "compound_synthesis"
+    # Homomorphic small-caps (`V`, `X`) scaled up cleanly; non-homomorphic `B`/`A` NEVER faked!
+    assert rep["details"]["V"]["method"] == "smallcaps_synthesis"
+    assert rep["details"]["X"]["method"] == "smallcaps_synthesis"
+    assert filled.glyphs_by_char["V"][0].alpha.shape[0] > bank.glyphs_by_char["v"][0].alpha.shape[0]
+    assert "B" not in filled.glyphs_by_char and "B" in rep["still_missing"]
+    assert "A" not in filled.glyphs_by_char and "A" in rep["still_missing"]
+    # Historically exact medieval equivalent: `J` <- `I`
+    assert rep["details"]["J"]["method"] == "medieval_equiv_synthesis"
+    assert filled.glyphs_by_char["J"][0].origin_id.startswith("medieval_equiv_synth::")
+
+    # 2. Polytonic Greek multi-mark composition (`ἄ` = α+smooth+acute, `ῇ` = η+perispomeni+iota subscript)
+    grk = _make_styled_bank("greek_tier2", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="aoe")
+    grk.script = "greek"
+    grk.glyphs_by_char["α"] = [
+        AllographGlyph(
+            char="α", alpha=g.alpha.copy(), baseline_y=g.baseline_y, advance_px=g.advance_px,
+            origin_id="greek_tier2", script="greek", source_stem=g.source_stem, line_id=g.line_id,
+            confidence=0.9, is_rtl=False, quality_score=0.88,
+        )
+        for g in grk.glyphs_by_char["a"]
+    ]
+    grk.glyphs_by_char["η"] = [
+        AllographGlyph(
+            char="η", alpha=g.alpha.copy(), baseline_y=g.baseline_y, advance_px=g.advance_px,
+            origin_id="greek_tier2", script="greek", source_stem=g.source_stem, line_id=g.line_id,
+            confidence=0.9, is_rtl=False, quality_score=0.88,
+        )
+        for g in grk.glyphs_by_char["e"]
+    ]
+    grk_filled, grk_rep = backfill_missing_glyphs(grk, donor_banks=(), target_chars="ἄῇ", min_variants=2)
+    assert "ἄ" in grk_filled.glyphs_by_char
+    assert "ῇ" in grk_filled.glyphs_by_char
+    assert grk_filled.glyphs_by_char["ἄ"][0].alpha.shape[0] > grk.glyphs_by_char["α"][0].alpha.shape[0]
+    assert grk_filled.glyphs_by_char["ῇ"][0].alpha.shape[0] > grk.glyphs_by_char["η"][0].alpha.shape[0]
+    assert grk_rep["chars_filled"] == 2

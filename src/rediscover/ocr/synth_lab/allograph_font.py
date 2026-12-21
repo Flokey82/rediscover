@@ -5913,45 +5913,599 @@ def _adapt_glyph_to_hand_style(
     )
 
 
-def _synthesize_compound_glyph(
+# Paleographic Tier-2 component synthesis tables
+_HOMOMORPHIC_SMALLCAPS: dict[str, str] = {
+    # Latin: structurally homomorphic uppercase <- lowercase ONLY (never fake a->A, b->B, d->D, e->E, g->G, r->R!)
+    "C": "c",
+    "K": "k",
+    "O": "o",
+    "P": "p",
+    "S": "s",
+    "U": "u",
+    "V": "v",
+    "W": "w",
+    "X": "x",
+    "Y": "y",
+    "Z": "z",
+    # Greek: structurally homomorphic capitals only
+    "Κ": "κ",
+    "Ο": "ο",
+    "Τ": "τ",
+    "Χ": "χ",
+}
+
+_MEDIEVAL_EQUIVALENTS: dict[str, dict[str, tuple[str, ...]]] = {
+    "latin": {
+        "V": ("U",),
+        "U": ("V",),
+        "J": ("I",),
+        "I": ("J",),
+    },
+}
+
+_COMPOUND_LIGATURES: dict[str, tuple[tuple[str, str, float], ...]] = {
+    "w": (("v", "v", 0.14), ("u", "u", 0.14)),
+    "W": (("V", "V", 0.14), ("U", "U", 0.14), ("v", "v", 0.14), ("u", "u", 0.14)),
+    "æ": (("a", "e", 0.22),),
+    "Æ": (("A", "E", 0.20), ("a", "e", 0.22)),
+    "œ": (("o", "e", 0.24),),
+    "Œ": (("O", "E", 0.22), ("o", "e", 0.24)),
+    "ĳ": (("i", "j", 0.10),),
+    "Ĳ": (("I", "J", 0.10), ("i", "j", 0.10)),
+}
+
+_BELOW_COMBINING_MARKS: frozenset[str] = frozenset({"\u0327", "\u0328", "\u0345"})
+
+
+def _preserve_nib_stroke_weight_after_upscale(
+    alpha_u8: np.ndarray,
+    scale_factor: float,
+    *,
+    target_p50: float = 0.72,
+) -> np.ndarray:
+    """Counteract stroke-width bloat when scaling a lowercase glyph up to capital height."""
+    if scale_factor <= 1.12 or alpha_u8.size == 0:
+        return alpha_u8
+    af = alpha_u8.astype(np.float32) / 255.0
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    ero = cv2.erode(af, ker, iterations=1)
+    # Guard delicate hairlines: only thin when substantial stroke core survives erosion
+    if float(np.sum(ero > 0.20)) >= 0.44 * max(1.0, float(np.sum(af > 0.20))):
+        blend_w = min(0.58, max(0.18, (scale_factor - 1.0) * 0.92))
+        af = np.clip((1.0 - blend_w) * af + blend_w * ero, 0.0, 1.0)
+    out_u8 = np.clip(np.round(af * 255.0), 0, 255).astype(np.uint8)
+    out_u8, _ = _harmonize_glyph_tonal_curve(out_u8, target_p50=target_p50)
+    return out_u8
+
+
+def _harvest_diacritic_bank(
+    glyph_map: dict[str, list[AllographGlyph]],
+    *,
+    max_per_mark: int = 8,
+) -> dict[str, list[np.ndarray]]:
+    """Harvest real scribe-drawn diacritic strokes by isolating marks above/below accented glyphs.
+
+    For every character `ch` in `glyph_map` whose NFD decomposition is `base + single_mark`
+    (e.g., `ā`, `ē`, `ά`, `έ`, `ἀ`, `ῆ`, `ç`), isolates the real handwritten mark component
+    strictly above the unaccented base letter's ink top (or below its baseline for cedilla /
+    Greek iota subscript), preserving the scribe's authentic pen texture and slant!
+    """
+    diacritics: dict[str, list[np.ndarray]] = defaultdict(list)
+
+    # Precompute median base ink-top-above-baseline and height for unaccented base letters
+    base_top_med: dict[str, float] = {}
+    for bch, gl in glyph_map.items():
+        if len(bch) != 1 or not gl:
+            continue
+        if len(unicodedata.normalize("NFD", bch)) != 1:
+            continue
+        tops = []
+        for g in gl[:12]:
+            ys = np.nonzero(g.alpha >= 32)[0]
+            if ys.size >= 4:
+                tops.append(float(g.baseline_y) - float(ys.min()))
+        if tops:
+            base_top_med[bch] = float(np.median(tops))
+
+    for ch, gl in glyph_map.items():
+        if not gl or len(ch) != 1:
+            continue
+        nfd = unicodedata.normalize("NFD", ch)
+        if len(nfd) != 2:
+            continue
+        base_ch, mark = nfd[0], nfd[1]
+        if unicodedata.category(mark) != "Mn":
+            continue
+        is_below = mark in _BELOW_COMBINING_MARKS
+        b_top = base_top_med.get(base_ch)
+
+        for g in gl[:12]:
+            if len(diacritics[mark]) >= max_per_mark:
+                break
+            a = g.alpha
+            gh, gw = a.shape[:2]
+            if gh < 8 or gw < 4:
+                continue
+            bw = (a >= 30).astype(np.uint8)
+            num_cc, labels, stats, centroids = cv2.connectedComponentsWithStats(bw, connectivity=8)
+            if num_cc < 3:
+                continue  # Need at least base + separate mark component
+
+            # Pick the main body component (largest area near the baseline)
+            areas = [int(stats[i, cv2.CC_STAT_AREA]) for i in range(1, num_cc)]
+            main_idx = 1 + int(np.argmax(areas))
+            main_area = max(1, int(stats[main_idx, cv2.CC_STAT_AREA]))
+            main_top = int(stats[main_idx, cv2.CC_STAT_TOP])
+            main_bot = main_top + int(stats[main_idx, cv2.CC_STAT_HEIGHT])
+
+            cand_indices: list[int] = []
+            for idx in range(1, num_cc):
+                if idx == main_idx:
+                    continue
+                area = int(stats[idx, cv2.CC_STAT_AREA])
+                if area < 4 or area > int(0.65 * main_area):
+                    continue
+                cy = float(centroids[idx][1])
+                ctop = int(stats[idx, cv2.CC_STAT_TOP])
+                cbot = ctop + int(stats[idx, cv2.CC_STAT_HEIGHT])
+                if is_below:
+                    if cy > float(g.baseline_y) + 1.0 and ctop >= main_bot - 3:
+                        cand_indices.append(idx)
+                else:
+                    # Strictly above the base letter's ink crown
+                    crown_y = (float(g.baseline_y) - b_top) if b_top is not None else float(main_top)
+                    if cy < min(float(main_top) + 2.0, crown_y + 2.0) and cbot <= main_top + 4:
+                        cand_indices.append(idx)
+
+            if not cand_indices:
+                continue
+            # Combine candidate mark components (handles 2-dot diaeresis `¨` naturally!)
+            mask = np.zeros_like(a, dtype=bool)
+            for idx in cand_indices:
+                mask |= labels == idx
+            ys, xs = np.nonzero(mask)
+            if ys.size < 4:
+                continue
+            y0, y1 = int(ys.min()), int(ys.max()) + 1
+            x0, x1 = int(xs.min()), int(xs.max()) + 1
+            sprite = np.where(mask[y0:y1, x0:x1], a[y0:y1, x0:x1], 0).astype(np.uint8)
+            sh, sw = sprite.shape[:2]
+            # Reject degenerate hairline noise or oversized full-letter chunks
+            if sh >= 2 and sw >= 2 and sh <= max(18, int(round(gh * 0.48))):
+                diacritics[mark].append(sprite)
+
+    return dict(diacritics)
+
+
+def _render_quill_diacritic_stroke(
+    mark: str,
+    *,
+    core_xh: float,
+    stroke_weight: float,
+    slant_deg: float,
+    target_p50: float,
+    variant_idx: int = 0,
+) -> np.ndarray | None:
+    """Synthesize an organic quill-nib-matched diacritic sprite when unattested in the scribe's hand."""
+    xh = max(14.0, float(core_xh))
+    pen_px = max(1.6, min(5.5, float(stroke_weight) * xh * 0.62))
+    t_px = max(1, int(round(pen_px)))
+    # Subtle deterministic per-variant wobble so 4 variants don't look stamp-identical
+    jitter = ((variant_idx % 4) - 1.5) * 0.06
+    sl_rad = math.radians(max(-16.0, min(16.0, float(slant_deg))))
+
+    if mark == "\u0304":  # Macron (medieval Latin nasal bar)
+        w = max(10, int(round(xh * (0.62 + jitter))))
+        h = max(5, int(round(pen_px * 2.4)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        y_mid = h // 2
+        pts = np.array(
+            [
+                [1, y_mid + (1 if variant_idx % 2 == 0 else 0)],
+                [w // 2, max(1, y_mid - 1)],
+                [w - 2, y_mid],
+            ],
+            dtype=np.int32,
+        )
+        cv2.polylines(canvas, [pts], False, 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark in {"\u0303", "\u0342"}:  # Tilde / Greek perispomeni
+        w = max(11, int(round(xh * (0.58 + jitter))))
+        h = max(7, int(round(pen_px * 3.0)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        xs = np.linspace(1.5, w - 2.5, 9)
+        amp = max(1.4, (h - pen_px) * 0.34)
+        phase = 0.25 * (variant_idx % 3)
+        if mark == "\u0342":  # Greek perispomeni: smooth arch/tilde
+            ys = (h * 0.55) - amp * np.sin(np.linspace(0.0, math.pi * 1.45, 9) + phase)
+        else:
+            ys = (h * 0.5) - amp * np.sin(np.linspace(0.0, 2.0 * math.pi, 9) + phase)
+        pts = np.stack([np.round(xs), np.round(np.clip(ys, 1, h - 2))], axis=1).astype(np.int32)
+        cv2.polylines(canvas, [pts], False, 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark == "\u0301":  # Acute / Greek oxia
+        w = max(7, int(round(xh * 0.30)))
+        h = max(7, int(round(xh * 0.30)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        dx = int(round(math.sin(sl_rad) * 1.5))
+        cv2.line(canvas, (max(1, 2 - dx), h - 2), (min(w - 2, w - 2 + dx), 1), 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark == "\u0300":  # Grave / Greek varia
+        w = max(7, int(round(xh * 0.30)))
+        h = max(7, int(round(xh * 0.30)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        cv2.line(canvas, (1, 1), (w - 2, h - 2), 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark == "\u0302":  # Circumflex
+        w = max(10, int(round(xh * 0.46)))
+        h = max(7, int(round(xh * 0.26)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        pts = np.array([[1, h - 2], [w // 2, 1], [w - 2, h - 2]], dtype=np.int32)
+        cv2.polylines(canvas, [pts], False, 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark == "\u0308":  # Diaeresis
+        w = max(10, int(round(xh * 0.44)))
+        r = max(1, int(round(pen_px * 0.72)))
+        h = max(5, r * 2 + 3)
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        cv2.circle(canvas, (max(r + 1, w // 4), h // 2), r, 235, -1, lineType=cv2.LINE_AA)
+        cv2.circle(canvas, (min(w - r - 2, (3 * w) // 4), h // 2), r, 235, -1, lineType=cv2.LINE_AA)
+    elif mark in {"\u0313", "\u0314"}:  # Greek smooth (psili ʼ) / rough (dasia ʽ) breathing
+        w = max(7, int(round(xh * 0.26)))
+        h = max(8, int(round(xh * 0.28)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        cx = w // 2
+        cy = h // 2
+        ax = max(2, w // 2 - 1)
+        ay = max(2, h // 2 - 1)
+        if mark == "\u0313":  # Smooth: right-opening curve `)`
+            cv2.ellipse(canvas, (cx - 1, cy), (ax, ay), 0, -70, 75, 235, thickness=t_px, lineType=cv2.LINE_AA)
+        else:  # Rough: left-opening curve `(`
+            cv2.ellipse(canvas, (cx + 1, cy), (ax, ay), 0, 105, 250, 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark == "\u0327":  # Cedilla
+        w = max(8, int(round(xh * 0.30)))
+        h = max(8, int(round(xh * 0.28)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        cv2.ellipse(canvas, (w // 2, h // 2), (max(2, w // 3), max(2, h // 3)), 0, -60, 150, 235, thickness=t_px, lineType=cv2.LINE_AA)
+    elif mark == "\u0345":  # Greek iota subscript (ypogegrammeni)
+        w = max(5, int(round(xh * 0.18)))
+        h = max(7, int(round(xh * 0.26)))
+        canvas = np.zeros((h, w), dtype=np.uint8)
+        cv2.line(canvas, (w // 2, 1), (max(1, w // 2 - 1), h - 2), 235, thickness=t_px, lineType=cv2.LINE_AA)
+    else:
+        return None
+
+    # Organic ink-edge softening + scribe tonal curve harmonization
+    soft = cv2.GaussianBlur(canvas.astype(np.float32), (3, 3), 0.55)
+    soft_u8 = np.clip(np.round(soft), 0, 255).astype(np.uint8)
+    soft_u8, _ = _harmonize_glyph_tonal_curve(soft_u8, target_p50=target_p50)
+    ys, xs = np.nonzero(soft_u8 >= 24)
+    if ys.size < 3:
+        return None
+    return soft_u8[int(ys.min()) : int(ys.max()) + 1, int(xs.min()) : int(xs.max()) + 1]
+
+
+def _synthesize_diacritic_glyph(
+    ch: str,
+    bank: AllographBank,
+    *,
+    glyph_pool_override: dict[str, list[AllographGlyph]] | None = None,
+    harvested_diacritics: dict[str, list[np.ndarray]] | None = None,
+    target_style: dict[str, Any] | None = None,
+    target_p50: float = 0.72,
+    max_variants: int = 4,
+) -> tuple[list[AllographGlyph], str]:
+    """Synthesize accented/polytonic glyphs (`ā`, `ē`, `ά`, `ἄ`, `ῆ`, `ῇ`, `ç`) from base + scribe marks."""
+    if len(ch) != 1:
+        return [], ""
+    nfd = unicodedata.normalize("NFD", ch)
+    if len(nfd) < 2:
+        return [], ""
+    base_ch = nfd[0]
+    marks = [m for m in nfd[1:] if unicodedata.category(m) == "Mn"]
+    if not marks:
+        return [], ""
+
+    src_map = glyph_pool_override if glyph_pool_override is not None else bank.glyphs_by_char
+    base_pool = list(src_map.get(base_ch) or [])
+    if not base_pool:
+        return [], ""
+
+    st = target_style or describe_hand_style(bank)
+    core_xh = float(st.get("core_xheight_px", 28.0))
+    sw = float(st.get("stroke_weight", 0.14))
+    sl = float(st.get("slant_deg", 0.0))
+    harv = harvested_diacritics or {}
+
+    out: list[AllographGlyph] = []
+    used_harvested_any = False
+    n_p = len(base_pool)
+    for k in range(min(max_variants, max(1, n_p))):
+        gb = base_pool[k % n_p]
+        above_sprites: list[tuple[str, np.ndarray]] = []
+        below_sprites: list[tuple[str, np.ndarray]] = []
+        ok = True
+        for m in marks:
+            h_list = harv.get(m) or []
+            if h_list:
+                sp = h_list[k % len(h_list)]
+                used_harvested_any = True
+            else:
+                sp_opt = _render_quill_diacritic_stroke(
+                    m,
+                    core_xh=core_xh,
+                    stroke_weight=sw,
+                    slant_deg=sl,
+                    target_p50=target_p50,
+                    variant_idx=k,
+                )
+                if sp_opt is None:
+                    ok = False
+                    break
+                sp = sp_opt
+            if m in _BELOW_COMBINING_MARKS:
+                below_sprites.append((m, sp))
+            else:
+                above_sprites.append((m, sp))
+        if not ok:
+            continue
+
+        # Compose multi-mark clusters (Polytonic Greek breathing + accent side-by-side, perispomeni stacked above!)
+        above_block: np.ndarray | None = None
+        if len(above_sprites) == 1:
+            above_block = above_sprites[0][1]
+        elif len(above_sprites) >= 2:
+            # Separate perispomeni/circumflex (stacks above) from breathing+acute/grave (side-by-side)
+            top_tier = [sp for m, sp in above_sprites if m in {"\u0342", "\u0302", "\u0304", "\u0303"}]
+            row_tier = [sp for m, sp in above_sprites if m not in {"\u0342", "\u0302", "\u0304", "\u0303"}]
+            row_block: np.ndarray | None = None
+            if row_tier:
+                gap_x = max(1, int(round(core_xh * 0.06)))
+                rh = max(s.shape[0] for s in row_tier)
+                rw = sum(s.shape[1] for s in row_tier) + gap_x * (len(row_tier) - 1)
+                row_block = np.zeros((rh, rw), dtype=np.uint8)
+                cx = 0
+                for s in row_tier:
+                    ry = rh - s.shape[0]
+                    row_block[ry : ry + s.shape[0], cx : cx + s.shape[1]] = np.maximum(
+                        row_block[ry : ry + s.shape[0], cx : cx + s.shape[1]], s
+                    )
+                    cx += s.shape[1] + gap_x
+            if top_tier and row_block is not None:
+                top_s = top_tier[0]
+                gap_y = max(1, int(round(core_xh * 0.05)))
+                bh = top_s.shape[0] + gap_y + row_block.shape[0]
+                bw = max(top_s.shape[1], row_block.shape[1])
+                above_block = np.zeros((bh, bw), dtype=np.uint8)
+                tx = (bw - top_s.shape[1]) // 2
+                rx = (bw - row_block.shape[1]) // 2
+                above_block[: top_s.shape[0], tx : tx + top_s.shape[1]] = top_s
+                above_block[top_s.shape[0] + gap_y :, rx : rx + row_block.shape[1]] = np.maximum(
+                    above_block[top_s.shape[0] + gap_y :, rx : rx + row_block.shape[1]], row_block
+                )
+            elif top_tier:
+                above_block = top_tier[0]
+            else:
+                above_block = row_block
+
+        ba = gb.alpha
+        bh, bw = ba.shape[:2]
+        ys_b, xs_b = np.nonzero(ba >= 28)
+        b_ink_top = int(ys_b.min()) if ys_b.size else 0
+        b_ink_cx = float(np.mean(xs_b)) if xs_b.size else (bw * 0.5)
+        gap_above = max(2, int(round(core_xh * 0.10)))
+        gap_below = max(1, int(round(core_xh * 0.08)))
+
+        pad_top = 0
+        if above_block is not None:
+            needed_top = above_block.shape[0] + gap_above - b_ink_top
+            pad_top = max(0, needed_top)
+        pad_bot = 0
+        if below_sprites:
+            below_h = max(s.shape[0] for _, s in below_sprites)
+            bl_int = int(round(gb.baseline_y))
+            needed_bot = (bl_int + gap_below + below_h) - bh
+            pad_bot = max(0, needed_bot)
+
+        req_w = bw
+        if above_block is not None:
+            req_w = max(req_w, above_block.shape[1] + 2)
+        if below_sprites:
+            req_w = max(req_w, max(s.shape[1] for _, s in below_sprites) + 2)
+        pad_l = max(0, (req_w - bw) // 2)
+        H = bh + pad_top + pad_bot
+        W = max(req_w, bw + pad_l)
+        canvas = np.zeros((H, W), dtype=np.uint8)
+        canvas[pad_top : pad_top + bh, pad_l : pad_l + bw] = ba
+        cx_full = pad_l + b_ink_cx
+
+        if above_block is not None:
+            ah, aw = above_block.shape[:2]
+            ay1 = pad_top + b_ink_top - gap_above
+            ay0 = max(0, ay1 - ah)
+            # Slight slant shift for slanted hands so accent sits optically centered over the letter crown
+            sl_shift = math.tan(math.radians(max(-14.0, min(14.0, sl)))) * (ah * 0.45 + gap_above)
+            ax0 = int(round(cx_full + sl_shift - aw * 0.5))
+            ax0 = max(0, min(W - aw, ax0))
+            canvas[ay0 : ay0 + ah, ax0 : ax0 + aw] = np.maximum(
+                canvas[ay0 : ay0 + ah, ax0 : ax0 + aw], above_block
+            )
+
+        if below_sprites:
+            _, bsp = below_sprites[0]
+            sh, sw_b = bsp.shape[:2]
+            sy0 = min(H - sh, pad_top + int(round(gb.baseline_y)) + gap_below)
+            sx0 = max(0, min(W - sw_b, int(round(cx_full - sw_b * 0.5))))
+            canvas[sy0 : sy0 + sh, sx0 : sx0 + sw_b] = np.maximum(
+                canvas[sy0 : sy0 + sh, sx0 : sx0 + sw_b], bsp
+            )
+
+        bl_y = float(gb.baseline_y) + float(pad_top)
+        base_q = float(gb.quality_score) if gb.quality_score > 0.0 else float(gb.confidence)
+        tag = "diacritic_synth_harvested" if used_harvested_any else "diacritic_synth_nib"
+        out.append(
+            AllographGlyph(
+                char=ch,
+                alpha=canvas,
+                baseline_y=bl_y,
+                advance_px=float(canvas.shape[1]),
+                origin_id=f"{tag}::{bank.bank_id}",
+                script=bank.script,
+                source_stem=gb.source_stem,
+                line_id=f"synth_diac_{ord(ch):04X}_{k}",
+                confidence=round(float(gb.confidence) * (0.93 if used_harvested_any else 0.89), 4),
+                is_rtl=bank.is_rtl,
+                quality_score=round(max(0.42, min(0.91, base_q * (0.90 if used_harvested_any else 0.85))), 4),
+            )
+        )
+
+    method_name = "diacritic_harvested_synthesis" if used_harvested_any else "diacritic_nib_synthesis"
+    return out, method_name
+
+
+def _synthesize_smallcaps_glyph(
+    ch: str,
+    bank: AllographBank,
+    *,
+    glyph_pool_override: dict[str, list[AllographGlyph]] | None = None,
+    target_style: dict[str, Any] | None = None,
+    target_p50: float = 0.72,
+    max_variants: int = 4,
+) -> list[AllographGlyph]:
+    """Synthesize missing structurally homomorphic capitals (C,K,O,P,S,U,V,W,X,Y,Z; Greek Κ,Ο,Τ,Χ)
+    by upscaling the scribe's own lowercase letter while preserving the exact pen-nib stroke weight.
+    """
+    lower_src = _HOMOMORPHIC_SMALLCAPS.get(ch)
+    if not lower_src:
+        return []
+    src_map = glyph_pool_override if glyph_pool_override is not None else bank.glyphs_by_char
+    base_pool = list(src_map.get(lower_src) or [])
+    if not base_pool:
+        return []
+
+    st = target_style or describe_hand_style(bank)
+    core_xh = max(14.0, float(st.get("core_xheight_px", 28.0)))
+    # Measure target capital height from existing capitals in the hand (bounded nicely!)
+    cap_heights = []
+    for c_k, gl_k in src_map.items():
+        if len(c_k) == 1 and c_k.isupper() and gl_k:
+            for gg in gl_k[:6]:
+                ys = np.nonzero(gg.alpha >= 32)[0]
+                if ys.size >= 4:
+                    cap_heights.append(float(ys.max() - ys.min() + 1))
+    tgt_cap_h = float(np.median(cap_heights)) if len(cap_heights) >= 3 else (core_xh * 1.38)
+    tgt_cap_h = float(max(core_xh * 1.24, min(core_xh * 1.58, tgt_cap_h)))
+
+    out: list[AllographGlyph] = []
+    for k, gb in enumerate(base_pool[:max_variants]):
+        ys = np.nonzero(gb.alpha >= 32)[0]
+        src_h = float(ys.max() - ys.min() + 1) if ys.size >= 4 else float(gb.alpha.shape[0])
+        sc = float(max(1.12, min(1.55, tgt_cap_h / max(8.0, src_h))))
+        nh = max(8, int(round(gb.alpha.shape[0] * sc)))
+        nw = max(6, int(round(gb.alpha.shape[1] * sc)))
+        up = cv2.resize(gb.alpha, (nw, nh), interpolation=cv2.INTER_CUBIC)
+        up = np.where(up >= 20, up, 0).astype(np.uint8)
+        up = _preserve_nib_stroke_weight_after_upscale(up, sc, target_p50=target_p50)
+        bl_est = float(gb.baseline_y) * sc
+        bl_y = _snap_glyph_baseline_y(ch, up, bl_est)
+        base_q = float(gb.quality_score) if gb.quality_score > 0.0 else float(gb.confidence)
+        out.append(
+            AllographGlyph(
+                char=ch,
+                alpha=up,
+                baseline_y=bl_y,
+                advance_px=float(up.shape[1]),
+                origin_id=f"smallcaps_synth::{bank.bank_id}",
+                script=bank.script,
+                source_stem=gb.source_stem,
+                line_id=f"synth_sc_{ord(ch):04X}_{k}",
+                confidence=round(float(gb.confidence) * 0.88, 4),
+                is_rtl=bank.is_rtl,
+                quality_score=round(max(0.38, min(0.88, base_q * 0.84)), 4),
+            )
+        )
+    return out
+
+
+def _synthesize_medieval_equivalent(
     ch: str,
     bank: AllographBank,
     *,
     glyph_pool_override: dict[str, list[AllographGlyph]] | None = None,
     max_variants: int = 4,
 ) -> list[AllographGlyph]:
-    """Synthesize paleographically authentic compound glyphs directly from the scribe's own strokes.
-
-    Currently supports medieval `w` / `W` synthesized as a tight *double-u* (`v`+`v` or `u`+`u`)
-    from distinct high-ranking variants of the target scribe's own pen (using uppercase `V`/`U`
-    first for capital `W`, or scaling lowercase `v`/`u` up to capital height if capitals are absent).
-    """
-    if ch not in {"w", "W"}:
+    """Historically authentic medieval allograph fallback (e.g., Latin U<->V and I<->J)."""
+    sc = (bank.script or "unknown").strip().lower()
+    src_candidates = (_MEDIEVAL_EQUIVALENTS.get(sc) or {}).get(ch)
+    if not src_candidates:
         return []
     src_map = glyph_pool_override if glyph_pool_override is not None else bank.glyphs_by_char
-    pair_sources = ("v", "u") if ch == "w" else ("V", "U", "v", "u")
-    base_pool: list[AllographGlyph] = []
-    chosen_src = ""
-    for src_c in pair_sources:
-        gl = src_map.get(src_c) or []
-        if gl:
-            base_pool = list(gl)
-            chosen_src = src_c
-            break
-    if not base_pool:
+    for src_c in src_candidates:
+        gl = list(src_map.get(src_c) or [])
+        if not gl:
+            continue
+        out: list[AllographGlyph] = []
+        for k, gb in enumerate(gl[:max_variants]):
+            base_q = float(gb.quality_score) if gb.quality_score > 0.0 else float(gb.confidence)
+            out.append(
+                AllographGlyph(
+                    char=ch,
+                    alpha=gb.alpha.copy(),
+                    baseline_y=float(gb.baseline_y),
+                    advance_px=float(gb.advance_px),
+                    origin_id=f"medieval_equiv_synth::{bank.bank_id}::{src_c}",
+                    script=bank.script,
+                    source_stem=gb.source_stem,
+                    line_id=f"synth_equiv_{ord(ch):04X}_{k}",
+                    confidence=round(float(gb.confidence) * 0.88, 4),
+                    is_rtl=bank.is_rtl,
+                    quality_score=round(max(0.38, min(0.86, base_q * 0.83)), 4),
+                )
+            )
+        return out
+    return []
+
+
+def _synthesize_compound_glyph(
+    ch: str,
+    bank: AllographBank,
+    *,
+    glyph_pool_override: dict[str, list[AllographGlyph]] | None = None,
+    target_p50: float = 0.72,
+    max_variants: int = 4,
+) -> list[AllographGlyph]:
+    """Synthesize paleographically authentic compound & ligature glyphs from the scribe's own strokes.
+
+    Supports medieval `w`/`W` (*double-u* `v+v`/`u+u`), `æ`/`Æ` (`a+e`/`A+E`), `œ`/`Œ` (`o+e`/`O+E`),
+    and `ĳ`/`Ĳ` (`i+j`/`I+J`), using uppercase strokes first for capitals (or stroke-weight-preserved
+    capital scaling when only lowercase strokes exist).
+    """
+    recipes = _COMPOUND_LIGATURES.get(ch)
+    if not recipes:
         return []
-    scale_cap = 1.36 if (ch == "W" and chosen_src.islower()) else 1.0
+    src_map = glyph_pool_override if glyph_pool_override is not None else bank.glyphs_by_char
+    pool_a: list[AllographGlyph] = []
+    pool_b: list[AllographGlyph] = []
+    overlap_frac = 0.14
+    chosen_lower_for_cap = False
+    for c1, c2, ov in recipes:
+        g1_l = list(src_map.get(c1) or [])
+        g2_l = list(src_map.get(c2) or [])
+        if g1_l and g2_l:
+            pool_a, pool_b = g1_l, g2_l
+            overlap_frac = float(ov)
+            chosen_lower_for_cap = bool(ch.isupper() and c1.islower())
+            break
+    if not pool_a or not pool_b:
+        return []
+    scale_cap = 1.36 if chosen_lower_for_cap else 1.0
 
     out: list[AllographGlyph] = []
-    n_p = len(base_pool)
-    for k in range(min(max_variants, max(1, n_p))):
-        g1 = base_pool[k % n_p]
-        g2 = base_pool[(k + 1) % n_p] if n_p >= 2 else g1
+    n_a, n_b = len(pool_a), len(pool_b)
+    n_iter = min(max_variants, max(1, max(n_a, n_b)))
+    for k in range(n_iter):
+        g1 = pool_a[k % n_a]
+        g2 = pool_b[(k + (1 if pool_a is pool_b and n_b >= 2 else 0)) % n_b]
         a1 = g1.alpha.astype(np.float32) / 255.0
         a2 = g2.alpha.astype(np.float32) / 255.0
         h1, w1 = a1.shape[:2]
         h2, w2 = a2.shape[:2]
-        overlap = max(1, int(round(0.14 * min(w1, w2))))
+        overlap = max(1, int(round(overlap_frac * min(w1, w2))))
         top1, bot1 = int(round(g1.baseline_y)), h1 - int(round(g1.baseline_y))
         top2, bot2 = int(round(g2.baseline_y)), h2 - int(round(g2.baseline_y))
         max_top = max(top1, top2)
@@ -5970,6 +6524,7 @@ def _synthesize_compound_glyph(
             nh = max(6, int(round(a_u8.shape[0] * scale_cap)))
             nw = max(6, int(round(a_u8.shape[1] * scale_cap)))
             a_u8 = cv2.resize(a_u8, (nw, nh), interpolation=cv2.INTER_CUBIC)
+            a_u8 = _preserve_nib_stroke_weight_after_upscale(a_u8, scale_cap, target_p50=target_p50)
             bl_est *= scale_cap
         bl_y = _snap_glyph_baseline_y(ch, a_u8, bl_est)
         q_avg = 0.5 * (
@@ -5984,7 +6539,7 @@ def _synthesize_compound_glyph(
                 origin_id=f"compound_synth::{bank.bank_id}",
                 script=bank.script,
                 source_stem=g1.source_stem,
-                line_id=f"synth_{ch}_{k}",
+                line_id=f"synth_{ord(ch):04X}_{k}",
                 confidence=round(min(g1.confidence, g2.confidence) * 0.90, 4),
                 is_rtl=bank.is_rtl,
                 quality_score=round(max(0.40, min(0.90, q_avg * 0.86)), 4),
@@ -5995,7 +6550,7 @@ def _synthesize_compound_glyph(
 
 def backfill_missing_glyphs(
     target_bank: AllographBank,
-    donor_banks: Sequence[AllographBank],
+    donor_banks: Sequence[AllographBank] = (),
     *,
     target_chars: Sequence[str] | str | None = None,
     min_variants: int = 2,
@@ -6006,16 +6561,28 @@ def backfill_missing_glyphs(
     adapt_stroke_weight: bool = True,
     adapt_tonal_curve: bool = True,
     allow_compound_synthesis: bool = True,
+    allow_diacritic_synthesis: bool = True,
+    allow_smallcaps_synthesis: bool = True,
+    allow_medieval_equivalents: bool = True,
     new_bank_id: str | None = None,
 ) -> tuple[AllographBank, dict[str, Any]]:
-    """Fill missing or under-attested letters in `target_bank` via Tier-1 style-adapted cross-donor backfill.
+    """Fill missing or under-attested letters in `target_bank` via Tier-1 + Tier-2 backfill (0% GPU).
 
-    Borrows real human-penned glyphs strictly from license-compatible donors ranked by physical
-    hand-style compatibility (`compare_hand_styles`), adapts each glyph's x-height, forward slant,
-    pen-nib stroke weight, and tonal curve to match `target_bank`, and optionally synthesizes
-    compositional medieval letters (such as `w`/`W` from the scribe's own `v`+`v`/`u`+`u`) when no
-    eligible donor carries them.
+    Cascade order per missing/rare character:
+      1. **Tier 1 — Style-Adapted Cross-Donor Borrowing**: borrows real human-penned glyphs strictly
+         from license-compatible donors ranked by physical hand-style compatibility, adapting core
+         x-height, baseline-anchored slant, pen-nib stroke weight, and tonal curve.
+      2. **Tier 2a — Diacritic & Accent Synthesis**: decomposes precomposed accented/polytonic chars
+         via Unicode NFD (`ā`, `ē`, `ō`, `ά`, `ἄ`, `ῆ`, `ῇ`, `ç`), harvesting real scribe-drawn
+         diacritic strokes from existing accented glyphs in the bank (or synthesizing quill-nib-
+         matched strokes when unattested) and compositing onto the scribe's own base letters.
+      3. **Tier 2b — Paleographic Compounds & Ligatures**: synthesizes `w`/`W` (*double-u*),
+         `æ`/`Æ`, `œ`/`Œ`, `ĳ`/`Ĳ` directly from the scribe's own strokes.
+      4. **Tier 2c — Homomorphic Small-Caps**: upscales structurally homomorphic lowercase glyphs
+         (`C,K,O,P,S,U,V,W,X,Y,Z`; Greek `Κ,Ο,Τ,Χ`) with pen-nib stroke-weight preservation.
+      5. **Tier 2d — Medieval Allograph Equivalents**: historically exact fallbacks (`U<->V`, `I<->J`).
 
+    Can also run with `donor_banks=()` for pure Tier-2 zero-donor self-synthesis.
     Returns `(filled_bank, backfill_report)` with full license & attribution provenance.
     """
     eff_policy = "any" if ignore_licenses else (license_policy or "same_license").strip().lower()
@@ -6065,7 +6632,13 @@ def backfill_missing_glyphs(
     new_masks: dict[str, np.ndarray] = {ch: m.copy() for ch, m in target_bank.consensus_masks.items()}
     used_donor_banks: dict[str, AllographBank] = {}
     backfill_log: dict[str, dict[str, Any]] = {}
+    method_counts: dict[str, int] = defaultdict(int)
     still_missing: list[str] = []
+
+    # Pre-harvest real scribe-drawn diacritics from any existing accented glyphs in `target_bank`
+    harvested_diacritics = (
+        _harvest_diacritic_bank(new_glyphs) if allow_diacritic_synthesis else {}
+    )
 
     for ch in desired:
         existing = new_glyphs.get(ch) or []
@@ -6103,21 +6676,61 @@ def backfill_missing_glyphs(
                 new_masks[ch] = db.consensus_masks[ch].copy()
 
         method = "donor_style_adapted"
+        if not added and allow_diacritic_synthesis:
+            diac_gl, diac_method = _synthesize_diacritic_glyph(
+                ch,
+                target_bank,
+                glyph_pool_override=new_glyphs,
+                harvested_diacritics=harvested_diacritics,
+                target_style=tgt_style,
+                target_p50=tgt_p50,
+                max_variants=min(4, need),
+            )
+            if diac_gl:
+                added.extend(diac_gl)
+                method = diac_method
+
         if not added and allow_compound_synthesis:
             synth_gl = _synthesize_compound_glyph(
                 ch,
                 target_bank,
                 glyph_pool_override=new_glyphs,
+                target_p50=tgt_p50,
                 max_variants=min(4, need),
             )
             if synth_gl:
                 added.extend(synth_gl)
                 method = "compound_synthesis"
 
+        if not added and allow_smallcaps_synthesis:
+            sc_gl = _synthesize_smallcaps_glyph(
+                ch,
+                target_bank,
+                glyph_pool_override=new_glyphs,
+                target_style=tgt_style,
+                target_p50=tgt_p50,
+                max_variants=min(4, need),
+            )
+            if sc_gl:
+                added.extend(sc_gl)
+                method = "smallcaps_synthesis"
+
+        if not added and allow_medieval_equivalents:
+            eq_gl = _synthesize_medieval_equivalent(
+                ch,
+                target_bank,
+                glyph_pool_override=new_glyphs,
+                max_variants=min(4, need),
+            )
+            if eq_gl:
+                added.extend(eq_gl)
+                method = "medieval_equiv_synthesis"
+
         if added:
             merged = list(existing) + added
             merged.sort(key=lambda gg: (-gg.quality_score, -gg.confidence))
             new_glyphs[ch] = merged
+            method_counts[method] += 1
             backfill_log[ch] = {
                 "method": method,
                 "existing_before": len(existing),
@@ -6137,6 +6750,7 @@ def backfill_missing_glyphs(
     new_stats["backfill_chars_filled"] = len(backfill_log)
     new_stats["backfill_glyphs_added"] = sum(v["added"] for v in backfill_log.values())
     new_stats["backfill_donors_used"] = sorted(used_donor_banks.keys())
+    new_stats["backfill_method_counts"] = dict(method_counts)
     new_stats["final_chars"] = len(new_glyphs)
     new_stats["final_glyphs"] = sum(len(v) for v in new_glyphs.values())
 
@@ -6170,6 +6784,10 @@ def backfill_missing_glyphs(
         "glyphs_added": sum(v["added"] for v in backfill_log.values()),
         "donors_used": sorted(used_donor_banks.keys()),
         "donors_skipped_license": skipped_donors,
+        "harvested_diacritic_marks": {
+            f"U+{ord(m):04X}": len(v) for m, v in sorted(harvested_diacritics.items())
+        },
+        "method_counts": dict(method_counts),
         "still_missing": still_missing,
         "details": backfill_log,
     }
