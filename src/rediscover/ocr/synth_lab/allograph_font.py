@@ -1376,6 +1376,42 @@ def _embed_glyph_24x24(alpha_u8: np.ndarray) -> np.ndarray:
     return canvas
 
 
+def _glyph_edge_sharpness(alpha_u8: np.ndarray) -> float:
+    """Scale- and darkness-invariant ink-edge sharpness metric (`p90(|grad(alpha)|) / p95(alpha)`)."""
+    if alpha_u8.size < 16 or alpha_u8.shape[0] < 4 or alpha_u8.shape[1] < 3:
+        return 0.0
+    af = alpha_u8.astype(np.float32) / 255.0
+    ink = af > 0.12
+    if int(np.count_nonzero(ink)) < 6:
+        return 0.0
+    gx = cv2.Sobel(af, cv2.CV_32F, 1, 0, ksize=3) / 4.0
+    gy = cv2.Sobel(af, cv2.CV_32F, 0, 1, ksize=3) / 4.0
+    grad = np.hypot(gx, gy)
+    peak = max(0.25, float(np.percentile(af[ink], 95)))
+    edge_g = float(np.percentile(grad[ink], 90))
+    return float(edge_g / peak)
+
+
+def _harmonize_glyph_sharpness(
+    alpha_u8: np.ndarray,
+    target_sharpness: float,
+    *,
+    max_amount: float = 0.55,
+) -> tuple[np.ndarray, bool]:
+    """Apply mild, halo-free alpha-space unsharp masking ONLY to noticeably soft/low-DPI glyphs."""
+    cur_sh = _glyph_edge_sharpness(alpha_u8)
+    if cur_sh <= 1e-4 or cur_sh >= float(target_sharpness) * 0.88:
+        return alpha_u8, False
+    deficit = (float(target_sharpness) - cur_sh) / max(0.15, float(target_sharpness))
+    amount = max(0.18, min(float(max_amount), 0.78 * deficit))
+    af = alpha_u8.astype(np.float32) / 255.0
+    blur = cv2.GaussianBlur(af, (0, 0), sigmaX=1.15, sigmaY=1.15)
+    sharp = np.clip(af + amount * (af - blur), 0.0, 1.0)
+    # Strict zero-ink mask prevents any background ringing halo outside real strokes
+    sharp = np.where(af >= 0.06, sharp, 0.0)
+    return np.clip(np.round(sharp * 255.0), 0, 255).astype(np.uint8), True
+
+
 def _prune_char_outliers_medoid(
     candidates: list[AllographGlyph],
     *,
@@ -1455,10 +1491,12 @@ def _prune_char_outliers_medoid(
         non_tiny = [int(i) for i in order if float(heights[int(i)]) >= 0.45 * med_h]
         survivors = non_tiny[: min(4, len(non_tiny))] if non_tiny else [int(i) for i in order[: min(4, n)]]
 
-    # Rank survivors by combined medoid centrality + alignment confidence, preferring line diversity
+    # Rank survivors by combined medoid centrality + alignment confidence + edge sharpness, preferring line diversity
+    sharp_vals = np.asarray([_glyph_edge_sharpness(g.alpha) for g in candidates], dtype=np.float64)
+    med_sh = max(0.30, float(np.median(sharp_vals)))
     ranked = sorted(
         survivors,
-        key=lambda i: float(score_dist[i]) - 0.25 * float(candidates[i].confidence),
+        key=lambda i: float(score_dist[i]) - 0.25 * float(candidates[i].confidence) - 0.22 * (float(sharp_vals[i]) / med_sh),
     )
 
     # Diversity-preserving selection up to `max_variants_per_char`
@@ -2319,8 +2357,8 @@ def harvest_allograph_bank(
         if abs(scale - 1.0) > 0.03:
             nh = max(12, int(round(alpha_rect.shape[0] * scale)))
             nw = max(16, int(round(alpha_rect.shape[1] * scale)))
-            interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
-            alpha_s = cv2.resize(alpha_rect, (nw, nh), interpolation=interp)
+            interp = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_CUBIC
+            alpha_s = np.clip(cv2.resize(alpha_rect, (nw, nh), interpolation=interp), 0.0, 1.0)
             y_top_s = max(0, min(nh - 2, int(round(y_top * scale))))
             y_bot_s = max(y_top_s + 4, min(nh - 1, int(round(y_bot * scale))))
             canon_bl_s = float(canon_bl * scale)
@@ -2502,6 +2540,41 @@ def harvest_allograph_bank(
             ]
             final_by_char[ch] = snapped
 
+    # Bank-wide mild sharpness harmonization: bring soft/low-DPI outlier glyphs up toward the bank's
+    # crisp p75 edge sharpness (zero exterior halos) so blur/defocus can be applied cleanly at page level!
+    all_sh = [
+        _glyph_edge_sharpness(g.alpha)
+        for glist in final_by_char.values()
+        for g in glist
+    ]
+    all_sh_pos = [s for s in all_sh if s > 0.05]
+    target_sh = float(max(0.46, min(0.74, float(np.percentile(all_sh_pos, 75))))) if all_sh_pos else 0.56
+    sharp_harmonized_count = 0
+    if all_sh_pos:
+        for ch, glist in list(final_by_char.items()):
+            updated: list[AllographGlyph] = []
+            for g in glist:
+                new_a, did_sh = _harmonize_glyph_sharpness(g.alpha, target_sharpness=target_sh)
+                if did_sh:
+                    sharp_harmonized_count += 1
+                    updated.append(
+                        AllographGlyph(
+                            char=g.char,
+                            alpha=new_a,
+                            baseline_y=g.baseline_y,
+                            advance_px=g.advance_px,
+                            origin_id=g.origin_id,
+                            script=g.script,
+                            source_stem=g.source_stem,
+                            line_id=g.line_id,
+                            confidence=g.confidence,
+                            is_rtl=g.is_rtl,
+                        )
+                    )
+                else:
+                    updated.append(g)
+            final_by_char[ch] = updated
+
     # Independent final zero-leakage verification over every single kept glyph
     eval_overlap = 0
     if raw_ex or norm_ex:
@@ -2566,6 +2639,8 @@ def harvest_allograph_bank(
             "consensus_trimmed_count": consensus_trimmed_total,
             "consensus_doc_only_chars": consensus_doc_only_chars,
             "consensus_prior_blended_chars": consensus_prior_blended_chars,
+            "bank_target_sharpness": round(target_sh, 3),
+            "glyphs_sharpness_harmonized": sharp_harmonized_count,
             "final_glyphs": sum(len(v) for v in final_by_char.values()),
             "final_chars": len(final_by_char),
             "canonical_body_height_px": round(canon_body_h, 2),
@@ -3275,7 +3350,7 @@ def render_living_font_line(
             g_alpha,
             M,
             (nw, nh),
-            flags=cv2.INTER_LINEAR,
+            flags=cv2.INTER_CUBIC,
             borderMode=cv2.BORDER_CONSTANT,
             borderValue=0.0,
         )

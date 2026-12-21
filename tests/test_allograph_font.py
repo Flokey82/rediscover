@@ -788,3 +788,29 @@ def test_descender_baseline_guard_prevents_submarine_p() -> None:
     # Corrupted source baseline near the very top (would sink the entire 'p' below the line!)
     fixed_bl = _snap_glyph_baseline_y("p", patch, baseline_y=1.0)
     assert y_top + 0.44 * ink_h <= fixed_bl <= y_top + 0.80 * ink_h
+
+
+def test_sharpness_scoring_and_mild_alpha_harmonization() -> None:
+    from rediscover.ocr.synth_lab.allograph_font import (
+        _glyph_edge_sharpness,
+        _harmonize_glyph_sharpness,
+    )
+
+    crisp = np.zeros((44, 34), dtype=np.uint8)
+    cv2.putText(crisp, "g", (4, 30), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 240, 2, cv2.LINE_AA)
+    blurry = cv2.GaussianBlur(crisp, (0, 0), sigmaX=1.7, sigmaY=1.7)
+
+    sh_crisp = _glyph_edge_sharpness(crisp)
+    sh_blur = _glyph_edge_sharpness(blurry)
+    assert sh_crisp > sh_blur * 1.25
+
+    # Crisp glyph is untouched when already at target sharpness
+    out_c, changed_c = _harmonize_glyph_sharpness(crisp, target_sharpness=sh_crisp)
+    assert changed_c is False
+    assert np.array_equal(out_c, crisp)
+
+    # Blurry glyph gets mildly sharpened with zero exterior background ringing halos
+    out_b, changed_b = _harmonize_glyph_sharpness(blurry, target_sharpness=sh_crisp)
+    assert changed_b is True
+    assert _glyph_edge_sharpness(out_b) > sh_blur
+    assert int(np.max(out_b[blurry < 15])) == 0
