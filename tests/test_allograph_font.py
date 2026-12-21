@@ -706,3 +706,69 @@ def test_license_provenance_combination_and_commercial_safe_guard(tmp_path: Path
     assert reloaded.license == "CC-BY-NC-SA-4.0"
     assert reloaded.commercial_safe is False
     assert {a["corpus_id"] for a in reloaded.source_attributions} == {"open_c", "nc_c"}
+
+
+def test_measured_spacing_and_hv_jitter_controls(tmp_path: Path) -> None:
+    # Harvest a synthetic LTR bank and confirm horizontal + vertical spacing stats are measured & persisted
+    phrases = [
+        "mercurius aqua et oleum",
+        "oleum et mel pro dolore",
+        "aqua pura cum herba",
+        "mel bonum ad oculos",
+        "recipe radicem et oleum",
+        "contra febres et dolorem",
+    ]
+    lines = [
+        _make_clean_latin_line(phrases[i % len(phrases)], source_stem=f"sp_s{i}", line_id=f"sp_l{i}")
+        for i in range(12)
+    ]
+    bank = harvest_allograph_bank(
+        lines=lines,
+        bank_id="spacing_test",
+        script="latin",
+        exclude_stems=set(),
+        seed=11,
+    )
+    sp = bank.spacing_stats
+    assert sp["pair_count"] >= 20
+    assert sp["dy_pair_count"] >= 10
+    assert "dx_gap_median_px" in sp
+    assert "dy_step_std_px" in sp
+    assert 0.0 <= float(sp["touch_rate"]) <= 1.0
+
+    # Round-trip save/load preserves spacing_stats
+    saved = bank.save(tmp_path / "sp_bank")
+    reloaded = AllographBank.load(saved)
+    assert reloaded.spacing_stats["pair_count"] == sp["pair_count"]
+    assert reloaded.spacing_stats["dy_step_std_px"] == sp["dy_step_std_px"]
+
+    # Explicit vertical_jitter_px=0 vs high vertical_jitter_px=4.0 visibly increases character y variance!
+    _, boxes_flat = render_living_font_line(
+        "mercurius aqua et oleum",
+        reloaded,
+        seed=21,
+        baseline_drift_px=0.0,
+        vertical_jitter_px=0.0,
+        horizontal_jitter_px=0.0,
+        tilt_deg_max=0.0,
+        scale_jitter=0.0,
+        elastic_warp=False,
+        return_char_boxes=True,
+    )
+    _, boxes_bouncy = render_living_font_line(
+        "mercurius aqua et oleum",
+        reloaded,
+        seed=21,
+        baseline_drift_px=0.0,
+        vertical_jitter_px=4.5,
+        horizontal_jitter_px=3.0,
+        tilt_deg_max=0.0,
+        scale_jitter=0.0,
+        elastic_warp=False,
+        return_char_boxes=True,
+    )
+    # Compare vertical bottom-edge std of non-descender letters
+    y_flat = [b["bbox"][3] for b in boxes_flat if b["char"] in "aceimnorstu"]
+    y_bouncy = [b["bbox"][3] for b in boxes_bouncy if b["char"] in "aceimnorstu"]
+    assert len(y_flat) >= 8 and len(y_bouncy) >= 8
+    assert float(np.std(y_bouncy)) > float(np.std(y_flat)) + 0.8

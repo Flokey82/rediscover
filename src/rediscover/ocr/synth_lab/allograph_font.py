@@ -606,6 +606,7 @@ class AllographBank:
     zero_leakage_verified: bool = False
     eval_overlap_count: int = 0
     harvest_stats: dict[str, Any] = field(default_factory=dict)
+    spacing_stats: dict[str, Any] = field(default_factory=dict)
     license: str = "UNKNOWN"
     commercial_safe: bool = False
     source_attributions: list[dict[str, str]] = field(default_factory=list)
@@ -641,6 +642,7 @@ class AllographBank:
             "chars_per_variant_median": float(
                 np.median([len(v) for v in self.glyphs_by_char.values()]) if self.glyphs_by_char else 0.0
             ),
+            "spacing_stats": dict(self.spacing_stats),
             "harvest_stats": dict(self.harvest_stats),
         }
 
@@ -707,6 +709,7 @@ class AllographBank:
                 "canonical_body_h": CANONICAL_CONSENSUS_BODY_H,
             },
             "consensus_masks": consensus_index,
+            "spacing_stats": dict(self.spacing_stats),
             "harvest_stats": dict(self.harvest_stats),
             "glyphs_by_char": glyphs_index,
         }
@@ -769,6 +772,7 @@ class AllographBank:
             zero_leakage_verified=bool(data.get("zero_leakage_verified", False)),
             eval_overlap_count=int(data.get("eval_overlap_count", 0)),
             harvest_stats=dict(data.get("harvest_stats") or {}),
+            spacing_stats=dict(data.get("spacing_stats") or {}),
             license=lic,
             commercial_safe=bool(data.get("commercial_safe", is_license_commercial_safe(lic))),
             source_attributions=list(data.get("source_attributions") or []),
@@ -2228,6 +2232,10 @@ def harvest_allograph_bank(
 
     raw_by_char: dict[str, list[AllographGlyph]] = defaultdict(list)
     word_gaps_norm: list[float] = []
+    dx_gaps: list[float] = []
+    dy_steps: list[float] = []
+    y_offsets_base: list[float] = []
+    bigram_dx_samples: dict[str, list[float]] = defaultdict(list)
     lines_word_aligned = 0
     words_total = 0
     words_segmented = 0
@@ -2290,9 +2298,38 @@ def harvest_allograph_bank(
             char_spans_local, char_confs, _mean_cut = seg_res
             words_segmented += 1
 
+            prev_pair_info: tuple[str, int, float | None] | None = None
             for ch, (lx0, lx1), c_conf in zip(chars_vis, char_spans_local, char_confs):
                 gx0 = wx0 + lx0
                 gx1 = wx0 + lx1
+                # Measure exact horizontal ink span & vertical baseline-foot variation between adjacent letters
+                sl_ink = alpha_s[by0:by1, gx0:gx1]
+                ys_sl, xs_sl = np.nonzero(sl_ink > 0.18)
+                cur_x0: int | None = None
+                cur_x1: int | None = None
+                cur_y_off: float | None = None
+                if xs_sl.size >= 4:
+                    cur_x0 = int(gx0 + int(xs_sl.min()))
+                    cur_x1 = int(gx0 + int(xs_sl.max()))
+                    if ch.isalpha() and ch not in _DESCENDER_CHARS and ch not in _HIGH_HANGING_CHARS:
+                        y_foot_abs = float(by0) + float(np.percentile(ys_sl, 94))
+                        cur_y_off = y_foot_abs - float(canon_bl_s)
+                        if abs(cur_y_off) <= 0.45 * body_h_s:
+                            y_offsets_base.append(cur_y_off)
+                        else:
+                            cur_y_off = None
+                if prev_pair_info is not None and cur_x0 is not None:
+                    p_ch, p_x1, p_y_off = prev_pair_info
+                    dx_g = float(cur_x0 - p_x1)
+                    if -0.25 * body_h_s <= dx_g <= 0.65 * body_h_s:
+                        dx_gaps.append(dx_g)
+                        bigram_dx_samples[f"{p_ch}{ch}"].append(dx_g)
+                    if p_y_off is not None and cur_y_off is not None:
+                        dy_s = float(cur_y_off - p_y_off)
+                        if abs(dy_s) <= 0.40 * body_h_s:
+                            dy_steps.append(dy_s)
+                prev_pair_info = (ch, cur_x1, cur_y_off) if cur_x1 is not None else None
+
                 cropped = _crop_glyph_from_alpha(
                     alpha_s,
                     gx0,
@@ -2414,6 +2451,27 @@ def harvest_allograph_bank(
     med_space = float(max(canon_body_h * 0.30, min(canon_body_h * 1.15, med_space)))
     median_line_h = float(canon_body_h * 1.65)
 
+    # Summarize measured horizontal & vertical inter-letter spacing dynamics for this scribe
+    spacing_stats: dict[str, Any] = {
+        "pair_count": len(dx_gaps),
+        "dy_pair_count": len(dy_steps),
+        "dx_gap_median_px": round(float(np.median(dx_gaps)), 2) if dx_gaps else round(max(1.0, canon_body_h * 0.06), 2),
+        "dx_gap_std_px": round(float(np.std(dx_gaps)), 2) if len(dx_gaps) >= 2 else 1.2,
+        "dx_gap_p10_px": round(float(np.percentile(dx_gaps, 10)), 2) if dx_gaps else 0.0,
+        "dx_gap_p90_px": round(float(np.percentile(dx_gaps, 90)), 2) if dx_gaps else round(max(2.5, canon_body_h * 0.14), 2),
+        "touch_rate": round(float(sum(1 for g in dx_gaps if g <= 1.0) / float(len(dx_gaps))), 4) if dx_gaps else 0.15,
+        "dy_step_std_px": round(float(np.std(dy_steps)), 2) if len(dy_steps) >= 2 else 1.2,
+        "dy_step_iqr_px": round(float(np.percentile(dy_steps, 75) - np.percentile(dy_steps, 25)), 2) if len(dy_steps) >= 4 else 1.4,
+        "dy_offset_std_px": round(float(np.std(y_offsets_base)), 2) if len(y_offsets_base) >= 2 else 1.4,
+        "word_gap_median_px": round(float(med_space), 2),
+        "word_gap_std_px": round(float(np.std(word_gaps_norm)), 2) if len(word_gaps_norm) >= 2 else round(float(med_space * 0.18), 2),
+        "bigram_dx_median_px": {
+            bg: round(float(np.median(vals)), 2)
+            for bg, vals in sorted(bigram_dx_samples.items(), key=lambda kv: -len(kv[1]))[:120]
+            if len(vals) >= 3
+        },
+    }
+
     return AllographBank(
         bank_id=clean_bank_id,
         script=eff_script,
@@ -2425,6 +2483,7 @@ def harvest_allograph_bank(
         consensus_masks=consensus_masks,
         zero_leakage_verified=bool(quarantine_enforced and eval_overlap == 0),
         eval_overlap_count=int(eval_overlap),
+        spacing_stats=spacing_stats,
         license=eff_license,
         commercial_safe=eff_commercial_safe,
         source_attributions=resolved_attrs,
@@ -2993,6 +3052,9 @@ def render_living_font_line(
     seed: int = 42,
     line_id: str | None = None,
     baseline_drift_px: float = 1.5,
+    vertical_jitter_px: float | None = None,
+    horizontal_jitter_px: float | None = None,
+    use_measured_spacing: bool = True,
     tilt_deg_max: float = 2.2,
     scale_jitter: float = 0.05,
     kerning_jitter: float = 0.10,
@@ -3009,8 +3071,11 @@ def render_living_font_line(
         Unicode order verbatim in `IsolatedLine.text`.
       - Anti-repeat variant sampling: never reuses the identical allograph bitmap on
         consecutive occurrences when `>= 2` variants exist.
-      - Subtle organic scribal variation: smooth random-walk baseline micro-drift, per-glyph
-        tilt, scale jitter, kerning jitter, pressure/opacity variation, and optional elastic warp.
+      - Data-driven horizontal & vertical scribal jitter: combines smooth random-walk
+        baseline drift (`baseline_drift_px`), independent per-letter vertical bounce
+        (`vertical_jitter_px`, auto-calibrated from `bank.spacing_stats['dy_step_std_px']`
+        when `use_measured_spacing=True`), empirical inter-letter gaps + bigram kerning +
+        `horizontal_jitter_px`, per-glyph tilt, scale/pressure jitter, and optional elastic warp.
       - Outputs a clean parchment-ready `IsolatedLine` (`origin_id=f"living_font_{bank.bank_id}"`)
         that plugs directly into `compose_multi_orient_page()`, plus optional exact per-character
         ground-truth boxes (`return_char_boxes=True`).
@@ -3025,7 +3090,27 @@ def render_living_font_line(
 
     visual_seq = _order_text_visual(logical_text, bank.is_rtl)
     body_h = max(16.0, bank.median_line_height_px / 1.65)
-    inter_glyph_gap = max(1.0, body_h * 0.06)
+    sp_stats = bank.spacing_stats if (use_measured_spacing and bank.spacing_stats) else {}
+    bigram_dx_map: dict[str, float] = dict(sp_stats.get("bigram_dx_median_px") or {})
+
+    if sp_stats and int(sp_stats.get("pair_count", 0)) >= 8:
+        inter_glyph_gap = float(max(-1.0, min(body_h * 0.22, float(sp_stats.get("dx_gap_median_px", body_h * 0.06)))))
+        eff_h_jitter = float(
+            horizontal_jitter_px
+            if horizontal_jitter_px is not None
+            else max(0.5, min(3.8, float(sp_stats.get("dx_gap_std_px", 1.2)) * 0.45))
+        )
+        eff_v_jitter = float(
+            vertical_jitter_px
+            if vertical_jitter_px is not None
+            else max(0.35, min(3.2, float(sp_stats.get("dy_step_std_px", 1.2)) * 0.42))
+        )
+        word_gap_std = float(sp_stats.get("word_gap_std_px", bank.space_advance_px * 0.16))
+    else:
+        inter_glyph_gap = max(1.0, body_h * 0.06)
+        eff_h_jitter = float(horizontal_jitter_px if horizontal_jitter_px is not None else max(0.5, body_h * 0.035))
+        eff_v_jitter = float(vertical_jitter_px if vertical_jitter_px is not None else 0.55)
+        word_gap_std = float(bank.space_advance_px * 0.16)
 
     # Anti-repeat tracking: last chosen variant index per bank key + unused pool preference
     last_idx: dict[str, int] = {}
@@ -3036,13 +3121,16 @@ def render_living_font_line(
     cursor_x = 14.0
     drift_y = 0.0
     global_slope = math.tan(math.radians(r.uniform(-0.35, 0.35)))
+    prev_ch_vis: str | None = None
 
     for ch, logical_idx in visual_seq:
         if ch.isspace():
-            sp = bank.space_advance_px * r.uniform(0.86, 1.18)
+            sp = r.gauss(bank.space_advance_px, max(1.0, word_gap_std * 0.65))
+            sp = max(bank.space_advance_px * 0.72, min(bank.space_advance_px * 1.38, sp))
             cursor_x += max(6.0, sp)
             # Gentle baseline drift step across word space
             drift_y = max(-baseline_drift_px, min(baseline_drift_px, 0.65 * drift_y + r.gauss(0.0, 0.45)))
+            prev_ch_vis = None
             continue
 
         resolved_key, variants, fallback_scale = _lookup_char_variants(ch, bank)
@@ -3059,11 +3147,13 @@ def render_living_font_line(
                         "alpha": p_alpha,
                         "x0": cursor_x,
                         "bl_y": drift_y + global_slope * cursor_x,
+                        "v_jitter": 0.0,
                         "glyph_bl_y": p_bl,
                         "opacity": r.uniform(opacity_range[0], opacity_range[1]),
                     }
                 )
                 cursor_x += p_adv
+                prev_ch_vis = None
             continue
 
         assert resolved_key is not None
@@ -3085,6 +3175,15 @@ def render_living_font_line(
         last_idx[resolved_key] = v_idx
         used_counts[resolved_key][v_idx] += 1
         glyph = variants[v_idx]
+
+        # Apply empirical bigram horizontal offset + horizontal jitter BEFORE placing this glyph
+        if prev_ch_vis is not None:
+            bg_key = f"{prev_ch_vis}{ch}"
+            gap_base = float(bigram_dx_map.get(bg_key, inter_glyph_gap))
+            gap_base = max(-1.5, min(body_h * 0.25, gap_base))
+            dx_jit = r.gauss(0.0, eff_h_jitter) if eff_h_jitter > 0.0 else 0.0
+            dx_jit = max(-eff_h_jitter * 2.0, min(eff_h_jitter * 2.0, dx_jit))
+            cursor_x += max(-1.8, gap_base + dx_jit)
 
         # Subtle per-glyph scale + tilt jitter + uniform inkwell optical-density normalization
         sc = fallback_scale * r.uniform(1.0 - scale_jitter, 1.0 + scale_jitter)
@@ -3125,9 +3224,11 @@ def render_living_font_line(
             g_xform = g_xform[ty0:ty1, tx0:tx1]
             new_bl_y -= float(ty0)
 
-        # Smooth random-walk baseline micro-drift
+        # Smooth random-walk baseline drift + independent per-letter vertical bounce jitter
         drift_y = 0.72 * drift_y + r.gauss(0.0, baseline_drift_px * 0.35)
         drift_y = max(-baseline_drift_px, min(baseline_drift_px, drift_y))
+        v_jit = r.gauss(0.0, eff_v_jitter) if eff_v_jitter > 0.0 else 0.0
+        v_jit = max(-eff_v_jitter * 2.2, min(eff_v_jitter * 2.2, v_jit))
         target_bl = drift_y + global_slope * cursor_x
 
         placements.append(
@@ -3138,15 +3239,17 @@ def render_living_font_line(
                 "alpha": g_xform,
                 "x0": cursor_x,
                 "bl_y": target_bl,
+                "v_jitter": v_jit,
                 "glyph_bl_y": new_bl_y,
                 "opacity": r.uniform(opacity_range[0], opacity_range[1]),
             }
         )
 
-        # Kerning / advance jitter
+        # Advance past glyph ink width with subtle kerning jitter
         base_adv = max(float(g_xform.shape[1]), glyph.advance_px * sc * 0.92)
-        adv_step = base_adv * r.uniform(1.0 - kerning_jitter, 1.0 + kerning_jitter) + inter_glyph_gap
-        cursor_x += max(3.0, adv_step)
+        adv_step = base_adv * r.uniform(1.0 - kerning_jitter * 0.65, 1.0 + kerning_jitter * 0.65)
+        cursor_x += max(2.5, adv_step)
+        prev_ch_vis = ch
 
     if not placements:
         raise ValueError(f"None of the characters in {logical_text!r} could be rendered from bank '{bank.bank_id}'")
@@ -3154,8 +3257,8 @@ def render_living_font_line(
     # Stage 2: Compute tight canvas bounding box with generous breathing margin
     pad_x = 14
     pad_y = max(10, int(round(body_h * 0.25)))
-    min_y = min(p["bl_y"] - p["glyph_bl_y"] for p in placements)
-    max_y = max(p["bl_y"] - p["glyph_bl_y"] + p["alpha"].shape[0] for p in placements)
+    min_y = min(p["bl_y"] + p["v_jitter"] - p["glyph_bl_y"] for p in placements)
+    max_y = max(p["bl_y"] + p["v_jitter"] - p["glyph_bl_y"] + p["alpha"].shape[0] for p in placements)
     max_x = max(p["x0"] + p["alpha"].shape[1] for p in placements)
 
     y_shift = float(-math.floor(min_y) + pad_y)
@@ -3170,7 +3273,7 @@ def render_living_font_line(
         ga = p["alpha"] * float(p["opacity"])
         gh, gw = ga.shape[:2]
         ix0 = int(round(p["x0"]))
-        iy0 = int(round(p["bl_y"] + y_shift - p["glyph_bl_y"]))
+        iy0 = int(round(p["bl_y"] + p["v_jitter"] + y_shift - p["glyph_bl_y"]))
 
         dy0 = max(0, iy0)
         dy1 = min(canvas_h, iy0 + gh)
@@ -3464,6 +3567,21 @@ def compare_allograph_banks(
     ranked_hi = sorted(ranked_pool, key=lambda d: d["similarity"], reverse=True)
     ranked_lo = sorted(ranked_pool, key=lambda d: d["similarity"])
 
+    # Optional spacing & vertical cadence similarity when both banks carry measured spacing_stats
+    spacing_sim: float | None = None
+    sa, sb = bank_a.spacing_stats or {}, bank_b.spacing_stats or {}
+    if int(sa.get("pair_count", 0)) >= 5 and int(sb.get("pair_count", 0)) >= 5:
+        dx_a = float(sa.get("dx_gap_median_px", 2.0))
+        dx_b = float(sb.get("dx_gap_median_px", 2.0))
+        tr_a = float(sa.get("touch_rate", 0.15))
+        tr_b = float(sb.get("touch_rate", 0.15))
+        dy_a = float(sa.get("dy_step_std_px", 1.2))
+        dy_b = float(sb.get("dy_step_std_px", 1.2))
+        s_dx = max(0.0, 1.0 - abs(dx_a - dx_b) / max(4.0, abs(dx_a) + abs(dx_b) + 2.0))
+        s_tr = max(0.0, 1.0 - abs(tr_a - tr_b))
+        s_dy = max(0.0, 1.0 - abs(dy_a - dy_b) / max(2.5, max(dy_a, dy_b)))
+        spacing_sim = round(0.40 * s_dx + 0.30 * s_tr + 0.30 * s_dy, 4)
+
     return {
         "bank_a": bank_a.bank_id,
         "bank_b": bank_b.bank_id,
@@ -3473,6 +3591,7 @@ def compare_allograph_banks(
         "soft_iou": round(iou_acc / w_sum, 4),
         "aspect_similarity": round(ar_acc / w_sum, 4),
         "stroke_similarity": round(sw_acc / w_sum, 4),
+        "spacing_similarity": spacing_sim,
         "most_similar_chars": ranked_hi[:6],
         "most_divergent_chars": ranked_lo[:6],
         "per_char": per_char,
@@ -3700,6 +3819,25 @@ def blend_allograph_banks(
     comb_lic, comb_safe = combine_licenses([b.license for b in used_banks])
     merged_attrs = _dedupe_attributions([a for b in used_banks for a in b.source_attributions])
 
+    # Blend measured horizontal & vertical spacing statistics across donor scribes
+    sp_donors = [(b.spacing_stats, donor_weights[i]) for i, b in zip(selected_indices, used_banks) if int((b.spacing_stats or {}).get("pair_count", 0)) >= 5]
+    blended_spacing: dict[str, Any] = {}
+    if sp_donors:
+        sw_tot = sum(w for _, w in sp_donors) or 1.0
+        div_boost = 1.18 if eff_mode == "diverse" else 1.0
+        blended_spacing = {
+            "pair_count": sum(int(s.get("pair_count", 0)) for s, _ in sp_donors),
+            "dy_pair_count": sum(int(s.get("dy_pair_count", 0)) for s, _ in sp_donors),
+            "dx_gap_median_px": round(sum(float(s.get("dx_gap_median_px", 2.0)) * w for s, w in sp_donors) / sw_tot, 2),
+            "dx_gap_std_px": round((sum(float(s.get("dx_gap_std_px", 1.2)) * w for s, w in sp_donors) / sw_tot) * div_boost, 2),
+            "touch_rate": round(sum(float(s.get("touch_rate", 0.15)) * w for s, w in sp_donors) / sw_tot, 4),
+            "dy_step_std_px": round((sum(float(s.get("dy_step_std_px", 1.2)) * w for s, w in sp_donors) / sw_tot) * div_boost, 2),
+            "dy_offset_std_px": round((sum(float(s.get("dy_offset_std_px", 1.4)) * w for s, w in sp_donors) / sw_tot) * div_boost, 2),
+            "word_gap_median_px": round(med_space, 2),
+            "word_gap_std_px": round((sum(float(s.get("word_gap_std_px", med_space * 0.18)) * w for s, w in sp_donors) / sw_tot) * div_boost, 2),
+            "bigram_dx_median_px": {},
+        }
+
     return AllographBank(
         bank_id=bank_id,
         script=anchor.script,
@@ -3711,6 +3849,7 @@ def blend_allograph_banks(
         consensus_masks=blended_masks,
         zero_leakage_verified=zero_leak,
         eval_overlap_count=eval_ov,
+        spacing_stats=blended_spacing,
         license=comb_lic,
         commercial_safe=comb_safe,
         source_attributions=merged_attrs,

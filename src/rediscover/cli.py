@@ -2439,6 +2439,9 @@ def synth_font_render_cmd(
     ),
     recipe: str = typer.Option("wrapping_arc_margins", help="Wave 7+ page recipe when --compose-page is enabled"),
     archival_defects: str = typer.Option("auto", help="Archival defects profile for --compose-page (none|light|auto|heavy)"),
+    vertical_jitter: Optional[float] = typer.Option(None, "--vertical-jitter", help="Per-letter vertical bounce jitter in px (auto-derived from scribe's measured dy_step_std_px if omitted)"),
+    horizontal_jitter: Optional[float] = typer.Option(None, "--horizontal-jitter", help="Per-letter horizontal spacing jitter in px (auto-derived from scribe's measured dx_gap_std_px if omitted)"),
+    use_measured_spacing: bool = typer.Option(True, "--measured-spacing/--uniform-spacing", help="Drive inter-letter gaps, bigram kerning & vertical bounce from the scribe's real measured spacing_stats"),
     seed: int = typer.Option(42, help="Deterministic RNG seed"),
 ) -> None:
     """Render arbitrary novel text on-the-fly using a harvested Per-Scribe Allograph 'Living Font' bank."""
@@ -2463,7 +2466,13 @@ def synth_font_render_cmd(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     rendered_lines, boxes_list = render_living_font_lines(
-        all_texts, bank, seed=seed, return_char_boxes=True
+        all_texts,
+        bank,
+        seed=seed,
+        vertical_jitter_px=vertical_jitter,
+        horizontal_jitter_px=horizontal_jitter,
+        use_measured_spacing=use_measured_spacing,
+        return_char_boxes=True,
     )
     meta_records: list[dict[str, object]] = []
     for idx, (iso, cboxes) in enumerate(zip(rendered_lines, boxes_list)):

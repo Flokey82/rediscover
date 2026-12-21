@@ -129,12 +129,20 @@ Single-scribe synthetic lines can still be *too consistent* if a recognizer memo
 
 ---
 
-## 6. Natural Rendering Physics & Wave 7+ Full-Page Pipeline
+## 6. Measured Inter-Letter Spacing, Vertical Cadence & Natural Rendering Physics
 
+### 6.1 Measuring Real Scribal Cadence (`spacing_stats`)
+During harvesting, every cleanly segmented consecutive character pair $(c_i, c_{i+1})$ inside a word yields two paleographically informative physical measurements directly from the manuscript:
+- **Horizontal Inter-Letter Distance ($\Delta x_{\text{gap}} = x_{0,i+1} - x_{1,i}$):** median gap, dispersion ($\sigma_{\Delta x}$), 10th/90th percentiles, touching/kissing rate ($\text{frac}(\Delta x \le 1\,\text{px})$), and empirical **per-bigram kerning offsets** (`bigram_dx_median_px`) for frequent pairs.
+- **Vertical Letter-to-Letter Variation ($\Delta y_{\text{step}} = y_{\text{foot}, i+1} - y_{\text{foot}, i}$):** measured strictly across baseline-sitting non-descender letters (`dy_step_std_px`, `dy_step_iqr_px`, `dy_offset_std_px`). Formal ruled bookhands exhibit tight vertical discipline ($\sigma_{\Delta y} \approx 1\text{–}2\,\text{px}$), whereas rapid cursive or unruled marginal hands show wider vertical bounce ($\sigma_{\Delta y} \approx 2.5\text{–}5\,\text{px}$).
+
+These statistics are stored in `AllographBank.spacing_stats`, compared in `compare_allograph_banks` (`spacing_similarity`), blended in `blend_allograph_banks` (slightly widening dispersion in `diverse` mode for organic irregularity), and used to drive realistic rendering automatically!
+
+### 6.2 Rendering Physics & Wave 7+ Full-Page Pipeline
 When `render_living_font_line` synthesizes a novel phrase:
 - **Anti-repeat variant sampling** ensures consecutive occurrences of any letter never reuse the identical bitmap when $\ge 2$ variants exist (preferring least-used variants for rich diversity).
 - **Uniform inkwell normalization** equalizes per-glyph peak optical density so glyphs from lighter and darker source lines share one coherent inkwell before applying intentional stroke-level pressure jitter.
-- **Organic scribal micro-physics** adds a smooth random-walk baseline drift (`±1.5 px`), subtle per-glyph tilt (`±2.2°`), scale/kerning jitter, mild elastic warp, and screen-mode compositing where serifs kiss.
+- **Data-driven horizontal & vertical jitter:** combines slow undulating random-walk baseline drift (`baseline_drift_px`), independent per-letter vertical bounce (`vertical_jitter_px`, auto-calibrated from the scribe's measured `dy_step_std_px` or overridden via `--vertical-jitter`), and empirical horizontal spacing + bigram kerning + jitter (`horizontal_jitter_px` / `--horizontal-jitter`, allowing realistic tight letter kisses when `touch_rate` is high), alongside subtle per-glyph tilt (`±2.2°`), scale jitter, mild elastic warp, and screen-mode compositing where serifs kiss.
 - **Direct Wave 7+ Composition:** Every rendered line is a standard `IsolatedLine` (with exact baseline, polygon, logical Unicode `text`, and optional `char_boxes`), plugging straight into `compose_multi_orient_page()` alongside real zero-leakage tiled parchment swatches (`408` swatches, `250` real leaf contours), curved/arced/wavy margins, anisotropic quill feathering, palimpsest undertext, non-text diagrams, conservation tape/glare/straps, 3D normal-map fold lighting + exact analytic 3D page curl (`< 0.25 px` inverse error), and B&W microfilm artifacts.
 
 ---
