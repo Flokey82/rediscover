@@ -959,3 +959,96 @@ def test_rival_template_confusion_gate_prunes_cropped_m_as_n() -> None:
     assert n_pruned >= 1
     assert len(cleaned["m"]) == before_n - 1
     assert all(g.source_stem != "cropped_m_stem" for g in cleaned["m"])
+
+
+def test_template_guided_pass2_and_bigram_fusion_gate() -> None:
+    from rediscover.ocr.synth_lab.allograph_font import (
+        _bank_char_template,
+        _prune_fused_bigram_glyphs,
+    )
+
+    # 1. End-to-end 2-pass EM template-guided DP runs cleanly & records neighbor provenance (`left_char`/`right_char`)
+    phrases = [
+        "alpha beta gamma delta",
+        "aqua oleum et mel",
+        "radix herba et cortex",
+        "mercurius et sulphur",
+        "dextra manus et pes",
+        "semen alba et nigra",
+        "acetum et vinum",
+        "pulvis subtilis et purus",
+    ]
+    lines = [_make_clean_latin_line(p, source_stem=f"em_s{i}", line_id=f"em_l{i}") for i, p in enumerate(phrases)]
+    bank = harvest_allograph_bank(
+        lines=lines,
+        bank_id="em_pass2_test",
+        script="latin",
+        exclude_stems=set(),
+        template_guided=True,
+        seed=7,
+    )
+    assert bank.harvest_stats["template_guided_pass2"] is True
+    assert "glyphs_pruned_fused_bigram" in bank.harvest_stats
+    # At least some interior glyphs carry recorded left/right neighbor context
+    all_g = [g for gl in bank.glyphs_by_char.values() for g in gl]
+    assert any(g.left_char or g.right_char for g in all_g)
+
+    # 2. Neighbor-context bigram fusion gate catches a synthetically fused 'ex' crop labeled as 'x'
+    sbank = _make_styled_bank("bigram_gate", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="ex")
+    for ch in ("e", "x"):
+        while len(sbank.glyphs_by_char[ch]) < 6:
+            sbank.glyphs_by_char[ch].append(sbank.glyphs_by_char[ch][0])
+        t = _bank_char_template(sbank, ch)
+        assert t is not None
+        sbank.consensus_masks[ch] = t
+
+    # Clean 'x' variants with left_char='e'
+    clean_xs = [
+        AllographGlyph(
+            char="x",
+            alpha=g.alpha.copy(),
+            baseline_y=g.baseline_y,
+            advance_px=g.advance_px,
+            origin_id="bigram_gate",
+            script="latin",
+            source_stem=f"clean_x_{i}",
+            line_id=f"cx_{i}",
+            confidence=0.9,
+            is_rtl=False,
+            left_char="e",
+            right_char="t",
+        )
+        for i, g in enumerate(sbank.glyphs_by_char["x"][:3])
+    ]
+    # Build a tightly fused 'ex' bitmap mislabeled as 'x'
+    ea = sbank.glyphs_by_char["e"][0].alpha
+    xa = sbank.glyphs_by_char["x"][0].alpha
+    fh = max(ea.shape[0], xa.shape[0])
+    fused = np.zeros((fh, ea.shape[1] + xa.shape[1] - 2), dtype=np.uint8)
+    fused[fh - ea.shape[0] :, : ea.shape[1]] = np.maximum(fused[fh - ea.shape[0] :, : ea.shape[1]], ea)
+    fused[fh - xa.shape[0] :, ea.shape[1] - 2 :] = np.maximum(fused[fh - xa.shape[0] :, ea.shape[1] - 2 :], xa)
+    fused_x = AllographGlyph(
+        char="x",
+        alpha=fused,
+        baseline_y=float(fh - 2),
+        advance_px=float(fused.shape[1]),
+        origin_id="bigram_gate",
+        script="latin",
+        source_stem="fused_ex_stem",
+        line_id="fx_0",
+        confidence=0.75,
+        is_rtl=False,
+        left_char="e",
+        right_char="t",
+    )
+
+    test_map = {"e": sbank.glyphs_by_char["e"], "x": clean_xs + [fused_x]}
+    cleaned, n_fused, flagged = _prune_fused_bigram_glyphs(
+        test_map,
+        sbank.consensus_masks,
+        body_h=float(sbank.median_line_height_px / 1.65),
+    )
+    assert n_fused >= 1
+    assert any(f["fused_bigram"] == "ex" for f in flagged)
+    assert all(g.source_stem != "fused_ex_stem" for g in cleaned["x"])
+    assert len(cleaned["x"]) == len(clean_xs)

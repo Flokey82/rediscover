@@ -331,6 +331,8 @@ class AllographGlyph:
     line_id: str
     confidence: float
     is_rtl: bool
+    left_char: str = ""
+    right_char: str = ""
 
     def __post_init__(self) -> None:
         if self.alpha.dtype != np.uint8:
@@ -677,6 +679,12 @@ class AllographBank:
                         "line_id": g.line_id,
                         "confidence": round(float(g.confidence), 4),
                         "is_rtl": bool(g.is_rtl),
+                        **(
+                            {"left_char": g.left_char} if g.left_char else {}
+                        ),
+                        **(
+                            {"right_char": g.right_char} if g.right_char else {}
+                        ),
                     }
                 )
             glyphs_index[ch] = recs
@@ -754,6 +762,8 @@ class AllographBank:
                             line_id=str(rec.get("line_id", "")),
                             confidence=float(rec.get("confidence", 0.5)),
                             is_rtl=bool(rec.get("is_rtl", data.get("is_rtl", False))),
+                            left_char=str(rec.get("left_char", "")),
+                            right_char=str(rec.get("right_char", "")),
                         )
                     )
                 if loaded:
@@ -1289,17 +1299,66 @@ def _align_words_monotonic(
     return spans, word_ok, med_word_gap, align_score
 
 
+def _build_dp_strip_templates(
+    canonical_masks: dict[str, np.ndarray],
+    body_h: float,
+    *,
+    strip_h: int = 16,
+) -> dict[str, np.ndarray]:
+    """Project canonical `(64, 64)` letter templates into compact `(strip_h, tw)` body strips for 2D template-guided DP.
+
+    Vertical band matches Pass 2's `body_slice` (`y_top - 0.14*body_h .. y_bot + 0.14*body_h`),
+    and horizontal scale matches `body_h / CANONICAL_CONSENSUS_BODY_H` 1:1 so `cv2.matchTemplate`
+    operates directly in pixel coordinates of the scale-normalized word image.
+    """
+    out: dict[str, np.ndarray] = {}
+    ay = float(CANONICAL_CONSENSUS_ANCHOR_Y)
+    cbh = float(CANONICAL_CONSENSUS_BODY_H)
+    ty0 = max(0, int(round(ay - 1.14 * cbh)))
+    ty1 = min(CANONICAL_CONSENSUS_SIZE, int(round(ay + 0.14 * cbh)))
+    if ty1 - ty0 < 8:
+        return out
+    sx = max(0.35, float(body_h) / cbh)
+
+    for ch, m64 in canonical_masks.items():
+        if m64 is None or m64.shape != (CANONICAL_CONSENSUS_SIZE, CANONICAL_CONSENSUS_SIZE):
+            continue
+        band = np.clip(m64[ty0:ty1, :].astype(np.float32), 0.0, 1.0)
+        col_max = np.max(band, axis=0)
+        nz = np.nonzero(col_max >= 0.16)[0]
+        if nz.size < 3:
+            continue
+        x0 = max(0, int(nz[0]) - 1)
+        x1 = min(CANONICAL_CONSENSUS_SIZE, int(nz[-1]) + 2)
+        crop = band[:, x0:x1]
+        tw = max(4, min(int(round(body_h * 2.4)), int(round(crop.shape[1] * sx))))
+        if tw < 4:
+            continue
+        interp = cv2.INTER_AREA if strip_h < crop.shape[0] else cv2.INTER_LINEAR
+        t16 = cv2.resize(crop, (tw, int(strip_h)), interpolation=interp).astype(np.float32)
+        if float(np.std(t16)) > 1e-3:
+            out[ch] = t16
+    return out
+
+
 def _segment_word_chars_dp(
     word_alpha_body: np.ndarray,
     chars_vis: str,
     body_h: float,
+    *,
+    char_templates_16: dict[str, np.ndarray] | None = None,
+    char_width_overrides: dict[str, float] | None = None,
+    lambda_tmpl: float = 2.4,
 ) -> tuple[list[tuple[int, int]], list[float], float] | None:
     """Monotonic character-level DP inside a single matched visual word.
 
     Uses:
       (a) Vertical ink-projection valley depth (strongly penalizing cuts through dense ink),
-      (b) Character-class relative width priors (`char_width_prior`),
-      (c) Non-empty ink mass per character slice & consistent stroke pitch.
+      (b) Character-class (or scribe-learned Pass-2B) relative width priors,
+      (c) Non-empty ink mass per character slice & consistent stroke pitch,
+      (d) Optional Pass-2B 2D shape-template normalized cross-correlation (`cv2.matchTemplate`)
+          so touching letters (like Gothic `e`+`x` or `m`+`n`) split cleanly at their true
+          paleographic boundary even when no white valley exists.
 
     Returns `(char_spans_local, char_confs, mean_cut_density)` or `None` if gated out.
     """
@@ -1329,7 +1388,13 @@ def _segment_word_chars_dp(
             return None
         return [(trim_l, trim_r)], [0.88], 0.0
 
-    priors = np.asarray([char_width_prior(c) for c in chars_vis], dtype=np.float64)
+    def _eff_prior(c: str) -> float:
+        base_p = char_width_prior(c)
+        if char_width_overrides and c in char_width_overrides:
+            return float(0.65 * float(char_width_overrides[c]) + 0.35 * base_p)
+        return base_p
+
+    priors = np.asarray([_eff_prior(c) for c in chars_vis], dtype=np.float64)
     prior_sum = float(np.sum(priors))
     unit_px = W / max(0.5, prior_sum)
 
@@ -1337,6 +1402,38 @@ def _segment_word_chars_dp(
     if unit_px < 0.24 * body_h or unit_px > 1.55 * body_h:
         return None
     exp_w = priors * unit_px
+
+    # Optional Pass-2B 2D shape-template correlation maps (`score_by_center[ch][x] in [-1, 1]`)
+    tmpl_center_scores: dict[str, np.ndarray] = {}
+    if char_templates_16 and lambda_tmpl > 0.0:
+        word_sub = body_clean[:, trim_l:trim_r].astype(np.float32)
+        strip_h = 16
+        word_16 = cv2.resize(
+            word_sub,
+            (W, strip_h),
+            interpolation=cv2.INTER_AREA if strip_h < word_sub.shape[0] else cv2.INTER_LINEAR,
+        ).astype(np.float32)
+        if float(np.std(word_16)) > 1e-3:
+            k_dil = np.ones((1, 5), dtype=np.uint8)
+            for ch_u in set(chars_vis):
+                t16 = char_templates_16.get(ch_u)
+                if t16 is None or t16.shape[0] != strip_h:
+                    continue
+                tw = int(t16.shape[1])
+                if tw < 4 or tw > W + 12:
+                    continue
+                pad_x = max(8, tw // 2 + 2)
+                w_pad = np.pad(word_16, ((0, 0), (pad_x, pad_x)), mode="constant", constant_values=0.0)
+                if w_pad.shape[1] < tw:
+                    continue
+                res = cv2.matchTemplate(w_pad, t16, cv2.TM_CCOEFF_NORMED)
+                res = np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
+                # ±2 px horizontal micro-shift tolerance so slight slant never drops correlation
+                res_tol = cv2.dilate(res, k_dil)[0]
+                r_len = int(res_tol.shape[0])
+                centers = np.arange(W, dtype=np.int32) + pad_x - (tw // 2)
+                centers = np.clip(centers, 0, max(0, r_len - 1))
+                tmpl_center_scores[ch_u] = res_tol[centers].astype(np.float64)
 
     sub_col = col_raw[trim_l:trim_r]
     p85 = float(np.percentile(sub_col[sub_col > 1e-4], 85)) if np.any(sub_col > 1e-4) else 1.0
@@ -1376,6 +1473,8 @@ def _segment_word_chars_dp(
     lambda_cut = 3.2
 
     for k in range(1, K + 1):
+        ch_k = chars_vis[k - 1]
+        sc_vec = tmpl_center_scores.get(ch_k)
         ew = float(exp_w[k - 1])
         w_lo = w_mins[k - 1]
         w_hi = w_maxs[k - 1]
@@ -1397,12 +1496,18 @@ def _segment_word_chars_dp(
             if float(np.min(prev_costs)) >= INF * 0.5:
                 continue
 
-            seg_ws = (x - np.arange(px_lo, px_hi + 1, dtype=np.float64))
+            px_arr = np.arange(px_lo, px_hi + 1, dtype=np.int32)
+            seg_ws = (x - px_arr).astype(np.float64)
             w_cost = lambda_w * (((seg_ws - ew) * inv_ew) ** 2)
 
             # Penalize nearly empty slices so narrow letters don't land in empty space
             seg_ink = (ink_prefix[x] - ink_prefix[px_lo : px_hi + 1]) / np.maximum(1.0, seg_ws)
             empty_pen = np.where(seg_ink < 0.16 * mean_col_ink, 6.0, 0.0)
+
+            t_cost: Any = 0.0
+            if sc_vec is not None:
+                mids = np.clip((px_arr + x) >> 1, 0, W - 1)
+                t_cost = float(lambda_tmpl) * np.clip(1.0 - sc_vec[mids], 0.0, 1.5)
 
             v_cost = 0.0
             if is_internal_cut:
@@ -1410,7 +1515,7 @@ def _segment_word_chars_dp(
                 # Nonlinear penalty: 0 for true white valleys, steep penalty for cutting vertical stems
                 v_cost = lambda_cut * (cd ** 1.35) + (4.5 if cd > 0.72 else 0.0)
 
-            total = prev_costs + w_cost + empty_pen + v_cost
+            total = prev_costs + w_cost + empty_pen + t_cost + v_cost
             bi = int(np.argmin(total))
             dp[k, x] = float(total[bi])
             parent[k, x] = int(px_lo + bi)
@@ -2174,6 +2279,8 @@ def _apply_consensus_envelope_mask(
                     line_id=g.line_id,
                     confidence=g.confidence,
                     is_rtl=g.is_rtl,
+                    left_char=g.left_char,
+                    right_char=g.right_char,
                 )
             )
         else:
@@ -2382,6 +2489,7 @@ def harvest_allograph_bank(
     min_variants_per_char: int = 1,
     outlier_prune_frac: float = 0.18,
     target_body_height_px: float | None = None,
+    template_guided: bool = True,
     catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_PATH,
     license_override: str | None = None,
     seed: int = 42,
@@ -2524,18 +2632,15 @@ def harvest_allograph_bank(
         else max(28.0, min(58.0, med_body_h))
     )
 
-    raw_by_char: dict[str, list[AllographGlyph]] = defaultdict(list)
     word_gaps_norm: list[float] = []
-    dx_gaps: list[float] = []
-    dy_steps: list[float] = []
-    y_offsets_base: list[float] = []
-    bigram_dx_samples: dict[str, list[float]] = defaultdict(list)
     lines_word_aligned = 0
     words_total = 0
-    words_segmented = 0
-    origin_set: set[str] = set()
+    # Cache scale-normalized aligned words so Pass 2B (Template-Guided DP) runs without re-aligning lines
+    aligned_word_jobs: list[
+        tuple[IsolatedLine, np.ndarray, int, int, int, int, float, float, float, str, int, int]
+    ] = []
 
-    # Pass 2: align words -> segment characters via monotonic DP -> scale-normalize glyphs
+    # Pass 2 (Stage 1): Align words monotonically & collect normalized word jobs
     for ln, alpha_rect, y_top, y_bot, canon_bl, body_h, tokens in prepared:
         # Reject extreme size outlier lines (footnotes / display headers)
         if body_h < 0.52 * med_body_h or body_h > 1.85 * med_body_h:
@@ -2585,17 +2690,79 @@ def harvest_allograph_bank(
             if len(letters) < 1 or len(letters) > 16:
                 continue
             chars_vis = letters[::-1] if eff_rtl else letters
-            word_body = body_slice[:, wx0:wx1]
-            seg_res = _segment_word_chars_dp(word_body, chars_vis, body_h_s)
+            aligned_word_jobs.append(
+                (
+                    ln,
+                    alpha_s,
+                    y_top_s,
+                    y_bot_s,
+                    by0,
+                    by1,
+                    canon_bl_s,
+                    body_h_s,
+                    word_align_score,
+                    chars_vis,
+                    wx0,
+                    wx1,
+                )
+            )
+
+    def _run_char_dp_pass(
+        *,
+        char_templates_16: dict[str, np.ndarray] | None = None,
+        char_width_overrides: dict[str, float] | None = None,
+    ) -> tuple[
+        dict[str, list[AllographGlyph]],
+        list[float],
+        list[float],
+        list[float],
+        dict[str, list[float]],
+        int,
+        set[str],
+    ]:
+        p_raw: dict[str, list[AllographGlyph]] = defaultdict(list)
+        p_dx: list[float] = []
+        p_dy: list[float] = []
+        p_yoff: list[float] = []
+        p_bg: dict[str, list[float]] = defaultdict(list)
+        p_wseg = 0
+        p_origins: set[str] = set()
+
+        for (
+            ln,
+            alpha_s,
+            y_top_s,
+            y_bot_s,
+            by0,
+            by1,
+            canon_bl_s,
+            body_h_s,
+            word_align_score,
+            chars_vis,
+            wx0,
+            wx1,
+        ) in aligned_word_jobs:
+            word_body = alpha_s[by0:by1, wx0:wx1]
+            seg_res = _segment_word_chars_dp(
+                word_body,
+                chars_vis,
+                body_h_s,
+                char_templates_16=char_templates_16,
+                char_width_overrides=char_width_overrides,
+            )
             if seg_res is None:
                 continue
             char_spans_local, char_confs, _mean_cut = seg_res
-            words_segmented += 1
+            p_wseg += 1
 
+            n_ch = len(chars_vis)
             prev_pair_info: tuple[str, int, float | None] | None = None
-            for ch, (lx0, lx1), c_conf in zip(chars_vis, char_spans_local, char_confs):
+            for idx_c, (ch, (lx0, lx1), c_conf) in enumerate(zip(chars_vis, char_spans_local, char_confs)):
                 gx0 = wx0 + lx0
                 gx1 = wx0 + lx1
+                left_c = chars_vis[idx_c - 1] if idx_c > 0 else ""
+                right_c = chars_vis[idx_c + 1] if (idx_c + 1) < n_ch else ""
+
                 # Measure exact horizontal ink span & vertical baseline-foot variation between adjacent letters
                 sl_ink = alpha_s[by0:by1, gx0:gx1]
                 ys_sl, xs_sl = np.nonzero(sl_ink > 0.18)
@@ -2609,19 +2776,19 @@ def harvest_allograph_bank(
                         y_foot_abs = float(by0) + float(np.percentile(ys_sl, 94))
                         cur_y_off = y_foot_abs - float(canon_bl_s)
                         if abs(cur_y_off) <= 0.45 * body_h_s:
-                            y_offsets_base.append(cur_y_off)
+                            p_yoff.append(cur_y_off)
                         else:
                             cur_y_off = None
                 if prev_pair_info is not None and cur_x0 is not None:
                     p_ch, p_x1, p_y_off = prev_pair_info
                     dx_g = float(cur_x0 - p_x1)
                     if -0.25 * body_h_s <= dx_g <= 0.65 * body_h_s:
-                        dx_gaps.append(dx_g)
-                        bigram_dx_samples[f"{p_ch}{ch}"].append(dx_g)
+                        p_dx.append(dx_g)
+                        p_bg[f"{p_ch}{ch}"].append(dx_g)
                     if p_y_off is not None and cur_y_off is not None:
                         dy_s = float(cur_y_off - p_y_off)
                         if abs(dy_s) <= 0.40 * body_h_s:
-                            dy_steps.append(dy_s)
+                            p_dy.append(dy_s)
                 prev_pair_info = (ch, cur_x1, cur_y_off) if cur_x1 is not None else None
 
                 cropped = _crop_glyph_from_alpha(
@@ -2638,7 +2805,7 @@ def harvest_allograph_bank(
                     continue
                 alpha_u8, local_bl, adv_px = cropped
                 final_conf = float(0.65 * c_conf + 0.35 * word_align_score)
-                raw_by_char[ch].append(
+                p_raw[ch].append(
                     AllographGlyph(
                         char=ch,
                         alpha=alpha_u8,
@@ -2650,9 +2817,67 @@ def harvest_allograph_bank(
                         line_id=ln.line_id,
                         confidence=final_conf,
                         is_rtl=eff_rtl,
+                        left_char=left_c,
+                        right_char=right_c,
                     )
                 )
-                origin_set.add(ln.origin_id)
+                p_origins.add(ln.origin_id)
+        return p_raw, p_dx, p_dy, p_yoff, p_bg, p_wseg, p_origins
+
+    # Pass 2A: Bootstrap valley+width DP harvest
+    raw_by_char, dx_gaps, dy_steps, y_offsets_base, bigram_dx_samples, words_segmented, origin_set = (
+        _run_char_dp_pass()
+    )
+
+    # Pass 2B (EM Template-Guided DP Re-Alignment): build scribe-specific consensus templates & widths
+    # from Pass 2A (+ script_prior for rare chars like 'x', 'k', 'z') and re-segment touching letters
+    # using 2D shape correlation (`cv2.matchTemplate`) so fused pairs like `e`+`x` split cleanly at the root!
+    used_template_guided = False
+    if template_guided and len(aligned_word_jobs) >= 8 and len(raw_by_char) >= 6:
+        boot_masks: dict[str, np.ndarray] = {}
+        if script_prior is not None:
+            for pch, pm in script_prior.masks_by_char.items():
+                if int(script_prior.sample_counts.get(pch, 0)) >= 6:
+                    boot_masks[pch] = pm.astype(np.float32)
+
+        adv_by_ch: dict[str, float] = {}
+        for ch, glist in raw_by_char.items():
+            if len(glist) >= 4:
+                boot_kept, _ = _prune_char_outliers_medoid(
+                    glist,
+                    outlier_prune_frac=0.22,
+                    max_variants_per_char=min(18, max_variants_per_char),
+                )
+                if len(boot_kept) >= 4:
+                    cm_b = _compute_canonical_consensus_map(boot_kept, body_h=canon_body_h, max_shift_px=2)
+                    if cm_b is not None:
+                        boot_masks[ch] = cm_b
+                    adv_by_ch[ch] = float(np.median([g.advance_px for g in boot_kept]))
+
+        learned_widths: dict[str, float] = {}
+        if len(adv_by_ch) >= 5:
+            unit_ests = [adv / max(0.35, char_width_prior(c)) for c, adv in adv_by_ch.items()]
+            med_unit = max(4.0, float(np.median(unit_ests)))
+            for c, adv in adv_by_ch.items():
+                learned_widths[c] = float(max(0.35, min(2.15, adv / med_unit)))
+
+        dp_templates_16 = _build_dp_strip_templates(boot_masks, canon_body_h)
+        if len(dp_templates_16) >= 6:
+            p2_raw, p2_dx, p2_dy, p2_yoff, p2_bg, p2_wseg, p2_origins = _run_char_dp_pass(
+                char_templates_16=dp_templates_16,
+                char_width_overrides=learned_widths or None,
+            )
+            p1_total = sum(len(v) for v in raw_by_char.values())
+            p2_total = sum(len(v) for v in p2_raw.values())
+            if p2_total >= int(0.60 * p1_total) and p2_total > 0:
+                raw_by_char = p2_raw
+                dx_gaps = p2_dx
+                dy_steps = p2_dy
+                y_offsets_base = p2_yoff
+                bigram_dx_samples = p2_bg
+                words_segmented = p2_wseg
+                origin_set = p2_origins
+                used_template_guided = True
 
     # Pass 3: Per-character 24x24 medoid outlier pruning + hierarchical consensus edge-bleed trimming
     raw_total = sum(len(v) for v in raw_by_char.values())
@@ -2726,6 +2951,8 @@ def harvest_allograph_bank(
                     line_id=g.line_id,
                     confidence=g.confidence,
                     is_rtl=g.is_rtl,
+                    left_char=g.left_char,
+                    right_char=g.right_char,
                 )
                 for g in kept
             ]
@@ -2758,6 +2985,14 @@ def harvest_allograph_bank(
     # Cross-character rival-template confusion gate: prune misaligned variants that match a different
     # letter's template decisively better (e.g., 2-minim cropped 'm' -> 'n', mis-sliced 'e' -> 'a'/'o'/'s')
     final_by_char, rival_confused_pruned_total = _prune_rival_confused_glyphs(
+        final_by_char,
+        consensus_masks,
+        canon_body_h,
+        script_prior=eff_prior,
+    )
+
+    # Neighbor-context bigram fusion gate: prune accidentally fused 2-letter crops (e.g. Gothic 'ex' as 'x')
+    final_by_char, fused_bigram_pruned_total, _ = _prune_fused_bigram_glyphs(
         final_by_char,
         consensus_masks,
         canon_body_h,
@@ -2809,6 +3044,8 @@ def harvest_allograph_bank(
                             line_id=g.line_id,
                             confidence=g.confidence,
                             is_rtl=g.is_rtl,
+                            left_char=g.left_char,
+                            right_char=g.right_char,
                         )
                     )
                 else:
@@ -2887,6 +3124,7 @@ def harvest_allograph_bank(
         source_attributions=resolved_attrs,
         harvest_stats={
             "backend": "monotonic_dp_cpu",
+            "template_guided_pass2": bool(used_template_guided),
             "lines_loaded": len(loaded_lines),
             "lines_prepared": len(prepared),
             "lines_word_aligned": lines_word_aligned,
@@ -2896,6 +3134,7 @@ def harvest_allograph_bank(
             "glyphs_pruned_medoid": pruned_total,
             "glyphs_pruned_broken_template": broken_template_pruned_total,
             "glyphs_pruned_rival_confused": rival_confused_pruned_total,
+            "glyphs_pruned_fused_bigram": fused_bigram_pruned_total,
             "consensus_trimmed_count": consensus_trimmed_total,
             "consensus_doc_only_chars": consensus_doc_only_chars,
             "consensus_prior_blended_chars": consensus_prior_blended_chars,
@@ -3998,6 +4237,161 @@ def _prune_rival_confused_glyphs(
             cleaned_map[ch] = list(glist)
 
     return cleaned_map, pruned_total
+
+
+def _canonical_ink_width_64(tmpl: np.ndarray, thresh: float = 0.20) -> float:
+    """Measure horizontal ink span of a canonical `(64, 64)` template."""
+    col_max = np.max(tmpl, axis=0)
+    nz = np.nonzero(col_max >= thresh)[0]
+    if nz.size < 2:
+        return 14.0
+    return float(int(nz[-1]) - int(nz[0]) + 1)
+
+
+def _stitch_bigram_template_64(
+    left_t: np.ndarray,
+    right_t: np.ndarray,
+    shift_px: int,
+) -> np.ndarray:
+    """Synthesize a tight 2-letter composite template in canonical `(64, 64)` space."""
+    h, w = left_t.shape[:2]
+    out = np.zeros((h, w), dtype=np.float32)
+    sl = max(1, int(shift_px) // 2)
+    sr = max(1, int(shift_px) - sl)
+    if sl < w:
+        out[:, : w - sl] = np.maximum(out[:, : w - sl], left_t[:, sl:])
+    if sr < w:
+        out[:, sr:] = np.maximum(out[:, sr:], right_t[:, : w - sr])
+    return out
+
+
+def _prune_fused_bigram_glyphs(
+    final_by_char: dict[str, list[AllographGlyph]],
+    consensus_masks: dict[str, np.ndarray],
+    body_h: float,
+    *,
+    script_prior: ScriptConsensusPrior | None = None,
+    min_cos_gain: float = 0.055,
+    min_iou_gain: float = 0.065,
+    max_shift: int = 4,
+) -> tuple[dict[str, list[AllographGlyph]], int, list[dict[str, Any]]]:
+    """Detect & prune accidentally fused 2-letter crops (e.g. Gothic `ex` harvested as `x`).
+
+    Uses each harvested glyph's recorded visual neighbors (`left_char`, `right_char`) to synthesize
+    composite 2-letter templates `M[left_char + ch]` and `M[ch + right_char]` in canonical `(64, 64)`
+    space. Any glyph that matches a stitched neighbor bigram decisively better than its own single-
+    letter template (`delta_cos >= min_cos_gain` AND `delta_iou >= min_iou_gain`) is pruned as a
+    fused bigram, while preserving at least the cleanest single fallback for rare characters.
+    """
+
+    def _get_tmpl(c: str) -> np.ndarray | None:
+        if not c:
+            return None
+        cm = consensus_masks.get(c)
+        glist = final_by_char.get(c) or []
+        pr = script_prior.masks_by_char.get(c) if script_prior is not None else None
+        pr_cnt = int(script_prior.sample_counts.get(c, 0)) if script_prior is not None else 0
+        if cm is not None and len(glist) >= 5:
+            if pr is not None and pr_cnt >= 6:
+                return (0.60 * cm + 0.40 * pr).astype(np.float32)
+            return cm.astype(np.float32)
+        if pr is not None and pr_cnt >= 6:
+            return pr.astype(np.float32)
+        return cm.astype(np.float32) if cm is not None else None
+
+    # Cache synthesized bigram templates `(left_c, right_c)` -> list of `(64, 64)` composites
+    bigram_cache: dict[tuple[str, str], list[np.ndarray]] = {}
+
+    def _get_bigram_composites(lc: str, rc: str) -> list[np.ndarray]:
+        key = (lc, rc)
+        if key in bigram_cache:
+            return bigram_cache[key]
+        tl = _get_tmpl(lc)
+        tr = _get_tmpl(rc)
+        if tl is None or tr is None:
+            bigram_cache[key] = []
+            return []
+        wl = _canonical_ink_width_64(tl)
+        wr = _canonical_ink_width_64(tr)
+        base_shift = max(10, min(24, int(round(0.42 * (wl + wr)))))
+        comps = [
+            _stitch_bigram_template_64(tl, tr, max(8, base_shift + delta))
+            for delta in (-2, 1, 4)
+        ]
+        bigram_cache[key] = comps
+        return comps
+
+    pruned_total = 0
+    flagged_log: list[dict[str, Any]] = []
+    cleaned_map: dict[str, list[AllographGlyph]] = {}
+
+    for ch, glist in final_by_char.items():
+        own_ref = _get_tmpl(ch)
+        if own_ref is None:
+            cleaned_map[ch] = list(glist)
+            continue
+        own_w = _canonical_ink_width_64(own_ref)
+
+        kept: list[AllographGlyph] = []
+        scored_all: list[tuple[float, AllographGlyph]] = []
+        for idx, g in enumerate(glist):
+            if not g.left_char and not g.right_char:
+                kept.append(g)
+                scored_all.append((1.0, g))
+                continue
+
+            g_can = _glyph_to_canonical_64(g, body_h)
+            g_w = _canonical_ink_width_64(g_can, thresh=0.16)
+            own_cos, own_iou = _template_pair_similarity(g_can, own_ref, max_shift=max_shift)
+
+            is_fused = False
+            best_gain = -1.0
+            fused_label = ""
+            if g_w >= 0.95 * own_w:
+                cand_pairs: list[tuple[str, str]] = []
+                if g.left_char and g.left_char != ch:
+                    cand_pairs.append((g.left_char, ch))
+                if g.right_char and g.right_char != ch:
+                    cand_pairs.append((ch, g.right_char))
+                for lc, rc in cand_pairs:
+                    for comp_t in _get_bigram_composites(lc, rc):
+                        b_cos, b_iou = _template_pair_similarity(g_can, comp_t, max_shift=max_shift)
+                        dc = b_cos - own_cos
+                        di = b_iou - own_iou
+                        if (dc + di) > best_gain:
+                            best_gain = dc + di
+                        if dc >= float(min_cos_gain) and di >= float(min_iou_gain):
+                            is_fused = True
+                            fused_label = f"{lc}{rc}"
+                            break
+                    if is_fused:
+                        break
+
+            scored_all.append((own_cos - max(0.0, best_gain), g))
+            if is_fused:
+                flagged_log.append(
+                    {
+                        "char": ch,
+                        "variant_idx": idx,
+                        "fused_bigram": fused_label,
+                        "own_cosine": round(float(own_cos), 4),
+                        "source_stem": g.source_stem,
+                    }
+                )
+            else:
+                kept.append(g)
+
+        if kept:
+            pruned_total += len(glist) - len(kept)
+            cleaned_map[ch] = kept
+        elif scored_all:
+            best_g = max(scored_all, key=lambda kv: kv[0])[1]
+            pruned_total += max(0, len(glist) - 1)
+            cleaned_map[ch] = [best_g]
+        else:
+            cleaned_map[ch] = list(glist)
+
+    return cleaned_map, pruned_total, flagged_log
 
 
 def audit_bank_glyph_integrity(
