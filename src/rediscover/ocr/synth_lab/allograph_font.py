@@ -1460,9 +1460,17 @@ def _segment_word_chars_dp(
     dp[0, 0] = 0.0
 
     # Precompute cumulative min/max feasible x bounds to keep DP super fast
-    # Wide 3-minim letters (m/w/M/W) keep a tighter lower floor (>= 0.62 * ew) so DP never crops 3 minims to 2!
+    # Wide 3-minim letters (m/w/M/W) keep >= 0.62 * ew and standard 2-minim letters (u/n/a/o/h/...)
+    # keep >= 0.60 * ew so DP never splits a 2-minim 'u' down its center valley into a 1-minim 'i'!
     w_mins = [
-        max(3, int(math.floor((0.62 if float(priors[i]) >= 1.35 else 0.48) * ew)))
+        max(
+            3,
+            int(
+                math.floor(
+                    (0.62 if float(priors[i]) >= 1.35 else (0.60 if float(priors[i]) >= 0.90 else 0.48)) * ew
+                )
+            ),
+        )
         for i, ew in enumerate(exp_w)
     ]
     w_maxs = [max(w_mins[i] + 2, int(math.ceil(1.52 * ew))) for i, ew in enumerate(exp_w)]
@@ -4422,12 +4430,20 @@ def _prune_rival_confused_glyphs(
 
         kept: list[AllographGlyph] = []
         scored_all: list[tuple[float, AllographGlyph]] = []
+        is_wide_char = char_width_prior(ch) >= 0.90
+        single_minim_rivals = frozenset("ilιו")
+        has_pr = pr_mask is not None and pr_cnt >= 6
         for g in glist:
             g_can = _glyph_to_canonical_64(g, body_h)
             own_cos, own_iou = _template_pair_similarity(g_can, own_ref, max_shift=max_shift)
+            pr_cos, pr_iou = (
+                _template_pair_similarity(g_can, pr_mask.astype(np.float32), max_shift=max_shift)
+                if has_pr and pr_mask is not None
+                else (own_cos, own_iou)
+            )
             is_confused = False
             worst_margin = -1.0
-            for _rch, rtmpl in cand_rivals:
+            for rch, rtmpl in cand_rivals:
                 r_cos, r_iou = _template_pair_similarity(g_can, rtmpl, max_shift=max_shift)
                 cm = r_cos - own_cos
                 im = r_iou - own_iou
@@ -4436,7 +4452,13 @@ def _prune_rival_confused_glyphs(
                 if cm >= float(min_cos_margin) and im >= float(min_iou_margin):
                     is_confused = True
                     break
-            scored_all.append((own_cos - max(0.0, worst_margin), g))
+                # Extra guard: a wide/2-minim letter (like 'u', 'n', 'm', 'a', 'o') must NEVER collapse
+                # into a single-minim stem ('i'/'l'/'ι'/'ו') even if local doc consensus had narrow bleed!
+                if is_wide_char and rch in single_minim_rivals:
+                    if (cm >= 0.02 and im >= 0.05) or (has_pr and (r_cos - pr_cos) >= 0.04 and (r_iou - pr_iou) >= 0.08):
+                        is_confused = True
+                        break
+            scored_all.append((0.5 * (own_cos + pr_cos) - max(0.0, worst_margin), g))
             if not is_confused:
                 kept.append(g)
 
@@ -5049,6 +5071,7 @@ def blend_allograph_banks(
     max_variants_per_char: int = 32,
     normalize_scale: bool = True,
     commercial_safe_only: bool = False,
+    script_prior: ScriptConsensusPrior | None = None,
     seed: int = 42,
 ) -> AllographBank:
     """Combine allographs from multiple authors/scribes into a novel blended Living Font bank.
@@ -5253,11 +5276,20 @@ def blend_allograph_banks(
     # Gently harmonize residual cross-donor height outliers per character before final quality ranking
     blended_glyphs, bl_height_harm = _harmonize_char_height_outliers(blended_glyphs)
 
+    # Evict any single-minim / rival-confused donor glyphs from the pooled hybrid before final ranking
+    blended_glyphs, _bl_rival_pruned = _prune_rival_confused_glyphs(
+        blended_glyphs,
+        blended_masks,
+        target_body_h,
+        script_prior=script_prior,
+    )
+
     # Re-score & rank the merged hybrid glyph pool best-first against the unified hybrid consensus
     blended_glyphs = _score_and_rank_bank_glyphs(
         blended_glyphs,
         blended_masks,
         target_body_h,
+        script_prior=script_prior,
         max_variants_per_char=max_variants_per_char,
     )
     bl_q = [g.quality_score for gl in blended_glyphs.values() for g in gl if g.quality_score > 0.0]
@@ -5340,6 +5372,7 @@ def scout_and_build_hybrid_fonts(
     max_variants_per_char: int = 28,
     license_policy: str = "same_license",
     ignore_licenses: bool = False,
+    script_prior: ScriptConsensusPrior | None = None,
     seed: int = 42,
 ) -> dict[str, Any]:
     """Scout paleographically similar manuscripts and assemble quality-ranked hybrid Living Fonts.
@@ -5501,6 +5534,7 @@ def scout_and_build_hybrid_fonts(
                 min_similarity=max(0.0, float(min_similarity) * 0.85),
                 max_variants_per_char=max_variants_per_char,
                 commercial_safe_only=(eff_policy == "commercial_safe"),
+                script_prior=script_prior,
                 seed=seed + cluster_idx,
             )
             hybrid.harvest_stats["scout_partition"] = part_label
