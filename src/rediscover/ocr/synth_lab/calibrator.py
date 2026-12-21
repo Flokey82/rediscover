@@ -134,7 +134,7 @@ def _collect_images(paths_or_dirs: list[Path], limit: int = 80) -> list[Path]:
         elif p.is_dir():
             for fp in sorted(p.rglob("*")):
                 if fp.is_file() and fp.suffix.lower() in IMG_EXTS and not fp.name.startswith("._"):
-                    if fp.name.startswith("qc_sheet_"):
+                    if fp.name.startswith("qc_sheet_") or fp.stem.endswith("_qc"):
                         continue
                     found.append(fp)
     if len(found) > limit:

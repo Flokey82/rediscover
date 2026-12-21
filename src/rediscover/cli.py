@@ -2240,3 +2240,119 @@ def synth_layout_cmd(
         qc_sheet=True,
     )
     console.print(f"[bold green]Multi-zone layout synthesis complete:[/bold green] {json.dumps(summary, ensure_ascii=False)}")
+
+
+@app.command("synth-compose")
+def synth_compose_cmd(
+    source_dirs: list[Path] = typer.Argument(..., help="One or more directories of human-GT PAGE-XML, ALTO-XML, or line-pair crops"),
+    output_dir: Path = typer.Option(Path("data/eval/synth_multi_orient"), "--output-dir", "-o", help="Output directory for composed pages, PAGE-XML 2019, .meta.json & QC overlays"),
+    count: int = typer.Option(10, help="Number of multi-orientation synthetic pages to compose"),
+    recipes: str = typer.Option(
+        "all",
+        help="Comma-separated recipes or 'all' (straight_perp_margins,diag_postscript,genizah_reuse_180,wrapping_arc_margins,wavy_multi_origin)",
+    ),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+    width: int = typer.Option(1200, help="Output page width in pixels"),
+    height: int = typer.Option(1600, help="Output page height in pixels"),
+    framing: str = typer.Option("auto", help="Archival framing mode: auto, dark_cradle, full_parchment, cudl_blue_mat, jts_grid"),
+    substrate_library: Optional[Path] = typer.Option(
+        DEFAULT_DATA_DIR / "synth_substrate_library",
+        help="Zero-leakage real blank substrate swatch & edge contour library (falls back to procedural if absent)",
+    ),
+    survey_json: Optional[Path] = typer.Option(
+        DEFAULT_DATA_DIR / "eval" / "substrate_survey" / "substrate_survey.json",
+        help="Empirical Script -> Substrate survey JSON for realistic script-matched material & defect weights",
+    ),
+    use_real_swatches: bool = typer.Option(
+        True,
+        "--use-real-swatches/--procedural-only",
+        help="Quilt real zero-leakage archival paper swatches & torn leaf contours when available",
+    ),
+    eval_root: Optional[Path] = typer.Option(DEFAULT_DATA_DIR / "eval", help="Eval root for strict zero-leakage stem quarantine (set empty to skip)"),
+    qc_overlays: bool = typer.Option(True, "--qc-overlays/--no-qc-overlays", help="Write per-page *_qc.jpg visual overlays"),
+    max_lines: int = typer.Option(500, help="Max total isolated lines loaded into the line bank"),
+    max_lines_per_origin: int = typer.Option(100, help="Max lines sampled per source origin"),
+) -> None:
+    """Compose Wave 7 multi-orientation, multi-origin & curved-line synthetic archival pages (Kraken BLLA-compatible PAGE-XML + .meta.json)."""
+    from rediscover.ocr.synth_lab import (
+        MULTI_ORIENT_RECIPES,
+        generate_multi_orient_dataset,
+        load_eval_exclude_stems,
+    )
+
+    chosen = (
+        list(MULTI_ORIENT_RECIPES)
+        if recipes.strip().lower() == "all"
+        else [r.strip() for r in recipes.split(",") if r.strip()]
+    )
+    exclude_stems = load_eval_exclude_stems(eval_root) if (eval_root is not None and eval_root.exists()) else set()
+    summary = generate_multi_orient_dataset(
+        sources=source_dirs,
+        output_dir=output_dir,
+        count=count,
+        recipes=chosen,
+        seed=seed,
+        width=width,
+        height=height,
+        exclude_stems=exclude_stems,
+        write_qc_overlays=qc_overlays,
+        qc_sheet=True,
+        framing_mode=framing,
+        substrate_library_dir=substrate_library,
+        survey_json=survey_json,
+        use_real_swatches=use_real_swatches,
+        max_lines=max_lines,
+        max_lines_per_origin=max_lines_per_origin,
+    )
+    console.print(
+        f"[bold green]Wave 7 multi-orientation synthesis complete:[/bold green] "
+        f"{summary['pages_generated']} pages, {summary['lines_placed']} lines across "
+        f"{len(summary['available_origins'])} origin(s) -> {output_dir}"
+    )
+
+
+@app.command("synth-survey")
+def synth_survey_cmd(
+    corpora_root: Path = typer.Option(DEFAULT_DATA_DIR / "corpora_htr", help="Root directory of HTR manuscript corpora"),
+    scans_root: Path = typer.Option(DEFAULT_DATA_DIR / "scans", help="Root directory of downloaded archival scans"),
+    eval_packs_root: Path = typer.Option(DEFAULT_DATA_DIR / "eval" / "packs", help="Root directory of held-out eval packs (measured only, never harvested)"),
+    eval_root: Optional[Path] = typer.Option(DEFAULT_DATA_DIR / "eval", help="Eval root for strict zero-leakage quarantine when harvesting swatches"),
+    output_dir: Path = typer.Option(DEFAULT_DATA_DIR / "eval" / "substrate_survey", "--output-dir", "-o", help="Output directory for substrate_survey.json, substrate_survey.md & substrate_atlas_qc.jpg"),
+    library_dir: Path = typer.Option(DEFAULT_DATA_DIR / "synth_substrate_library", help="Output directory for zero-leakage harvested real blank substrate swatches & edge contours"),
+    max_per_corpus: int = typer.Option(28, help="Max pages sampled deterministically per corpus/collection"),
+    max_side: int = typer.Option(1024, help="Max image dimension for fast CPU feature analysis"),
+    workers: int = typer.Option(4, help="Worker threads (capped at 4 to keep Chrome Remote Desktop responsive)"),
+    harvest_library: bool = typer.Option(True, "--harvest-library/--no-harvest-library", help="Harvest zero-leakage real blank substrate swatches & edge contours from train_pool images"),
+    swatch_size: int = typer.Option(256, help="Harvested square swatch size in pixels"),
+    max_swatches_per_bucket: int = typer.Option(18, help="Max swatches harvested per (material, script) bucket"),
+) -> None:
+    """Survey ink-masked paper/parchment/papyrus substrates across all scripts and build a zero-leakage material library."""
+    from rediscover.ocr.synth_lab import run_substrate_survey
+
+    rep = run_substrate_survey(
+        corpora_root=corpora_root,
+        scans_root=scans_root,
+        eval_packs_root=eval_packs_root,
+        eval_root=eval_root,
+        output_dir=output_dir,
+        library_dir=library_dir if harvest_library else None,
+        max_per_corpus=max_per_corpus,
+        max_side=max_side,
+        workers=workers,
+        harvest_library=harvest_library,
+        swatch_size=swatch_size,
+        max_swatches_per_bucket=max_swatches_per_bucket,
+    )
+    s = rep["summary"]
+    lib = rep["material_library"]
+    console.print(
+        f"[bold green]Archival Substrate Survey complete:[/bold green] "
+        f"{s['total_images_surveyed']} pages across {s['scripts_covered']} scripts / {s['corpora_covered']} corpora "
+        f"(train_pool={s['train_pool_images']}, eval_pack={s['eval_pack_images']})"
+    )
+    console.print(
+        f"[bold cyan]Zero-Leakage Material Library:[/bold cyan] "
+        f"{lib['swatch_count']} swatches + {lib['contour_count']} edge contours "
+        f"(eval_overlap_count={lib['eval_overlap_count']}) -> {library_dir}"
+    )
+    console.print(f"Reports: {rep['md_path']} | {rep['json_path']} | Atlas QC: {s.get('atlas_qc_path')}")

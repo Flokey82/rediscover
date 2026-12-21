@@ -652,6 +652,54 @@ Full engineering plan documented in **`data/eval/wave6_ppocrv6_plan.md`**:
 - **Tier 2 (Specialist Upgrades & Cross-Script Leak Fixes):** `armenian_codex_ppocrv6_ft` (`--resize new` prunes Georgian, `acc=1–2`), `syriac_codex_ppocrv6_ft`, `german_kurrent_ppocrv6_ft`, and `ethiopic_geez_ppocrv6_ft` (warm-started from `pp-ocrv6-ethiopic.safetensors` blended with `HHD`).
 - **Tier 3 (Backbone Transfer & Pinned Expansion):** `sanskrit_devanagari_apache_ppocrv6_ft` / `sanskrit_devanagari_pothi_ppocrv6_ft` (`--resize new` fresh Devanagari head over `HGNet+SVTR` backbone), **📌 PINNED `coptic_codex_ft`** (revisit once corpus expands to `3k–6k` image-bearing lines), and optional **Persian *Nastaʿlīq*** / **Ottoman *Riqʿa*** / **Greek Uncial** while keeping fast 1D-BiLSTM `.mlmodel` anchors (`58 lines/s` CPU) for clean bookhands.
 
+---
+
+### 14.5 Wave 7 Idea — Multi-Orientation & Curved-Line Synthetic Page Composer (`synth_lab` v2 / `blla_wave5`)
+
+A high-leverage synthetic data generator built directly on our existing `src/rediscover/ocr/synth_lab/` + Phase 5.3e pipeline to conquer the hardest real archival layouts (Cairo Genizah wrapping postscripts, curved parchment/book-gutter warp, diagonal marginal glosses, and circular/arched amulets):
+
+- **Core Mechanism (Isolated Human-GT Lines → Analytically Warped Multi-Orientation Full Pages):**
+  1. **Source Pool:** Sample clean, human-transcribed isolated text lines (with exact baseline coordinates and script/language labels) across our open datasets.
+  2. **Geometric Line Warping (Pixels + Exact Baseline Polylines Transformed Together):**
+     - **Arcs & Parabolic Curves:** Circular/arched baselines simulating book-gutter curvature, arched marginalia, and curved diagram labels.
+     - **Sinusoidal & S-Curve Waves:** Low-frequency vertical/horizontal waves simulating buckled/damp parchment, unruled drifting cursive hands, and creased paper folds.
+     - **Cylindrical / Perspective Skew:** Subtle binding-edge foreshortening and slant variation.
+  3. **Multi-Orientation & Multi-Origin (Multi-Hand) Full-Page Composition:** Place warped and straight lines onto realistic blank parchment/paper/mounting-mat canvases combining **both multiple orientations AND distinct source origins (different scribes/authors, hands, eras, pen widths, ink darkness/rubric hues, line pitches `0.55×–1.1×`, and optionally different scripts) across zones on the same page**:
+     - Upright (`0°`) main body column(s) from Origin A (e.g., formal bookhand treatise or primary letter),
+     - Perpendicular (`±90°`) left/right/top/bottom margins from Origin B (e.g., later reader's cursive gloss, physician's marginal recipe, or recipient's draft reply),
+     - Diagonal (`±20°–65°`) marginal postscripts & interlinear notes from Origin B/C (smaller scale / lighter ink),
+     - Upside-down (`180°`) verso/margin additions (very common in Cairo Genizah reuse & draft replies),
+     - L-shaped / U-shaped wrapping margins curving smoothly around the body block.
+  4. **Seamless Ink Blending & Realism Calibration:** Composite via background-normalized multiply/alpha ink-only transfer (so distinct origins share the same physical parchment substrate with zero visible crop-box seams, while preserving genuine hand/scale/ink-density contrast), overlay calibrated archival defects (foxing, stains, bleed-through, CUDL blue mats, JTS grids), and validate via `rediscover synth-calibrate` (`Realism Alignment Score ≥ 80/100`).
+- **4-Way Downstream Payoff (100% Pixel-Exact PAGE-XML Ground Truth for Free):**
+  - **1. Segmenter (`blla_wave5`):** Prevents BLLA from assuming uniform stroke width, ink darkness, or line pitch across a page — directly fixing missed faint/tiny marginalia beside bold main text, plus curved baselines and orientation jumps.
+  - **2. Layout & Flow-Line Benchmark (`layout.py` / `flowlines.py`):** Provides exact ground truth to test and tune `segment_orientation_layers()` and curved flow-line ribbon unrolling.
+  - **3. Zone-Level Multi-Script & Multi-Hand Router (`script_router_cnn_v2`):** Enables mixing **distinct hands and scripts across zones** on a single page (e.g., formal Naskh body + rapid documentary cursive margin, or Hebrew body + diagonal Arabic margin + perpendicular Latin gloss) with exact per-zone route & scribe-change labels!
+  - **4. Separate Hardened Recognizers (`*_synth` only):** Yields realistic arced/wavy line crops for separate `synthetic_augmented: True` checkpoints while keeping clean human-GT models strictly uncontaminated.
+
+---
+
+### 14.6 Wave 7/8 Idea — Per-Scribe Allograph "Living Font" Synthetic Handwriting Generator
+
+A generative handwriting synthesizer built from **real human-transcribed scribal letter variants** (high synergy with HeOCR & our rare-hand / low-resource script tracks):
+
+- **Core Mechanism (Human-GT Character Harvest → Multi-Variant Allograph Bank → Arbitrary New Handwritten Lines):**
+  1. **Scribe / Style Grouping:** Cluster human-transcribed manuscripts by shared scribe or paleographic hand style (reusing our existing `128-D` ONNX hand prototype vectors + `Masked-Glyph Siamese` embeddings).
+  2. **Zero-Feedback Forced Character Harvesting:** Run CTC forced alignment (`OcrChar.bbox`) strictly against **human ground-truth transcriptions** (never unverified OCR predictions!) to extract clean ink-only crops of every character plus its baseline anchor, advance width, and all real scribal variants (**allograph bank**, e.g. `10–30+` distinct real handwritten variants per letter, final forms, common ligatures & diacritics).
+  3. **On-the-Fly "Living Font" Line Rendering:** Given **any arbitrary historical text** (rare medical recipes, out-of-vocabulary drugs, numbers, abbreviations, or balanced vocabulary splits):
+     - Sample a **different real allograph variant** on every character occurrence (avoiding robotic identical rubber-stamp glyphs),
+     - Apply subtle natural scribal jitter: baseline micro-drift (`±1–2 px`), kerning/advance jitter, slight tilt (`±2°`), elastic/TPS micro-warp, and ink-pressure variation,
+     - Composite seamlessly via ink-only transfer straight into our **Wave 7 Multi-Orientation & Curved-Line Composer** (`14.5`) + **Phase 5.3e Artificial Damage** (`stains`, `foxing`, `folds`, `bleed-through`).
+- **Script-Specific Adaptation:**
+  - **Non-Joining / Semi-Joining Scripts (Immediate High Fidelity):** **Hebrew / Judaeo-Arabic** (square, semi-cursive, Rashi, Genizah), **Ancient & Byzantine Greek** (papyri, uncial, minuscule), **Medieval Latin**, **Coptic**, **Armenian**, **Ethiopic**, and **Old Church Slavonic** — discrete letter glyphs + common bigrams render with near-photorealistic scribal authenticity immediately!
+  - **Joining Cursive Scripts (Arabic, Syriac, Devanagari, German *Kurrent*):** Harvest **positional allographs** (`iso/init/med/fin`) + **PAW (Piece-of-Arabic-Word) / bigram-trigram graft chunks** with baseline ink-stroke bridging so cursive ligatures stay natural rather than disconnected.
+- **Strategic Payoffs & Safeguards:**
+  - **Fixes Rare-Hand & OOV Data Starvation:** Turns a rare scribal hand with only 20–50 human-transcribed lines (e.g., 3rd-c. BCE Greek papyri or rare Genizah doctors' hands) into thousands of novel, diverse lines with 100% exact character & baseline ground truth.
+  - **Commercial-Safe Licensing:** Building allograph banks purely from `CC0` / `CC-BY` / `Apache-2.0` / `PDM` scribes yields 100% clean, commercially shareable synthetic corpora (natural collaboration bridge with HeOCR!).
+  - **Strict Hygiene Rule:** Always keep allograph-synthesized lines strictly in **separate `synthetic_augmented: True` checkpoints**, enforce `≥ 10` real variants per glyph + elastic perturbation to prevent single-crop memorization, and gate every model via zero-leakage A/B against real held-out manuscripts.
+
+
+
 
 
 

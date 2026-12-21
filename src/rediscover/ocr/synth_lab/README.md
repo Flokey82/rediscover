@@ -38,3 +38,27 @@ Composes ground-truthed **PAGE-XML 2019 + JPEG + QC contact sheets** from clean 
 ```powershell
 rediscover synth-layout path\to\clean_lines path\to\layout_synth_out --count 24 --templates all
 ```
+
+### 4. Wave 7 Multi-Orientation, Multi-Origin & Curved-Line Composer (`multi_orient_composer.py`)
+Composes multi-origin, multi-orientation, and curved-line archival manuscript pages with exact closed-form `cv2.remap` warping (`straight`, `arc`, `wave`, `perspective`), seamless ink-only parchment transfer (zero pasted crop-box seams), Kraken `blla_wave4_archival --resize fail`-compatible PAGE-XML 2019 (`structure {type:text;}` / `structure {type:default;}`), rich `.meta.json` provenance sidecars, and color-coded visual QC overlays (`*_qc.jpg`):
+- `straight_perp_margins` — `0°` Origin A body + `±90°` Origin B/C perpendicular margins
+- `diag_postscript` — `0°` Origin A body + `±20°–60°` diagonal Origin B/C postscripts & endorsements
+- `genizah_reuse_180` — `0°` Origin A letter + `180°` upside-down Origin B draft reply + perpendicular side margin
+- `wrapping_arc_margins` — Central Origin A body + arced/curved L- or U-shaped wrapping margins from Origin B/C
+- `wavy_multi_origin` — Sinusoidal buckled & binding-foreshortened Origin A body + angled/arced Origin B/C glosses (mixed script supported)
+
+```powershell
+rediscover synth-compose data\corpora_htr\hebrew_biblia_med data\corpora_htr\s13_arabic_agapet -o data\eval\synth_multi_orient_preview --count 10 --recipes all
+```
+
+### 5. Archival Substrate & Physical-Defect Survey + Zero-Leakage Material Library (`substrate_survey.py`)
+Measures pure, ink-masked physical substrate properties across Rediscover's multi-script holdings (`data/corpora_htr/`, `data/scans/`, and `data/eval/packs/`):
+- **Ink-masked CIE L\*a\*b\* & illumination**: median tone/warmth (`lab_l_p50`, `lab_a_p50`, `lab_b_p50`), IQRs, studio illumination gradient, and border vignette drop.
+- **Framing & physical leaf contours**: detects `dark_cradle`, `cudl_blue_mat`, `jts_grid`, `white_studio`, `full_bleed`, and `bifolium_spread` plus torn-deckle `edge_roughness` and `leaf_fill_ratio`.
+- **Texture & physical defects**: 1D FFT `laid_line_score`, Sobel `fiber_anisotropy`, ink-free `hf_grain_log_lap`, 3-scale mottling breakdown (`coarse_std`, `mid_std`, `fine_std`), fold `crease_score` / `crease_count`, curved `water_stain_score`, clustered warm-brown `foxing_density` / `foxing_clustering`, and `bleedthrough_score`.
+- **Empirical material taxonomy**: classifies scans into `laid_rag_paper`, `smooth_vellum`, `papyrus_fibrous`, `folded_genizah_rag`, `water_stained_rag`, `foxed_parchment`, `dark_aged_parchment`, `pothi_ochre_paper`, and `bw_microfilm_scan`.
+- **Zero-leakage real swatch & edge-contour harvester**: strictly enforces `load_eval_exclude_stems(Path("data/eval"))` so blank ink-free swatches (`<0.5%` ink) and irregular leaf contours in `data/synth_substrate_library/` come **exclusively from `train_pool` images**, never from eval packs! Also writes a visual contact sheet (`substrate_atlas_qc.jpg`) and exposes `load_script_substrate_profile(script)` for direct sampling in synthetic composers.
+
+```powershell
+rediscover synth-survey --max-per-corpus 28 --workers 4
+```

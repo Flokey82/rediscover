@@ -54,6 +54,10 @@ data/eval/packs/*
 !data/eval/packs/*/
 data/eval/packs/*/*
 !data/eval/packs/*/manifest.json
+!data/eval/substrate_survey/
+data/eval/substrate_survey/*
+!data/eval/substrate_survey/substrate_survey.md
+!data/eval/substrate_survey/substrate_survey.json
 
 !data/corpora/
 data/corpora/*
