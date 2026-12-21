@@ -2013,17 +2013,42 @@ _HIGH_HANGING_CHARS: frozenset[str] = frozenset(
 
 
 def _snap_glyph_baseline_y(ch: str, alpha_u8: np.ndarray, baseline_y: float) -> float:
-    """Anchor standard baseline-sitting letters tightly to their ink foot while preserving descenders & high-hanging glyphs."""
-    if not ch or ch in _DESCENDER_CHARS or ch in _HIGH_HANGING_CHARS:
-        return float(baseline_y)
-    # Only snap alphabetic base letters (skip punctuation/diacritics/modifiers)
-    if not ch.isalpha():
+    """Anchor standard letters to their ink foot and bound descenders so noisy source baselines never sink glyphs."""
+    if not ch or ch in _HIGH_HANGING_CHARS or not ch.isalpha():
         return float(baseline_y)
     ys = np.nonzero(alpha_u8 >= 48)[0]
     if ys.size < 6:
         return float(baseline_y)
+    y_top = float(np.percentile(ys, 5))
     y_foot = float(np.percentile(ys, 94))
-    # Blend tightly toward the physical ink foot (eliminates noisy 4-8px floating/sinking bounce!)
+    ink_h = max(4.0, y_foot - y_top)
+
+    if ch in _DESCENDER_CHARS:
+        # A genuine descender's baseline always sits below its upper bowl/body (~45%..80% of ink height).
+        # If a noisy source PAGE-XML baseline sits near the very top (causing a "submarine p") or below
+        # the tail, clamp it cleanly into the physical bowl-bottom zone.
+        lo_bl = y_top + 0.44 * ink_h
+        hi_bl = y_top + 0.80 * ink_h
+        if baseline_y < lo_bl or baseline_y > hi_bl:
+            # Estimate bowl-to-stem transition row in the lower-middle band when visible
+            row_w = np.sum(alpha_u8 >= 48, axis=1).astype(np.float32)
+            r0 = int(max(0, round(y_top)))
+            r_mid = int(min(len(row_w) - 1, round(y_top + 0.55 * ink_h)))
+            r1 = int(min(len(row_w), round(y_top + 0.78 * ink_h)))
+            bowl_peak = float(np.max(row_w[r0 : max(r0 + 1, r_mid + 1)])) if r_mid >= r0 else 0.0
+            inferred = y_top + 0.58 * ink_h
+            if bowl_peak >= 4.0 and r1 > r_mid:
+                # Find the lowest row in [lo_bl..hi_bl] still carrying bowl width (>= 55% of bowl peak)
+                bowl_rows = [
+                    r for r in range(int(round(lo_bl)), min(len(row_w), int(round(hi_bl)) + 1))
+                    if row_w[r] >= 0.55 * bowl_peak
+                ]
+                if bowl_rows:
+                    inferred = float(max(bowl_rows))
+            return float(max(lo_bl, min(hi_bl, inferred)))
+        return float(baseline_y)
+
+    # Standard baseline-sitting letter: blend tightly toward physical ink foot (eliminates vertical bounce!)
     return float(0.85 * y_foot + 0.15 * float(baseline_y))
 
 

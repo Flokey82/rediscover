@@ -772,3 +772,19 @@ def test_measured_spacing_and_hv_jitter_controls(tmp_path: Path) -> None:
     y_bouncy = [b["bbox"][3] for b in boxes_bouncy if b["char"] in "aceimnorstu"]
     assert len(y_flat) >= 8 and len(y_bouncy) >= 8
     assert float(np.std(y_bouncy)) > float(np.std(y_flat)) + 0.8
+
+
+def test_descender_baseline_guard_prevents_submarine_p() -> None:
+    from rediscover.ocr.synth_lab.allograph_font import _snap_glyph_baseline_y
+
+    # Render a synthetic 'p' with bowl in upper half and stem descending below
+    patch = np.zeros((44, 28), dtype=np.uint8)
+    cv2.putText(patch, "p", (3, 26), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 240, 2, cv2.LINE_AA)
+    ys = np.nonzero(patch >= 48)[0]
+    y_top = float(np.percentile(ys, 5))
+    y_bot = float(np.percentile(ys, 94))
+    ink_h = y_bot - y_top
+
+    # Corrupted source baseline near the very top (would sink the entire 'p' below the line!)
+    fixed_bl = _snap_glyph_baseline_y("p", patch, baseline_y=1.0)
+    assert y_top + 0.44 * ink_h <= fixed_bl <= y_top + 0.80 * ink_h
