@@ -607,6 +607,7 @@ class AllographBank:
     eval_overlap_count: int = 0
     harvest_stats: dict[str, Any] = field(default_factory=dict)
     spacing_stats: dict[str, Any] = field(default_factory=dict)
+    ink_color_stats: dict[str, Any] = field(default_factory=dict)
     license: str = "UNKNOWN"
     commercial_safe: bool = False
     source_attributions: list[dict[str, str]] = field(default_factory=list)
@@ -643,6 +644,7 @@ class AllographBank:
                 np.median([len(v) for v in self.glyphs_by_char.values()]) if self.glyphs_by_char else 0.0
             ),
             "spacing_stats": dict(self.spacing_stats),
+            "ink_color_stats": dict(self.ink_color_stats),
             "harvest_stats": dict(self.harvest_stats),
         }
 
@@ -710,6 +712,7 @@ class AllographBank:
             },
             "consensus_masks": consensus_index,
             "spacing_stats": dict(self.spacing_stats),
+            "ink_color_stats": dict(self.ink_color_stats),
             "harvest_stats": dict(self.harvest_stats),
             "glyphs_by_char": glyphs_index,
         }
@@ -773,6 +776,7 @@ class AllographBank:
             eval_overlap_count=int(data.get("eval_overlap_count", 0)),
             harvest_stats=dict(data.get("harvest_stats") or {}),
             spacing_stats=dict(data.get("spacing_stats") or {}),
+            ink_color_stats=dict(data.get("ink_color_stats") or {}),
             license=lic,
             commercial_safe=bool(data.get("commercial_safe", is_license_commercial_safe(lic))),
             source_attributions=list(data.get("source_attributions") or []),
@@ -1410,6 +1414,73 @@ def _harmonize_glyph_sharpness(
     # Strict zero-ink mask prevents any background ringing halo outside real strokes
     sharp = np.where(af >= 0.06, sharp, 0.0)
     return np.clip(np.round(sharp * 255.0), 0, 255).astype(np.uint8), True
+
+
+def _harmonize_glyph_tonal_curve(
+    alpha_u8: np.ndarray,
+    target_p50: float = 0.72,
+    *,
+    pull: float = 0.65,
+    gamma_bounds: tuple[float, float] = (0.65, 1.48),
+) -> tuple[np.ndarray, bool]:
+    """Gently nudge a glyph's ink optical-density curve (peak + midtone gamma) toward the bank target.
+
+    First normalizes the stroke peak (`p92`) smoothly into `[0.88, 0.98]`, then solves the
+    bounded midtone gamma `g = log(target_p50) / log(cur_p50)` blended by `pull` so pale/washed
+    variants and ultra-heavy variants share the same coherent tonal region without losing natural
+    stroke gradation or introducing background artifacts (`alpha == 0` stays strictly `0`).
+    """
+    af = alpha_u8.astype(np.float32) / 255.0
+    ink = af > 0.14
+    if int(np.count_nonzero(ink)) < 8:
+        return alpha_u8, False
+
+    vals = af[ink]
+    p92 = float(np.percentile(vals, 92))
+    if p92 < 0.18:
+        return alpha_u8, False
+
+    # Gentle peak alignment (65% toward 0.94 so natural pressure variation survives)
+    norm_scale = 1.0 + pull * ((0.94 / max(0.22, p92)) - 1.0)
+    norm_scale = max(0.75, min(1.55, norm_scale))
+    adj = np.clip(af * norm_scale, 0.0, 1.0)
+
+    ink_adj = adj[ink]
+    cur_p50 = float(np.median(ink_adj))
+    tgt = max(0.45, min(0.86, float(target_p50)))
+    if abs(cur_p50 - tgt) < 0.03 and abs(norm_scale - 1.0) < 0.04:
+        return alpha_u8, False
+
+    # Solve midtone gamma and blend gently toward 1.0 so we never clip natural ink texture
+    raw_gamma = math.log(max(0.08, tgt)) / math.log(max(0.08, min(0.96, cur_p50)))
+    eff_gamma = 1.0 + pull * (raw_gamma - 1.0)
+    eff_gamma = max(float(gamma_bounds[0]), min(float(gamma_bounds[1]), eff_gamma))
+
+    curved = np.where(af > 0.0, np.power(np.clip(adj, 0.0, 1.0), eff_gamma), 0.0)
+    return np.clip(np.round(curved * 255.0), 0, 255).astype(np.uint8), True
+
+
+def _sample_harmonized_ink_bgr(
+    base_bgr: tuple[int, int, int],
+    rng: random.Random,
+    *,
+    lab_jitter: float = 2.5,
+    sat_jitter: float = 0.08,
+) -> tuple[int, int, int]:
+    """Sample a gently perturbed ink color inside the same CIE L*a*b* & HSV saturation region."""
+    if lab_jitter <= 0.05 and sat_jitter <= 0.005:
+        return (int(base_bgr[0]), int(base_bgr[1]), int(base_bgr[2]))
+    px = np.array([[[int(base_bgr[0]), int(base_bgr[1]), int(base_bgr[2])]]], dtype=np.uint8)
+    lab = cv2.cvtColor(px, cv2.COLOR_BGR2LAB).astype(np.float32)
+    lab[0, 0, 0] = np.clip(lab[0, 0, 0] + rng.gauss(0.0, lab_jitter * 1.15), 8.0, 145.0)
+    lab[0, 0, 1] = np.clip(lab[0, 0, 1] + rng.gauss(0.0, lab_jitter * 0.65), 112.0, 165.0)
+    lab[0, 0, 2] = np.clip(lab[0, 0, 2] + rng.gauss(0.0, lab_jitter * 0.80), 116.0, 168.0)
+    bgr_jit = cv2.cvtColor(np.round(lab).astype(np.uint8), cv2.COLOR_LAB2BGR)
+    if sat_jitter > 0.005:
+        hsv = cv2.cvtColor(bgr_jit, cv2.COLOR_BGR2HSV).astype(np.float32)
+        hsv[0, 0, 1] = np.clip(hsv[0, 0, 1] * rng.uniform(1.0 - sat_jitter, 1.0 + sat_jitter), 0.0, 220.0)
+        bgr_jit = cv2.cvtColor(np.round(hsv).astype(np.uint8), cv2.COLOR_HSV2BGR)
+    return (int(bgr_jit[0, 0, 0]), int(bgr_jit[0, 0, 1]), int(bgr_jit[0, 0, 2]))
 
 
 def _prune_char_outliers_medoid(
@@ -2277,9 +2348,10 @@ def harvest_allograph_bank(
     eff_rtl = is_rtl if is_rtl is not None else is_rtl_script(eff_script)
     clean_bank_id = re.sub(r"[^a-zA-Z0-9_\-]+", "_", default_bank_id).strip("_") or f"{eff_script}_bank"
 
-    # Pass 1: extract rectified ink alpha and measure body heights across lines for uniform scaling
+    # Pass 1: extract rectified ink alpha and measure body heights + ink chromaticity across lines
     prepared: list[tuple[IsolatedLine, np.ndarray, int, int, float, float, list[dict[str, Any]]]] = []
     body_heights: list[float] = []
+    ink_bgr_samples: list[np.ndarray] = []
     skipped_markup = 0
     skipped_low_ink = 0
 
@@ -2292,6 +2364,9 @@ def harvest_allograph_bank(
         if float(np.max(alpha_raw)) < 0.25 or int(np.count_nonzero(alpha_raw > 0.14)) < 40:
             skipped_low_ink += 1
             continue
+        strong_ink = alpha_raw > 0.48
+        if len(ink_bgr_samples) < 80 and int(np.count_nonzero(strong_ink)) >= 20:
+            ink_bgr_samples.append(np.median(ln.image_bgr[strong_ink], axis=0).astype(np.float32))
         alpha_rect, raw_bl_y = _rectify_line_alpha(alpha_raw, ln.baseline)
         y_top, y_bot, canon_bl, body_h = _estimate_core_body_band(alpha_rect, raw_bl_y, script=eff_script)
         if body_h < 8.0:
@@ -2505,6 +2580,7 @@ def harvest_allograph_bank(
     consensus_trimmed_total = 0
     consensus_doc_only_chars = 0
     consensus_prior_blended_chars = 0
+    broken_template_pruned_total = 0
     consensus_masks: dict[str, np.ndarray] = {}
     final_by_char: dict[str, list[AllographGlyph]] = {}
 
@@ -2538,10 +2614,34 @@ def harvest_allograph_bank(
                 )
                 for g in kept
             ]
-            final_by_char[ch] = snapped
+            # Template-overlay sanity check: spot & prune severe diversions from expected letter shape!
+            ref_tmpl: np.ndarray | None = None
+            pr_mask = eff_prior.masks_by_char.get(ch) if eff_prior is not None else None
+            pr_cnt = int(eff_prior.sample_counts.get(ch, 0)) if eff_prior is not None else 0
+            if pr_mask is not None and pr_cnt >= 6:
+                if canon_mask is not None and len(snapped) >= 6:
+                    ref_tmpl = (0.50 * canon_mask + 0.50 * pr_mask).astype(np.float32)
+                else:
+                    ref_tmpl = pr_mask.astype(np.float32)
+            elif canon_mask is not None and len(snapped) >= 6:
+                ref_tmpl = canon_mask.astype(np.float32)
 
-    # Bank-wide mild sharpness harmonization: bring soft/low-DPI outlier glyphs up toward the bank's
-    # crisp p75 edge sharpness (zero exterior halos) so blur/defocus can be applied cleanly at page level!
+            if ref_tmpl is not None:
+                verified, n_broken, _ = _prune_broken_glyphs_against_template(
+                    snapped,
+                    ref_tmpl,
+                    canon_body_h,
+                    min_cosine=0.57,
+                    min_soft_iou=0.25,
+                )
+                broken_template_pruned_total += n_broken
+                snapped = verified
+
+            if len(snapped) >= min_variants_per_char:
+                final_by_char[ch] = snapped
+
+    # Bank-wide mild sharpness + tonal-curve harmonization: bring soft/pale/heavy outlier glyphs
+    # gently into the same coherent optical density & crispness region (zero exterior halos!)
     all_sh = [
         _glyph_edge_sharpness(g.alpha)
         for glist in final_by_char.values()
@@ -2549,18 +2649,34 @@ def harvest_allograph_bank(
     ]
     all_sh_pos = [s for s in all_sh if s > 0.05]
     target_sh = float(max(0.46, min(0.74, float(np.percentile(all_sh_pos, 75))))) if all_sh_pos else 0.56
+
+    all_p50 = []
+    for glist in final_by_char.values():
+        for g in glist:
+            ink_v = g.alpha[g.alpha > 36]
+            if ink_v.size >= 8:
+                p92 = max(45.0, float(np.percentile(ink_v, 92)))
+                all_p50.append(float(np.median(ink_v)) / p92)
+    target_p50 = float(max(0.58, min(0.80, float(np.median(all_p50))))) if all_p50 else 0.72
+
     sharp_harmonized_count = 0
+    curve_harmonized_count = 0
     if all_sh_pos:
         for ch, glist in list(final_by_char.items()):
             updated: list[AllographGlyph] = []
             for g in glist:
-                new_a, did_sh = _harmonize_glyph_sharpness(g.alpha, target_sharpness=target_sh)
+                cur_a = g.alpha
+                cur_a, did_sh = _harmonize_glyph_sharpness(cur_a, target_sharpness=target_sh)
                 if did_sh:
                     sharp_harmonized_count += 1
+                cur_a, did_cv = _harmonize_glyph_tonal_curve(cur_a, target_p50=target_p50)
+                if did_cv:
+                    curve_harmonized_count += 1
+                if did_sh or did_cv:
                     updated.append(
                         AllographGlyph(
                             char=g.char,
-                            alpha=new_a,
+                            alpha=cur_a,
                             baseline_y=g.baseline_y,
                             advance_px=g.advance_px,
                             origin_id=g.origin_id,
@@ -2574,6 +2690,23 @@ def harvest_allograph_bank(
                 else:
                     updated.append(g)
             final_by_char[ch] = updated
+
+    # Summarize real manuscript ink CIE L*a*b* & HSV saturation region
+    if ink_bgr_samples:
+        med_bgr_arr = np.median(np.stack(ink_bgr_samples, axis=0), axis=0)
+        med_bgr = [int(max(12, min(140, round(float(v))))) for v in med_bgr_arr]
+    else:
+        med_bgr = [34, 42, 52]
+    px_ink = np.array([[med_bgr]], dtype=np.uint8)
+    lab_ink = cv2.cvtColor(px_ink, cv2.COLOR_BGR2LAB)[0, 0]
+    hsv_ink = cv2.cvtColor(px_ink, cv2.COLOR_BGR2HSV)[0, 0]
+    ink_color_stats: dict[str, Any] = {
+        "median_bgr": med_bgr,
+        "median_lab": [int(lab_ink[0]), int(lab_ink[1]), int(lab_ink[2])],
+        "median_hsv_sat": int(hsv_ink[1]),
+        "target_p50_density": round(target_p50, 3),
+        "samples": len(ink_bgr_samples),
+    }
 
     # Independent final zero-leakage verification over every single kept glyph
     eval_overlap = 0
@@ -2624,6 +2757,7 @@ def harvest_allograph_bank(
         zero_leakage_verified=bool(quarantine_enforced and eval_overlap == 0),
         eval_overlap_count=int(eval_overlap),
         spacing_stats=spacing_stats,
+        ink_color_stats=ink_color_stats,
         license=eff_license,
         commercial_safe=eff_commercial_safe,
         source_attributions=resolved_attrs,
@@ -2636,11 +2770,14 @@ def harvest_allograph_bank(
             "words_char_segmented": words_segmented,
             "raw_glyphs_harvested": raw_total,
             "glyphs_pruned_medoid": pruned_total,
+            "glyphs_pruned_broken_template": broken_template_pruned_total,
             "consensus_trimmed_count": consensus_trimmed_total,
             "consensus_doc_only_chars": consensus_doc_only_chars,
             "consensus_prior_blended_chars": consensus_prior_blended_chars,
             "bank_target_sharpness": round(target_sh, 3),
             "glyphs_sharpness_harmonized": sharp_harmonized_count,
+            "bank_target_p50_density": round(target_p50, 3),
+            "glyphs_curve_harmonized": curve_harmonized_count,
             "final_glyphs": sum(len(v) for v in final_by_char.values()),
             "final_chars": len(final_by_char),
             "canonical_body_height_px": round(canon_body_h, 2),
@@ -2874,6 +3011,7 @@ def harvest_from_char_boxes(
             "quarantined_records": quarantined_records,
             "raw_glyphs_harvested": raw_total,
             "glyphs_pruned_medoid": pruned_total,
+            "glyphs_pruned_broken_template": 0,
             "consensus_trimmed_count": consensus_trimmed_total,
             "consensus_doc_only_chars": consensus_doc_only_chars,
             "consensus_prior_blended_chars": consensus_prior_blended_chars,
@@ -3204,6 +3342,8 @@ def render_living_font_line(
     elastic_warp: bool = True,
     bg_bgr: tuple[int, int, int] = (238, 241, 244),
     ink_bgr: tuple[int, int, int] = (26, 30, 36),
+    use_measured_ink_color: bool = False,
+    color_jitter_lab: float = 2.5,
     return_char_boxes: bool = False,
 ) -> IsolatedLine | tuple[IsolatedLine, list[dict[str, Any]]]:
     """Render arbitrary `text` on-the-fly in a harvested scribe's allograph hand.
@@ -3411,6 +3551,14 @@ def render_living_font_line(
     canvas_w = max(40, int(math.ceil(max_x)) + pad_x)
 
     alpha_canvas = np.zeros((canvas_h, canvas_w), dtype=np.float32)
+    eff_ink_bgr: tuple[int, int, int] = (int(ink_bgr[0]), int(ink_bgr[1]), int(ink_bgr[2]))
+    if use_measured_ink_color and bank.ink_color_stats and bank.ink_color_stats.get("median_bgr"):
+        mb = bank.ink_color_stats["median_bgr"]
+        eff_ink_bgr = (int(mb[0]), int(mb[1]), int(mb[2]))
+    ink_color_canvas = np.broadcast_to(
+        np.asarray(eff_ink_bgr, dtype=np.float32)[None, None, :],
+        (canvas_h, canvas_w, 3),
+    ).copy()
     char_boxes: list[dict[str, Any]] = []
     bl_samples: list[tuple[float, float]] = []
 
@@ -3434,6 +3582,12 @@ def render_living_font_line(
         roi = alpha_canvas[dy0:dy1, dx0:dx1]
         alpha_canvas[dy0:dy1, dx0:dx1] = np.clip(roi + sub_a - roi * sub_a, 0.0, 1.0)
 
+        # Harmonize per-glyph CIE L*a*b* & HSV saturation gently within the same inkwell color region
+        g_col = _sample_harmonized_ink_bgr(eff_ink_bgr, r, lab_jitter=color_jitter_lab)
+        col_arr = np.asarray(g_col, dtype=np.float32)[None, None, :]
+        w_col = np.clip(sub_a, 0.0, 1.0)[:, :, None]
+        ink_color_canvas[dy0:dy1, dx0:dx1] = ink_color_canvas[dy0:dy1, dx0:dx1] * (1.0 - w_col) + col_arr * w_col
+
         char_boxes.append(
             {
                 "char": p["char"],
@@ -3447,11 +3601,10 @@ def render_living_font_line(
     if elastic_warp:
         alpha_canvas = _apply_mild_elastic_warp(alpha_canvas, r, amplitude_px=0.55)
 
-    # Composite alpha_canvas onto clean uniform background so extract_ink_layer recovers it cleanly
+    # Composite alpha_canvas + harmonized Lab/saturation ink color onto clean background
     bg_arr = np.asarray(bg_bgr, dtype=np.float32)[None, None, :]
-    ink_arr = np.asarray(ink_bgr, dtype=np.float32)[None, None, :]
     a3 = alpha_canvas[:, :, None]
-    img_bgr = np.clip(np.round(bg_arr * (1.0 - a3) + ink_arr * a3), 0, 255).astype(np.uint8)
+    img_bgr = np.clip(np.round(bg_arr * (1.0 - a3) + ink_color_canvas * a3), 0, 255).astype(np.uint8)
 
     # Construct smooth exact baseline polyline across the rendered text span
     x_left = max(4.0, float(min(b["bbox"][0] for b in char_boxes)) - 2.0)
@@ -3566,6 +3719,134 @@ def _bank_char_template(bank: AllographBank, ch: str) -> np.ndarray | None:
             acc[y0:y1, x0:x1] += af[y0 - oy : y1 - oy, x0 - ox : x1 - ox]
     m_doc = acc / float(max(1, len(glyphs)))
     return _project_heatmap_to_canonical(m_doc, anchor_x=float(cx_c), anchor_y=float(bl_c), body_h=body_h)
+
+
+def _glyph_to_canonical_64(g: AllographGlyph, body_h: float) -> np.ndarray:
+    """Project a single glyph's ink alpha onto the canonical `(64, 64)` anchored template frame."""
+    bh = max(14.0, float(body_h))
+    af = g.alpha.astype(np.float32) / 255.0
+    cx = float(_glyph_horizontal_centroid(af))
+    return _project_heatmap_to_canonical(af, anchor_x=cx, anchor_y=float(g.baseline_y), body_h=bh)
+
+
+def _prune_broken_glyphs_against_template(
+    glyphs: list[AllographGlyph],
+    ref_template: np.ndarray | None,
+    body_h: float,
+    *,
+    min_cosine: float = 0.57,
+    min_soft_iou: float = 0.25,
+    max_shift: int = 5,
+) -> tuple[list[AllographGlyph], int, list[dict[str, Any]]]:
+    """Overlay each harvested glyph against its expected character template and prune severe diversions."""
+    if not glyphs or ref_template is None or ref_template.size == 0:
+        return list(glyphs), 0, []
+
+    kept: list[AllographGlyph] = []
+    flagged: list[dict[str, Any]] = []
+    for idx, g in enumerate(glyphs):
+        g_can = _glyph_to_canonical_64(g, body_h)
+        cos, iou = _template_pair_similarity(g_can, ref_template, max_shift=max_shift)
+        if cos < float(min_cosine) or iou < float(min_soft_iou):
+            flagged.append(
+                {
+                    "char": g.char,
+                    "label": readable_char_label(g.char),
+                    "variant_idx": idx,
+                    "cosine": round(float(cos), 4),
+                    "soft_iou": round(float(iou), 4),
+                    "source_stem": g.source_stem,
+                    "reason": f"template_diversion (cos={cos:.2f}, iou={iou:.2f})",
+                }
+            )
+        else:
+            kept.append(g)
+    return kept, len(flagged), flagged
+
+
+def audit_bank_glyph_integrity(
+    bank: AllographBank,
+    *,
+    script_prior: ScriptConsensusPrior | None = None,
+    min_cosine: float = 0.57,
+    min_soft_iou: float = 0.25,
+    max_shift: int = 5,
+) -> dict[str, Any]:
+    """Overlay every harvested glyph against its expected template to flag broken/misaligned letters.
+
+    Uses `script_prior` (pooled across real manuscripts of the same script) when well-attested
+    (`sample_count >= 6`) and falls back to the bank's own `consensus_masks[ch]` for common letters
+    (`n >= 6`). Returns per-character mean template similarity and all flagged suspect variants.
+    """
+    body_h = max(16.0, float(bank.harvest_stats.get("canonical_body_height_px") or (bank.median_line_height_px / 1.65)))
+    flagged_all: list[dict[str, Any]] = []
+    per_char_scores: dict[str, dict[str, Any]] = {}
+    total_checked = 0
+
+    for ch in bank.sorted_chars():
+        glist = bank.glyphs_by_char[ch]
+        n_doc = len(glist)
+        ref_t: np.ndarray | None = None
+        ref_src = "none"
+        pr_mask = script_prior.masks_by_char.get(ch) if script_prior is not None else None
+        pr_cnt = int(script_prior.sample_counts.get(ch, 0)) if script_prior is not None else 0
+        doc_mask = bank.consensus_masks.get(ch)
+
+        if pr_mask is not None and pr_cnt >= 6:
+            if doc_mask is not None and n_doc >= 6:
+                ref_t = (0.50 * doc_mask + 0.50 * pr_mask).astype(np.float32)
+                ref_src = "doc+prior"
+            else:
+                ref_t = pr_mask.astype(np.float32)
+                ref_src = "script_prior"
+        elif doc_mask is not None and n_doc >= 6:
+            ref_t = doc_mask.astype(np.float32)
+            ref_src = "doc_consensus"
+
+        if ref_t is None:
+            continue
+
+        cos_vals: list[float] = []
+        n_bad = 0
+        for idx, g in enumerate(glist):
+            total_checked += 1
+            g_can = _glyph_to_canonical_64(g, body_h)
+            cos, iou = _template_pair_similarity(g_can, ref_t, max_shift=max_shift)
+            cos_vals.append(cos)
+            if cos < float(min_cosine) or iou < float(min_soft_iou):
+                n_bad += 1
+                flagged_all.append(
+                    {
+                        "char": ch,
+                        "label": readable_char_label(ch),
+                        "variant_idx": idx,
+                        "cosine": round(float(cos), 4),
+                        "soft_iou": round(float(iou), 4),
+                        "source_stem": g.source_stem,
+                        "ref_source": ref_src,
+                    }
+                )
+        per_char_scores[ch] = {
+            "label": readable_char_label(ch),
+            "variants": n_doc,
+            "ref_source": ref_src,
+            "mean_cosine": round(float(np.mean(cos_vals)), 4),
+            "min_cosine": round(float(np.min(cos_vals)), 4),
+            "flagged_variants": n_bad,
+        }
+
+    flagged_all.sort(key=lambda d: (d["soft_iou"], d["cosine"]))
+    return {
+        "bank_id": bank.bank_id,
+        "script": bank.script,
+        "min_cosine_threshold": float(min_cosine),
+        "min_soft_iou_threshold": float(min_soft_iou),
+        "total_glyphs_checked": total_checked,
+        "flagged_count": len(flagged_all),
+        "pass_rate": round(1.0 - (len(flagged_all) / float(max(1, total_checked))), 4),
+        "flagged_glyphs": flagged_all,
+        "per_char": per_char_scores,
+    }
 
 
 def _char_geom_stats(glyphs: Sequence[AllographGlyph]) -> tuple[float, float]:
@@ -3964,6 +4245,47 @@ def blend_allograph_banks(
     comb_lic, comb_safe = combine_licenses([b.license for b in used_banks])
     merged_attrs = _dedupe_attributions([a for b in used_banks for a in b.source_attributions])
 
+    # Harmonize tonal curves across blended donor scribes & blend ink CIE L*a*b* color region
+    ic_donors = [(b.ink_color_stats, donor_weights[i]) for i, b in zip(selected_indices, used_banks) if (b.ink_color_stats or {}).get("median_bgr")]
+    blended_ink_color: dict[str, Any] = {}
+    target_blend_p50 = 0.72
+    if ic_donors:
+        iw_tot = sum(w for _, w in ic_donors) or 1.0
+        target_blend_p50 = float(
+            max(0.58, min(0.80, sum(float(c.get("target_p50_density", 0.72)) * w for c, w in ic_donors) / iw_tot))
+        )
+        lab_acc = np.zeros(3, dtype=np.float64)
+        for c, w in ic_donors:
+            px = np.array([[c["median_bgr"]]], dtype=np.uint8)
+            lab_acc += cv2.cvtColor(px, cv2.COLOR_BGR2LAB)[0, 0].astype(np.float64) * w
+        lab_avg = np.clip(np.round(lab_acc / iw_tot), 0, 255).astype(np.uint8)
+        bgr_avg = cv2.cvtColor(lab_avg.reshape(1, 1, 3), cv2.COLOR_LAB2BGR)[0, 0]
+        hsv_avg = cv2.cvtColor(bgr_avg.reshape(1, 1, 3), cv2.COLOR_BGR2HSV)[0, 0]
+        blended_ink_color = {
+            "median_bgr": [int(bgr_avg[0]), int(bgr_avg[1]), int(bgr_avg[2])],
+            "median_lab": [int(lab_avg[0]), int(lab_avg[1]), int(lab_avg[2])],
+            "median_hsv_sat": int(hsv_avg[1]),
+            "target_p50_density": round(target_blend_p50, 3),
+            "samples": sum(int(c.get("samples", 0)) for c, _ in ic_donors),
+        }
+        # Gently nudge every blended donor glyph's tonal curve into the shared ink density region
+        for ch, glist in list(blended_glyphs.items()):
+            blended_glyphs[ch] = [
+                AllographGlyph(
+                    char=g.char,
+                    alpha=_harmonize_glyph_tonal_curve(g.alpha, target_p50=target_blend_p50)[0],
+                    baseline_y=g.baseline_y,
+                    advance_px=g.advance_px,
+                    origin_id=g.origin_id,
+                    script=g.script,
+                    source_stem=g.source_stem,
+                    line_id=g.line_id,
+                    confidence=g.confidence,
+                    is_rtl=g.is_rtl,
+                )
+                for g in glist
+            ]
+
     # Blend measured horizontal & vertical spacing statistics across donor scribes
     sp_donors = [(b.spacing_stats, donor_weights[i]) for i, b in zip(selected_indices, used_banks) if int((b.spacing_stats or {}).get("pair_count", 0)) >= 5]
     blended_spacing: dict[str, Any] = {}
@@ -3995,6 +4317,7 @@ def blend_allograph_banks(
         zero_leakage_verified=zero_leak,
         eval_overlap_count=eval_ov,
         spacing_stats=blended_spacing,
+        ink_color_stats=blended_ink_color,
         license=comb_lic,
         commercial_safe=comb_safe,
         source_attributions=merged_attrs,

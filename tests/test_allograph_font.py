@@ -814,3 +814,85 @@ def test_sharpness_scoring_and_mild_alpha_harmonization() -> None:
     assert changed_b is True
     assert _glyph_edge_sharpness(out_b) > sh_blur
     assert int(np.max(out_b[blurry < 15])) == 0
+
+
+def test_tonal_curve_and_lab_ink_color_harmonization(tmp_path: Path) -> None:
+    from rediscover.ocr.synth_lab.allograph_font import (
+        _harmonize_glyph_tonal_curve,
+        _sample_harmonized_ink_bgr,
+    )
+
+    # Pale thin-midtone glyph vs rich dense glyph -> tonal curve nudge moves both closer to target p50!
+    base = np.zeros((44, 34), dtype=np.uint8)
+    cv2.putText(base, "m", (3, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.95, 220, 2, cv2.LINE_AA)
+    base_f = base.astype(np.float32) / 255.0
+    pale = np.clip(np.round(np.power(base_f, 1.9) * 255.0), 0, 255).astype(np.uint8)
+    dense = np.clip(np.round(np.power(base_f, 0.45) * 255.0), 0, 255).astype(np.uint8)
+
+    p50_pale_before = float(np.median(pale[pale > 35])) / 255.0
+    p50_dense_before = float(np.median(dense[dense > 35])) / 255.0
+    pale_h, _ = _harmonize_glyph_tonal_curve(pale, target_p50=0.72)
+    dense_h, _ = _harmonize_glyph_tonal_curve(dense, target_p50=0.72)
+    p50_pale_after = float(np.median(pale_h[pale_h > 35])) / 255.0
+    p50_dense_after = float(np.median(dense_h[dense_h > 35])) / 255.0
+
+    # Gap between pale and dense midtone optical density shrinks substantially while zero stays zero!
+    assert abs(p50_pale_after - p50_dense_after) < abs(p50_pale_before - p50_dense_before) * 0.65
+    assert int(np.max(pale_h[pale == 0])) == 0
+
+    # Lab/saturation harmonized ink sampling stays tightly within the same color region
+    import random
+    rng = random.Random(9)
+    cols = [_sample_harmonized_ink_bgr((44, 58, 78), rng, lab_jitter=3.0) for _ in range(12)]
+    arr = np.asarray(cols, dtype=np.float32)
+    assert float(np.max(np.abs(arr - np.array([44.0, 58.0, 78.0])))) < 22.0
+    assert float(np.std(arr)) > 0.2  # subtle organic variation, not robotic identical RGB
+
+    # Harvested bank records & persists ink_color_stats
+    lines = [_make_clean_latin_line("mercurius aqua et oleum", source_stem=f"c_s{i}", line_id=f"c_l{i}") for i in range(6)]
+    bank = harvest_allograph_bank(lines=lines, bank_id="color_test", script="latin", exclude_stems=set(), seed=5)
+    assert "median_bgr" in bank.ink_color_stats
+    assert "target_p50_density" in bank.ink_color_stats
+    saved = bank.save(tmp_path / "c_bank")
+    reloaded = AllographBank.load(saved)
+    assert reloaded.ink_color_stats["median_bgr"] == bank.ink_color_stats["median_bgr"]
+
+
+def test_template_overlay_sanity_audit_catches_broken_glyph() -> None:
+    from rediscover.ocr.synth_lab import (
+        audit_bank_glyph_integrity,
+        build_script_consensus_prior,
+    )
+
+    # Build a clean reference prior for 'h' across 2 clean banks
+    clean1 = _make_styled_bank("clean_h1", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="h")
+    clean2 = _make_styled_bank("clean_h2", cv2.FONT_HERSHEY_SIMPLEX, 3, chars="h")
+    prior = build_script_consensus_prior([clean1, clean2], script="latin")
+    prior.sample_counts["h"] = 12  # well-attested script prior
+
+    # Create a suspect bank containing 1 genuine 'h' and 1 totally broken spiral/diagonal blot mislabeled as 'h'
+    broken_patch = np.zeros((44, 34), dtype=np.uint8)
+    cv2.circle(broken_patch, (17, 32), 9, 230, 2)
+    cv2.line(broken_patch, (2, 4), (30, 12), 230, 3)
+
+    suspect = _make_styled_bank("suspect_h", cv2.FONT_HERSHEY_SIMPLEX, 2, chars="h")
+    suspect.glyphs_by_char["h"] = [
+        suspect.glyphs_by_char["h"][0],
+        AllographGlyph(
+            char="h",
+            alpha=broken_patch,
+            baseline_y=32.0,
+            advance_px=34.0,
+            origin_id="suspect_h",
+            script="latin",
+            source_stem="bad_stem",
+            line_id="bad_l0",
+            confidence=0.6,
+            is_rtl=False,
+        ),
+    ]
+
+    rep = audit_bank_glyph_integrity(suspect, script_prior=prior, min_cosine=0.50)
+    assert rep["total_glyphs_checked"] == 2
+    assert rep["flagged_count"] == 1
+    assert rep["flagged_glyphs"][0]["source_stem"] == "bad_stem"
