@@ -2341,6 +2341,183 @@ _HIGH_HANGING_CHARS: frozenset[str] = frozenset(
     "\u02e2\u1d52\ua770"  # superscript paleographic modifiers
 )
 
+# Script-specific core x-height anchor letters (excluding tall ascenders, descenders, capitals, & tiny letters).
+# Used to measure true local neighborhood scale and cross-manuscript x-height ratios without flattening ascenders
+# (like Carolingian b/d/h/l or Hebrew ל) or inflating small letters (like Hebrew י).
+_CORE_XHEIGHT_CHARS: dict[str, frozenset[str]] = {
+    "latin": frozenset("acemnorsuvwxz"),
+    "greek": frozenset("αεικμνοπσςτυω"),
+    "hebrew": frozenset("אבגדהוזחטכמםנסעפצרשת"),
+    "coptic": frozenset("ⲁⲃⲅⲇⲉⲍⲏⲑⲓⲕⲗⲙⲛⲝⲟⲡⲣⲥⲧⲩⲫⲭⲯⲱ"),
+    "cyrillic": frozenset("авежзклмноспстухцчшщъыьэюя"),
+}
+
+
+def _core_xheight_set_for_script(script: str) -> frozenset[str]:
+    sc = (script or "").strip().lower()
+    if sc in _CORE_XHEIGHT_CHARS:
+        return _CORE_XHEIGHT_CHARS[sc]
+    return frozenset().union(*_CORE_XHEIGHT_CHARS.values())
+
+
+def _glyph_primary_ink_height(alpha_u8: np.ndarray) -> float:
+    """Measure robust physical vertical ink span (`p95 - p5` of primary ink component) in pixels."""
+    ys = _primary_ink_ys(alpha_u8, thresh=48)
+    if ys.size < 4:
+        return float(max(4, alpha_u8.shape[0]))
+    return max(4.0, float(np.percentile(ys, 95) - np.percentile(ys, 5)) + 1.0)
+
+
+def _measure_bank_core_xheight(
+    glyphs_by_char: dict[str, list[AllographGlyph]],
+    script: str,
+    fallback_body_h: float,
+) -> float:
+    """Measure a bank's true median core x-height strictly from script-appropriate anchor letters."""
+    anchors = _core_xheight_set_for_script(script)
+    per_char_meds: list[float] = []
+    for ch, glist in glyphs_by_char.items():
+        if ch in anchors and glist:
+            hs = [_glyph_primary_ink_height(g.alpha) for g in glist]
+            if hs:
+                per_char_meds.append(float(np.median(hs)))
+    if len(per_char_meds) >= 3:
+        return max(10.0, float(np.median(per_char_meds)))
+    return max(10.0, float(fallback_body_h))
+
+
+def _rescale_single_glyph_factor(
+    g: AllographGlyph,
+    scale: float,
+    *,
+    resnap_baseline: bool = False,
+) -> AllographGlyph:
+    """Proportionally rescale a single glyph bitmap + baseline + advance by `scale`."""
+    sc = float(scale)
+    if 0.96 <= sc <= 1.04:
+        return g
+    gh, gw = g.alpha.shape[:2]
+    nw = max(2, int(round(gw * sc)))
+    nh = max(3, int(round(gh * sc)))
+    interp = cv2.INTER_AREA if sc < 1.0 else cv2.INTER_CUBIC
+    resized = np.clip(cv2.resize(g.alpha, (nw, nh), interpolation=interp), 0, 255).astype(np.uint8)
+    new_bl = float(g.baseline_y) * (float(nh) / float(max(1, gh)))
+    if resnap_baseline:
+        new_bl = _snap_glyph_baseline_y(g.char, resized, new_bl)
+    new_adv = float(g.advance_px) * (float(nw) / float(max(1, gw)))
+    return AllographGlyph(
+        char=g.char,
+        alpha=resized,
+        baseline_y=new_bl,
+        advance_px=new_adv,
+        origin_id=g.origin_id,
+        script=g.script,
+        source_stem=g.source_stem,
+        line_id=g.line_id,
+        confidence=g.confidence,
+        is_rtl=g.is_rtl,
+        left_char=g.left_char,
+        right_char=g.right_char,
+        quality_score=g.quality_score,
+    )
+
+
+def _normalize_neighborhood_scale_drift(
+    line_glyph_records: dict[str, list[tuple[float, str, AllographGlyph]]],
+    script: str,
+    *,
+    pull: float = 0.78,
+    min_scale: float = 0.76,
+    max_scale: float = 1.32,
+    neighbor_k: int = 6,
+) -> tuple[dict[str, list[AllographGlyph]], int, float]:
+    """Catch per-line and perspective scale drift using rolling local core-anchor letter heights.
+
+    For every glyph on a line with `>= 3` script-specific core x-height anchors (e.g. `a c e m n o r s u`
+    in Latin, `α ε ι κ ν ο π σ τ υ ω` in Greek, square box letters in Hebrew), computes the local
+    neighborhood's median anchor height from the `neighbor_k` nearest anchors and scales *every* letter
+    in that neighborhood — including ascenders (`b d h l ל`), descenders (`g p q ק`), capitals, and
+    short `י` — by the same proportional factor `canon_xh / local_xh` so typographic ratios stay intact.
+    """
+    anchors = _core_xheight_set_for_script(script)
+    all_anchor_hs: list[float] = []
+    line_anchors: dict[str, list[tuple[float, float]]] = {}
+
+    for lid, recs in line_glyph_records.items():
+        anc_list: list[tuple[float, float]] = []
+        for gx_mid, ch, g in recs:
+            if ch in anchors:
+                ih = _glyph_primary_ink_height(g.alpha)
+                anc_list.append((gx_mid, ih))
+                all_anchor_hs.append(ih)
+        if anc_list:
+            line_anchors[lid] = anc_list
+
+    if len(all_anchor_hs) < 6:
+        out_raw: dict[str, list[AllographGlyph]] = defaultdict(list)
+        for recs in line_glyph_records.values():
+            for _x, ch, g in recs:
+                out_raw[ch].append(g)
+        return out_raw, 0, float(np.median(all_anchor_hs)) if all_anchor_hs else 0.0
+
+    canon_xh = float(np.median(all_anchor_hs))
+    out_by_char: dict[str, list[AllographGlyph]] = defaultdict(list)
+    rescaled_count = 0
+
+    for lid, recs in line_glyph_records.items():
+        anc_list = line_anchors.get(lid) or []
+        for gx_mid, ch, g in recs:
+            if len(anc_list) >= 3:
+                # Rolling nearest core-anchor neighborhood along the line (handles curved-folio perspective!)
+                nearest = sorted(anc_list, key=lambda kv: abs(kv[0] - gx_mid))[:neighbor_k]
+                local_xh = float(np.median([h_val for _, h_val in nearest]))
+                if local_xh >= 6.0:
+                    raw_ratio = canon_xh / local_xh
+                    if abs(raw_ratio - 1.0) > 0.055:
+                        eff_sc = 1.0 + float(pull) * (raw_ratio - 1.0)
+                        eff_sc = max(float(min_scale), min(float(max_scale), eff_sc))
+                        g2 = _rescale_single_glyph_factor(g, eff_sc, resnap_baseline=False)
+                        if g2 is not g:
+                            rescaled_count += 1
+                            g = g2
+            out_by_char[ch].append(g)
+
+    return out_by_char, rescaled_count, canon_xh
+
+
+def _harmonize_char_height_outliers(
+    glyphs_by_char: dict[str, list[AllographGlyph]],
+    *,
+    tol_frac: float = 0.11,
+    pull: float = 0.65,
+    min_scale: float = 0.82,
+    max_scale: float = 1.22,
+) -> tuple[dict[str, list[AllographGlyph]], int]:
+    """Gently pull individual per-character height outliers (`> tol_frac` from that char's own median) back in line."""
+    out: dict[str, list[AllographGlyph]] = {}
+    n_adj = 0
+    for ch, glist in glyphs_by_char.items():
+        if len(glist) < 4:
+            out[ch] = list(glist)
+            continue
+        hs = [_glyph_primary_ink_height(g.alpha) for g in glist]
+        med_h = float(np.median(hs))
+        if med_h < 6.0:
+            out[ch] = list(glist)
+            continue
+        updated: list[AllographGlyph] = []
+        for g, ih in zip(glist, hs):
+            if ih >= 4.0 and abs(ih - med_h) / med_h > float(tol_frac):
+                raw_r = med_h / ih
+                eff_sc = max(float(min_scale), min(float(max_scale), 1.0 + float(pull) * (raw_r - 1.0)))
+                g2 = _rescale_single_glyph_factor(g, eff_sc, resnap_baseline=True)
+                if g2 is not g:
+                    n_adj += 1
+                    g = g2
+            updated.append(g)
+        out[ch] = updated
+    return out, n_adj
+
 
 def _primary_ink_ys(alpha_u8: np.ndarray, thresh: int = 48) -> np.ndarray:
     """Return y-coordinates of primary ink component(s), ignoring detached stray specks."""
@@ -2722,8 +2899,9 @@ def harvest_allograph_bank(
         dict[str, list[float]],
         int,
         set[str],
+        int,
     ]:
-        p_raw: dict[str, list[AllographGlyph]] = defaultdict(list)
+        line_records: dict[str, list[tuple[float, str, AllographGlyph]]] = defaultdict(list)
         p_dx: list[float] = []
         p_dy: list[float] = []
         p_yoff: list[float] = []
@@ -2808,27 +2986,29 @@ def harvest_allograph_bank(
                     continue
                 alpha_u8, local_bl, adv_px = cropped
                 final_conf = float(0.65 * c_conf + 0.35 * word_align_score)
-                p_raw[ch].append(
-                    AllographGlyph(
-                        char=ch,
-                        alpha=alpha_u8,
-                        baseline_y=local_bl,
-                        advance_px=adv_px,
-                        origin_id=ln.origin_id,
-                        script=eff_script,
-                        source_stem=ln.source_stem,
-                        line_id=ln.line_id,
-                        confidence=final_conf,
-                        is_rtl=eff_rtl,
-                        left_char=left_c,
-                        right_char=right_c,
-                    )
+                glyph_obj = AllographGlyph(
+                    char=ch,
+                    alpha=alpha_u8,
+                    baseline_y=local_bl,
+                    advance_px=adv_px,
+                    origin_id=ln.origin_id,
+                    script=eff_script,
+                    source_stem=ln.source_stem,
+                    line_id=ln.line_id,
+                    confidence=final_conf,
+                    is_rtl=eff_rtl,
+                    left_char=left_c,
+                    right_char=right_c,
                 )
+                line_key = f"{ln.source_stem}::{ln.line_id}"
+                line_records[line_key].append((0.5 * float(gx0 + gx1), ch, glyph_obj))
                 p_origins.add(ln.origin_id)
-        return p_raw, p_dx, p_dy, p_yoff, p_bg, p_wseg, p_origins
+
+        p_raw, n_nb_rescaled, _canon_xh = _normalize_neighborhood_scale_drift(line_records, eff_script)
+        return p_raw, p_dx, p_dy, p_yoff, p_bg, p_wseg, p_origins, n_nb_rescaled
 
     # Pass 2A: Bootstrap valley+width DP harvest
-    raw_by_char, dx_gaps, dy_steps, y_offsets_base, bigram_dx_samples, words_segmented, origin_set = (
+    raw_by_char, dx_gaps, dy_steps, y_offsets_base, bigram_dx_samples, words_segmented, origin_set, nb_rescaled_count = (
         _run_char_dp_pass()
     )
 
@@ -2866,7 +3046,7 @@ def harvest_allograph_bank(
 
         dp_templates_16 = _build_dp_strip_templates(boot_masks, canon_body_h)
         if len(dp_templates_16) >= 6:
-            p2_raw, p2_dx, p2_dy, p2_yoff, p2_bg, p2_wseg, p2_origins = _run_char_dp_pass(
+            p2_raw, p2_dx, p2_dy, p2_yoff, p2_bg, p2_wseg, p2_origins, p2_nb_rescaled = _run_char_dp_pass(
                 char_templates_16=dp_templates_16,
                 char_width_overrides=learned_widths or None,
             )
@@ -2880,6 +3060,7 @@ def harvest_allograph_bank(
                 bigram_dx_samples = p2_bg
                 words_segmented = p2_wseg
                 origin_set = p2_origins
+                nb_rescaled_count = p2_nb_rescaled
                 used_template_guided = True
 
     # Pass 3: Per-character 24x24 medoid outlier pruning + hierarchical consensus edge-bleed trimming
@@ -3001,6 +3182,10 @@ def harvest_allograph_bank(
         canon_body_h,
         script_prior=eff_prior,
     )
+
+    # Gentle per-character height outlier harmonization (pulls stray tiny/oversized variants back to char median)
+    final_by_char, height_harmonized_count = _harmonize_char_height_outliers(final_by_char)
+    measured_core_xh = _measure_bank_core_xheight(final_by_char, eff_script, canon_body_h)
 
     # Bank-wide mild sharpness + tonal-curve harmonization: bring soft/pale/heavy outlier glyphs
     # gently into the same coherent optical density & crispness region (zero exterior halos!)
@@ -3156,6 +3341,9 @@ def harvest_allograph_bank(
             "glyphs_sharpness_harmonized": sharp_harmonized_count,
             "bank_target_p50_density": round(target_p50, 3),
             "glyphs_curve_harmonized": curve_harmonized_count,
+            "core_xheight_px": round(measured_core_xh, 2),
+            "glyphs_neighborhood_rescaled": nb_rescaled_count,
+            "glyphs_height_harmonized": height_harmonized_count,
             "mean_quality_score": mean_q,
             "final_glyphs": sum(len(v) for v in final_by_char.values()),
             "final_chars": len(final_by_char),
@@ -4927,12 +5115,18 @@ def blend_allograph_banks(
     donor_weights = {i: (w / w_tot) for i, w in zip(selected_indices, raw_w)}
     used_banks = [banks[i] for i in selected_indices]
 
-    # Shared canonical body height (median across selected donors)
+    # Shared canonical body height + script-aware true core x-height across selected donors
+    # (aligning by core x-height prevents tall-ascender scripts like Carolingian from shrinking lowercase letters!)
     body_hs = [
         max(16.0, float(b.harvest_stats.get("canonical_body_height_px") or (b.median_line_height_px / 1.65)))
         for b in used_banks
     ]
     target_body_h = float(np.median(body_hs)) if body_hs else 40.0
+    core_xhs = [
+        _measure_bank_core_xheight(b.glyphs_by_char, b.script or anchor.script, body_hs[idx_p])
+        for idx_p, b in enumerate(used_banks)
+    ]
+    target_core_xh = float(np.median(core_xhs)) if core_xhs else target_body_h
 
     # Union of all characters across selected donors (automatically fills rare missing letters!)
     all_chars = sorted(
@@ -4951,9 +5145,9 @@ def blend_allograph_banks(
             glist = b.glyphs_by_char.get(ch)
             if not glist:
                 continue
-            src_bh = body_hs[idx_pos]
+            src_xh = core_xhs[idx_pos]
             scaled = (
-                [_rescale_glyph_to_body_h(g, src_bh, target_body_h) for g in glist]
+                [_rescale_glyph_to_body_h(g, src_xh, target_core_xh) for g in glist]
                 if normalize_scale
                 else list(glist)
             )
@@ -5056,6 +5250,9 @@ def blend_allograph_banks(
                 for g in glist
             ]
 
+    # Gently harmonize residual cross-donor height outliers per character before final quality ranking
+    blended_glyphs, bl_height_harm = _harmonize_char_height_outliers(blended_glyphs)
+
     # Re-score & rank the merged hybrid glyph pool best-first against the unified hybrid consensus
     blended_glyphs = _score_and_rank_bank_glyphs(
         blended_glyphs,
@@ -5114,6 +5311,8 @@ def blend_allograph_banks(
                 for i in selected_indices
             ],
             "canonical_body_height_px": round(target_body_h, 2),
+            "core_xheight_px": round(target_core_xh, 2),
+            "glyphs_height_harmonized": bl_height_harm,
             "mean_quality_score": bl_mean_q,
             "final_chars": len(blended_glyphs),
             "final_glyphs": sum(len(v) for v in blended_glyphs.values()),

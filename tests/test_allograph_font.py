@@ -1160,3 +1160,62 @@ def test_quality_ranking_probabilistic_sampling_and_license_aware_scouting(tmp_p
     assert len(merged.harvest_stats["scout_cluster_members"]) == 4
     assert merged.license == "CC-BY-NC-SA-4.0"
     assert merged.commercial_safe is False
+
+
+def test_script_aware_neighborhood_scale_drift_and_ascender_preservation() -> None:
+    from rediscover.ocr.synth_lab.allograph_font import (
+        _glyph_primary_ink_height,
+        _harmonize_char_height_outliers,
+        _normalize_neighborhood_scale_drift,
+    )
+
+    def _mk_box(ch: str, h: int, w: int = 16, lid: str = "l1") -> AllographGlyph:
+        a = np.zeros((h + 4, w + 4), dtype=np.uint8)
+        a[2 : h + 2, 2 : w + 2] = 220
+        return AllographGlyph(
+            char=ch,
+            alpha=a,
+            baseline_y=float(h + 1),
+            advance_px=float(w + 4),
+            origin_id="sc_test",
+            script="latin",
+            source_stem="s0",
+            line_id=lid,
+            confidence=0.9,
+            is_rtl=False,
+        )
+
+    # Line 1: normal x-height = 30 px (with tall ascender 'l' = 54 px, ratio = 1.80)
+    # Line 2: shrunken perspective line with x-height = 20 px (ascender 'l' = 36 px, same ratio = 1.80!)
+    recs = {
+        "s0::l1": [
+            (10.0, "a", _mk_box("a", 30, lid="l1")),
+            (30.0, "e", _mk_box("e", 30, lid="l1")),
+            (50.0, "n", _mk_box("n", 30, lid="l1")),
+            (70.0, "o", _mk_box("o", 30, lid="l1")),
+            (90.0, "l", _mk_box("l", 54, lid="l1")),
+        ],
+        "s0::l2": [
+            (10.0, "a", _mk_box("a", 20, lid="l2")),
+            (30.0, "e", _mk_box("e", 20, lid="l2")),
+            (50.0, "n", _mk_box("n", 20, lid="l2")),
+            (70.0, "o", _mk_box("o", 20, lid="l2")),
+            (90.0, "l", _mk_box("l", 36, lid="l2")),
+        ],
+    }
+    norm_map, n_rescaled, _ = _normalize_neighborhood_scale_drift(recs, "latin")
+    assert n_rescaled >= 4
+    # Line 2's 'a' and ascender 'l' both scaled up proportionally — 'l' stays ~1.8x taller than 'a'!
+    a_l2 = next(g for g in norm_map["a"] if g.line_id == "l2")
+    l_l2 = next(g for g in norm_map["l"] if g.line_id == "l2")
+    h_a = _glyph_primary_ink_height(a_l2.alpha)
+    h_l = _glyph_primary_ink_height(l_l2.alpha)
+    assert h_a >= 22.5, f"Shrunken line 'a' should be scaled up toward neighborhood canon (got {h_a:.1f})"
+    assert 1.65 <= (h_l / h_a) <= 1.95, f"Ascender 'l'/'a' proportion must stay intact (got {h_l/h_a:.2f})"
+
+    # Per-character outlier pull gently lifts a lone tiny 'o' toward the median 'o'
+    o_pool = {"o": [_mk_box("o", 30), _mk_box("o", 30), _mk_box("o", 31), _mk_box("o", 30), _mk_box("o", 18)]}
+    h_before = _glyph_primary_ink_height(o_pool["o"][-1].alpha)
+    h_map, n_h = _harmonize_char_height_outliers(o_pool)
+    assert n_h == 1
+    assert _glyph_primary_ink_height(h_map["o"][-1].alpha) >= h_before + 3.0
