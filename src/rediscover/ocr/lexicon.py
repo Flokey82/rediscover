@@ -405,14 +405,204 @@ def load_pgp_lexicon(script: str = "hebrew", data_root: Path | None = None, excl
 _OCR_STOPWORDS_3: dict[str, frozenset[str]] = {
     "arabic": frozenset({
         "الا", "الي", "الى", "انا", "اما", "اذا", "انه", "انها", "التي", "التى", "الذي",
-        "كان", "علي", "على", "هذا", "هذه", "ذلك", "اله", "الما", "ايه", "فيه", "منه",
-        "عنه", "لهم", "بها", "لها", "عليها", "اليه", "الام", "انة", "راي", "اي", "وما",
+        "كان", "علي", "على", "عليه", "عليها", "هذا", "هذه", "ذلك", "اله", "الما", "ايه",
+        "فيه", "فيها", "منه", "منها", "عنه", "لهم", "بها", "لها", "اليه", "الام", "انة",
+        "راي", "اي", "وما", "ولا", "والا", "وان", "فان", "لان", "وليس", "ليس", "فلا",
+        "بان", "كانوا", "مثل", "الم", "باله", "واله", "اليه",
     }),
     "hebrew": frozenset({
-        "אלא", "ולא", "אלי", "עלי", "הוא", "היא", "אשר", "אין", "אלה", "אמא", "אנא",
-        "פיה", "מנה", "להם", "אנה", "והוא", "היה", "כאן", "איד", "ואל", "איל",
+        "אלא", "ולא", "אלי", "עלי", "עליה", "הוא", "היא", "אשר", "אין", "אלה", "אמא", "אנא",
+        "פיה", "מנה", "מנהא", "להם", "אנה", "והוא", "היה", "כאן", "איד", "ואל", "איל",
+        "ואן", "פאן", "ואלא", "פי", "מן", "לא", "אן", "מא",
+    }),
+    "latin": frozenset({
+        "est", "non", "cum", "sed", "qui", "quae", "que", "quod", "aut", "uel", "vel",
+        "per", "pro", "hoc", "hec", "haec", "sunt", "eius", "enim", "etiam", "ita", "nec",
+    }),
+    "greek": frozenset({
+        "και", "των", "του", "την", "τον", "τησ", "τοι", "ται", "γαρ", "ουν", "μεν", "επι",
+        "προ", "δια", "απο", "υπο", "μετα", "κατα", "παρα", "εστι", "αυτου", "ουκ",
+    }),
+    "german": frozenset({
+        "und", "vnd", "der", "die", "das", "den", "dem", "des", "von", "mit", "ist", "ein",
+        "eine", "auch", "auf", "aus", "fur", "ich", "wir", "sie", "als", "wie", "hat", "war",
+    }),
+    "european": frozenset({
+        "the", "and", "for", "that", "with", "les", "des", "que", "qui", "est", "une", "par",
+        "pour", "dans", "sur", "pas", "plus", "son", "aux", "che", "del", "per", "con", "non",
+    }),
+    "syriac": frozenset({
+        "ܡܢ", "ܥܠ", "ܠܐ", "ܗܘ", "ܗܝ", "ܐܢ", "ܕܝܢ", "ܓܝܪ", "ܐܠܐ", "ܐܦ", "ܟܠ", "ܗܢܐ", "ܗܕܐ",
     }),
 }
+
+# Short 1-2 letter function/particle tokens that CTC beam search can over-emit on damaged strokes
+_OCR_SHORT_FUNCTION_WORDS: dict[str, frozenset[str]] = {
+    "arabic": frozenset({
+        "في", "من", "ما", "لا", "ان", "او", "ام", "عن", "مع", "قد", "لم", "لن", "بل", "ثم",
+        "هو", "هي", "به", "له", "بي", "لي", "كل", "اي", "ار", "ال", "عا", "ان", "اذ", "لو",
+    }),
+    "hebrew": frozenset({
+        "אל", "על", "מן", "לא", "מא", "פי", "אן", "או", "את", "כל", "בו", "לו", "כי", "אם",
+        "גם", "עד", "עם", "זה", "זו", "הן", "הם", "לך", "בי", "לי",
+    }),
+    "latin": frozenset({"et", "in", "ad", "de", "ex", "ut", "si", "ac", "ab", "se", "te", "me", "id", "ea", "is"}),
+    "greek": frozenset({"δε", "τε", "εν", "ει", "εσ", "εκ", "εξ", "μη", "ου", "ων", "ην", "αν", "οσ", "το", "τη", "τα", "ον"}),
+    "german": frozenset({"zu", "in", "im", "an", "am", "so", "es", "er", "da", "ab", "ob", "um", "by", "ze", "uf"}),
+    "european": frozenset({"de", "la", "le", "et", "en", "du", "un", "au", "il", "ce", "se", "ne", "ou", "of", "to", "in", "is", "it", "di", "da", "in"}),
+}
+
+
+def evaluate_ctc_coherence_gate(
+    text: str,
+    script: str = "hebrew",
+    *,
+    confidence: float = 1.0,
+    ctc_entropy: float | None = None,
+    ctc_norm_entropy: float | None = None,
+    uncertain_char_rate: float | None = None,
+    beam_decoded: bool = False,
+    lexicon: Counter | None = None,
+) -> dict[str, Any]:
+    """Evaluate CTC beam coherence/hallucination risk alongside `lex3`.
+
+    Catches high-`lex3` 2-3 letter function-word hallucination floods on damaged strokes
+    (e.g. `ENA 3956.4` / `ENA 3956.6` scoring 90-96% `lex3_ratio` at 0.53-0.57 conf while
+    composed heavily of short particles/stopwords under high CTC posterior uncertainty).
+
+    Signals combined:
+      1. `mean_token_len` & `short_token_ratio` (over ALL raw whitespace tokens, including 1-2 char fragments)
+      2. `non_stopword_ratio` (fraction of ALL raw tokens that are non-stopword content tokens of len >= 3)
+      3. `ctc_entropy` / `ctc_norm_entropy` (exact Shannon entropy over active CTC frames when present,
+         falling back gracefully to calibrated `confidence` + `uncertain_char_rate`)
+    """
+    sc = (script or "hebrew").strip().lower()
+    if sc in {"persian", "ottoman"}:
+        sc = "arabic"
+
+    raw_toks = [t for t in re.split(r"\s+", (text or "").strip()) if t]
+    n_raw = len(raw_toks)
+    if n_raw == 0:
+        return {
+            "passed": True,
+            "hallucination_risk": "low",
+            "raw_tokens": 0,
+            "mean_token_len": 0.0,
+            "short_token_ratio": 0.0,
+            "non_stopword_ratio": 0.0,
+            "unique_content_ratio": 0.0,
+            "lex3": 0,
+            "lex3_ratio": 0.0,
+            "lex4_ratio": 0.0,
+            "ctc_entropy": ctc_entropy,
+            "ctc_norm_entropy": ctc_norm_entropy,
+            "reasons": [],
+        }
+
+    # Measure token lengths on script-stripped raw tokens (preserving 1-2 char fragments!)
+    stripped_lens: list[int] = []
+    for rt in raw_toks:
+        clean_rt = re.sub(r"[\u0591-\u05C7\u064B-\u065F\u0670\u0640\W_]+", "", rt)
+        stripped_lens.append(len(clean_rt) if clean_rt else len(rt))
+    mean_tok_len = sum(stripped_lens) / float(n_raw)
+    short_tok_ratio = sum(1 for ln in stripped_lens if ln <= 2) / float(n_raw)
+
+    norm_toks = normalize_ocr_tokens(text, sc)
+    stops3 = _OCR_STOPWORDS_3.get(sc, frozenset())
+    stops_short = _OCR_SHORT_FUNCTION_WORDS.get(sc, frozenset())
+    all_stops = stops3 | stops_short
+
+    # Count non-stopword content tokens over ALL raw tokens so 1-2 letter floods dilute the ratio properly
+    non_stop_tokens = [t for t in norm_toks if len(t) >= 3 and t not in all_stops]
+    non_stopword_ratio = len(non_stop_tokens) / float(max(1, n_raw))
+
+    lh = lexicon_hits(text, sc, lexicon=lexicon)
+    lex3 = int(lh["lex3"])
+    lex3_ratio = float(lh["lex3_ratio"])
+    content_lex3 = int(lh["content_lex3"])
+    uniq_content = int(lh["unique_content_lex3"])
+    lex4_ratio = int(lh["lex4"]) / float(max(1, n_raw))
+    content_lex3_ratio = content_lex3 / float(max(1, n_raw))
+    uniq_content_ratio = uniq_content / float(max(1, lex3))
+
+    conf = max(0.0, min(1.0, float(confidence or 0.0)))
+    high_entropy = bool(
+        (ctc_norm_entropy is not None and float(ctc_norm_entropy) >= 0.22)
+        or (ctc_entropy is not None and float(ctc_entropy) >= 0.95)
+        or (uncertain_char_rate is not None and float(uncertain_char_rate) >= 0.28)
+        or conf < 0.60
+    )
+    severe_entropy = bool(
+        (ctc_norm_entropy is not None and float(ctc_norm_entropy) >= 0.30)
+        or (ctc_entropy is not None and float(ctc_entropy) >= 1.25)
+        or conf < 0.45
+    )
+
+    reasons: list[str] = []
+    # Rule A: 2-letter / short fragment function-word flood
+    if (
+        n_raw >= 18
+        and (mean_tok_len < 3.05 or short_tok_ratio >= 0.44)
+        and (non_stopword_ratio < 0.36 or lex4_ratio < 0.10)
+        and conf < 0.78
+    ):
+        reasons.append(
+            f"short_function_word_flood(avg_len={mean_tok_len:.2f},le2={short_tok_ratio:.2f},non_stop={non_stopword_ratio:.2f})"
+        )
+
+    # Rule B: High-entropy / low-conf CTC beam function-word hallucination (ENA 3956.4 / 3956.6 signature)
+    if (
+        n_raw >= 25
+        and high_entropy
+        and mean_tok_len < 3.60
+        and (non_stopword_ratio < 0.56 or content_lex3_ratio < 0.48)
+        and (lex4_ratio < 0.34 or uniq_content_ratio < 0.70)
+    ):
+        ent_tag = (
+            f"H={float(ctc_entropy):.2f}"
+            if ctc_entropy is not None
+            else (f"Hn={float(ctc_norm_entropy):.2f}" if ctc_norm_entropy is not None else f"conf={conf:.2f}")
+        )
+        reasons.append(
+            f"ctc_beam_hallucination(avg_len={mean_tok_len:.2f},non_stop={non_stopword_ratio:.2f},{ent_tag})"
+        )
+
+    # Rule C: Severe posterior entropy paired with weak content density
+    if n_raw >= 15 and severe_entropy and (non_stopword_ratio < 0.48 or lex4_ratio < 0.16):
+        reasons.append(
+            f"high_ctc_entropy_low_content(non_stop={non_stopword_ratio:.2f},lex4_r={lex4_ratio:.2f},conf={conf:.2f})"
+        )
+
+    # Rule D: Repetitive stop-word / filler loop despite high raw lex3
+    if lex3 >= 12 and uniq_content_ratio < 0.25 and conf < 0.72:
+        reasons.append(f"repetitive_filler_loop(uniq_content={uniq_content}/{lex3},conf={conf:.2f})")
+
+    passed = len(reasons) == 0
+    if not passed:
+        risk = "high"
+    elif (mean_tok_len < 3.35 and conf < 0.72) or (high_entropy and non_stopword_ratio < 0.50):
+        risk = "medium"
+    else:
+        risk = "low"
+
+    return {
+        "passed": passed,
+        "hallucination_risk": risk,
+        "raw_tokens": n_raw,
+        "mean_token_len": round(mean_tok_len, 3),
+        "short_token_ratio": round(short_tok_ratio, 4),
+        "non_stopword_ratio": round(non_stopword_ratio, 4),
+        "content_lex3_ratio": round(content_lex3_ratio, 4),
+        "unique_content_ratio": round(uniq_content_ratio, 4),
+        "lex3": lex3,
+        "lex3_ratio": round(lex3_ratio, 4),
+        "lex4_ratio": round(lex4_ratio, 4),
+        "confidence": round(conf, 4),
+        "ctc_entropy": round(float(ctc_entropy), 4) if ctc_entropy is not None else None,
+        "ctc_norm_entropy": round(float(ctc_norm_entropy), 4) if ctc_norm_entropy is not None else None,
+        "beam_decoded": bool(beam_decoded),
+        "reasons": reasons,
+    }
 
 
 def lexicon_hits(text: str, script: str = "hebrew", min_len: int = 3, min_freq: int = 5, lexicon: Counter | None = None) -> dict:

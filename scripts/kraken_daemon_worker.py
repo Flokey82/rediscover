@@ -600,9 +600,16 @@ class WarmKrakenServer:
         confs: list[float] = []
         changed_lines = 0
         total_uncertain = 0
+        entropies: list[float] = []
+        norm_entropies: list[float] = []
 
         for idx, (k_pred, k_conf, bbox, mat, c_boxes, w_boxes) in enumerate(prim_records):
             if mat is None or (decode_mode != "beam" and ens_mats[idx] is None):
+                if mat is not None:
+                    e_cur = _ctc_mod.compute_ctc_entropy(mat)
+                    if e_cur["active_frames"] > 0:
+                        entropies.append(e_cur["mean_entropy"])
+                        norm_entropies.append(e_cur["norm_entropy"])
                 if k_pred:
                     final_lines.append(k_pred)
                     greedy_lines.append(k_pred)
@@ -666,6 +673,9 @@ class WarmKrakenServer:
             if b_txt != g_txt:
                 changed_lines += 1
             total_uncertain += len(dec["uncertain_chars"])
+            if float(dec.get("ctc_entropy") or 0.0) > 0.0:
+                entropies.append(float(dec["ctc_entropy"]))
+                norm_entropies.append(float(dec.get("ctc_norm_entropy") or 0.0))
             if b_txt:
                 final_lines.append(b_txt)
             if g_txt:
@@ -686,6 +696,8 @@ class WarmKrakenServer:
                     "text": b_txt,
                     "greedy": g_txt,
                     "conf": round(conf, 4),
+                    "ctc_entropy": float(dec.get("ctc_entropy") or 0.0),
+                    "ctc_norm_entropy": float(dec.get("ctc_norm_entropy") or 0.0),
                     "bbox": bbox,
                     "words": out_words,
                     "chars": c_boxes,
@@ -716,6 +728,8 @@ class WarmKrakenServer:
             "text": "\n".join(final_lines),
             "greedy_text": "\n".join(greedy_lines),
             "mean_conf": round(float(np.mean(confs)) if confs else 0.0, 4),
+            "mean_ctc_entropy": round(float(np.mean(entropies)) if entropies else 0.0, 4),
+            "mean_ctc_norm_entropy": round(float(np.mean(norm_entropies)) if norm_entropies else 0.0, 4),
             "line_count": len(lines_out),
             "changed_lines": changed_lines,
             "total_uncertain_chars": total_uncertain,

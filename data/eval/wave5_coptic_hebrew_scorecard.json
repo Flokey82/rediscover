@@ -1,0 +1,102 @@
+{
+  "timestamp_utc": "2026-12-20T19:43:03.945323+00:00",
+  "coptic_v2": {
+    "base": "~/kraken-models/greek_minuscule_s9-12_NFC.mlmodel",
+    "note_scam_b": "s13_coptic_scam_b holds 1,795-line CVAT XML/RTF annotations only (Naples library images restricted to direct library request per SCAM README); trained fresh from greek_minuscule_s9-12_NFC on SCAM-A + Wave 3 synth.",
+    "clean": {
+      "train_min": 30.7,
+      "ckpt": "best_0.8592.safetensors",
+      "scam_a_test": {
+        "n": 260,
+        "cer": 0.1802,
+        "skel_cer": 0.1033,
+        "exact": 46,
+        "exact_skel": 126
+      },
+      "verdict": "HELD_AS_CANDIDATE"
+    },
+    "synth": {
+      "train_min": 39.3,
+      "ckpt": "best_0.8745.safetensors",
+      "scam_a_test": {
+        "n": 260,
+        "cer": 0.1757,
+        "skel_cer": 0.0952,
+        "exact": 50,
+        "exact_skel": 134
+      },
+      "verdict": "INSTALLED_SEPARATE"
+    },
+    "baseline_prod": {
+      "n": 260,
+      "cer": 0.1433,
+      "skel_cer": 0.0742,
+      "exact": 77,
+      "exact_skel": 159
+    }
+  },
+  "hebrew_codex_biblia_v1": {
+    "license": "CC-BY-SA-4.0",
+    "base": "~/kraken-models/hebrew_biblia.mlmodel",
+    "clean": {
+      "train_min": 101.8,
+      "ckpt": "best_0.9808.safetensors",
+      "gold19_biblia": {
+        "n": 18,
+        "tri_f1": 0.7687,
+        "skel_cer": 0.6068,
+        "cer": 0.6086,
+        "gt_hits": 2818,
+        "sec_per_page": 6.85
+      },
+      "gold20_genizah_zeroshot": {
+        "n": 20,
+        "tri_f1": 0.2848,
+        "skel_cer": 0.6348,
+        "cer": 0.6375,
+        "gt_hits": 527,
+        "sec_per_page": 4.81
+      },
+      "verdict": "PROMOTED"
+    },
+    "synth": {
+      "train_min": 128.4,
+      "ckpt": "best_0.9801.safetensors",
+      "gold19_biblia": {
+        "n": 18,
+        "tri_f1": 0.7678,
+        "skel_cer": 0.6054,
+        "cer": 0.6074,
+        "gt_hits": 2829,
+        "sec_per_page": 6.88
+      },
+      "gold20_genizah_zeroshot": {
+        "n": 20,
+        "tri_f1": 0.2872,
+        "skel_cer": 0.6323,
+        "cer": 0.6352,
+        "gt_hits": 521,
+        "sec_per_page": 4.8
+      },
+      "verdict": "INSTALLED_SEPARATE"
+    },
+    "baseline_stock_biblia": {
+      "gold19_biblia": {
+        "n": 18,
+        "tri_f1": 0.7657,
+        "skel_cer": 0.6178,
+        "cer": 0.6195,
+        "gt_hits": 2812,
+        "sec_per_page": 7.07
+      },
+      "gold20_genizah_zeroshot": {
+        "n": 20,
+        "tri_f1": 0.2802,
+        "skel_cer": 0.6306,
+        "cer": 0.6336,
+        "gt_hits": 490,
+        "sec_per_page": 4.81
+      }
+    }
+  }
+}

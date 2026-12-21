@@ -56,6 +56,7 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("slavonic_cyrillic.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/slavonic_cyrillic.mlmodel"),
     ("coptic_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/coptic_codex_ft.mlmodel"),
     ("ethiopic_geez_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft.mlmodel"),
+    ("sanskrit_devanagari_apache_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_apache_ft.mlmodel"),
     ("pp-ocrv6-ethiopic.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-ethiopic.safetensors"),
     ("pp-ocrv6-medium.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-medium.safetensors"),
 )
@@ -70,19 +71,22 @@ KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
     ("western_early_modern_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft_synth_v2.mlmodel"),
     ("european_vernacular_em_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/european_vernacular_em_ft_synth_v2.mlmodel"),
     ("ethiopic_geez_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft_synth_v2.mlmodel"),
+    ("sanskrit_devanagari_apache_ft_synth_v1.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_apache_ft_synth_v1.mlmodel"),
 )
 
 KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (
     ("hebrew_genizah_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft.mlmodel"),
+    ("hebrew_codex_biblia_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_codex_biblia_ft.mlmodel"),
     ("armenian_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ft.mlmodel"),
     ("sanskrit_devanagari_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft.mlmodel"),
-    ("greek_papyrus_ft_v2_nc.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_v2_nc.mlmodel"),
+    ("greek_papyrus_ft_v3_nc.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_v3_nc.mlmodel"),
 )
 
 KRAKEN_NC_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
     ("hebrew_genizah_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft_synth_v2.mlmodel"),
+    ("hebrew_codex_biblia_ft_synth_v1.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_codex_biblia_ft_synth_v1.mlmodel"),
     ("sanskrit_devanagari_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft_synth_v2.mlmodel"),
-    ("greek_papyrus_ft_synth_v3.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_synth_v3.mlmodel"),
+    ("greek_papyrus_ft_synth_v4.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_synth_v4.mlmodel"),
 )
 
 WSL_SETUP_SCRIPT = r"""# Run inside WSL2 (Ubuntu/Debian) or native Linux:

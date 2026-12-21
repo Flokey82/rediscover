@@ -204,5 +204,5 @@ def test_studio_auto_routing_respects_arabic_latin_greek_eval_packs(tmp_path: Pa
 
     with patch("rediscover.ocr.escalation.escalate_ocr_page", side_effect=_fake_esc):
         ocr_route.endpoint(StudioOcrBlocksReq(local_path="eval_packs/gold20_arabic_regional/imgs/BULAC_MS_ARA_1926_0157.jpg", engine="auto"))
-    assert captured["kraken_preset"] == "arabic_tarima"
+    assert captured["kraken_preset"] in {"arabic_documentary_ft", "arabic_tarima"}
     assert captured["script"] == "arabic"

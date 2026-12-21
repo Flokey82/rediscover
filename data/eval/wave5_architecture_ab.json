@@ -1,0 +1,1309 @@
+{
+  "timestamp_utc": "2026-12-20T23:02:10.365219+00:00",
+  "packs": {
+    "gold20_genizah_hebrew": {
+      "n": 20,
+      "agg": {
+        "bilstm_clean": {
+          "cer": 0.5743,
+          "skel_cer": 0.5722,
+          "tri_f1": 0.4246,
+          "word_prec": 0.3375,
+          "word_rec": 0.2672,
+          "gt_hits": 1008,
+          "sec_per_page": 5.02
+        },
+        "bilstm_synth": {
+          "cer": 0.5737,
+          "skel_cer": 0.5718,
+          "tri_f1": 0.431,
+          "word_prec": 0.3522,
+          "word_rec": 0.2768,
+          "gt_hits": 1046,
+          "sec_per_page": 4.79
+        },
+        "kraken7_ppocrv6": {
+          "cer": 0.5562,
+          "skel_cer": 0.5545,
+          "tri_f1": 0.4979,
+          "word_prec": 0.4929,
+          "word_rec": 0.3685,
+          "gt_hits": 1425,
+          "sec_per_page": 11.45
+        },
+        "qwen3_vl_8b_lines": {
+          "cer": 0.7887,
+          "skel_cer": 0.7843,
+          "tri_f1": 0.1091,
+          "word_prec": 0.022,
+          "word_rec": 0.008,
+          "gt_hits": 28,
+          "sec_per_page": 94.15
+        },
+        "hybrid_bilstm_qwen3vl": {
+          "cer": 0.6017,
+          "skel_cer": 0.5989,
+          "tri_f1": 0.4215,
+          "word_prec": 0.3122,
+          "word_rec": 0.267,
+          "gt_hits": 1006,
+          "sec_per_page": 32.65
+        }
+      },
+      "per_item": [
+        {
+          "item_id": "pgp_694",
+          "n_seg_lines": 63,
+          "vlm_rescued_lines": 8,
+          "bilstm_clean": {
+            "cer": 0.7468,
+            "skel_cer": 0.7424,
+            "tri_f1": 0.1816,
+            "word_prec": 0.0597,
+            "word_rec": 0.0277,
+            "gt_hits": 8,
+            "sec": 10.02
+          },
+          "bilstm_synth": {
+            "cer": 0.7602,
+            "skel_cer": 0.7558,
+            "tri_f1": 0.1763,
+            "word_prec": 0.05,
+            "word_rec": 0.0208,
+            "gt_hits": 6,
+            "sec": 9.639
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.8944,
+            "skel_cer": 0.8926,
+            "tri_f1": 0.0745,
+            "word_prec": 0.2581,
+            "word_rec": 0.0277,
+            "gt_hits": 8,
+            "sec": 19.729
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7874,
+            "skel_cer": 0.781,
+            "tri_f1": 0.1262,
+            "word_prec": 0.0192,
+            "word_rec": 0.0035,
+            "gt_hits": 1,
+            "sec": 143.93
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7333,
+            "skel_cer": 0.729,
+            "tri_f1": 0.2019,
+            "word_prec": 0.0563,
+            "word_rec": 0.0277,
+            "gt_hits": 8,
+            "sec": 84.07
+          }
+        },
+        {
+          "item_id": "pgp_711",
+          "n_seg_lines": 27,
+          "vlm_rescued_lines": 7,
+          "bilstm_clean": {
+            "cer": 0.6971,
+            "skel_cer": 0.6954,
+            "tri_f1": 0.3261,
+            "word_prec": 0.2941,
+            "word_rec": 0.1471,
+            "gt_hits": 30,
+            "sec": 3.724
+          },
+          "bilstm_synth": {
+            "cer": 0.6937,
+            "skel_cer": 0.692,
+            "tri_f1": 0.3508,
+            "word_prec": 0.3232,
+            "word_rec": 0.1569,
+            "gt_hits": 32,
+            "sec": 3.481
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.6563,
+            "skel_cer": 0.6557,
+            "tri_f1": 0.427,
+            "word_prec": 0.5534,
+            "word_rec": 0.2794,
+            "gt_hits": 57,
+            "sec": 8.062
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7612,
+            "skel_cer": 0.7555,
+            "tri_f1": 0.1034,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 116.89
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7306,
+            "skel_cer": 0.7249,
+            "tri_f1": 0.3179,
+            "word_prec": 0.2589,
+            "word_rec": 0.1422,
+            "gt_hits": 29,
+            "sec": 48.6
+          }
+        },
+        {
+          "item_id": "pgp_705",
+          "n_seg_lines": 22,
+          "vlm_rescued_lines": 9,
+          "bilstm_clean": {
+            "cer": 0.7139,
+            "skel_cer": 0.7097,
+            "tri_f1": 0.2297,
+            "word_prec": 0.1538,
+            "word_rec": 0.0749,
+            "gt_hits": 14,
+            "sec": 3.341
+          },
+          "bilstm_synth": {
+            "cer": 0.7055,
+            "skel_cer": 0.702,
+            "tri_f1": 0.2399,
+            "word_prec": 0.1383,
+            "word_rec": 0.0695,
+            "gt_hits": 13,
+            "sec": 3.194
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.6494,
+            "skel_cer": 0.6487,
+            "tri_f1": 0.4078,
+            "word_prec": 0.4731,
+            "word_rec": 0.2353,
+            "gt_hits": 44,
+            "sec": 7.129
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7854,
+            "skel_cer": 0.7805,
+            "tri_f1": 0.1012,
+            "word_prec": 0.0227,
+            "word_rec": 0.0053,
+            "gt_hits": 1,
+            "sec": 91.74
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7426,
+            "skel_cer": 0.7328,
+            "tri_f1": 0.2248,
+            "word_prec": 0.1359,
+            "word_rec": 0.0749,
+            "gt_hits": 14,
+            "sec": 23.14
+          }
+        },
+        {
+          "item_id": "pgp_692",
+          "n_seg_lines": 43,
+          "vlm_rescued_lines": 9,
+          "bilstm_clean": {
+            "cer": 0.3398,
+            "skel_cer": 0.3388,
+            "tri_f1": 0.6502,
+            "word_prec": 0.4836,
+            "word_rec": 0.4609,
+            "gt_hits": 118,
+            "sec": 5.091
+          },
+          "bilstm_synth": {
+            "cer": 0.3412,
+            "skel_cer": 0.3402,
+            "tri_f1": 0.6491,
+            "word_prec": 0.4877,
+            "word_rec": 0.4648,
+            "gt_hits": 119,
+            "sec": 4.756
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.3101,
+            "skel_cer": 0.3096,
+            "tri_f1": 0.7175,
+            "word_prec": 0.6327,
+            "word_rec": 0.6055,
+            "gt_hits": 155,
+            "sec": 15.802
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.8016,
+            "skel_cer": 0.7964,
+            "tri_f1": 0.106,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 106.11
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.427,
+            "skel_cer": 0.4255,
+            "tri_f1": 0.6387,
+            "word_prec": 0.4436,
+            "word_rec": 0.4609,
+            "gt_hits": 118,
+            "sec": 43.54
+          }
+        },
+        {
+          "item_id": "pgp_700",
+          "n_seg_lines": 37,
+          "vlm_rescued_lines": 7,
+          "bilstm_clean": {
+            "cer": 0.7073,
+            "skel_cer": 0.6973,
+            "tri_f1": 0.293,
+            "word_prec": 0.1024,
+            "word_rec": 0.115,
+            "gt_hits": 13,
+            "sec": 3.93
+          },
+          "bilstm_synth": {
+            "cer": 0.7118,
+            "skel_cer": 0.704,
+            "tri_f1": 0.3142,
+            "word_prec": 0.1349,
+            "word_rec": 0.1504,
+            "gt_hits": 17,
+            "sec": 3.732
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.6885,
+            "skel_cer": 0.684,
+            "tri_f1": 0.4373,
+            "word_prec": 0.2197,
+            "word_rec": 0.2566,
+            "gt_hits": 29,
+            "sec": 9.422
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.735,
+            "skel_cer": 0.7317,
+            "tri_f1": 0.0935,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 94.63
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7461,
+            "skel_cer": 0.7384,
+            "tri_f1": 0.2893,
+            "word_prec": 0.0942,
+            "word_rec": 0.115,
+            "gt_hits": 13,
+            "sec": 37.21
+          }
+        },
+        {
+          "item_id": "pgp_673",
+          "n_seg_lines": 17,
+          "vlm_rescued_lines": 2,
+          "bilstm_clean": {
+            "cer": 0.1142,
+            "skel_cer": 0.1142,
+            "tri_f1": 0.736,
+            "word_prec": 0.5782,
+            "word_rec": 0.6115,
+            "gt_hits": 85,
+            "sec": 3.424
+          },
+          "bilstm_synth": {
+            "cer": 0.1121,
+            "skel_cer": 0.1121,
+            "tri_f1": 0.7401,
+            "word_prec": 0.5867,
+            "word_rec": 0.6331,
+            "gt_hits": 88,
+            "sec": 3.278
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.0535,
+            "skel_cer": 0.0535,
+            "tri_f1": 0.891,
+            "word_prec": 0.7832,
+            "word_rec": 0.8058,
+            "gt_hits": 112,
+            "sec": 7.805
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.6955,
+            "skel_cer": 0.6903,
+            "tri_f1": 0.1648,
+            "word_prec": 0.0448,
+            "word_rec": 0.0216,
+            "gt_hits": 3,
+            "sec": 105.94
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.1451,
+            "skel_cer": 0.1451,
+            "tri_f1": 0.7233,
+            "word_prec": 0.5621,
+            "word_rec": 0.6187,
+            "gt_hits": 86,
+            "sec": 16.27
+          }
+        },
+        {
+          "item_id": "pgp_734",
+          "n_seg_lines": 48,
+          "vlm_rescued_lines": 5,
+          "bilstm_clean": {
+            "cer": 1.0218,
+            "skel_cer": 1.0171,
+            "tri_f1": 0.141,
+            "word_prec": 0.0068,
+            "word_rec": 0.0118,
+            "gt_hits": 1,
+            "sec": 5.073
+          },
+          "bilstm_synth": {
+            "cer": 1.0404,
+            "skel_cer": 1.0358,
+            "tri_f1": 0.1327,
+            "word_prec": 0.0068,
+            "word_rec": 0.0118,
+            "gt_hits": 1,
+            "sec": 4.655
+          },
+          "kraken7_ppocrv6": {
+            "cer": 1.0498,
+            "skel_cer": 1.0373,
+            "tri_f1": 0.1371,
+            "word_prec": 0.0276,
+            "word_rec": 0.0471,
+            "gt_hits": 4,
+            "sec": 14.253
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7885,
+            "skel_cer": 0.7854,
+            "tri_f1": 0.1123,
+            "word_prec": 0.037,
+            "word_rec": 0.0235,
+            "gt_hits": 2,
+            "sec": 109.32
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 1.1633,
+            "skel_cer": 1.1602,
+            "tri_f1": 0.1623,
+            "word_prec": 0.0065,
+            "word_rec": 0.0118,
+            "gt_hits": 1,
+            "sec": 27.33
+          }
+        },
+        {
+          "item_id": "pgp_657",
+          "n_seg_lines": 31,
+          "vlm_rescued_lines": 0,
+          "bilstm_clean": {
+            "cer": 0.3774,
+            "skel_cer": 0.3731,
+            "tri_f1": 0.4715,
+            "word_prec": 0.2231,
+            "word_rec": 0.2318,
+            "gt_hits": 54,
+            "sec": 5.486
+          },
+          "bilstm_synth": {
+            "cer": 0.3673,
+            "skel_cer": 0.3646,
+            "tri_f1": 0.4828,
+            "word_prec": 0.2355,
+            "word_rec": 0.2446,
+            "gt_hits": 57,
+            "sec": 5.27
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.2751,
+            "skel_cer": 0.2745,
+            "tri_f1": 0.6448,
+            "word_prec": 0.476,
+            "word_rec": 0.4678,
+            "gt_hits": 109,
+            "sec": 13.61
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7553,
+            "skel_cer": 0.75,
+            "tri_f1": 0.1214,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 125.75
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.3774,
+            "skel_cer": 0.3731,
+            "tri_f1": 0.4715,
+            "word_prec": 0.2231,
+            "word_rec": 0.2318,
+            "gt_hits": 54,
+            "sec": 9.46
+          }
+        },
+        {
+          "item_id": "pgp_703",
+          "n_seg_lines": 44,
+          "vlm_rescued_lines": 5,
+          "bilstm_clean": {
+            "cer": 0.7278,
+            "skel_cer": 0.7252,
+            "tri_f1": 0.332,
+            "word_prec": 0.3172,
+            "word_rec": 0.1329,
+            "gt_hits": 59,
+            "sec": 4.599
+          },
+          "bilstm_synth": {
+            "cer": 0.7247,
+            "skel_cer": 0.7219,
+            "tri_f1": 0.3384,
+            "word_prec": 0.3613,
+            "word_rec": 0.1554,
+            "gt_hits": 69,
+            "sec": 4.275
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.7028,
+            "skel_cer": 0.7015,
+            "tri_f1": 0.404,
+            "word_prec": 0.5879,
+            "word_rec": 0.241,
+            "gt_hits": 107,
+            "sec": 12.093
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.8602,
+            "skel_cer": 0.8576,
+            "tri_f1": 0.1038,
+            "word_prec": 0.0164,
+            "word_rec": 0.0023,
+            "gt_hits": 1,
+            "sec": 97.15
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7262,
+            "skel_cer": 0.7237,
+            "tri_f1": 0.3314,
+            "word_prec": 0.299,
+            "word_rec": 0.1306,
+            "gt_hits": 58,
+            "sec": 25.41
+          }
+        },
+        {
+          "item_id": "pgp_766",
+          "n_seg_lines": 46,
+          "vlm_rescued_lines": 7,
+          "bilstm_clean": {
+            "cer": 0.4172,
+            "skel_cer": 0.4165,
+            "tri_f1": 0.6597,
+            "word_prec": 0.5497,
+            "word_rec": 0.4611,
+            "gt_hits": 83,
+            "sec": 4.474
+          },
+          "bilstm_synth": {
+            "cer": 0.4172,
+            "skel_cer": 0.4165,
+            "tri_f1": 0.6565,
+            "word_prec": 0.5563,
+            "word_rec": 0.4667,
+            "gt_hits": 84,
+            "sec": 4.244
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.3843,
+            "skel_cer": 0.3835,
+            "tri_f1": 0.7534,
+            "word_prec": 0.7059,
+            "word_rec": 0.6,
+            "gt_hits": 108,
+            "sec": 12.677
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7401,
+            "skel_cer": 0.7356,
+            "tri_f1": 0.1789,
+            "word_prec": 0.044,
+            "word_rec": 0.0222,
+            "gt_hits": 4,
+            "sec": 112.84
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.5693,
+            "skel_cer": 0.5685,
+            "tri_f1": 0.6202,
+            "word_prec": 0.4854,
+            "word_rec": 0.4611,
+            "gt_hits": 83,
+            "sec": 36.94
+          }
+        },
+        {
+          "item_id": "pgp_702",
+          "n_seg_lines": 43,
+          "vlm_rescued_lines": 3,
+          "bilstm_clean": {
+            "cer": 0.6071,
+            "skel_cer": 0.6045,
+            "tri_f1": 0.3848,
+            "word_prec": 0.4211,
+            "word_rec": 0.23,
+            "gt_hits": 72,
+            "sec": 5.127
+          },
+          "bilstm_synth": {
+            "cer": 0.6206,
+            "skel_cer": 0.6194,
+            "tri_f1": 0.3963,
+            "word_prec": 0.4663,
+            "word_rec": 0.2428,
+            "gt_hits": 76,
+            "sec": 4.644
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.6382,
+            "skel_cer": 0.6371,
+            "tri_f1": 0.4416,
+            "word_prec": 0.6838,
+            "word_rec": 0.2971,
+            "gt_hits": 93,
+            "sec": 13.584
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.8184,
+            "skel_cer": 0.8134,
+            "tri_f1": 0.1275,
+            "word_prec": 0.0405,
+            "word_rec": 0.0096,
+            "gt_hits": 3,
+            "sec": 129.39
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.6071,
+            "skel_cer": 0.6048,
+            "tri_f1": 0.3956,
+            "word_prec": 0.4068,
+            "word_rec": 0.23,
+            "gt_hits": 72,
+            "sec": 24.26
+          }
+        },
+        {
+          "item_id": "pgp_1669",
+          "n_seg_lines": 40,
+          "vlm_rescued_lines": 5,
+          "bilstm_clean": {
+            "cer": 0.4073,
+            "skel_cer": 0.4073,
+            "tri_f1": 0.6641,
+            "word_prec": 0.6055,
+            "word_rec": 0.4714,
+            "gt_hits": 66,
+            "sec": 4.919
+          },
+          "bilstm_synth": {
+            "cer": 0.4065,
+            "skel_cer": 0.4065,
+            "tri_f1": 0.6496,
+            "word_prec": 0.6355,
+            "word_rec": 0.4857,
+            "gt_hits": 68,
+            "sec": 4.665
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.3865,
+            "skel_cer": 0.3865,
+            "tri_f1": 0.6883,
+            "word_prec": 0.6754,
+            "word_rec": 0.55,
+            "gt_hits": 77,
+            "sec": 11.179
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7265,
+            "skel_cer": 0.7215,
+            "tri_f1": 0.1506,
+            "word_prec": 0.0357,
+            "word_rec": 0.0143,
+            "gt_hits": 2,
+            "sec": 86.7
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.4264,
+            "skel_cer": 0.4264,
+            "tri_f1": 0.6456,
+            "word_prec": 0.5893,
+            "word_rec": 0.4714,
+            "gt_hits": 66,
+            "sec": 23.49
+          }
+        },
+        {
+          "item_id": "pgp_2893",
+          "n_seg_lines": 38,
+          "vlm_rescued_lines": 11,
+          "bilstm_clean": {
+            "cer": 0.3238,
+            "skel_cer": 0.3238,
+            "tri_f1": 0.7347,
+            "word_prec": 0.7545,
+            "word_rec": 0.6058,
+            "gt_hits": 83,
+            "sec": 3.663
+          },
+          "bilstm_synth": {
+            "cer": 0.3114,
+            "skel_cer": 0.3114,
+            "tri_f1": 0.7555,
+            "word_prec": 0.8073,
+            "word_rec": 0.6423,
+            "gt_hits": 88,
+            "sec": 3.518
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.2971,
+            "skel_cer": 0.2962,
+            "tri_f1": 0.7857,
+            "word_prec": 0.875,
+            "word_rec": 0.6642,
+            "gt_hits": 91,
+            "sec": 8.955
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7648,
+            "skel_cer": 0.7571,
+            "tri_f1": 0.0893,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 82.5
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.4457,
+            "skel_cer": 0.4448,
+            "tri_f1": 0.6969,
+            "word_prec": 0.6434,
+            "word_rec": 0.6058,
+            "gt_hits": 83,
+            "sec": 31.92
+          }
+        },
+        {
+          "item_id": "pgp_1095",
+          "n_seg_lines": 69,
+          "vlm_rescued_lines": 7,
+          "bilstm_clean": {
+            "cer": 0.6866,
+            "skel_cer": 0.6815,
+            "tri_f1": 0.3662,
+            "word_prec": 0.1872,
+            "word_rec": 0.1458,
+            "gt_hits": 35,
+            "sec": 6.766
+          },
+          "bilstm_synth": {
+            "cer": 0.6853,
+            "skel_cer": 0.6794,
+            "tri_f1": 0.3826,
+            "word_prec": 0.1868,
+            "word_rec": 0.1417,
+            "gt_hits": 34,
+            "sec": 6.228
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.6668,
+            "skel_cer": 0.6609,
+            "tri_f1": 0.5246,
+            "word_prec": 0.4253,
+            "word_rec": 0.3083,
+            "gt_hits": 74,
+            "sec": 14.173
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.8181,
+            "skel_cer": 0.8126,
+            "tri_f1": 0.1467,
+            "word_prec": 0.0435,
+            "word_rec": 0.0083,
+            "gt_hits": 2,
+            "sec": 84.16
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.695,
+            "skel_cer": 0.6882,
+            "tri_f1": 0.3728,
+            "word_prec": 0.1726,
+            "word_rec": 0.1417,
+            "gt_hits": 34,
+            "sec": 28.74
+          }
+        },
+        {
+          "item_id": "pgp_1073",
+          "n_seg_lines": 55,
+          "vlm_rescued_lines": 16,
+          "bilstm_clean": {
+            "cer": 0.672,
+            "skel_cer": 0.6709,
+            "tri_f1": 0.3485,
+            "word_prec": 0.1926,
+            "word_rec": 0.1053,
+            "gt_hits": 26,
+            "sec": 4.278
+          },
+          "bilstm_synth": {
+            "cer": 0.6686,
+            "skel_cer": 0.6674,
+            "tri_f1": 0.3567,
+            "word_prec": 0.2158,
+            "word_rec": 0.1215,
+            "gt_hits": 30,
+            "sec": 4.071
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.6221,
+            "skel_cer": 0.6203,
+            "tri_f1": 0.4559,
+            "word_prec": 0.3684,
+            "word_rec": 0.1984,
+            "gt_hits": 49,
+            "sec": 11.417
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.8409,
+            "skel_cer": 0.838,
+            "tri_f1": 0.0982,
+            "word_prec": 0.0263,
+            "word_rec": 0.004,
+            "gt_hits": 1,
+            "sec": 66.93
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7111,
+            "skel_cer": 0.7059,
+            "tri_f1": 0.3572,
+            "word_prec": 0.1595,
+            "word_rec": 0.1053,
+            "gt_hits": 26,
+            "sec": 64.17
+          }
+        },
+        {
+          "item_id": "pgp_5233",
+          "n_seg_lines": 13,
+          "vlm_rescued_lines": 13,
+          "bilstm_clean": {
+            "cer": 1.0,
+            "skel_cer": 1.0,
+            "tri_f1": 0.0,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 4.206
+          },
+          "bilstm_synth": {
+            "cer": 1.0,
+            "skel_cer": 1.0,
+            "tri_f1": 0.0,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 4.17
+          },
+          "kraken7_ppocrv6": {
+            "cer": 1.0,
+            "skel_cer": 1.0,
+            "tri_f1": 0.0,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 4.919
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7736,
+            "skel_cer": 0.7736,
+            "tri_f1": 0.0627,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 41.87
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.7736,
+            "skel_cer": 0.7736,
+            "tri_f1": 0.0627,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 41.97
+          }
+        },
+        {
+          "item_id": "pgp_4738",
+          "n_seg_lines": 1,
+          "vlm_rescued_lines": 1,
+          "bilstm_clean": {
+            "cer": 1.0,
+            "skel_cer": 1.0,
+            "tri_f1": 0.0,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 9.479
+          },
+          "bilstm_synth": {
+            "cer": 1.0,
+            "skel_cer": 1.0,
+            "tri_f1": 0.0,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 9.477
+          },
+          "kraken7_ppocrv6": {
+            "cer": 1.0,
+            "skel_cer": 1.0,
+            "tri_f1": 0.0,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 9.518
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.9807,
+            "skel_cer": 0.9807,
+            "tri_f1": 0.0036,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 15.87
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.9807,
+            "skel_cer": 0.9807,
+            "tri_f1": 0.0036,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 15.88
+          }
+        },
+        {
+          "item_id": "pgp_5407",
+          "n_seg_lines": 55,
+          "vlm_rescued_lines": 17,
+          "bilstm_clean": {
+            "cer": 0.3325,
+            "skel_cer": 0.3325,
+            "tri_f1": 0.6507,
+            "word_prec": 0.5755,
+            "word_rec": 0.4908,
+            "gt_hits": 80,
+            "sec": 4.285
+          },
+          "bilstm_synth": {
+            "cer": 0.3219,
+            "skel_cer": 0.3211,
+            "tri_f1": 0.669,
+            "word_prec": 0.6058,
+            "word_rec": 0.5092,
+            "gt_hits": 83,
+            "sec": 4.099
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.3039,
+            "skel_cer": 0.3039,
+            "tri_f1": 0.7172,
+            "word_prec": 0.7214,
+            "word_rec": 0.6196,
+            "gt_hits": 101,
+            "sec": 11.625
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.8685,
+            "skel_cer": 0.8676,
+            "tri_f1": 0.0517,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 39.46
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.3913,
+            "skel_cer": 0.3905,
+            "tri_f1": 0.6229,
+            "word_prec": 0.5,
+            "word_rec": 0.4908,
+            "gt_hits": 80,
+            "sec": 31.52
+          }
+        },
+        {
+          "item_id": "pgp_5403",
+          "n_seg_lines": 33,
+          "vlm_rescued_lines": 2,
+          "bilstm_clean": {
+            "cer": 0.2897,
+            "skel_cer": 0.2897,
+            "tri_f1": 0.6925,
+            "word_prec": 0.7111,
+            "word_rec": 0.5549,
+            "gt_hits": 96,
+            "sec": 3.571
+          },
+          "bilstm_synth": {
+            "cer": 0.287,
+            "skel_cer": 0.287,
+            "tri_f1": 0.6963,
+            "word_prec": 0.7029,
+            "word_rec": 0.5607,
+            "gt_hits": 97,
+            "sec": 3.388
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.2565,
+            "skel_cer": 0.2565,
+            "tri_f1": 0.7545,
+            "word_prec": 0.7708,
+            "word_rec": 0.6416,
+            "gt_hits": 111,
+            "sec": 9.318
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7202,
+            "skel_cer": 0.713,
+            "tri_f1": 0.1277,
+            "word_prec": 0.0704,
+            "word_rec": 0.0289,
+            "gt_hits": 5,
+            "sec": 112.38
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.3004,
+            "skel_cer": 0.3004,
+            "tri_f1": 0.675,
+            "word_prec": 0.6957,
+            "word_rec": 0.5549,
+            "gt_hits": 96,
+            "sec": 21.88
+          }
+        },
+        {
+          "item_id": "pgp_4714",
+          "n_seg_lines": 32,
+          "vlm_rescued_lines": 4,
+          "bilstm_clean": {
+            "cer": 0.3046,
+            "skel_cer": 0.3046,
+            "tri_f1": 0.6296,
+            "word_prec": 0.5346,
+            "word_rec": 0.4645,
+            "gt_hits": 85,
+            "sec": 5.017
+          },
+          "bilstm_synth": {
+            "cer": 0.2984,
+            "skel_cer": 0.2984,
+            "tri_f1": 0.6335,
+            "word_prec": 0.5419,
+            "word_rec": 0.459,
+            "gt_hits": 84,
+            "sec": 4.958
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.288,
+            "skel_cer": 0.288,
+            "tri_f1": 0.6961,
+            "word_prec": 0.6194,
+            "word_rec": 0.5246,
+            "gt_hits": 96,
+            "sec": 13.718
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 0.7529,
+            "skel_cer": 0.7439,
+            "tri_f1": 0.1115,
+            "word_prec": 0.04,
+            "word_rec": 0.0164,
+            "gt_hits": 3,
+            "sec": 119.38
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.3414,
+            "skel_cer": 0.3414,
+            "tri_f1": 0.6174,
+            "word_prec": 0.512,
+            "word_rec": 0.4645,
+            "gt_hits": 85,
+            "sec": 17.14
+          }
+        }
+      ]
+    },
+    "p2_greek_papyri_byz": {
+      "n": 4,
+      "agg": {
+        "bilstm_clean": {
+          "cer": 0.4217,
+          "skel_cer": 0.4217,
+          "tri_f1": 0.4849,
+          "word_prec": 0.0173,
+          "word_rec": 0.0147,
+          "gt_hits": 2,
+          "sec_per_page": 6.19
+        },
+        "bilstm_synth": {
+          "cer": 0.4225,
+          "skel_cer": 0.4225,
+          "tri_f1": 0.4923,
+          "word_prec": 0.0205,
+          "word_rec": 0.0163,
+          "gt_hits": 2,
+          "sec_per_page": 6.01
+        },
+        "kraken7_ppocrv6": {
+          "cer": 0.4099,
+          "skel_cer": 0.4099,
+          "tri_f1": 0.4322,
+          "word_prec": 0.1615,
+          "word_rec": 0.158,
+          "gt_hits": 15,
+          "sec_per_page": 9.8
+        },
+        "qwen3_vl_8b_lines": {
+          "cer": 1.9816,
+          "skel_cer": 1.9816,
+          "tri_f1": 0.1017,
+          "word_prec": 0.0128,
+          "word_rec": 0.031,
+          "gt_hits": 4,
+          "sec_per_page": 83.46
+        },
+        "hybrid_bilstm_qwen3vl": {
+          "cer": 0.881,
+          "skel_cer": 0.881,
+          "tri_f1": 0.4397,
+          "word_prec": 0.0173,
+          "word_rec": 0.0147,
+          "gt_hits": 2,
+          "sec_per_page": 35.56
+        }
+      },
+      "per_item": [
+        {
+          "item_id": "zen6565706_P.Cair.Zen.II.59263r",
+          "n_seg_lines": 19,
+          "vlm_rescued_lines": 6,
+          "bilstm_clean": {
+            "cer": 0.2484,
+            "skel_cer": 0.2484,
+            "tri_f1": 0.625,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 12.302
+          },
+          "bilstm_synth": {
+            "cer": 0.242,
+            "skel_cer": 0.242,
+            "tri_f1": 0.6136,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 12.049
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.2389,
+            "skel_cer": 0.2389,
+            "tri_f1": 0.5915,
+            "word_prec": 0.2727,
+            "word_rec": 0.2727,
+            "gt_hits": 3,
+            "sec": 16.077
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 2.0,
+            "skel_cer": 2.0,
+            "tri_f1": 0.078,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 76.58
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.4045,
+            "skel_cer": 0.4045,
+            "tri_f1": 0.5884,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 33.04
+          }
+        },
+        {
+          "item_id": "zen6565706_P.Cair.Zen.III.59376",
+          "n_seg_lines": 27,
+          "vlm_rescued_lines": 1,
+          "bilstm_clean": {
+            "cer": 0.2934,
+            "skel_cer": 0.2934,
+            "tri_f1": 0.5437,
+            "word_prec": 0.069,
+            "word_rec": 0.0588,
+            "gt_hits": 2,
+            "sec": 2.443
+          },
+          "bilstm_synth": {
+            "cer": 0.313,
+            "skel_cer": 0.313,
+            "tri_f1": 0.5231,
+            "word_prec": 0.0385,
+            "word_rec": 0.0294,
+            "gt_hits": 1,
+            "sec": 2.316
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.335,
+            "skel_cer": 0.335,
+            "tri_f1": 0.4955,
+            "word_prec": 0.3333,
+            "word_rec": 0.3235,
+            "gt_hits": 11,
+            "sec": 6.016
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 2.0,
+            "skel_cer": 2.0,
+            "tri_f1": 0.1142,
+            "word_prec": 0.038,
+            "word_rec": 0.0882,
+            "gt_hits": 3,
+            "sec": 105.25
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.3007,
+            "skel_cer": 0.3007,
+            "tri_f1": 0.5422,
+            "word_prec": 0.069,
+            "word_rec": 0.0588,
+            "gt_hits": 2,
+            "sec": 23.12
+          }
+        },
+        {
+          "item_id": "zen6565706_P.Cair.Zen.III.59377",
+          "n_seg_lines": 31,
+          "vlm_rescued_lines": 9,
+          "bilstm_clean": {
+            "cer": 0.4093,
+            "skel_cer": 0.4093,
+            "tri_f1": 0.5412,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 5.395
+          },
+          "bilstm_synth": {
+            "cer": 0.3995,
+            "skel_cer": 0.3995,
+            "tri_f1": 0.5725,
+            "word_prec": 0.0435,
+            "word_rec": 0.0357,
+            "gt_hits": 1,
+            "sec": 5.154
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.3186,
+            "skel_cer": 0.3186,
+            "tri_f1": 0.5618,
+            "word_prec": 0.04,
+            "word_rec": 0.0357,
+            "gt_hits": 1,
+            "sec": 9.85
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 1.9265,
+            "skel_cer": 1.9265,
+            "tri_f1": 0.186,
+            "word_prec": 0.0133,
+            "word_rec": 0.0357,
+            "gt_hits": 1,
+            "sec": 81.16
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 0.8186,
+            "skel_cer": 0.8186,
+            "tri_f1": 0.5,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 30.3
+          }
+        },
+        {
+          "item_id": "zen6565706_P.Cair.Zen.III.59381r",
+          "n_seg_lines": 32,
+          "vlm_rescued_lines": 15,
+          "bilstm_clean": {
+            "cer": 0.7356,
+            "skel_cer": 0.7356,
+            "tri_f1": 0.2299,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 4.617
+          },
+          "bilstm_synth": {
+            "cer": 0.7356,
+            "skel_cer": 0.7356,
+            "tri_f1": 0.2599,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 4.516
+          },
+          "kraken7_ppocrv6": {
+            "cer": 0.7471,
+            "skel_cer": 0.7471,
+            "tri_f1": 0.08,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 7.276
+          },
+          "qwen3_vl_8b_lines": {
+            "cer": 2.0,
+            "skel_cer": 2.0,
+            "tri_f1": 0.0287,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 70.86
+          },
+          "hybrid_bilstm_qwen3vl": {
+            "cer": 2.0,
+            "skel_cer": 2.0,
+            "tri_f1": 0.1281,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_hits": 0,
+            "sec": 55.79
+          }
+        }
+      ]
+    }
+  }
+}

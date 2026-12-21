@@ -331,6 +331,8 @@ def transcribe_page_kraken_warm(
             "greedy_text": resp.get("greedy_text", ""),
             "changed_lines": resp.get("changed_lines", 0),
             "total_uncertain_chars": resp.get("total_uncertain_chars", 0),
+            "ctc_entropy": float(resp.get("mean_ctc_entropy") or 0.0),
+            "ctc_norm_entropy": float(resp.get("mean_ctc_norm_entropy") or 0.0),
             "model_provenance": model_provenance,
             "sec": resp.get("sec", 0.0),
             "lines_detail": resp.get("lines") or [],

@@ -1,0 +1,206 @@
+{
+  "pack_id": "gold19_hebrew_biblia_codex",
+  "description": "Official BiblIA_01 held-out test set (CC-BY-SA-4.0, Ashkenazi + Italian + Sephardi Hebrew codices)",
+  "license": "CC-BY-SA-4.0",
+  "script": "hebrew",
+  "items": [
+    {
+      "item_id": "biblia_italian_Vat.ebr.481_0012_fa_0002v",
+      "shelfmark": "Vat.ebr.481",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "early 15th century",
+      "library": "BAV",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_Vat.ebr.481_0012_fa_0002v.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_Vat.ebr.481_0012_fa_0002v.txt",
+      "n_lines": 12
+    },
+    {
+      "item_id": "biblia_italian_Vat.ebr.25_0018_fa_0005v",
+      "shelfmark": "Vat.ebr.25",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "late 14th century",
+      "library": "BAV",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_Vat.ebr.25_0018_fa_0005v.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_Vat.ebr.25_0018_fa_0005v.txt",
+      "n_lines": 24
+    },
+    {
+      "item_id": "biblia_italian_Vat.ebr.9_0026_fa_0010v",
+      "shelfmark": "Vat.ebr.9",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "1287",
+      "library": "BAV",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_Vat.ebr.9_0026_fa_0010v.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_Vat.ebr.9_0026_fa_0010v.txt",
+      "n_lines": 52
+    },
+    {
+      "item_id": "biblia_italian_Vat.ebr.6_0008_fa_0001v",
+      "shelfmark": "Vat.ebr.6",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "ca. 1400",
+      "library": "BAV",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_Vat.ebr.6_0008_fa_0001v.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_Vat.ebr.6_0008_fa_0001v.txt",
+      "n_lines": 53
+    },
+    {
+      "item_id": "biblia_italian_Vat.ebr.481_0010_fa_0001v",
+      "shelfmark": "Vat.ebr.481",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "early 15th century",
+      "library": "BAV",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_Vat.ebr.481_0010_fa_0001v.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_Vat.ebr.481_0010_fa_0001v.txt",
+      "n_lines": 9
+    },
+    {
+      "item_id": "biblia_sephardi_btv1b105393292",
+      "shelfmark": "BnF héb. 24",
+      "script": "hebrew",
+      "script_style": "Sephardi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_sephardi_btv1b105393292.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_sephardi_btv1b105393292.txt",
+      "n_lines": 84
+    },
+    {
+      "item_id": "biblia_sephardi_btv1b105394676",
+      "shelfmark": "BnF héb. 47",
+      "script": "hebrew",
+      "script_style": "Sephardi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_sephardi_btv1b105394676.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_sephardi_btv1b105394676.txt",
+      "n_lines": 18
+    },
+    {
+      "item_id": "biblia_sephardi_btv1b10539551g",
+      "shelfmark": "BnF héb. 72",
+      "script": "hebrew",
+      "script_style": "Sephardi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_sephardi_btv1b10539551g.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_sephardi_btv1b10539551g.txt",
+      "n_lines": 42
+    },
+    {
+      "item_id": "biblia_italian_btv1b105395931",
+      "shelfmark": "BnF héb. 107",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_btv1b105395931.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_btv1b105395931.txt",
+      "n_lines": 45
+    },
+    {
+      "item_id": "biblia_ashkenazy_btv1b10548411d",
+      "shelfmark": "BnF héb. 6",
+      "script": "hebrew",
+      "script_style": "Ashkenazi",
+      "date": "1298",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_ashkenazy_btv1b10548411d.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_ashkenazy_btv1b10548411d.txt",
+      "n_lines": 96
+    },
+    {
+      "item_id": "biblia_ashkenazy_btv1b10548441n",
+      "shelfmark": "BnF héb. 9",
+      "script": "hebrew",
+      "script_style": "Ashkenazi",
+      "date": "1304",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_ashkenazy_btv1b10548441n.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_ashkenazy_btv1b10548441n.txt",
+      "n_lines": 102
+    },
+    {
+      "item_id": "biblia_ashkenazy_btv1b10549397c",
+      "shelfmark": "BnF héb. 39",
+      "script": "hebrew",
+      "script_style": "Ashkenazi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_ashkenazy_btv1b10549397c.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_ashkenazy_btv1b10549397c.txt",
+      "n_lines": 90
+    },
+    {
+      "item_id": "biblia_sephardi_btv1b90027574",
+      "shelfmark": "BnF héb. 25",
+      "script": "hebrew",
+      "script_style": "Sephardi",
+      "date": "1232",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_sephardi_btv1b90027574.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_sephardi_btv1b90027574.txt",
+      "n_lines": 124
+    },
+    {
+      "item_id": "biblia_ashkenazy_btv1b90028406",
+      "shelfmark": "BnF héb. 37",
+      "script": "hebrew",
+      "script_style": "Ashkenazi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_ashkenazy_btv1b90028406.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_ashkenazy_btv1b90028406.txt",
+      "n_lines": 32
+    },
+    {
+      "item_id": "biblia_sephardi_btv1b9002995h",
+      "shelfmark": "BnF héb. 30",
+      "script": "hebrew",
+      "script_style": "Sephardi",
+      "date": "1357",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_sephardi_btv1b9002995h.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_sephardi_btv1b9002995h.txt",
+      "n_lines": 192
+    },
+    {
+      "item_id": "biblia_ashkenazy_btv1b90645799",
+      "shelfmark": "BnF héb. 85",
+      "script": "hebrew",
+      "script_style": "Ashkenazi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_ashkenazy_btv1b90645799.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_ashkenazy_btv1b90645799.txt",
+      "n_lines": 88
+    },
+    {
+      "item_id": "biblia_sephardi_btv1b9064589p",
+      "shelfmark": "BnF héb. 73",
+      "script": "hebrew",
+      "script_style": "Sephardi",
+      "date": "",
+      "library": "BnF",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_sephardi_btv1b9064589p.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_sephardi_btv1b9064589p.txt",
+      "n_lines": 40
+    },
+    {
+      "item_id": "biblia_italian_Vat.ebr.299_0064_fa_0026v",
+      "shelfmark": "Vat.ebr.299",
+      "script": "hebrew",
+      "script_style": "Italian",
+      "date": "late 11th century",
+      "library": "BAV",
+      "image_path": "data/eval/packs/gold19_hebrew_biblia_codex/images/biblia_italian_Vat.ebr.299_0064_fa_0026v.jpg",
+      "gt_path": "data/eval/packs/gold19_hebrew_biblia_codex/gt/biblia_italian_Vat.ebr.299_0064_fa_0026v.txt",
+      "n_lines": 31
+    }
+  ]
+}

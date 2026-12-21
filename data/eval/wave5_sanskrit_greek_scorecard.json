@@ -1,0 +1,157 @@
+{
+  "timestamp_utc": "2026-12-20T23:01:47.258050+00:00",
+  "sanskrit_apache_v1": {
+    "license": "Apache-2.0",
+    "base": "~/kraken-models/catmus-medieval-1.6.0.mlmodel",
+    "clean_train_min": 69.2,
+    "clean_ckpt": "best_0.9260.safetensors",
+    "synth_train_min": 87.4,
+    "synth_ckpt": "best_0.9306.safetensors",
+    "eval": {
+      "apache_clean": {
+        "himalaya_test": {
+          "n": 250,
+          "cer": 0.0543,
+          "exact": 128,
+          "exact_rate": 0.512
+        },
+        "pothi_M00635_zeroshot": {
+          "n": 200,
+          "cer": 0.6511,
+          "exact": 0,
+          "exact_rate": 0.0
+        },
+        "pothi_multi_ms_zeroshot": {
+          "n": 200,
+          "cer": 0.5433,
+          "exact": 0,
+          "exact_rate": 0.0
+        }
+      },
+      "apache_synth": {
+        "himalaya_test": {
+          "n": 250,
+          "cer": 0.0477,
+          "exact": 141,
+          "exact_rate": 0.564
+        },
+        "pothi_M00635_zeroshot": {
+          "n": 200,
+          "cer": 0.6247,
+          "exact": 0,
+          "exact_rate": 0.0
+        },
+        "pothi_multi_ms_zeroshot": {
+          "n": 200,
+          "cer": 0.5223,
+          "exact": 0,
+          "exact_rate": 0.0
+        }
+      },
+      "nc_pothi_ref_v2": {
+        "himalaya_test": {
+          "n": 250,
+          "cer": 0.8709,
+          "exact": 0,
+          "exact_rate": 0.0
+        },
+        "pothi_M00635_zeroshot": {
+          "n": 200,
+          "cer": 0.0937,
+          "exact": 6,
+          "exact_rate": 0.03
+        },
+        "pothi_multi_ms_zeroshot": {
+          "n": 200,
+          "cer": 0.1084,
+          "exact": 4,
+          "exact_rate": 0.02
+        }
+      }
+    },
+    "verdict": "INSTALLED_COMMERCIAL_SAFE"
+  },
+  "greek_papyrus_v3": {
+    "base": "~/kraken-models/greek_minuscule_s9-12_NFC.mlmodel",
+    "clean_train_min": 79.4,
+    "clean_ckpt": "best_0.6440.safetensors",
+    "synth_train_min": 98.3,
+    "synth_ckpt": "best_0.6694.safetensors",
+    "eval": {
+      "v2_clean_prod": {
+        "p2_zenon": {
+          "n": 4,
+          "tri_f1": 0.4381,
+          "skel_cer": 0.4541,
+          "cer": 0.4541,
+          "gt_hits": 0,
+          "sec_per_page": 6.53
+        },
+        "helldate_test": {
+          "n": 8,
+          "tri_f1": 0.2266,
+          "skel_cer": 0.785,
+          "cer": 0.785,
+          "gt_hits": 0,
+          "sec_per_page": 9.23
+        }
+      },
+      "v3_clean_cand": {
+        "p2_zenon": {
+          "n": 4,
+          "tri_f1": 0.4849,
+          "skel_cer": 0.4217,
+          "cer": 0.4217,
+          "gt_hits": 2,
+          "sec_per_page": 4.67
+        },
+        "helldate_test": {
+          "n": 8,
+          "tri_f1": 0.2414,
+          "skel_cer": 0.7859,
+          "cer": 0.7859,
+          "gt_hits": 1,
+          "sec_per_page": 9.13
+        }
+      },
+      "v3_synth_old": {
+        "p2_zenon": {
+          "n": 4,
+          "tri_f1": 0.4817,
+          "skel_cer": 0.4327,
+          "cer": 0.4327,
+          "gt_hits": 3,
+          "sec_per_page": 4.68
+        },
+        "helldate_test": {
+          "n": 8,
+          "tri_f1": 0.2312,
+          "skel_cer": 0.7757,
+          "cer": 0.7757,
+          "gt_hits": 0,
+          "sec_per_page": 8.97
+        }
+      },
+      "v4_synth_cand": {
+        "p2_zenon": {
+          "n": 4,
+          "tri_f1": 0.4923,
+          "skel_cer": 0.4225,
+          "cer": 0.4225,
+          "gt_hits": 2,
+          "sec_per_page": 4.55
+        },
+        "helldate_test": {
+          "n": 8,
+          "tri_f1": 0.2467,
+          "skel_cer": 0.7856,
+          "cer": 0.7856,
+          "gt_hits": 1,
+          "sec_per_page": 8.96
+        }
+      }
+    },
+    "verdict_clean": "PROMOTED",
+    "verdict_synth": "INSTALLED_SEPARATE"
+  }
+}

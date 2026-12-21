@@ -56,13 +56,14 @@ from rediscover.ocr.layout import (
     enhance_patch_variants,
     erase_non_parchment_mat,
     estimate_line_pitch_and_scale,
+    flatten_sheet_uvdoc,
     isolate_parchment_clean,
     probe_contrast_uniformity,
     probe_ink_chromaticity,
     segment_orientation_layers,
     split_bifolium_leaves,
 )
-from rediscover.ocr.lexicon import lexical_page_score, lexicon_hits
+from rediscover.ocr.lexicon import evaluate_ctc_coherence_gate, lexical_page_score, lexicon_hits
 from rediscover.ocr.preprocess import score_ocr_page_unsupervised
 from rediscover.ocr.schema import OcrPage
 
@@ -414,16 +415,209 @@ def _cap_working_resolution(
     return parch_s, mask_s, round(scale, 4)
 
 
+def _map_route_id_to_escalation_spec(route_id: str, fallback_scripts: list[str] | None = None) -> dict[str, Any]:
+    """Map an ONNX router `route_id` to `(route, script, kraken_preset, rtl, ocr_supported)`."""
+    from rediscover.ocr.adapters.kraken_wsl import is_wsl_kraken_model_installed
+    from rediscover.ocr.script_router import ROUTER_ROUTES
+
+    rid = str(route_id or "").strip()
+    rcfg = ROUTER_ROUTES.get(rid, {})
+    if rid in {"german_kanzlei", "german_kurrent"}:
+        esc_script = "german"
+    elif rid in {"european_early_modern", "modern_cursive_19_20c"}:
+        esc_script = "european"
+    elif rid == "western_humanist_16c":
+        esc_script = "latin"
+    elif rid == "persian_nastaliq":
+        esc_script = "arabic"
+    else:
+        esc_script = str(rcfg.get("script") or ((fallback_scripts or [""])[0])).strip().lower()
+
+    cand_preset = str(rcfg.get("kraken_preset") or "")
+    fb_preset = str(rcfg.get("kraken_fallback") or "")
+    chosen_preset = cand_preset
+    if chosen_preset and not is_wsl_kraken_model_installed(chosen_preset):
+        if fb_preset and is_wsl_kraken_model_installed(fb_preset):
+            chosen_preset = fb_preset
+    if not chosen_preset and esc_script and rcfg.get("ocr_supported", True):
+        chosen_preset = default_kraken_preset_for_script(esc_script)
+    rtl = bool(rcfg.get("rtl", KRAKEN_MODELS.get(chosen_preset, {}).get("rtl", esc_script in {"hebrew", "arabic", "syriac"})))
+    return {
+        "route": rid,
+        "script": esc_script,
+        "kraken_preset": chosen_preset,
+        "rtl": rtl,
+        "ocr_supported": bool(rcfg.get("ocr_supported", True)),
+    }
+
+
+def extract_spatial_script_blocks(
+    parch: np.ndarray,
+    mask: np.ndarray | None = None,
+) -> list[dict[str, Any]]:
+    """Extract clean spatial candidate splits (2-column vertical valley OR stacked horizontal bands)
+    for block-level ONNX multi-script routing (e.g. Greek+Latin Psalters, Hebrew+Arabic Genizah).
+
+    Returns a list of candidate split layouts, each with `axis`, `split_coord`, and `blocks`
+    containing `(block_id, bbox, image_bgr)`.
+    """
+    h, w = parch.shape[:2]
+    if min(h, w) < 280 or max(h, w) < 420:
+        return []
+
+    gray = cv2.cvtColor(parch, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    m_bool = (mask > 0) if (mask is not None and mask.shape[:2] == (h, w)) else np.ones((h, w), dtype=bool)
+    k = max(13, int(min(h, w) * 0.025) | 1)
+    bg = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    hp_ink = np.clip((bg - gray) / 255.0, 0.0, 1.0)
+    vals = hp_ink[m_bool]
+    thr = max(0.07, min(0.24, float(np.percentile(vals, 92)) * 0.60)) if vals.size else 0.10
+    ink_b = ((hp_ink > thr) & m_bool).astype(np.float32)
+
+    layouts: list[dict[str, Any]] = []
+
+    # 1. Vertical column valley split (left/right bilingual columns, e.g. Greek+Latin Psalter)
+    if w >= 420 and (w / float(max(1, h))) >= 0.65:
+        x_lo, x_hi = int(w * 0.30), int(w * 0.70)
+        cw = max(24, int(w * 0.045))
+        col_prof = np.convolve(ink_b.mean(axis=0), np.ones(cw, dtype=np.float32) / cw, mode="same")
+        if x_hi > x_lo:
+            seg = col_prof[x_lo:x_hi]
+            min_v = float(seg.min())
+            near = np.where(seg <= min_v + 0.002)[0]
+            best_x = x_lo + int(near[len(near) // 2]) if near.size else (x_lo + int(np.argmin(seg)))
+        else:
+            best_x = w // 2
+        if int(ink_b[:, :best_x].sum()) > 100 or int(ink_b[:, best_x:].sum()) > 100:
+            layouts.append(
+                {
+                    "axis": "vertical_split",
+                    "split_coord": int(best_x),
+                    "blocks": [
+                        {"zone_id": "left_col", "bbox": [0, 0, int(best_x), h], "image_bgr": parch[:, :best_x]},
+                        {"zone_id": "right_col", "bbox": [int(best_x), 0, w, h], "image_bgr": parch[:, best_x:]},
+                    ],
+                }
+            )
+        else:
+            mid_x = w // 2
+            layouts.append(
+                {
+                    "axis": "vertical_split",
+                    "split_coord": int(mid_x),
+                    "blocks": [
+                        {"zone_id": "left_half", "bbox": [0, 0, int(mid_x), h], "image_bgr": parch[:, :mid_x]},
+                        {"zone_id": "right_half", "bbox": [int(mid_x), 0, w, h], "image_bgr": parch[:, mid_x:]},
+                    ],
+                }
+            )
+
+    # 2. Horizontal band valley split (top/bottom bilingual zones of unequal height, e.g. Hebrew+Arabic)
+    if h >= 420 and (h / float(max(1, w))) >= 0.70:
+        y_lo, y_hi = int(h * 0.25), int(h * 0.75)
+        rh = max(44, int(h * 0.065))
+        row_prof = np.convolve(ink_b.mean(axis=1), np.ones(rh, dtype=np.float32) / rh, mode="same")
+        if y_hi > y_lo:
+            seg = row_prof[y_lo:y_hi]
+            min_v = float(seg.min())
+            near = np.where(seg <= min_v + 0.002)[0]
+            best_y = y_lo + int(near[len(near) // 2]) if near.size else (y_lo + int(np.argmin(seg)))
+        else:
+            best_y = h // 2
+        if int(ink_b[:best_y, :].sum()) > 100 or int(ink_b[best_y:, :].sum()) > 100:
+            layouts.append(
+                {
+                    "axis": "horizontal_split",
+                    "split_coord": int(best_y),
+                    "blocks": [
+                        {"zone_id": "top_block", "bbox": [0, 0, w, int(best_y)], "image_bgr": parch[:best_y, :]},
+                        {"zone_id": "bottom_block", "bbox": [0, int(best_y), w, h], "image_bgr": parch[best_y:, :]},
+                    ],
+                }
+            )
+        else:
+            mid_y = h // 2
+            layouts.append(
+                {
+                    "axis": "horizontal_split",
+                    "split_coord": int(mid_y),
+                    "blocks": [
+                        {"zone_id": "top_half", "bbox": [0, 0, w, int(mid_y)], "image_bgr": parch[:mid_y, :]},
+                        {"zone_id": "bottom_half", "bbox": [0, int(mid_y), w, h], "image_bgr": parch[mid_y:, :]},
+                    ],
+                }
+            )
+
+    return layouts
+
+
+def route_blocks_and_layers_onnx(
+    blocks: list[dict[str, Any]],
+    *,
+    router: Any = None,
+    min_block_conf: float = 0.56,
+    min_dim_px: int = 96,
+) -> dict[str, Any]:
+    """Run the fast 4 MB ONNX visual script router independently on each text block or orientation layer.
+
+    Enables bilingual / multi-script pages (Greek+Latin, Hebrew+Arabic, Latin+Vernacular) to route
+    each block or orientation layer to its own specialist Kraken preset instead of forcing a single
+    page-level model across the whole folio.
+    """
+    rtr = router if router is not None else _get_cached_visual_router()
+    if rtr is None or not blocks:
+        return {"is_bilingual": False, "scripts_detected": [], "routed_blocks": []}
+
+    routed: list[dict[str, Any]] = []
+    distinct_confident_scripts: list[str] = []
+
+    for idx, blk in enumerate(blocks):
+        img = blk.get("image_bgr")
+        if img is None or min(img.shape[:2]) < min_dim_px:
+            continue
+        try:
+            res = rtr.route_image(img)
+        except Exception:
+            continue
+        rid = str(res.get("recommended_route") or "")
+        conf = float(res.get("confidence") or 0.0)
+        spec = _map_route_id_to_escalation_spec(rid, res.get("scripts_detected"))
+        entry = {
+            "index": idx,
+            "zone_id": str(blk.get("zone_id") or blk.get("block_id") or f"block_{idx + 1}"),
+            "family": str(blk.get("family") or "h"),
+            "bbox": blk.get("bbox"),
+            "route": spec["route"],
+            "script": spec["script"],
+            "kraken_preset": spec["kraken_preset"],
+            "rtl": spec["rtl"],
+            "ocr_supported": spec["ocr_supported"],
+            "conf": round(conf, 4),
+            "confident": bool(conf >= min_block_conf and spec["script"] and spec["ocr_supported"]),
+        }
+        routed.append(entry)
+        if entry["confident"] and spec["script"] not in distinct_confident_scripts:
+            distinct_confident_scripts.append(spec["script"])
+
+    return {
+        "is_bilingual": len(distinct_confident_scripts) >= 2,
+        "scripts_detected": distinct_confident_scripts,
+        "routed_blocks": routed,
+    }
+
+
 def detect_half_and_half_script_split(
     parch: np.ndarray,
     auto_route_info: dict[str, Any] | None,
     *,
+    mask: np.ndarray | None = None,
     min_half_conf: float = 0.52,
 ) -> dict[str, Any] | None:
-    """Detect whether a single-piece folio splits cleanly into 2 different scripts (top/bottom or left/right).
+    """Detect whether a single-piece folio splits cleanly into 2 different scripts (columns or stacked blocks).
 
-    Runs only on large folios where the whole-page visual router flagged mixed-script,
-    two-column split, or ambiguous confidence (< 0.78). Uses fast in-memory ONNX routing (~90 ms/half).
+    Uses ink-valley spatial block boundaries (`extract_spatial_script_blocks`) with fallback to
+    exact midpoints so unequal-height Hebrew+Arabic or 2-column Greek+Latin folios split cleanly
+    without slicing through a text block. Uses fast in-memory ONNX routing (~90 ms/block).
     """
     if not auto_route_info:
         return None
@@ -437,79 +631,71 @@ def detect_half_and_half_script_split(
         return None
 
     h, w = parch.shape[:2]
-    if min(h, w) < 600 or max(h, w) < 900:
+    if min(h, w) < 420 or max(h, w) < 600:
         return None
 
     router = _get_cached_visual_router()
     if router is None:
         return None
 
-    from rediscover.ocr.script_router import ROUTER_ROUTES
-
-    def _script_of(res: dict[str, Any]) -> tuple[str, str, float]:
-        rid = str(res.get("recommended_route") or "")
-        rcfg = ROUTER_ROUTES.get(rid, {})
-        sc = str(rcfg.get("script") or (res.get("scripts_detected") or [""])[0]).strip().lower()
-        return rid, sc, float(res.get("confidence") or 0.0)
+    layouts = extract_spatial_script_blocks(parch, mask)
+    if not layouts:
+        return None
 
     candidates: list[tuple[float, dict[str, Any]]] = []
-    # Vertical (top/bottom) split probe for tall / square sheets
-    if h >= 900 and (h / float(max(1, w))) >= 0.85:
-        mid_y = h // 2
-        top_img, bot_img = parch[:mid_y, :], parch[mid_y:, :]
-        try:
-            r_top = router.route_image(top_img)
-            r_bot = router.route_image(bot_img)
-            rt1, sc1, c1 = _script_of(r_top)
-            rt2, sc2, c2 = _script_of(r_bot)
-            if sc1 and sc2 and sc1 != sc2 and min(c1, c2) >= min_half_conf:
-                avg_c = 0.5 * (c1 + c2)
-                if avg_c >= max(min_half_conf + 0.04, whole_conf + 0.04):
-                    candidates.append(
-                        (
-                            avg_c,
-                            {
-                                "axis": "horizontal_split",
-                                "split_coord": mid_y,
-                                "zones": [
-                                    {"zone_id": "top_half", "route": rt1, "script": sc1, "conf": round(c1, 3), "image_bgr": top_img},
-                                    {"zone_id": "bottom_half", "route": rt2, "script": sc2, "conf": round(c2, 3), "image_bgr": bot_img},
-                                ],
-                                "avg_conf": round(avg_c, 3),
-                            },
-                        )
+    for lay in layouts:
+        blks = lay["blocks"]
+        if len(blks) != 2:
+            continue
+        rb = route_blocks_and_layers_onnx(blks, router=router, min_block_conf=min_half_conf, min_dim_px=96)
+        rlist = rb["routed_blocks"]
+        if len(rlist) != 2:
+            continue
+        r1, r2 = rlist[0], rlist[1]
+        sc1, sc2 = r1["script"], r2["script"]
+        c1, c2 = float(r1["conf"]), float(r2["conf"])
+        if sc1 and sc2 and sc1 != sc2 and min(c1, c2) >= min_half_conf:
+            avg_c = 0.5 * (c1 + c2)
+            # Require either an improvement over whole-page conf OR explicit mixed-script/2-col flag
+            flag_boost = bool(auto_route_info.get("is_mixed_script") or auto_route_info.get("two_column_script_split"))
+            if avg_c >= max(min_half_conf + 0.04, whole_conf + 0.04) or (flag_boost and avg_c >= min_half_conf + 0.06):
+                z_ids = (
+                    ("top_half", "bottom_half")
+                    if lay["axis"] == "horizontal_split"
+                    else ("left_half", "right_half")
+                )
+                candidates.append(
+                    (
+                        avg_c,
+                        {
+                            "axis": lay["axis"],
+                            "split_coord": lay["split_coord"],
+                            "zones": [
+                                {
+                                    "zone_id": z_ids[0],
+                                    "route": r1["route"],
+                                    "script": sc1,
+                                    "kraken_preset": r1["kraken_preset"],
+                                    "rtl": r1["rtl"],
+                                    "conf": round(c1, 3),
+                                    "bbox": blks[0]["bbox"],
+                                    "image_bgr": blks[0]["image_bgr"],
+                                },
+                                {
+                                    "zone_id": z_ids[1],
+                                    "route": r2["route"],
+                                    "script": sc2,
+                                    "kraken_preset": r2["kraken_preset"],
+                                    "rtl": r2["rtl"],
+                                    "conf": round(c2, 3),
+                                    "bbox": blks[1]["bbox"],
+                                    "image_bgr": blks[1]["image_bgr"],
+                                },
+                            ],
+                            "avg_conf": round(avg_c, 3),
+                        },
                     )
-        except Exception:
-            pass
-
-    # Horizontal (left/right) split probe for wide / two-column folios
-    if w >= 900 and (w / float(max(1, h))) >= 0.72:
-        mid_x = w // 2
-        left_img, right_img = parch[:, :mid_x], parch[:, mid_x:]
-        try:
-            r_left = router.route_image(left_img)
-            r_right = router.route_image(right_img)
-            rt1, sc1, c1 = _script_of(r_left)
-            rt2, sc2, c2 = _script_of(r_right)
-            if sc1 and sc2 and sc1 != sc2 and min(c1, c2) >= min_half_conf:
-                avg_c = 0.5 * (c1 + c2)
-                if avg_c >= max(min_half_conf + 0.04, whole_conf + 0.04):
-                    candidates.append(
-                        (
-                            avg_c,
-                            {
-                                "axis": "vertical_split",
-                                "split_coord": mid_x,
-                                "zones": [
-                                    {"zone_id": "left_half", "route": rt1, "script": sc1, "conf": round(c1, 3), "image_bgr": left_img},
-                                    {"zone_id": "right_half", "route": rt2, "script": sc2, "conf": round(c2, 3), "image_bgr": right_img},
-                                ],
-                                "avg_conf": round(avg_c, 3),
-                            },
-                        )
-                    )
-        except Exception:
-            pass
+                )
 
     if not candidates:
         return None
@@ -839,6 +1025,8 @@ def escalate_ocr_page(
     allow_bifolium_split: bool = True,
     allow_detached_split: bool = True,
     allow_zone_split: bool = True,
+    allow_block_routing: bool = True,
+    enable_uvdoc_flatten: bool | None = None,
     max_working_side: int = 2800,
     use_beam: bool = True,
     beam_lexicon_json: Path | None = None,
@@ -970,7 +1158,16 @@ def escalate_ocr_page(
 
     bgr_full = _load_bgr(img_path)
 
-    # ------------------------------------------------------------------ Stage 0: Fast visual probes
+    # ------------------------------------------------------------------ Stage 0: Optional UVDoc Pre-Crop Flattening + Fast Probes
+    use_uvdoc = (
+        bool(enable_uvdoc_flatten)
+        if enable_uvdoc_flatten is not None
+        else (os.environ.get("REDISCOVER_ENABLE_UVDOC", "").strip().lower() in {"1", "true", "yes"})
+    )
+    if use_uvdoc:
+        bgr_full, uv_meta = flatten_sheet_uvdoc(bgr_full, threads=min(5, max(1, int(threads))))
+        trace.append({"stage": "stage0_uvdoc_flatten", **uv_meta})
+
     parch_raw, mask, crop_box = isolate_parchment_clean(bgr_full)
     # Paint out jagged bright-blue / dark scanner mat corners & interior blue holes with smooth parchment median
     # so red-channel / Sauvola filters NEVER turn mat corners into pitch-black border blobs!
@@ -995,14 +1192,16 @@ def escalate_ocr_page(
             }
         )
 
-    # Stage 0b: Open 2-page bifolium / facing-page spread detection (e.g. T-S Ar.47.145, Or.1080 3.39, T-S Ar.30.222).
-    # Splits along the physical gutter so each leaf gets independent orientation, contrast, and exact reading order!
+    # Stage 0b: Open 2-page bifolium / facing-page spread detection (e.g. T-S Ar.47.145, Or.1080 3.39,
+    # Wellcome MS Arabic 47/127). Splits along the physical gutter so each leaf gets independent
+    # orientation, contrast, provenance, and exact reading order!
     if allow_bifolium_split:
         bif = detect_bifolium_gutter(parch, mask)
         if bif["is_bifolium"]:
             leaves = split_bifolium_leaves(parch, mask, bif["split_x"], rtl=rtl)
             leaf_blocks: list[dict[str, Any]] = []
             leaf_sections: list[str] = []
+            leaf_plain_texts: list[str] = []
             leaf_traces: list[dict[str, Any]] = list(trace) + [{"stage": "stage0b_bifolium_split", **bif}]
             leaf_rescues: list[str] = [f"bifolium_split(x={bif['split_x']},frac={bif['split_frac']})"]
             total_lex3_b = 0
@@ -1011,6 +1210,8 @@ def escalate_ocr_page(
             stages_b: list[str] = []
             scripts_b: list[str] = []
             models_b: list[str] = []
+            child_provs_b: list[dict[str, Any]] = []
+            child_reasons_b: list[str] = []
 
             for lf in leaves:
                 fd_l, tname_l = tempfile.mkstemp(suffix=".png", prefix=f"bif_{lf['side']}_")
@@ -1032,12 +1233,17 @@ def escalate_ocr_page(
                         allow_bifolium_split=False,
                         allow_detached_split=False,
                         allow_zone_split=False,
+                        allow_block_routing=allow_block_routing,
                         max_working_side=max_working_side,
                         use_beam=use_beam,
                         beam_lexicon_json=beam_lexicon_json,
                         beam_bigrams_json=beam_bigrams_json,
                         enable_line_rescue=enable_line_rescue,
                         auto_route=use_child_auto,
+                        seg_model_path=eff_seg_path,
+                        seg_model_id=seg_model_id,
+                        seg_device=eff_seg_device,
+                        threads=threads,
                     )
                 finally:
                     tp_l.unlink(missing_ok=True)
@@ -1046,8 +1252,10 @@ def escalate_ocr_page(
                     bcopy = dict(blk)
                     bcopy["block_id"] = f"{lf['leaf_id']}__{blk.get('block_id', 'blk')}"
                     bcopy["kind"] = f"{lf['side']}_leaf:{blk.get('kind', 'main_horizontal')}"
-                    bcopy["script"] = lr.get("detected_script", primary_script)
+                    bcopy["script"] = blk.get("script") or lr.get("detected_script", primary_script)
                     leaf_blocks.append(bcopy)
+                    if blk.get("text"):
+                        leaf_plain_texts.append(str(blk["text"]))
                 ltxt = (lr.get("combined_text") or "").strip()
                 if ltxt:
                     hdr = f"=== [{lf['leaf_id'].upper()}] ({lr.get('detected_script', primary_script)}, {lr.get('model_used', primary_preset)}, lex3={lr.get('total_lex3', 0)}) ==="
@@ -1059,20 +1267,57 @@ def escalate_ocr_page(
                 stages_b.append(str(lr.get("highest_stage") or "stage1_default"))
                 scripts_b.append(str(lr.get("detected_script") or primary_script))
                 models_b.append(str(lr.get("model_used") or f"Kraken ({primary_preset})"))
+                if isinstance(lr.get("model_provenance"), dict):
+                    child_provs_b.append(lr["model_provenance"])
+                child_reasons_b.extend(f"{lf['side']}:{rs}" for rs in (lr.get("investigation_reasons") or []))
                 leaf_traces.extend(lr.get("trace") or lr.get("escalation_trace") or [])
                 leaf_rescues.extend(f"{lf['side']}:{er}" for er in (lr.get("edge_rescues") or []))
 
             mean_conf_b = round(sum(confs_b) / len(confs_b), 4) if confs_b else 0.0
-            needs_inv_b = bool(total_lex3_b < min_acceptable_lex3 or (total_words_b < 8 and mean_conf_b < 0.65))
+            det_script_b = scripts_b[0] if len(set(scripts_b)) == 1 else "+".join(dict.fromkeys(scripts_b))
+            coh_b = evaluate_ctc_coherence_gate(
+                "\n".join(leaf_plain_texts),
+                scripts_b[0] if scripts_b else primary_script,
+                confidence=mean_conf_b,
+                beam_decoded=any(b.get("beam_decoded") for b in leaf_blocks),
+            )
+            reasons_b: list[str] = []
+            if total_lex3_b < min_acceptable_lex3:
+                reasons_b.append(f"low_lex3({total_lex3_b}<{min_acceptable_lex3})")
+            if total_words_b < 8 and mean_conf_b < 0.65:
+                reasons_b.append(f"low_word_yield({total_words_b},conf={mean_conf_b:.2f})")
+            if not coh_b["passed"]:
+                reasons_b.extend(f"ctc_coherence_gate:{rs}" for rs in coh_b["reasons"])
+            needs_inv_b = len(reasons_b) > 0
             highest_b = "stage4_needs_investigation" if needs_inv_b else (stages_b[0] if len(set(stages_b)) == 1 else "stage0b_bifolium_split")
             uniq_models_b = list(dict.fromkeys(models_b))
             model_used_b = f"{' + '.join(uniq_models_b)} [bifolium_split]" if uniq_models_b else f"Kraken ({primary_preset}) [bifolium_split]"
+            base_prov_b = dict(child_provs_b[0]) if child_provs_b else {
+                "preset_id": primary_preset,
+                "model_version": resolve_model_version_meta(primary_preset)["model_version"],
+                "seg_model_id": resolve_seg_model_version_meta(eff_seg_path or seg_model_id)["seg_model_id"],
+                "seg_model_version": resolve_seg_model_version_meta(eff_seg_path or seg_model_id)["seg_model_version"],
+                "seg_device_used": eff_seg_device,
+                "rec_device_used": "cpu",
+                "ocr_timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            }
+            active_meta_b = KRAKEN_MODELS.get(primary_preset) or {}
+            cprobe_b = probe_contrast_uniformity(parch, mask)
             return {
                 "mode": "escalation_ladder_bifolium",
                 "engine": f"kraken_wsl:{primary_preset}:bifolium",
                 "model_used": model_used_b,
+                "kraken_preset": primary_preset,
+                "model_version": base_prov_b.get("model_version", resolve_model_version_meta(primary_preset)["model_version"]),
+                "model_provenance": base_prov_b,
+                "synthetic_augmented": bool(active_meta_b.get("synthetic_augmented", False)),
+                "base_clean_model": str(active_meta_b.get("base_clean_model") or primary_preset),
+                "seg_model_id": seg_model_id,
+                "seg_synthetic_augmented": bool(seg_model_id == "blla_wave4_archival"),
+                "stage0_damage_recommendation": recommend_synth_mode_from_probe(cprobe_b, multi_directional=any(b.get("family") != "h" for b in leaf_blocks)),
                 "primary_script": primary_script,
-                "detected_script": scripts_b[0] if len(set(scripts_b)) == 1 else "+".join(dict.fromkeys(scripts_b)),
+                "detected_script": det_script_b,
+                "is_bilingual": len(set(scripts_b)) >= 2,
                 "auto_route": auto_route_info,
                 "highest_stage": highest_b,
                 "is_bifolium": True,
@@ -1082,12 +1327,14 @@ def escalate_ocr_page(
                 "blocks": leaf_blocks,
                 "degraded_rescues": [],
                 "edge_rescues": leaf_rescues,
-                "contrast_probe": probe_contrast_uniformity(parch, mask),
+                "contrast_probe": cprobe_b,
+                "coherence_gate": coh_b,
                 "total_words": total_words_b,
                 "total_lex3": total_lex3_b,
                 "mean_confidence": mean_conf_b,
                 "needs_investigation": needs_inv_b,
-                "yelp": f"YELP: bifolium low_lex3={total_lex3_b}" if needs_inv_b else "",
+                "investigation_reasons": reasons_b,
+                "yelp": f"YELP: bifolium ({', '.join(reasons_b)})" if needs_inv_b else "",
                 "combined_text": "\n\n".join(leaf_sections),
                 "trace": leaf_traces,
                 "escalation_trace": leaf_traces,
@@ -1129,12 +1376,17 @@ def escalate_ocr_page(
                         allow_bifolium_split=False,
                         allow_detached_split=False,
                         allow_zone_split=False,
+                        allow_block_routing=allow_block_routing,
                         max_working_side=max_working_side,
                         use_beam=use_beam,
                         beam_lexicon_json=beam_lexicon_json,
                         beam_bigrams_json=beam_bigrams_json,
                         enable_line_rescue=enable_line_rescue,
                         auto_route=use_child_auto,
+                        seg_model_path=eff_seg_path,
+                        seg_model_id=seg_model_id,
+                        seg_device=eff_seg_device,
+                        threads=threads,
                     )
                 finally:
                     tp_p.unlink(missing_ok=True)
@@ -1142,7 +1394,7 @@ def escalate_ocr_page(
                 for blk in pr.get("blocks") or []:
                     bcopy = dict(blk)
                     bcopy["block_id"] = f"{pc['piece_id']}__{blk.get('block_id', 'blk')}"
-                    bcopy["script"] = pr.get("detected_script", primary_script)
+                    bcopy["script"] = blk.get("script") or pr.get("detected_script", primary_script)
                     p_blocks.append(bcopy)
                 ptxt = (pr.get("combined_text") or "").strip()
                 if ptxt:
@@ -1170,6 +1422,7 @@ def escalate_ocr_page(
                 "model_used": model_used_d,
                 "primary_script": primary_script,
                 "detected_script": scripts_d[0] if len(set(scripts_d)) == 1 else "+".join(dict.fromkeys(scripts_d)),
+                "is_bilingual": len(set(scripts_d)) >= 2,
                 "auto_route": auto_route_info,
                 "highest_stage": highest_d,
                 "is_bifolium": False,
@@ -1189,22 +1442,22 @@ def escalate_ocr_page(
                 "escalation_trace": p_traces,
             }
 
-    # Stage 0d: Half-and-half multi-script zone splitting for single-piece mixed folios
-    # (e.g. top-half Arabic / bottom-half Hebrew or left-column Greek / right-column Latin).
-    if allow_zone_split and parent_auto_routed and runner is None:
-        zsplit = detect_half_and_half_script_split(parch, auto_route_info)
+    # Stage 0d: Block-level ONNX multi-script routing for single-piece bilingual folios
+    # (e.g. Greek+Latin parallel Psalters, top-Hebrew / bottom-Arabic Genizah sheets).
+    if allow_zone_split and allow_block_routing and parent_auto_routed:
+        zsplit = detect_half_and_half_script_split(parch, auto_route_info, mask=mask)
         if zsplit and len(zsplit.get("zones") or []) == 2:
             z_blocks: list[dict[str, Any]] = []
             z_sections: list[str] = []
             z_traces: list[dict[str, Any]] = list(trace) + [
                 {
-                    "stage": "stage0d_zone_split",
+                    "stage": "stage0d_block_onnx_routing",
                     "axis": zsplit["axis"],
                     "split_coord": zsplit["split_coord"],
                     "zones": [{k: v for k, v in z.items() if k != "image_bgr"} for z in zsplit["zones"]],
                 }
             ]
-            z_rescues: list[str] = [f"zone_split({zsplit['axis']})"]
+            z_rescues: list[str] = [f"block_onnx_route({zsplit['axis']}:{'+'.join(z['script'] for z in zsplit['zones'])})"]
             total_lex3_z = 0
             total_words_z = 0
             confs_z: list[float] = []
@@ -1217,25 +1470,33 @@ def escalate_ocr_page(
                 tp_z = Path(tname_z)
                 try:
                     cv2.imwrite(str(tp_z), z["image_bgr"])
+                    z_script = str(z.get("script") or primary_script)
+                    z_preset = str(z.get("kraken_preset") or "") or default_kraken_preset_for_script(z_script)
+                    z_rtl = bool(z.get("rtl", KRAKEN_MODELS.get(z_preset, {}).get("rtl", z_script in {"hebrew", "arabic", "syriac"})))
                     zr = escalate_ocr_page(
                         tp_z,
-                        script="auto",
-                        kraken_preset=None,
-                        rtl=rtl,
+                        script=z_script,
+                        kraken_preset=z_preset,
+                        rtl=z_rtl,
                         allow_stage2_contrast=allow_stage2_contrast,
                         allow_stage3_edge_cases=allow_stage3_edge_cases,
                         min_acceptable_lex3=max(3, min_acceptable_lex3 // 2),
                         investigation_log_path=None,
-                        runner=None,
+                        runner=runner,
                         allow_bifolium_split=False,
                         allow_detached_split=False,
                         allow_zone_split=False,
+                        allow_block_routing=False,
                         max_working_side=max_working_side,
                         use_beam=use_beam,
                         beam_lexicon_json=beam_lexicon_json,
                         beam_bigrams_json=beam_bigrams_json,
                         enable_line_rescue=enable_line_rescue,
-                        auto_route=True,
+                        auto_route=False,
+                        seg_model_path=eff_seg_path,
+                        seg_model_id=seg_model_id,
+                        seg_device=eff_seg_device,
+                        threads=threads,
                     )
                 finally:
                     tp_z.unlink(missing_ok=True)
@@ -1243,18 +1504,20 @@ def escalate_ocr_page(
                 for blk in zr.get("blocks") or []:
                     bcopy = dict(blk)
                     bcopy["block_id"] = f"{z['zone_id']}__{blk.get('block_id', 'blk')}"
-                    bcopy["script"] = zr.get("detected_script", z["script"])
+                    bcopy["script"] = zr.get("detected_script", z_script)
+                    bcopy["preset"] = z_preset
+                    bcopy["onnx_route"] = {"route": z.get("route", ""), "conf": z.get("conf", 0.0), "bbox": z.get("bbox")}
                     z_blocks.append(bcopy)
                 ztxt = (zr.get("combined_text") or "").strip()
                 if ztxt:
                     z_sections.append(
-                        f"=== [{z['zone_id'].upper()}] ({zr.get('detected_script', z['script'])}, {zr.get('model_used', '')}, lex3={zr.get('total_lex3', 0)}) ===\n{ztxt}"
+                        f"=== [{z['zone_id'].upper()}] ({zr.get('detected_script', z_script)}, {zr.get('model_used', z_preset)}, lex3={zr.get('total_lex3', 0)}) ===\n{ztxt}"
                     )
                 total_lex3_z += int(zr.get("total_lex3") or 0)
                 total_words_z += int(zr.get("total_words") or 0)
                 if zr.get("total_words"):
                     confs_z.append(float(zr.get("mean_confidence") or 0.0))
-                scripts_z.append(str(zr.get("detected_script") or z["script"]))
+                scripts_z.append(str(zr.get("detected_script") or z_script))
                 models_z.append(str(zr.get("model_used") or ""))
                 z_traces.extend(zr.get("trace") or zr.get("escalation_trace") or [])
                 z_rescues.extend(f"{z['zone_id']}:{er}" for er in (zr.get("edge_rescues") or []))
@@ -1268,8 +1531,14 @@ def escalate_ocr_page(
                 "model_used": f"{' + '.join(uniq_models_z)} [zone_split]" if uniq_models_z else f"Kraken ({primary_preset}) [zone_split]",
                 "primary_script": primary_script,
                 "detected_script": scripts_z[0] if len(set(scripts_z)) == 1 else "+".join(dict.fromkeys(scripts_z)),
+                "is_bilingual": len(set(scripts_z)) >= 2,
+                "block_routing": {
+                    "axis": zsplit["axis"],
+                    "split_coord": zsplit["split_coord"],
+                    "zones": [{k: v for k, v in z.items() if k != "image_bgr"} for z in zsplit["zones"]],
+                },
                 "auto_route": auto_route_info,
-                "highest_stage": "stage4_needs_investigation" if needs_inv_z else "stage0d_zone_split",
+                "highest_stage": "stage4_needs_investigation" if needs_inv_z else "stage0d_block_onnx_routing",
                 "is_bifolium": False,
                 "multi_directional": any(b.get("family") != "h" for b in z_blocks),
                 "block_count": len(z_blocks),
@@ -1348,19 +1617,41 @@ def escalate_ocr_page(
     # ------------------------------------------------------------------ Stage 1 + Stage 2 per layer
     layer_results: list[dict[str, Any]] = []
     highest_stage = "stage1_default"
+    layer_onnx_map: dict[int, dict[str, Any]] = {}
+    layer_routing_summary: dict[str, Any] | None = None
+    if is_multi_dir and len(layers_to_run) >= 2 and allow_block_routing and parent_auto_routed:
+        layer_routing_summary = route_blocks_and_layers_onnx(layers_to_run, min_block_conf=0.62)
+        if layer_routing_summary.get("is_bilingual"):
+            for rb in layer_routing_summary.get("routed_blocks") or []:
+                if rb.get("confident") and rb.get("kraken_preset"):
+                    layer_onnx_map[int(rb["index"])] = rb
+            trace.append(
+                {
+                    "stage": "stage1a_layer_onnx_routing",
+                    "scripts_detected": layer_routing_summary["scripts_detected"],
+                    "routed_layers": [
+                        {k: v for k, v in rb.items() if k != "bbox"}
+                        for rb in (layer_routing_summary.get("routed_blocks") or [])
+                    ],
+                }
+            )
 
     for idx, lay in enumerate(layers_to_run, 1):
         img_base = lay["image_bgr"]
         fam = lay["family"]
-        if idx == 1 and prechecked_full is not None:
+        l_route = layer_onnx_map.get(idx - 1)
+        layer_script = str(l_route["script"]) if l_route else primary_script
+        layer_preset = str(l_route["kraken_preset"]) if l_route else primary_preset
+        layer_rtl = bool(l_route["rtl"]) if l_route else rtl
+        if idx == 1 and prechecked_full is not None and not l_route:
             p0, sc0, lex0 = prechecked_full
         else:
-            p0 = run_ocr(img_base, primary_preset, rtl)
-            sc0, lex0 = _score_page(p0, primary_script)
+            p0 = run_ocr(img_base, layer_preset, layer_rtl)
+            sc0, lex0 = _score_page(p0, layer_script)
         best_page, best_sc, best_lex = p0, sc0, lex0
         best_variant = "raw_crop"
         flipped_180 = False
-        stage_used = "stage1_default"
+        stage_used = "stage1a_layer_onnx_routing" if l_route else "stage1_default"
         oriented_img = img_base
 
         # Non-horizontal layers ALWAYS have 0/180 ambiguity -> check 180 deg and pick higher lexical/CTC score.
@@ -1370,14 +1661,14 @@ def escalate_ocr_page(
         layer_probe = probe_contrast_uniformity(oriented_img) if is_multi_dir else contrast_probe
         if fam != "h":
             img_180 = cv2.rotate(img_base, cv2.ROTATE_180)
-            p1 = run_ocr(img_180, primary_preset, rtl)
-            sc1, lex1 = _score_page(p1, primary_script)
+            p1 = run_ocr(img_180, layer_preset, layer_rtl)
+            sc1, lex1 = _score_page(p1, layer_script)
             if (sc1 > best_sc + 0.05) or (lex1 == best_lex and p1.confidence > best_page.confidence + 0.02):
                 best_page, best_sc, best_lex = p1, sc1, lex1
                 flipped_180 = True
                 oriented_img = img_180
         elif not layer_probe["needs_contrast_rescue"]:
-            lh0 = lexicon_hits(p0.text, primary_script) if primary_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"lex3_ratio": 1.0}
+            lh0 = lexicon_hits(p0.text, layer_script) if layer_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"lex3_ratio": 1.0}
             r0 = float(lh0.get("lex3_ratio", 0.0))
             suspicious_upside_down = (
                 (best_lex < 6 and r0 < 0.65)
@@ -1387,8 +1678,8 @@ def escalate_ocr_page(
             )
             if suspicious_upside_down:
                 img_180 = cv2.rotate(img_base, cv2.ROTATE_180)
-                p1 = run_ocr(img_180, primary_preset, rtl)
-                sc1, lex1 = _score_page(p1, primary_script)
+                p1 = run_ocr(img_180, layer_preset, layer_rtl)
+                sc1, lex1 = _score_page(p1, layer_script)
                 trace.append(
                     {
                         "stage": "stage1_horiz_180_probe",
@@ -1408,7 +1699,8 @@ def escalate_ocr_page(
             {
                 "stage": "stage1_default",
                 "layer": f"layer_{idx}_{fam}",
-                "preset": primary_preset,
+                "script": layer_script,
+                "preset": layer_preset,
                 "flipped_180": flipped_180,
                 "lex3": best_lex,
                 "score": best_sc,
@@ -1582,8 +1874,8 @@ def escalate_ocr_page(
                 if layer_probe["is_globally_faint"]:
                     cands.append("blue_sauvola")
             for vname in cands:
-                pv = run_ocr(sw[vname]["image_bgr"], primary_preset, rtl)
-                scv, lexv = _score_page(pv, primary_script)
+                pv = run_ocr(sw[vname]["image_bgr"], layer_preset, layer_rtl)
+                scv, lexv = _score_page(pv, layer_script)
                 noise_boom = _is_contrast_noise_explosion(best_page, pv, is_non_horizontal=(fam != "h"))
                 trace.append(
                     {
@@ -1614,9 +1906,14 @@ def escalate_ocr_page(
                 "variant": best_variant,
                 "stage_used": stage_used,
                 "used_straightened": False,
+                "script": layer_script,
+                "preset": layer_preset,
+                "onnx_route": {k: v for k, v in l_route.items() if k != "bbox"} if l_route else None,
                 "lex3": best_lex,
                 "score": best_sc,
                 "confidence": best_page.confidence,
+                "ctc_entropy": float((best_page.metadata or {}).get("ctc_entropy") or 0.0) or None,
+                "ctc_norm_entropy": float((best_page.metadata or {}).get("ctc_norm_entropy") or 0.0) or None,
                 "line_count": len(best_page.lines),
                 "word_count": len(best_page.text.split()),
                 "text": best_page.text,
@@ -1626,11 +1923,15 @@ def escalate_ocr_page(
             }
         )
 
-    detected_script = primary_script
+    layer_scripts_used = [str(r.get("script") or primary_script) for r in layer_results if r.get("word_count", 0) > 0]
+    is_bilingual_layers = len(set(layer_scripts_used)) >= 2
+    detected_script = "+".join(dict.fromkeys(layer_scripts_used)) if is_bilingual_layers else primary_script
     active_preset = primary_preset
     total_lex3 = sum(r["lex3"] for r in layer_results)
     total_score = sum(r["score"] for r in layer_results)
     edge_rescues: list[str] = []
+    if is_bilingual_layers:
+        edge_rescues.append(f"layer_onnx_route({detected_script})")
 
     # Guard against decorative ruled frames or noisy secondary orientation clusters falsely triggering
     # multi-directional masking and shredding clean horizontal letters: compare against padded unmasked parchment!
@@ -2102,14 +2403,17 @@ def escalate_ocr_page(
             # Skip blank/pure-noise blocks (conf < 0.35, e.g. blank verso ENA 3965.12) so LM beam never hallucinates!
             if w_img is None or int(r.get("word_count") or 0) < 2 or r_conf < 0.35:
                 continue
+            blk_preset = str(r.get("preset") or active_preset)
+            blk_script = str(r.get("script") or (detected_script.split("+")[0] if "+" in detected_script else detected_script))
+            blk_rtl = bool(KRAKEN_MODELS.get(blk_preset, {}).get("rtl", eff_rtl_beam))
             # Only blend formal/Maghrebi `arabic_tarima` when greedy conf >= 0.72 (formal codices);
-            # cursive Genizah documentary hands (conf < 0.72) perform much better with pure `arabic_documentary_ft v4`!
-            use_ens = ens_path if (ens_path and r_conf >= 0.72) else None
+            # cursive Genizah documentary hands (conf < 0.72) perform much better with pure `arabic_documentary_ft`!
+            use_ens = ens_path if (ens_path and blk_preset == "arabic_documentary_ft" and r_conf >= 0.72) else None
             p_bm = _run_warm_beam_pass(
                 w_img,
-                active_preset,
-                detected_script,
-                eff_rtl_beam,
+                blk_preset,
+                blk_script,
+                blk_rtl,
                 legacy_segment=bool(r.get("_win_legacy", False)),
                 seg_model_path=eff_seg_path,
                 seg_device=eff_seg_device,
@@ -2122,15 +2426,37 @@ def escalate_ocr_page(
             if p_bm is not None:
                 bm_prov = (p_bm.metadata or {}).get("model_provenance")
                 if isinstance(bm_prov, dict) and bm_prov:
-                    key = str(bm_prov.get("preset_id") or active_preset or "")
+                    key = str(bm_prov.get("preset_id") or blk_preset or "")
                     if key:
                         captured_provenance_by_preset[key] = dict(bm_prov)
             if p_bm is not None and p_bm.text.strip():
-                sc_bm, lex_bm = _score_page(p_bm, detected_script)
-                lh_bm = lexicon_hits(p_bm.text, detected_script) if detected_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": lex_bm}
-                lh_gr = lexicon_hits(r["text"], detected_script) if detected_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": int(r["lex3"])}
+                sc_bm, lex_bm = _score_page(p_bm, blk_script)
+                lh_bm = lexicon_hits(p_bm.text, blk_script) if blk_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": lex_bm}
+                lh_gr = lexicon_hits(r["text"], blk_script) if blk_script in {"hebrew", "arabic", "syriac", "greek", "latin", "sanskrit", "european", "german"} else {"unique_lex3": int(r["lex3"])}
                 uniq_bm = int(lh_bm.get("unique_lex3", lex_bm))
                 uniq_gr = int(lh_gr.get("unique_lex3", int(r["lex3"])))
+                bm_ent = float((p_bm.metadata or {}).get("ctc_entropy") or 0.0) or None
+                bm_nent = float((p_bm.metadata or {}).get("ctc_norm_entropy") or 0.0) or None
+                bm_unc = int((p_bm.metadata or {}).get("total_uncertain_chars") or 0)
+                bm_unc_rate = bm_unc / float(max(1, len(p_bm.text)))
+                coh_bm = evaluate_ctc_coherence_gate(
+                    p_bm.text,
+                    blk_script,
+                    confidence=float(p_bm.confidence or r_conf),
+                    ctc_entropy=bm_ent,
+                    ctc_norm_entropy=bm_nent,
+                    uncertain_char_rate=bm_unc_rate,
+                    beam_decoded=True,
+                )
+                coh_gr = evaluate_ctc_coherence_gate(
+                    r["text"],
+                    blk_script,
+                    confidence=r_conf,
+                    ctc_entropy=bm_ent,
+                    ctc_norm_entropy=bm_nent,
+                    beam_decoded=False,
+                )
+                beam_coherence_rejected = bool((not coh_bm["passed"]) and coh_gr["passed"])
                 trace.append(
                     {
                         "stage": "stage3d_ctc_beam_fusion",
@@ -2141,13 +2467,21 @@ def escalate_ocr_page(
                         "beam_uniq_lex3": uniq_bm,
                         "greedy_score": r["score"],
                         "beam_score": sc_bm,
+                        "ctc_entropy": bm_ent,
+                        "ctc_norm_entropy": bm_nent,
+                        "coherence_passed": coh_bm["passed"],
+                        "coherence_rejected": beam_coherence_rejected,
                         "changed_lines": p_bm.metadata.get("changed_lines", 0),
                     }
                 )
-                # Anti-hallucination gate on low-conf greedy blocks (<0.45): only accept beam if it
-                # genuinely increases *unique* attested vocabulary (prevents repetitive filler loops!).
+                if bm_ent is not None:
+                    r["ctc_entropy"] = bm_ent
+                    r["ctc_norm_entropy"] = bm_nent
+                r["uncertain_chars_count"] = bm_unc
+                # Anti-hallucination gate on low-conf greedy blocks (<0.45) + CTC coherence gate:
+                # never accept beam if it introduces a function-word hallucination flood!
                 low_conf_ok = (r_conf >= 0.45) or (uniq_bm > uniq_gr and sc_bm > float(r["score"]))
-                if low_conf_ok and (lex_bm >= int(r["lex3"]) or sc_bm >= float(r["score"]) - 0.15):
+                if (not beam_coherence_rejected) and low_conf_ok and (lex_bm >= int(r["lex3"]) or sc_bm >= float(r["score"]) - 0.15):
                     r["greedy_text"] = r["text"]
                     r["text"] = p_bm.text
                     r["lex3"] = lex_bm
@@ -2156,7 +2490,6 @@ def escalate_ocr_page(
                     r["word_count"] = len(p_bm.text.split())
                     r["confidence"] = p_bm.confidence
                     r["beam_decoded"] = True
-                    r["uncertain_chars_count"] = int(p_bm.metadata.get("total_uncertain_chars", 0))
                     beam_applied += 1
                 # Always stash exact line bboxes/confidences from warm Kraken pass for Stage 3e line rescue!
                 if p_bm.metadata.get("lines_detail"):
@@ -2226,13 +2559,29 @@ def escalate_ocr_page(
     # ------------------------------------------------------------------ Stage 4: Yelp & investigation queue
     confs = [r["confidence"] for r in layer_results if r["word_count"] > 0]
     mean_conf = round(sum(confs) / len(confs), 4) if confs else 0.0
+    ents = [float(r["ctc_entropy"]) for r in layer_results if r.get("ctc_entropy") is not None]
+    nents = [float(r["ctc_norm_entropy"]) for r in layer_results if r.get("ctc_norm_entropy") is not None]
+    mean_ctc_ent = round(sum(ents) / len(ents), 4) if ents else None
+    mean_ctc_nent = round(sum(nents) / len(nents), 4) if nents else None
     total_words = sum(r["word_count"] for r in layer_results)
     total_lines = sum(int(r.get("line_count") or 0) for r in layer_results)
+    total_unc_chars = sum(int(r.get("uncertain_chars_count") or 0) for r in layer_results)
     combined_plain = "\n".join(str(r.get("text") or "") for r in layer_results if r.get("text"))
+    unc_char_rate = (total_unc_chars / float(max(1, len(combined_plain)))) if total_unc_chars > 0 else None
+    eval_script_final = detected_script.split("+")[0] if "+" in detected_script else detected_script
     final_lx = (
-        lexicon_hits(combined_plain, detected_script)
-        if detected_script in {"hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin", "sanskrit", "european", "english", "german"}
+        lexicon_hits(combined_plain, eval_script_final)
+        if eval_script_final in {"hebrew", "arabic", "persian", "ottoman", "syriac", "greek", "latin", "sanskrit", "european", "english", "german"}
         else None
+    )
+    coherence_gate = evaluate_ctc_coherence_gate(
+        combined_plain,
+        eval_script_final,
+        confidence=mean_conf,
+        ctc_entropy=mean_ctc_ent,
+        ctc_norm_entropy=mean_ctc_nent,
+        uncertain_char_rate=unc_char_rate,
+        beam_decoded=any(r.get("beam_decoded") for r in layer_results),
     )
 
     reasons: list[str] = []
@@ -2255,6 +2604,9 @@ def escalate_ocr_page(
         reasons.append(
             f"repetitive_stopword_loop(uniq_content={final_lx.get('unique_content_lex3', 0)}/{total_lex3})"
         )
+    if not coherence_gate["passed"]:
+        for cr in coherence_gate["reasons"]:
+            reasons.append(f"ctc_coherence_gate:{cr}")
     if contrast_probe["is_globally_faint"] and total_lex3 < min_acceptable_lex3 * 2:
         reasons.append(f"globally_faint({contrast_probe['global_contrast']:.3f})")
 
@@ -2341,9 +2693,12 @@ def escalate_ocr_page(
         "stage0_damage_recommendation": stage0_rec,
         "requested_script": primary_script,
         "detected_script": detected_script,
+        "is_bilingual": is_bilingual_layers,
+        "block_routing": layer_routing_summary,
         "auto_route": auto_route_info,
         "highest_stage": highest_stage,
         "contrast_probe": contrast_probe,
+        "coherence_gate": coherence_gate,
         "multi_directional": is_multi_dir,
         "block_count": len(layer_results),
         "blocks": layer_results,

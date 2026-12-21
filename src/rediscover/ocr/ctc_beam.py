@@ -313,6 +313,38 @@ def extract_uncertain_positions(
     return out
 
 
+def compute_ctc_entropy(probs_ct: np.ndarray) -> dict[str, float]:
+    """Compute per-frame Shannon entropy over active (non-blank) frames of a `(C, T)` CTC posterior matrix.
+
+    Returns:
+        Dict with `mean_entropy` (nats), `norm_entropy` (`H / log(C)` in `[0, 1]`),
+        `peak_conf_mean`, and `active_frames`.
+    """
+    mat = np.asarray(probs_ct, dtype=np.float32)
+    if mat.ndim != 2 or mat.shape[0] < 2 or mat.shape[1] == 0:
+        return {"mean_entropy": 0.0, "norm_entropy": 0.0, "peak_conf_mean": 0.0, "active_frames": 0}
+    c_dim, t_dim = mat.shape
+    # Active frames: frames where non-blank probability >= 0.20 OR argmax is non-blank
+    top_ids = np.argmax(mat, axis=0)
+    non_blank_mass = 1.0 - mat[0, :]
+    active = (top_ids != 0) | (non_blank_mass >= 0.20)
+    if not np.any(active):
+        return {"mean_entropy": 0.0, "norm_entropy": 0.0, "peak_conf_mean": 0.0, "active_frames": 0}
+    sub = np.clip(mat[:, active], 1e-12, 1.0)
+    sub = sub / np.clip(sub.sum(axis=0, keepdims=True), 1e-12, None)
+    ent_t = -np.sum(sub * np.log(sub), axis=0)
+    mean_ent = float(np.mean(ent_t))
+    max_ent = math.log(float(c_dim))
+    norm_ent = mean_ent / max(1e-6, max_ent)
+    peak_conf = float(np.mean(np.max(sub, axis=0)))
+    return {
+        "mean_entropy": round(mean_ent, 4),
+        "norm_entropy": round(norm_ent, 4),
+        "peak_conf_mean": round(peak_conf, 4),
+        "active_frames": int(np.sum(active)),
+    }
+
+
 def ctc_prefix_beam_decode(
     probs_ct: np.ndarray,
     id_to_char: dict[int, str],
@@ -342,11 +374,20 @@ def ctc_prefix_beam_decode(
 
     Returns:
         Dict with `text` (logical reading order), `greedy_text`, `beam_score`, `greedy_conf`,
-        `changed_from_greedy`, and `uncertain_chars`.
+        `changed_from_greedy`, `uncertain_chars`, `ctc_entropy`, and `ctc_norm_entropy`.
     """
     mat = np.asarray(probs_ct, dtype=np.float32)
     if mat.ndim != 2 or mat.shape[0] < 2 or mat.shape[1] == 0:
-        return {"text": "", "greedy_text": "", "beam_score": 0.0, "greedy_conf": 0.0, "changed_from_greedy": False, "uncertain_chars": []}
+        return {
+            "text": "",
+            "greedy_text": "",
+            "beam_score": 0.0,
+            "greedy_conf": 0.0,
+            "changed_from_greedy": False,
+            "uncertain_chars": [],
+            "ctc_entropy": 0.0,
+            "ctc_norm_entropy": 0.0,
+        }
 
     if rtl_reverse:
         mat = mat[:, ::-1]
@@ -512,6 +553,7 @@ def ctc_prefix_beam_decode(
             best_text = pref
 
     uncertain = extract_uncertain_positions(mat, id_to_char, rtl_reverse=False)
+    ent = compute_ctc_entropy(mat)
     return {
         "text": best_text,
         "greedy_text": greedy_text,
@@ -519,6 +561,8 @@ def ctc_prefix_beam_decode(
         "greedy_conf": round(greedy_conf, 4),
         "changed_from_greedy": best_text != greedy_text,
         "uncertain_chars": uncertain,
+        "ctc_entropy": ent["mean_entropy"],
+        "ctc_norm_entropy": ent["norm_entropy"],
     }
 
 

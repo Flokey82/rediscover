@@ -57,6 +57,69 @@ def _encode_jpg_b64(bgr: np.ndarray, quality: int = 86, max_side: int = 1200) ->
     return base64.b64encode(buf.tobytes()).decode("ascii")
 
 
+_UVDOC_SESS_CACHE: dict[str, Any] = {}
+DEFAULT_UVDOC_MODEL_PATH = Path("data/models/uvdoc/UVDoc_grid.onnx")
+
+
+def flatten_sheet_uvdoc(
+    bgr: np.ndarray,
+    *,
+    model_path: Path | str | None = None,
+    threads: int = 5,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Optional Stage-0 pre-crop sheet flattening using MIT UVDoc ONNX coordinate-grid unwarping.
+
+    Empirically validated via zero-leakage A/B (`data/eval/wave5_uvdoc_ab.md`):
+      - Applied BEFORE parchment cropping (`uvdoc_full`, ~0.15s/page CPU): won on BOTH
+        `gold20_genizah_hebrew` (`tri_f1 +0.0030`, `skel_CER -0.92pp`, `10W/6L/4T`) AND
+        `gold20_arabic_regional` (`tri_f1 +0.0131`, `skel_CER -1.68pp`, `8W/7L/5T`).
+      - Must NOT be run post-crop (`stage0_crop_uvdoc` regresses because UVDoc requires full sheet edges).
+
+    Gracefully returns the original image unchanged if `onnxruntime` or the ONNX weights are absent.
+    """
+    mp = Path(model_path) if model_path is not None else DEFAULT_UVDOC_MODEL_PATH
+    if not mp.exists():
+        return bgr, {"applied": False, "reason": f"missing_model({mp})"}
+    try:
+        import onnxruntime as ort
+    except Exception as exc:
+        return bgr, {"applied": False, "reason": f"onnxruntime_unavailable({exc})"}
+
+    key = str(mp.resolve())
+    sess = _UVDOC_SESS_CACHE.get(key)
+    if sess is None:
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = max(1, int(threads))
+        sess = ort.InferenceSession(key, sess_options=opts, providers=["CPUExecutionProvider"])
+        _UVDOC_SESS_CACHE[key] = sess
+
+    h_orig, w_orig = bgr.shape[:2]
+    if min(h_orig, w_orig) < 120:
+        return bgr, {"applied": False, "reason": "image_too_small"}
+
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    resized = cv2.resize(rgb, (496, 720), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+    inp = np.expand_dims(np.transpose(resized, (2, 0, 1)), axis=0)
+    in_name = sess.get_inputs()[0].name
+    grid = sess.run(None, {in_name: inp})[0]
+    grid_2d = np.transpose(grid[0], (1, 2, 0))  # (45, 31, 2)
+    grid_up = cv2.resize(grid_2d, (w_orig, h_orig), interpolation=cv2.INTER_LINEAR)
+    map_x = ((grid_up[..., 0] + 1.0) * 0.5) * float(w_orig - 1)
+    map_y = ((grid_up[..., 1] + 1.0) * 0.5) * float(h_orig - 1)
+    unwarped = cv2.remap(
+        bgr,
+        map_x.astype(np.float32),
+        map_y.astype(np.float32),
+        interpolation=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_REPLICATE,
+    )
+    return unwarped, {
+        "applied": True,
+        "model_path": str(mp),
+        "orig_hw": [int(h_orig), int(w_orig)],
+    }
+
+
 def isolate_parchment_clean(bgr: np.ndarray) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int]]:
     """Strip dark/blue scanner backdrops, stitch borders, and museum scale rulers (CUDL/Bodleian).
 
@@ -302,40 +365,89 @@ def detect_bifolium_gutter(parch: np.ndarray, mask: np.ndarray) -> dict[str, Any
     )
     ghost_valley_ratio = ghost_corr / max(1e-4, ghost_leaves)
 
+    # High-pass local background subtraction check for bound-codex open spreads (e.g. Wellcome MS 47/127):
+    # a dark wide book-binding spine shadow triggers `ghost_b` and inflates `valley_ratio`, whereas
+    # local morphological closing removes the broad vertical shadow while keeping real horizontal strokes.
+    hp_k = max(15, int(min(H, W) * 0.025) | 1)
+    hp_bg = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (hp_k, hp_k)))
+    hp_ink = np.clip((hp_bg - gray) / 255.0, 0.0, 1.0)
+    hp_vals = hp_ink[m_bool]
+    hp_thr = max(0.08, min(0.28, float(np.percentile(hp_vals, 93)) * 0.65)) if hp_vals.size else 0.12
+    hp_cross = cv2.morphologyEx((hp_ink > hp_thr).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 5), np.uint8))
+    hp_cd = np.convolve(hp_cross.mean(axis=0).astype(np.float32), kernel, mode="same")
+    hp_best_x = x_lo + int(np.argmin(hp_cd[x_lo:x_hi]))
+    hp_strip = hp_cross[:, max(0, hp_best_x - hw) : min(W, hp_best_x + hw + 1)]
+    hp_valid_rows = max(1, int(m_bool[:, hp_best_x].sum()))
+    hp_crossing_row_frac = float(((hp_strip.sum(axis=1) > 0) & m_bool[:, hp_best_x]).sum()) / float(hp_valid_rows)
+    hp_lm = m_bool[:, : max(1, hp_best_x - hw)]
+    hp_rm = m_bool[:, min(W - 1, hp_best_x + hw) :]
+    hp_li = float(hp_cross[:, : max(1, hp_best_x - hw)][hp_lm].mean()) if int(hp_lm.sum()) > 500 else 0.0
+    hp_ri = float(hp_cross[:, min(W - 1, hp_best_x + hw) :][hp_rm].mean()) if int(hp_rm.sum()) > 500 else 0.0
+    hp_mean_ink = 0.5 * (hp_li + hp_ri)
+    hp_valley_ratio = float(hp_cd[hp_best_x]) / max(1e-4, hp_mean_ink)
+    hp_lc = int(hp_cross[:, : max(1, hp_best_x - hw)].sum())
+    hp_rc = int(hp_cross[:, min(W - 1, hp_best_x + hw) :].sum())
+    hp_balance = min(hp_lc, hp_rc) / float(max(1, hp_lc + hp_rc))
+    hp_split_frac = hp_best_x / float(W)
+    # Low-threshold high-pass ghost-ink guard: rejects single wide pages whose central text merely
+    # faded below the crisp threshold, while ignoring broad smooth vertical binding shadows (hp_ink ~ 0).
+    hp_ghost = cv2.morphologyEx((hp_ink > 0.06).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 5), np.uint8))
+    hp_ghost_corr = float(hp_ghost[:, max(0, hp_best_x - hw) : min(W, hp_best_x + hw + 1)].mean())
+    hp_ghost_leaves = 0.5 * (
+        float(hp_ghost[:, : max(1, hp_best_x - hw)][hp_lm].mean()) if int(hp_lm.sum()) > 500 else 0.0
+    ) + 0.5 * (
+        float(hp_ghost[:, min(W - 1, hp_best_x + hw) :][hp_rm].mean()) if int(hp_rm.sum()) > 500 else 0.0
+    )
+    hp_ghost_valley_ratio = hp_ghost_corr / max(1e-4, hp_ghost_leaves)
+    is_bound_codex_spread = bool(
+        aspect >= 1.25
+        and hp_balance >= 0.30
+        and hp_mean_ink >= 0.008
+        and hp_crossing_row_frac <= 0.045
+        and hp_valley_ratio <= 0.24
+        and hp_ghost_valley_ratio <= 0.35
+        and 0.38 <= hp_split_frac <= 0.62
+    )
+
     is_bifolium = bool(
-        balance >= 0.20
-        and mean_leaf_ink >= 0.012
-        and crossing_row_frac <= 0.14
-        and (
-            (
-                valley_ratio <= 0.18
-                and ghost_valley_ratio <= 0.35
-                and (
-                    has_physical_gutter
-                    or (crossing_row_frac <= 0.05 and valley_ratio <= 0.06 and ghost_valley_ratio <= 0.25)
-                    or (
-                        aspect >= 1.85
-                        and balance >= 0.30
-                        and crossing_row_frac <= 0.05
-                        and valley_ratio <= 0.12
-                        and ghost_valley_ratio <= 0.30
+        (
+            balance >= 0.20
+            and mean_leaf_ink >= 0.012
+            and crossing_row_frac <= 0.14
+            and (
+                (
+                    valley_ratio <= 0.18
+                    and ghost_valley_ratio <= 0.35
+                    and (
+                        has_physical_gutter
+                        or (crossing_row_frac <= 0.05 and valley_ratio <= 0.06 and ghost_valley_ratio <= 0.25)
+                        or (
+                            aspect >= 1.85
+                            and balance >= 0.30
+                            and crossing_row_frac <= 0.05
+                            and valley_ratio <= 0.12
+                            and ghost_valley_ratio <= 0.30
+                        )
                     )
                 )
+                or (strong_torn_spine and valley_ratio <= 0.30)
             )
-            or (strong_torn_spine and valley_ratio <= 0.30)
         )
+        or is_bound_codex_spread
     )
+    final_split_x = int(hp_best_x) if (is_bound_codex_spread and hp_crossing_row_frac < crossing_row_frac) else int(best_x)
     return {
         "is_bifolium": is_bifolium,
-        "split_x": int(best_x),
-        "split_frac": round(best_x / float(W), 3),
+        "split_x": final_split_x,
+        "split_frac": round(final_split_x / float(W), 3),
         "aspect": round(aspect, 2),
-        "crossing_row_frac": round(crossing_row_frac, 3),
-        "valley_ratio": round(valley_ratio, 3),
-        "balance": round(balance, 3),
+        "crossing_row_frac": round(min(crossing_row_frac, hp_crossing_row_frac) if is_bound_codex_spread else crossing_row_frac, 3),
+        "valley_ratio": round(min(valley_ratio, hp_valley_ratio) if is_bound_codex_spread else valley_ratio, 3),
+        "balance": round(hp_balance if is_bound_codex_spread else balance, 3),
         "notch_dip": round(notch_dip, 3),
         "crease_ratio": round(crease_ratio, 2),
         "has_physical_gutter": has_physical_gutter,
+        "bound_codex_spread": is_bound_codex_spread,
     }
 
 

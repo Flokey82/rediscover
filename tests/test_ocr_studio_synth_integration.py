@@ -28,15 +28,18 @@ from rediscover.ocr_studio.router import (
     [
         ("arabic_documentary_ft", "arabic_documentary_ft_synth_v3"),
         ("hebrew_genizah_ft", "hebrew_genizah_ft_synth_v2"),
-        ("greek_papyrus_ft", "greek_papyrus_ft_synth_v3"),
+        ("hebrew_codex_biblia_ft", "hebrew_codex_biblia_ft_synth_v1"),
+        ("greek_papyrus_ft", "greek_papyrus_ft_synth_v4"),
         ("greek_byz_ren_ft", "greek_byz_ren_ft_synth_v2"),
         ("german_kanzlei_ft", "german_kanzlei_ft_synth_v2"),
         ("german_kurrent_ft", "german_kurrent_ft_synth_v2"),
         ("western_early_modern_ft", "western_early_modern_ft_synth_v2"),
         ("european_vernacular_em_ft", "european_vernacular_em_ft_synth_v2"),
         ("syriac_codex_ft", "syriac_codex_ft_synth_v2"),
+        ("coptic_codex_ft", "coptic_codex_ft_synth_v2"),
         ("ethiopic_geez_ft", "ethiopic_geez_ft_synth_v2"),
         ("sanskrit_devanagari_ft", "sanskrit_devanagari_ft_synth_v2"),
+        ("sanskrit_devanagari_apache_ft", "sanskrit_devanagari_apache_ft_synth_v1"),
     ],
 )
 def test_resolve_clean_synth_pairs_all_11(clean_id: str, expected_synth_id: str) -> None:

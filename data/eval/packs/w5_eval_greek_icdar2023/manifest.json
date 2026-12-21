@@ -1,0 +1,32 @@
+{
+  "pack_id": "w5_eval_greek_icdar2023",
+  "description": "ICDAR 2023 Homer Papyri official held-out test split (34 unseen ancient Greek papyri)",
+  "license": "CC-BY-NC-4.0",
+  "script": "greek",
+  "items": [
+    {
+      "item_id": "icdar23_te_0142_P_Oxy_3_551",
+      "shelfmark": "P_Oxy_3_551",
+      "script": "greek",
+      "image_path": "data/eval/packs/w5_eval_greek_icdar2023/images/icdar23_te_0142_P_Oxy_3_551.jpg",
+      "gt_path": "data/eval/packs/w5_eval_greek_icdar2023/gt/icdar23_te_0142_P_Oxy_3_551.txt",
+      "n_lines": 12
+    },
+    {
+      "item_id": "icdar23_te_0003_P_Mich_inv_2755",
+      "shelfmark": "P_Mich_inv_2755",
+      "script": "greek",
+      "image_path": "data/eval/packs/w5_eval_greek_icdar2023/images/icdar23_te_0003_P_Mich_inv_2755.jpg",
+      "gt_path": "data/eval/packs/w5_eval_greek_icdar2023/gt/icdar23_te_0003_P_Mich_inv_2755.txt",
+      "n_lines": 53
+    },
+    {
+      "item_id": "icdar23_te_0127_P_Oxy_4_760_equal_Graz_Ms_I_1928",
+      "shelfmark": "P_Oxy_4_760_equal_Graz_Ms_I_1928",
+      "script": "greek",
+      "image_path": "data/eval/packs/w5_eval_greek_icdar2023/images/icdar23_te_0127_P_Oxy_4_760_equal_Graz_Ms_I_1928.jpg",
+      "gt_path": "data/eval/packs/w5_eval_greek_icdar2023/gt/icdar23_te_0127_P_Oxy_4_760_equal_Graz_Ms_I_1928.txt",
+      "n_lines": 9
+    }
+  ]
+}
