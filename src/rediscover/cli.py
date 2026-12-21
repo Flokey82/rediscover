@@ -2519,3 +2519,46 @@ def synth_font_render_cmd(
         f"[bold green]Living Font rendered {len(rendered_lines)} line(s)[/bold green] "
         f"from '{bank.bank_id}' -> {output_dir}"
     )
+
+
+@app.command("synth-font-prior")
+def synth_font_prior_cmd(
+    source_dirs: list[Path] = typer.Argument(..., help="One or more human-GT manuscript directories for the target script"),
+    output_dir: Path = typer.Option(Path("data/synth_living_font_priors/prior"), "--output-dir", "-o", help="Output directory for generalized ScriptConsensusPrior (prior_index.json + prior_masks.npz)"),
+    script: str = typer.Option("auto", help="Script label (hebrew, latin, greek, coptic, auto)"),
+    max_lines_per_source: int = typer.Option(350, help="Max isolated lines harvested per source corpus"),
+    eval_root: Optional[Path] = typer.Option(DEFAULT_DATA_DIR / "eval", help="Eval root for strict zero-leakage quarantine"),
+    seed: int = typer.Option(42, help="Deterministic RNG seed"),
+) -> None:
+    """Build a generalized cross-corpus zero-leakage ScriptConsensusPrior for rare-letter Living Font fallback."""
+    from rediscover.ocr.synth_lab import (
+        build_script_consensus_prior,
+        harvest_allograph_bank,
+        load_eval_exclude_stems,
+    )
+
+    excl = load_eval_exclude_stems(eval_root) if (eval_root is not None and eval_root.exists()) else set()
+    banks = []
+    for idx, sdir in enumerate(source_dirs):
+        if not sdir.exists():
+            continue
+        b = harvest_allograph_bank(
+            sdir,
+            script=script,
+            max_lines=max_lines_per_source,
+            max_variants_per_char=32,
+            min_variants_per_char=1,
+            exclude_stems=excl,
+            seed=seed + idx * 17,
+        )
+        if b.glyphs_by_char:
+            banks.append(b)
+    if not banks:
+        raise typer.BadParameter("No usable glyphs could be harvested from the supplied source directories")
+    eff_script = banks[0].script if script == "auto" else script
+    prior = build_script_consensus_prior(banks, script=eff_script)
+    prior.save(output_dir)
+    console.print(
+        f"[bold green]ScriptConsensusPrior saved:[/bold green] script={prior.script}, "
+        f"{len(prior.masks_by_char)} chars from {len(prior.source_bank_ids)} corpus bank(s) -> {output_dir}"
+    )

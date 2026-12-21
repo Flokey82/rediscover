@@ -1793,6 +1793,36 @@ def trim_glyphs_via_consensus_mask(
 # ---------------------------------------------------------------------------
 
 
+_DESCENDER_CHARS: frozenset[str] = frozenset(
+    "fgjpqyFJQ"
+    "βγζημξρςφχψ"
+    "ךןףץק"
+    "ϥϧϩϫϭϯ"
+    "\ua751\ua753\ua757"
+)
+
+_HIGH_HANGING_CHARS: frozenset[str] = frozenset(
+    "י"  # Hebrew yod hangs cleanly from topline
+    "'"
+    "\u02e2\u1d52\ua770"  # superscript paleographic modifiers
+)
+
+
+def _snap_glyph_baseline_y(ch: str, alpha_u8: np.ndarray, baseline_y: float) -> float:
+    """Anchor standard baseline-sitting letters tightly to their ink foot while preserving descenders & high-hanging glyphs."""
+    if not ch or ch in _DESCENDER_CHARS or ch in _HIGH_HANGING_CHARS:
+        return float(baseline_y)
+    # Only snap alphabetic base letters (skip punctuation/diacritics/modifiers)
+    if not ch.isalpha():
+        return float(baseline_y)
+    ys = np.nonzero(alpha_u8 >= 48)[0]
+    if ys.size < 6:
+        return float(baseline_y)
+    y_foot = float(np.percentile(ys, 94))
+    # Blend tightly toward the physical ink foot (eliminates noisy 4-8px floating/sinking bounce!)
+    return float(0.85 * y_foot + 0.15 * float(baseline_y))
+
+
 def _crop_glyph_from_alpha(
     alpha: np.ndarray,
     x0: int,
@@ -2132,7 +2162,22 @@ def harvest_allograph_bank(
         if canon_mask is not None:
             consensus_masks[ch] = canon_mask
         if len(kept) >= min_variants_per_char:
-            final_by_char[ch] = kept
+            snapped = [
+                AllographGlyph(
+                    char=g.char,
+                    alpha=g.alpha,
+                    baseline_y=_snap_glyph_baseline_y(g.char, g.alpha, g.baseline_y),
+                    advance_px=g.advance_px,
+                    origin_id=g.origin_id,
+                    script=g.script,
+                    source_stem=g.source_stem,
+                    line_id=g.line_id,
+                    confidence=g.confidence,
+                    is_rtl=g.is_rtl,
+                )
+                for g in kept
+            ]
+            final_by_char[ch] = snapped
 
     # Independent final zero-leakage verification over every single kept glyph
     eval_overlap = 0
