@@ -23,6 +23,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from rediscover.ocr.synth_lab import (
@@ -646,3 +647,62 @@ def test_compare_and_blend_allograph_banks_all_modes() -> None:
 
     sheet = render_similarity_and_blend_sheet([bank_a, bank_b, bank_c], smat, samples)
     assert sheet.ndim == 3 and sheet.shape[0] > 400 and sheet.shape[1] == 1440
+
+
+def test_license_provenance_combination_and_commercial_safe_guard(tmp_path: Path) -> None:
+    from rediscover.ocr.synth_lab import (
+        blend_allograph_banks,
+        build_script_consensus_prior,
+        combine_licenses,
+        is_license_commercial_safe,
+        resolve_corpus_license,
+    )
+
+    assert is_license_commercial_safe("Apache-2.0") is True
+    assert is_license_commercial_safe("CC-BY-4.0") is True
+    assert is_license_commercial_safe("CC-BY-SA-4.0") is True
+    assert is_license_commercial_safe("CC-BY-NC-4.0") is False
+    assert is_license_commercial_safe("CC-BY-NC-SA-4.0") is False
+    assert is_license_commercial_safe("UNKNOWN") is False
+
+    # Strictest combined derivative license propagation
+    assert combine_licenses(["CC-BY-4.0", "CC-BY-4.0"]) == ("CC-BY-4.0", True)
+    assert combine_licenses(["CC-BY-4.0", "CC-BY-SA-4.0"]) == ("CC-BY-SA-4.0", True)
+    assert combine_licenses(["CC-BY-4.0", "CC-BY-NC-SA-4.0"]) == ("CC-BY-NC-SA-4.0", False)
+    assert combine_licenses(["Apache-2.0", "CC-BY-NC-4.0"]) == ("CC-BY-NC-4.0", False)
+
+    # Real CATALOG.json lookup check (when repo CATALOG.json is present)
+    cat_p = Path("data/corpora_htr/CATALOG.json")
+    if cat_p.exists():
+        he_lic = resolve_corpus_license("data/corpora_htr/hebrew_biblia_med", catalog_path=cat_p)
+        assert he_lic["license"] == "CC-BY-NC-SA-4.0"
+        la_lic = resolve_corpus_license("data/corpora_htr/latin_onb_2160_9c_carol", catalog_path=cat_p)
+        assert la_lic["license"] == "CC-BY-4.0"
+
+    # Commercial-safe guard blocks NC contamination in both priors & cross-author blends
+    b_open = _make_styled_bank("open_scribe", cv2.FONT_HERSHEY_SIMPLEX, 2)
+    b_open.license = "CC-BY-4.0"
+    b_open.commercial_safe = True
+    b_open.source_attributions = [{"corpus_id": "open_c", "title": "Open Corpus", "license": "CC-BY-4.0", "source_url": "https://example.org/open"}]
+
+    b_nc = _make_styled_bank("nc_scribe", cv2.FONT_HERSHEY_SCRIPT_COMPLEX, 2)
+    b_nc.license = "CC-BY-NC-SA-4.0"
+    b_nc.commercial_safe = False
+    b_nc.source_attributions = [{"corpus_id": "nc_c", "title": "NC Corpus", "license": "CC-BY-NC-SA-4.0", "source_url": "https://example.org/nc"}]
+
+    with pytest.raises(ValueError, match="commercial_safe_only"):
+        blend_allograph_banks([b_open, b_nc], mode="diverse", commercial_safe_only=True)
+
+    with pytest.raises(ValueError, match="commercial_safe_only"):
+        build_script_consensus_prior([b_open, b_nc], script="latin", commercial_safe_only=True)
+
+    # Unconstrained blend cleanly propagates strictest combined license + both attributions + round-trips on disk
+    mixed = blend_allograph_banks([b_open, b_nc], bank_id="mixed_nc", mode="diverse", commercial_safe_only=False)
+    assert mixed.license == "CC-BY-NC-SA-4.0"
+    assert mixed.commercial_safe is False
+    assert {a["corpus_id"] for a in mixed.source_attributions} == {"open_c", "nc_c"}
+    saved = mixed.save(tmp_path / "mixed_bank")
+    reloaded = AllographBank.load(saved)
+    assert reloaded.license == "CC-BY-NC-SA-4.0"
+    assert reloaded.commercial_safe is False
+    assert {a["corpus_id"] for a in reloaded.source_attributions} == {"open_c", "nc_c"}

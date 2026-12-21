@@ -2528,6 +2528,7 @@ def synth_font_prior_cmd(
     script: str = typer.Option("auto", help="Script label (hebrew, latin, greek, coptic, auto)"),
     max_lines_per_source: int = typer.Option(350, help="Max isolated lines harvested per source corpus"),
     eval_root: Optional[Path] = typer.Option(DEFAULT_DATA_DIR / "eval", help="Eval root for strict zero-leakage quarantine"),
+    commercial_safe_only: bool = typer.Option(False, "--commercial-safe-only", help="Strictly refuse non-commercial / unverified source corpora"),
     seed: int = typer.Option(42, help="Deterministic RNG seed"),
 ) -> None:
     """Build a generalized cross-corpus zero-leakage ScriptConsensusPrior for rare-letter Living Font fallback."""
@@ -2556,10 +2557,11 @@ def synth_font_prior_cmd(
     if not banks:
         raise typer.BadParameter("No usable glyphs could be harvested from the supplied source directories")
     eff_script = banks[0].script if script == "auto" else script
-    prior = build_script_consensus_prior(banks, script=eff_script)
+    prior = build_script_consensus_prior(banks, script=eff_script, commercial_safe_only=commercial_safe_only)
     prior.save(output_dir)
     console.print(
         f"[bold green]ScriptConsensusPrior saved:[/bold green] script={prior.script}, "
+        f"license={prior.license} (commercial_safe={prior.commercial_safe}), "
         f"{len(prior.masks_by_char)} chars from {len(prior.source_bank_ids)} corpus bank(s) -> {output_dir}"
     )
 
@@ -2571,6 +2573,7 @@ def synth_font_blend_cmd(
     mode: str = typer.Option("similar", help="Blending mode: similar (plausible school hybrid), diverse (heterogeneous eclectic hand), chimera_per_char (fictional coherent scribe)"),
     bank_id: str = typer.Option("blended_scribe", help="Identifier for the synthesized blended hand"),
     min_similarity: float = typer.Option(0.55, help="Minimum anchor similarity for 'similar' blending mode"),
+    commercial_safe_only: bool = typer.Option(False, "--commercial-safe-only", help="Strictly refuse non-commercial / unverified donor banks"),
     sample_text: str = typer.Option("", help="Optional sample phrase to render across original & blended hands in the QC sheet"),
     seed: int = typer.Option(42, help="Deterministic RNG seed"),
 ) -> None:
@@ -2596,6 +2599,7 @@ def synth_font_blend_cmd(
         bank_id=bank_id,
         mode=mode,
         min_similarity=min_similarity,
+        commercial_safe_only=commercial_safe_only,
         seed=seed,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -2628,6 +2632,7 @@ def synth_font_blend_cmd(
 
     console.print(
         f"[bold green]Cross-author Living Font blend complete:[/bold green] mode={mode}, "
+        f"license={blended.license} (commercial_safe={blended.commercial_safe}), "
         f"{len(blended.glyphs_by_char)} chars, {sum(len(v) for v in blended.glyphs_by_char.values())} variants "
         f"from {len(banks)} scribes -> {output_dir}"
     )

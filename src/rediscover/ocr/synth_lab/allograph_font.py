@@ -345,6 +345,168 @@ CANONICAL_CONSENSUS_ANCHOR_X: int = 32
 CANONICAL_CONSENSUS_ANCHOR_Y: int = 44  # 44px above baseline (ascenders), 20px below (descenders)
 CANONICAL_CONSENSUS_BODY_H: float = 30.0
 
+DEFAULT_CORPUS_CATALOG_PATH: Path = Path("data/corpora_htr/CATALOG.json")
+
+# Fallback license metadata for local HTR corpora outside CATALOG.json
+_KNOWN_EXTRA_CORPUS_LICENSES: dict[str, dict[str, str]] = {
+    "coptic_scam": {
+        "title": "SCAM-A Coptic Codex Ground Truth",
+        "license": "CC-BY-NC-SA-4.0",
+        "source_url": "",
+    },
+    "s13_coptic_scam_b": {
+        "title": "SCAM-B Coptic Codex Ground Truth",
+        "license": "CC-BY-NC-SA-4.0",
+        "source_url": "",
+    },
+    "sanskrit_himalaya_apache": {
+        "title": "Himalaya-AI Devanagari Document Lines",
+        "license": "Apache-2.0",
+        "source_url": "",
+    },
+    "sanskrit_egangotri": {
+        "title": "eGangotri Devanagari Pothi Manuscripts",
+        "license": "CC-BY-NC-4.0",
+        "source_url": "",
+    },
+    "s13_arabic_agapet": {
+        "title": "Agapet Arabic Manuscript HTR Ground Truth",
+        "license": "CC-BY-4.0",
+        "source_url": "",
+    },
+    "s13_greek_helldate": {
+        "title": "Hell-Date Ancient Greek Papyri Ground Truth",
+        "license": "CC-BY-4.0",
+        "source_url": "",
+    },
+    "w5_greek_icdar2023_papyri": {
+        "title": "ICDAR 2023 Greek Papyri Ground Truth",
+        "license": "CC-BY-NC-4.0",
+        "source_url": "",
+    },
+    "armenian_nomikos": {
+        "title": "Nomikos Medieval Armenian Codex Ground Truth",
+        "license": "CC-BY-4.0",
+        "source_url": "",
+    },
+    "ethiopic_hhd": {
+        "title": "HHD Historical Ethiopic (Ge'ez) Ground Truth",
+        "license": "CC-BY-4.0",
+        "source_url": "",
+    },
+}
+
+_CATALOG_CACHE: dict[str, dict[str, dict[str, str]]] = {}
+
+
+def _load_corpus_catalog_map(catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_PATH) -> dict[str, dict[str, str]]:
+    """Load corpus_id -> {corpus_id, title, license, source_url} from CATALOG.json + known fallbacks."""
+    out: dict[str, dict[str, str]] = {
+        k: {"corpus_id": k, **v} for k, v in _KNOWN_EXTRA_CORPUS_LICENSES.items()
+    }
+    if catalog_path is None:
+        return out
+    p = Path(catalog_path)
+    if not p.exists():
+        return out
+    key = str(p.resolve())
+    if key in _CATALOG_CACHE:
+        return _CATALOG_CACHE[key]
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        for rec in data.get("corpora") or []:
+            cid = str(rec.get("id") or "").strip()
+            if not cid:
+                continue
+            out[cid] = {
+                "corpus_id": cid,
+                "title": str(rec.get("title") or cid),
+                "license": str(rec.get("license") or "UNKNOWN").strip(),
+                "source_url": str(rec.get("source_url") or "").strip(),
+            }
+    except Exception:
+        pass
+    _CATALOG_CACHE[key] = out
+    return out
+
+
+def is_license_commercial_safe(license_str: str) -> bool:
+    """Return True strictly for recognized open licenses permitting commercial reuse (no NC/research-only/unknown)."""
+    low = (license_str or "").strip().lower()
+    if not low or low in {"unknown", "unspecified", "proprietary", "all-rights-reserved"}:
+        return False
+    if any(tok in low for tok in ("-nc", "non-commercial", "noncommercial", "research", "nd", "restricted")):
+        return False
+    return any(
+        tok in low
+        for tok in ("cc0", "pdm", "public domain", "apache", "mit", "bsd", "cc-by", "cc by", "isc", "unlicense")
+    )
+
+
+def combine_licenses(licenses: Sequence[str]) -> tuple[str, bool]:
+    """Compute the strictest combined derivative license and `(license_str, commercial_safe)` across donors."""
+    cleaned = [str(x or "").strip() for x in licenses if str(x or "").strip()]
+    if not cleaned:
+        return "UNKNOWN", False
+    # If every donor shares the exact same license string, preserve it verbatim
+    uniq_low = {c.lower() for c in cleaned}
+    if len(uniq_low) == 1:
+        single = cleaned[0]
+        return single, is_license_commercial_safe(single)
+
+    lows = [c.lower() for c in cleaned]
+    has_unknown = any(x in {"unknown", "unspecified", "proprietary"} for x in lows)
+    has_nc = any(any(t in x for t in ("-nc", "non-commercial", "noncommercial", "research")) for x in lows)
+    has_sa = any(("-sa" in x or "sharealike" in x or "share-alike" in x) for x in lows)
+    has_by = any(any(t in x for t in ("cc-by", "cc by", "apache", "mit", "bsd")) for x in lows)
+
+    if has_nc and has_sa:
+        return "CC-BY-NC-SA-4.0", False
+    if has_nc:
+        return "CC-BY-NC-4.0", False
+    if has_unknown:
+        return "UNKNOWN", False
+    if has_sa:
+        return "CC-BY-SA-4.0", True
+    if has_by:
+        return "CC-BY-4.0", True
+    return "CC0-1.0", True
+
+
+def resolve_corpus_license(
+    source_path: Path | str,
+    *,
+    catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_PATH,
+) -> dict[str, str]:
+    """Resolve `{corpus_id, title, license, source_url}` for a source path via `CATALOG.json`."""
+    cmap = _load_corpus_catalog_map(catalog_path)
+    p = Path(source_path)
+    # Check path parts from leaf upward so nested paths like data/corpora_htr/hebrew_biblia_med/extracted match
+    for part in reversed(p.parts):
+        if part in cmap:
+            return dict(cmap[part])
+    cid = p.name or str(source_path)
+    return {"corpus_id": cid, "title": cid, "license": "UNKNOWN", "source_url": ""}
+
+
+def _dedupe_attributions(attrs: Sequence[dict[str, str]]) -> list[dict[str, str]]:
+    seen: set[str] = set()
+    out: list[dict[str, str]] = []
+    for a in attrs:
+        cid = str(a.get("corpus_id") or a.get("title") or "").strip()
+        if not cid or cid in seen:
+            continue
+        seen.add(cid)
+        out.append(
+            {
+                "corpus_id": cid,
+                "title": str(a.get("title") or cid),
+                "license": str(a.get("license") or "UNKNOWN"),
+                "source_url": str(a.get("source_url") or ""),
+            }
+        )
+    return out
+
 
 @dataclass
 class ScriptConsensusPrior:
@@ -363,6 +525,9 @@ class ScriptConsensusPrior:
     canonical_size: int = CANONICAL_CONSENSUS_SIZE
     anchor_xy: tuple[int, int] = (CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y)
     canonical_body_h: float = CANONICAL_CONSENSUS_BODY_H
+    license: str = "UNKNOWN"
+    commercial_safe: bool = False
+    source_attributions: list[dict[str, str]] = field(default_factory=list)
 
     def save(self, out_dir: Path) -> Path:
         out_dir = Path(out_dir)
@@ -379,8 +544,11 @@ class ScriptConsensusPrior:
             }
         np.savez_compressed(out_dir / "prior_masks.npz", **arrays)
         payload = {
-            "version": 1,
+            "version": 2,
             "script": self.script,
+            "license": str(self.license),
+            "commercial_safe": bool(self.commercial_safe),
+            "source_attributions": _dedupe_attributions(self.source_attributions),
             "canonical_size": int(self.canonical_size),
             "anchor_xy": [int(self.anchor_xy[0]), int(self.anchor_xy[1])],
             "canonical_body_h": float(self.canonical_body_h),
@@ -407,6 +575,7 @@ class ScriptConsensusPrior:
                 sample_counts[ch] = int(rec.get("sample_count", 0))
                 origin_counts[ch] = int(rec.get("origin_count", 0))
         anch = data.get("anchor_xy") or [CANONICAL_CONSENSUS_ANCHOR_X, CANONICAL_CONSENSUS_ANCHOR_Y]
+        lic = str(data.get("license") or "UNKNOWN")
         return cls(
             script=str(data.get("script", "unknown")),
             masks_by_char=masks_by_char,
@@ -416,6 +585,9 @@ class ScriptConsensusPrior:
             canonical_size=int(data.get("canonical_size", CANONICAL_CONSENSUS_SIZE)),
             anchor_xy=(int(anch[0]), int(anch[1])),
             canonical_body_h=float(data.get("canonical_body_h", CANONICAL_CONSENSUS_BODY_H)),
+            license=lic,
+            commercial_safe=bool(data.get("commercial_safe", is_license_commercial_safe(lic))),
+            source_attributions=list(data.get("source_attributions") or []),
         )
 
 
@@ -434,6 +606,9 @@ class AllographBank:
     zero_leakage_verified: bool = False
     eval_overlap_count: int = 0
     harvest_stats: dict[str, Any] = field(default_factory=dict)
+    license: str = "UNKNOWN"
+    commercial_safe: bool = False
+    source_attributions: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def total_glyphs(self) -> int:
@@ -451,6 +626,9 @@ class AllographBank:
             "bank_id": self.bank_id,
             "script": self.script,
             "is_rtl": self.is_rtl,
+            "license": str(self.license),
+            "commercial_safe": bool(self.commercial_safe),
+            "source_attributions": _dedupe_attributions(self.source_attributions),
             "origin_ids": list(self.origin_ids),
             "char_count": self.char_count,
             "total_glyphs": self.total_glyphs,
@@ -509,10 +687,13 @@ class AllographBank:
         np.savez_compressed(npz_path, **arrays)
 
         index_payload = {
-            "version": 2,
+            "version": 3,
             "bank_id": self.bank_id,
             "script": self.script,
             "is_rtl": bool(self.is_rtl),
+            "license": str(self.license),
+            "commercial_safe": bool(self.commercial_safe),
+            "source_attributions": _dedupe_attributions(self.source_attributions),
             "origin_ids": list(self.origin_ids),
             "median_line_height_px": round(float(self.median_line_height_px), 3),
             "space_advance_px": round(float(self.space_advance_px), 3),
@@ -575,6 +756,7 @@ class AllographBank:
                 if cm_key in npz:
                     consensus_masks[ch] = np.asarray(npz[cm_key], dtype=np.float32)
 
+        lic = str(data.get("license") or "UNKNOWN")
         return cls(
             bank_id=str(data["bank_id"]),
             script=str(data.get("script", "unknown")),
@@ -587,6 +769,9 @@ class AllographBank:
             zero_leakage_verified=bool(data.get("zero_leakage_verified", False)),
             eval_overlap_count=int(data.get("eval_overlap_count", 0)),
             harvest_stats=dict(data.get("harvest_stats") or {}),
+            license=lic,
+            commercial_safe=bool(data.get("commercial_safe", is_license_commercial_safe(lic))),
+            source_attributions=list(data.get("source_attributions") or []),
         )
 
 
@@ -1436,11 +1621,13 @@ def build_script_consensus_prior(
     *,
     script: str | None = None,
     max_weight_per_origin: int = 24,
+    commercial_safe_only: bool = False,
 ) -> ScriptConsensusPrior:
     """Pool normalized per-character consensus heatmaps across multiple banks/origins of a script.
 
     Weights each bank's contribution by `min(n_variants, max_weight_per_origin)` so no single
-    large manuscript dominates the generalized script prior.
+    large manuscript dominates the generalized script prior. Automatically propagates the strictest
+    combined upstream license and refuses non-commercial banks when `commercial_safe_only=True`.
     """
     eff_script = (script or "").strip().lower()
     if not eff_script:
@@ -1456,11 +1643,20 @@ def build_script_consensus_prior(
     sample_counts: dict[str, int] = defaultdict(int)
     origin_counts: dict[str, int] = defaultdict(int)
     bank_ids: list[str] = []
+    used_licenses: list[str] = []
+    used_attrs: list[dict[str, str]] = []
 
     for bank in banks:
         if eff_script != "unknown" and bank.script.lower() not in {eff_script, "unknown"}:
             continue
+        if commercial_safe_only and not (bank.commercial_safe and is_license_commercial_safe(bank.license)):
+            raise ValueError(
+                f"Bank '{bank.bank_id}' has non-commercial/unverified license '{bank.license}' "
+                f"and cannot be included when commercial_safe_only=True"
+            )
         bank_ids.append(bank.bank_id)
+        used_licenses.append(bank.license)
+        used_attrs.extend(bank.source_attributions)
         body_h = max(16.0, float(bank.harvest_stats.get("canonical_body_height_px") or (bank.median_line_height_px / 1.65)))
         chars = set(bank.consensus_masks.keys()) | set(bank.glyphs_by_char.keys())
         for ch in chars:
@@ -1484,12 +1680,16 @@ def build_script_consensus_prior(
         ws = max(1e-6, weight_sum[ch])
         masks_out[ch] = np.clip((acc / ws).astype(np.float32), 0.0, 1.0)
 
+    comb_lic, comb_safe = combine_licenses(used_licenses)
     return ScriptConsensusPrior(
         script=eff_script,
         masks_by_char=masks_out,
         sample_counts=dict(sample_counts),
         origin_counts=dict(origin_counts),
         source_bank_ids=bank_ids,
+        license=comb_lic,
+        commercial_safe=comb_safe,
+        source_attributions=_dedupe_attributions(used_attrs),
     )
 
 
@@ -1895,13 +2095,16 @@ def harvest_allograph_bank(
     min_variants_per_char: int = 1,
     outlier_prune_frac: float = 0.18,
     target_body_height_px: float | None = None,
+    catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_PATH,
+    license_override: str | None = None,
     seed: int = 42,
 ) -> AllographBank:
     """Harvest a zero-leakage per-scribe `AllographBank` via Pure-CPU Monotonic Word+Char DP.
 
     Either `sources` (PAGE-XML / ALTO-XML / line-pair directory) or pre-loaded `lines`
     must be provided. Strictly enforces `exclude_stems` (loaded automatically from
-    `eval_root` when not explicitly passed) so `eval_overlap_count == 0`.
+    `eval_root` when not explicitly passed) so `eval_overlap_count == 0`, and automatically
+    resolves upstream corpus license & attribution metadata from `CATALOG.json`.
     """
     quarantine_enforced = False
     if exclude_stems is not None:
@@ -1914,6 +2117,7 @@ def harvest_allograph_bank(
         eff_exclude = set()
 
     raw_ex, norm_ex = _build_exclude_lookup(eff_exclude)
+    resolved_attrs: list[dict[str, str]] = []
 
     if lines is not None:
         loaded_lines = [
@@ -1921,8 +2125,12 @@ def harvest_allograph_bank(
         ]
         quarantined_lines = len(lines) - len(loaded_lines)
         default_bank_id = bank_id or (loaded_lines[0].origin_id if loaded_lines else "custom_bank")
+        for oid in sorted({ln.origin_id for ln in loaded_lines if ln.origin_id}):
+            resolved_attrs.append(resolve_corpus_license(oid, catalog_path=catalog_path))
     elif sources is not None:
         src_list = [Path(sources)] if isinstance(sources, (str, Path)) else [Path(s) for s in sources]
+        for sp in src_list:
+            resolved_attrs.append(resolve_corpus_license(sp, catalog_path=catalog_path))
         loaded_lines = load_isolated_line_bank(
             src_list,
             max_lines=max_lines,
@@ -1935,6 +2143,17 @@ def harvest_allograph_bank(
         default_bank_id = bank_id or (src_list[0].name if src_list else "harvested_bank")
     else:
         raise ValueError("Either `sources` or `lines` must be provided")
+
+    resolved_attrs = _dedupe_attributions(resolved_attrs)
+    if license_override:
+        eff_license = str(license_override).strip()
+        eff_commercial_safe = is_license_commercial_safe(eff_license)
+    else:
+        lic_inputs = [a["license"] for a in resolved_attrs if a.get("license")]
+        if script_prior is not None and script_prior.license and script_prior.license != "UNKNOWN":
+            lic_inputs.append(script_prior.license)
+            resolved_attrs = _dedupe_attributions(resolved_attrs + list(script_prior.source_attributions))
+        eff_license, eff_commercial_safe = combine_licenses(lic_inputs)
 
     # Determine script & direction
     if script:
@@ -2206,6 +2425,9 @@ def harvest_allograph_bank(
         consensus_masks=consensus_masks,
         zero_leakage_verified=bool(quarantine_enforced and eval_overlap == 0),
         eval_overlap_count=int(eval_overlap),
+        license=eff_license,
+        commercial_safe=eff_commercial_safe,
+        source_attributions=resolved_attrs,
         harvest_stats={
             "backend": "monotonic_dp_cpu",
             "lines_loaded": len(loaded_lines),
@@ -2531,10 +2753,11 @@ def render_allograph_contact_sheet(
         else f"UNVERIFIED / overlap={bank.eval_overlap_count}"
     )
     dir_str = "RTL" if bank.is_rtl else "LTR"
+    lic_tag = f"{bank.license} ({'Commercial-Safe' if bank.commercial_safe else 'NC/Verify'})"
     title = f"Living Font Allograph Bank: {bank.bank_id}  [{bank.script.upper()} | {dir_str}]"
     sub = (
-        f"Chars: {bank.char_count}  |  Total Variants: {bank.total_glyphs}  |  "
-        f"Space: {bank.space_advance_px:.1f}px  |  {zl_badge}"
+        f"Chars: {bank.char_count}  |  Variants: {bank.total_glyphs}  |  "
+        f"License: {lic_tag}  |  {zl_badge}"
     )
     draw.text((14, 10), title, fill=(246, 240, 224), font=font_title)
     draw.text(
@@ -3324,6 +3547,7 @@ def blend_allograph_banks(
     min_similarity: float = 0.55,
     max_variants_per_char: int = 32,
     normalize_scale: bool = True,
+    commercial_safe_only: bool = False,
     seed: int = 42,
 ) -> AllographBank:
     """Combine allographs from multiple authors/scribes into a novel blended Living Font bank.
@@ -3336,9 +3560,23 @@ def blend_allograph_banks(
       - `chimera_per_char`: assigns each character predominantly to one donor scribe (chosen
         deterministically per letter) to invent a brand-new internally consistent "chimera" scribe
         whose exact combination of letterforms never existed historically.
+
+    Automatically propagates the strictest combined upstream license and merges `source_attributions`.
+    When `commercial_safe_only=True`, raises `ValueError` if any selected donor bank is non-commercial
+    or has an unverified license so NC/SA contamination cannot happen silently.
     """
     if not banks:
         raise ValueError("blend_allograph_banks requires at least one AllographBank")
+    if commercial_safe_only:
+        bad = [
+            f"{b.bank_id} ({b.license})"
+            for b in banks
+            if not (b.commercial_safe and is_license_commercial_safe(b.license))
+        ]
+        if bad:
+            raise ValueError(
+                f"Cannot blend non-commercial/unverified donor bank(s) when commercial_safe_only=True: {', '.join(bad)}"
+            )
     eff_mode = mode if mode in BLEND_MODES else "similar"
     rng = random.Random(seed)
     a_idx = max(0, min(len(banks) - 1, int(anchor_index)))
@@ -3459,6 +3697,8 @@ def blend_allograph_banks(
     med_space = float(np.median([b.space_advance_px for b in used_banks]))
     zero_leak = all(b.zero_leakage_verified for b in used_banks)
     eval_ov = sum(int(b.eval_overlap_count) for b in used_banks)
+    comb_lic, comb_safe = combine_licenses([b.license for b in used_banks])
+    merged_attrs = _dedupe_attributions([a for b in used_banks for a in b.source_attributions])
 
     return AllographBank(
         bank_id=bank_id,
@@ -3471,6 +3711,9 @@ def blend_allograph_banks(
         consensus_masks=blended_masks,
         zero_leakage_verified=zero_leak,
         eval_overlap_count=eval_ov,
+        license=comb_lic,
+        commercial_safe=comb_safe,
+        source_attributions=merged_attrs,
         harvest_stats={
             "backend": "cross_author_blend",
             "blend_mode": eff_mode,
