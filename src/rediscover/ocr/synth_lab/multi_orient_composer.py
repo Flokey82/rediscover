@@ -32,6 +32,16 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from rediscover.ocr.synth_lab.archival_defects import (
+    ARCHIVAL_DEFECT_PROFILES,
+    apply_3d_normal_lighting_and_curl,
+    apply_conservation_artifacts,
+    apply_iron_gall_pinholes,
+    apply_microfilm_artifacts,
+    apply_nontext_manuscript_elements,
+    apply_palimpsest_undertext,
+    apply_quill_dynamics_and_feathering,
+)
 from rediscover.ocr.synth_lab.layout_synth import (
     IMG_EXTS,
     PAGE_NS,
@@ -1140,6 +1150,9 @@ def composite_warped_line(
     max_overlap_frac: float = 0.02,
     collision_pad_px: int = 4,
     safe_rect: tuple[int, int, int, int] | None = None,
+    quill_dynamics: bool = False,
+    quill_rng: random.Random | None = None,
+    fg_ink_mask: np.ndarray | None = None,
 ) -> PlacedLine | None:
     """Composite a warped line's ink-only layer onto `canvas` at arbitrary scale & rotation.
 
@@ -1215,6 +1228,11 @@ def composite_warped_line(
 
     # Extract clean ink-only alpha layer (0.0 outside ink -> zero rectangular box seam!)
     ink_alpha = extract_ink_layer(warped.image_bgr, valid_mask=warped.valid_mask)
+    if quill_dynamics:
+        ink_alpha, _ = apply_quill_dynamics_and_feathering(
+            ink_alpha,
+            quill_rng if quill_rng is not None else random.Random(42),
+        )
     # Gentle anti-aliasing pre-filter when downscaling so thin strokes stay unbroken
     if scale < 0.78:
         sigma = max(0.35, min(1.2, 0.42 / max(0.25, scale)))
@@ -1247,6 +1265,8 @@ def composite_warped_line(
     if np.any(nonzero):
         roi_out = canvas[ry0:ry1, rx0:rx1]
         roi_out[nonzero] = np.clip(np.round(blended[nonzero]), 0, 255).astype(np.uint8)
+        if fg_ink_mask is not None:
+            fg_ink_mask[ry0:ry1, rx0:rx1] = np.maximum(fg_ink_mask[ry0:ry1, rx0:rx1], alpha_eff)
 
     # Update occupied mask with optional safety buffer
     if occupied_mask is not None and local_poly_mask is not None:
@@ -2144,6 +2164,82 @@ def _pick_distinct_origins(
     return origin_a, origin_b, origin_c
 
 
+def _select_archival_defects(
+    profile: str,
+    actual_substrate: str,
+    rng: random.Random,
+    *,
+    enable_3d_curl: bool = True,
+    force_defects: Sequence[str] | None = None,
+) -> dict[str, bool]:
+    """Select which Wave 7+ archival defect families activate for a page."""
+    if force_defects is not None:
+        fset = {str(x).strip().lower() for x in force_defects}
+        return {
+            "quill_feathering": "quill_feathering" in fset,
+            "palimpsest_undertext": "palimpsest_undertext" in fset,
+            "iron_gall_pinholes": "iron_gall_pinholes" in fset,
+            "nontext_elements": "nontext_elements" in fset,
+            "conservation_artifacts": "conservation_artifacts" in fset,
+            "normal_lighting": ("normal_lighting_3d_curl" in fset) or ("normal_lighting" in fset),
+            "curl_3d": enable_3d_curl and (("normal_lighting_3d_curl" in fset) or ("curl_3d" in fset)),
+            "microfilm_artifacts": "microfilm_artifacts" in fset,
+        }
+
+    prof = profile if profile in ARCHIVAL_DEFECT_PROFILES else "auto"
+    if prof == "none":
+        return {
+            "quill_feathering": False,
+            "palimpsest_undertext": False,
+            "iron_gall_pinholes": False,
+            "nontext_elements": False,
+            "conservation_artifacts": False,
+            "normal_lighting": False,
+            "curl_3d": False,
+            "microfilm_artifacts": False,
+        }
+
+    is_bw = actual_substrate == "bw_microfilm_scan"
+    is_damaged_sub = actual_substrate in {"stained_damaged_parchment", "folded_creased_genizah", "water_tidemark_rag"}
+
+    if prof == "light":
+        return {
+            "quill_feathering": rng.random() < 0.55,
+            "palimpsest_undertext": False,
+            "iron_gall_pinholes": False,
+            "nontext_elements": rng.random() < 0.15,
+            "conservation_artifacts": rng.random() < 0.18,
+            "normal_lighting": rng.random() < 0.45,
+            "curl_3d": False,
+            "microfilm_artifacts": is_bw and (rng.random() < 0.65),
+        }
+
+    if prof == "heavy":
+        return {
+            "quill_feathering": True,
+            "palimpsest_undertext": (not is_bw) and (rng.random() < 0.55),
+            "iron_gall_pinholes": (not is_bw) and (rng.random() < 0.65),
+            "nontext_elements": rng.random() < 0.72,
+            "conservation_artifacts": rng.random() < 0.80,
+            "normal_lighting": True,
+            "curl_3d": enable_3d_curl and (rng.random() < 0.75),
+            "microfilm_artifacts": is_bw,
+        }
+
+    # Default "auto": measured, realism-calibrated substrate-aware archival probabilities
+    do_lighting = rng.random() < 0.55
+    return {
+        "quill_feathering": rng.random() < 0.65,
+        "palimpsest_undertext": (not is_bw) and (rng.random() < (0.22 if is_damaged_sub else 0.14)),
+        "iron_gall_pinholes": (not is_bw) and (rng.random() < (0.32 if is_damaged_sub else 0.14)),
+        "nontext_elements": rng.random() < 0.28,
+        "conservation_artifacts": rng.random() < 0.34,
+        "normal_lighting": do_lighting,
+        "curl_3d": enable_3d_curl and do_lighting and (rng.random() < 0.62),
+        "microfilm_artifacts": is_bw and (rng.random() < 0.88),
+    }
+
+
 def compose_multi_orient_page(
     line_bank: Sequence[IsolatedLine],
     recipe: str = "straight_perp_margins",
@@ -2154,6 +2250,9 @@ def compose_multi_orient_page(
     framing_mode: str = "auto",
     substrate_kind: str = "auto",
     archival_finish: bool = True,
+    archival_defects: str = "auto",
+    enable_3d_curl: bool = True,
+    force_defects: Sequence[str] | None = None,
     substrate_library_dir: Path | None = DEFAULT_SUBSTRATE_LIBRARY_DIR,
     survey_json: Path | None = DEFAULT_SUBSTRATE_SURVEY_JSON,
     use_real_swatches: bool = True,
@@ -2199,6 +2298,30 @@ def compose_multi_orient_page(
         use_real_swatches=use_real_swatches,
     )
 
+    defect_flags = _select_archival_defects(
+        archival_defects,
+        actual_substrate,
+        rng,
+        enable_3d_curl=enable_3d_curl,
+        force_defects=force_defects,
+    )
+    defect_details: dict[str, Any] = {}
+    applied_defect_families: list[str] = []
+
+    # Pre-text stage: True Palimpsest undertext (NEVER emitted to PAGE-XML or occupied_mask!)
+    if defect_flags["palimpsest_undertext"]:
+        pal_meta = apply_palimpsest_undertext(
+            canvas,
+            line_bank,
+            safe_rect,
+            rng,
+            extract_ink_fn=extract_ink_layer,
+            exclude_origin=origin_a,
+        )
+        if pal_meta.get("applied"):
+            defect_details["palimpsest_undertext"] = pal_meta
+            applied_defect_families.append("palimpsest_undertext")
+
     # Select distinct archival ink styles per origin (neutral grayscale on B&W microfilm scans)
     if actual_substrate == "bw_microfilm_scan":
         body_ink = "carbon_black"
@@ -2212,8 +2335,13 @@ def compose_multi_orient_page(
     sx0, sy0, sx1, sy1 = safe_rect
     sw, sh = sx1 - sx0, sy1 - sy0
     occupied = np.zeros((height, width), dtype=np.uint8)
+    fg_ink_mask = np.zeros((height, width), dtype=np.float32) if defect_flags["iron_gall_pinholes"] else None
     placed: list[PlacedLine] = []
     line_seq = 0
+    use_quill = bool(defect_flags["quill_feathering"])
+    if use_quill:
+        applied_defect_families.append("quill_feathering")
+        defect_details["quill_feathering"] = {"applied": True}
 
     body_line_h = max(36.0, min(62.0, sh * 0.038))
 
@@ -2252,6 +2380,9 @@ def compose_multi_orient_page(
             max_overlap_frac=0.015,
             collision_pad_px=collision_pad_px,
             safe_rect=safe_rect,
+            quill_dynamics=use_quill,
+            quill_rng=rng,
+            fg_ink_mask=fg_ink_mask,
         )
         if res is not None:
             placed.append(res)
@@ -2720,11 +2851,68 @@ def compose_multi_orient_page(
                 collision_pad_px=5,
             )
 
+    # Post-text archival defect stages (guaranteed collision-free diagrams, pinholes, conservation, 3D curl, microfilm)
+    if defect_flags["nontext_elements"]:
+        nt_meta = apply_nontext_manuscript_elements(
+            canvas,
+            occupied,
+            safe_rect,
+            rng,
+            substrate_kind=actual_substrate,
+        )
+        if nt_meta.get("applied"):
+            defect_details["nontext_elements"] = nt_meta
+            applied_defect_families.append("nontext_elements")
+
+    if defect_flags["iron_gall_pinholes"] and fg_ink_mask is not None:
+        backing = (174, 106, 44) if actual_framing == "cudl_blue_mat" else (32, 34, 38)
+        ig_meta = apply_iron_gall_pinholes(
+            canvas,
+            fg_ink_mask,
+            rng,
+            max_pinholes=16 if archival_defects == "heavy" else 11,
+            backing_bgr=backing,
+        )
+        if ig_meta.get("applied"):
+            defect_details["iron_gall_pinholes"] = ig_meta
+            applied_defect_families.append("iron_gall_pinholes")
+
+    if defect_flags["conservation_artifacts"]:
+        cons_meta = apply_conservation_artifacts(
+            canvas,
+            safe_rect,
+            rng,
+            occupied_mask=occupied,
+            framing_mode=actual_framing,
+            substrate_kind=actual_substrate,
+        )
+        if cons_meta.get("applied"):
+            defect_details["conservation_artifacts"] = cons_meta
+            applied_defect_families.append("conservation_artifacts")
+
+    if defect_flags["normal_lighting"] or defect_flags["curl_3d"]:
+        canvas, c3d_meta = apply_3d_normal_lighting_and_curl(
+            canvas,
+            placed,
+            rng,
+            enable_lighting=bool(defect_flags["normal_lighting"]),
+            enable_curl=bool(defect_flags["curl_3d"]),
+        )
+        if c3d_meta.get("applied"):
+            defect_details["normal_lighting_3d_curl"] = c3d_meta
+            applied_defect_families.append("normal_lighting_3d_curl")
+
     if archival_finish:
         canvas = _apply_archival_finish(canvas, rng)
         if actual_substrate == "bw_microfilm_scan":
             gray_fin = cv2.cvtColor(canvas, cv2.COLOR_BGR2GRAY)
             canvas = cv2.cvtColor(gray_fin, cv2.COLOR_GRAY2BGR)
+
+    if defect_flags["microfilm_artifacts"]:
+        canvas, mf_meta = apply_microfilm_artifacts(canvas, rng)
+        if mf_meta.get("applied"):
+            defect_details["microfilm_artifacts"] = mf_meta
+            applied_defect_families.append("microfilm_artifacts")
 
     used_origins = sorted({ln.origin_id for ln in placed})
     used_scripts = sorted({ln.script for ln in placed})
@@ -2739,6 +2927,11 @@ def compose_multi_orient_page(
         "swatch_id": str(sub_info.get("swatch_id") or ""),
         "edge_contour_id": str(sub_info.get("edge_contour_id") or ""),
         "script_profile_used": profile_key,
+        "archival_defects": {
+            "profile": archival_defects if archival_defects in ARCHIVAL_DEFECT_PROFILES else "auto",
+            "applied_families": applied_defect_families,
+            "details": defect_details,
+        },
         "origins": {
             "main_origin_id": origin_a,
             "secondary_origin_b": origin_b,
@@ -2908,6 +3101,8 @@ def generate_multi_orient_dataset(
     qc_sheet: bool = True,
     framing_mode: str = "auto",
     archival_finish: bool = True,
+    archival_defects: str = "auto",
+    enable_3d_curl: bool = True,
     substrate_library_dir: Path | None = DEFAULT_SUBSTRATE_LIBRARY_DIR,
     survey_json: Path | None = DEFAULT_SUBSTRATE_SURVEY_JSON,
     use_real_swatches: bool = True,
@@ -2955,6 +3150,7 @@ def generate_multi_orient_dataset(
 
     total_lines = 0
     recipe_counts: dict[str, int] = defaultdict(int)
+    defect_counts: dict[str, int] = defaultdict(int)
     page_records: list[dict[str, Any]] = []
     qc_thumbs: list[np.ndarray] = []
 
@@ -2968,6 +3164,8 @@ def generate_multi_orient_dataset(
             seed=page_seed,
             framing_mode=framing_mode,
             archival_finish=archival_finish,
+            archival_defects=archival_defects,
+            enable_3d_curl=enable_3d_curl,
             substrate_library_dir=substrate_library_dir,
             survey_json=survey_json,
             use_real_swatches=use_real_swatches,
@@ -2987,6 +3185,9 @@ def generate_multi_orient_dataset(
         n_written = write_kraken_blla_pagexml(output_dir / xml_name, img_name, width, height, placed)
         total_lines += n_written
         recipe_counts[rec] += 1
+        applied_fams = list((meta.get("archival_defects") or {}).get("applied_families") or [])
+        for fam in applied_fams:
+            defect_counts[fam] += 1
 
         qc_path_str = ""
         if write_qc_overlays or (qc_sheet and len(qc_thumbs) < 10):
@@ -3018,6 +3219,7 @@ def generate_multi_orient_dataset(
                 "lines_placed": n_written,
                 "distinct_origins": meta["origins"]["distinct_origin_count"],
                 "scripts": meta["origins"]["scripts_present"],
+                "archival_defects": applied_fams,
             }
         )
 
@@ -3041,6 +3243,7 @@ def generate_multi_orient_dataset(
         "pages_generated": len(page_records),
         "lines_placed": total_lines,
         "recipe_counts": dict(recipe_counts),
+        "archival_defect_counts": dict(defect_counts),
         "qc_sheet_path": qc_sheet_path,
         "pages": page_records,
     }

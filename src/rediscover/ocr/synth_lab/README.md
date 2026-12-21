@@ -62,3 +62,12 @@ Measures pure, ink-masked physical substrate properties across Rediscover's mult
 ```powershell
 rediscover synth-survey --max-per-corpus 28 --workers 4
 ```
+
+### 6. Wave 7+ Professional Archival Defects, 3D Fold/Curl Physics & Non-Text Zones (`archival_defects.py`)
+Pure NumPy/OpenCV archival physical-degradation & museum-digitization suite integrated directly into `synth-compose` (`--archival-defects none|light|auto|heavy`, `--3d-curl/--no-3d-curl`):
+- **Anisotropic Capillary Ink Feathering & Quill Pressure Dynamics (`apply_quill_dynamics_and_feathering`):** Horizontal fiber wicking + cyclic dip-and-fade quill depletion in crop-local space.
+- **True Palimpsest Undertext & Iron-Gall Corrosion Pinholes (`apply_palimpsest_undertext`, `apply_iron_gall_pinholes`):** Scraped `90°`-rotated/offset Origin B undertext at `8–20%` opacity (never emitted to PAGE-XML baselines) + distance-transform acid burn-through pinholes at thick ink junctions.
+- **Non-Text Manuscript Elements (`apply_nontext_manuscript_elements`):** Collision-checked hand-ruled apothecary/abjad ledger grids, concentric circular astrological/medical diagrams (*Sphere of Apuleius*), and double-ruled vermilion/iron-gall borders so BLLA stops hallucinating text baselines on diagrams/tables.
+- **Conservation & Museum Digitization Artifacts (`apply_conservation_artifacts`):** Translucent Japanese tissue / cellophane repair tape strips, charred/scorched outer borders, glass-platen specular glare, book-cradle mylar/clip straps, Macbeth color-checker bars, and faint archival graphite shelfmarks.
+- **3D Normal-Map Fold Lighting & Exact Analytic 3D Page Curl (`apply_3d_normal_lighting_and_curl`):** Surface-normal `(nx, ny, nz)` raking studio lighting across gutters, folds, and parchment cockling + invertible 3D perspective/gutter curl (`< 0.05 px` inverse error) transforming every `PlacedLine` baseline & polygon cleanly.
+- **Microfilm & B&W Digitization Artifacts (`apply_microfilm_artifacts`):** Vertical microfilm emulsion scratches & dust hairs, photocopy stroke dropout (hollowed thick strokes, broken hairlines, edge pepper speckles), and low-DPI JPEG DCT / halftone ringing on `bw_microfilm_scan` pages.

@@ -16,6 +16,17 @@ safely alongside active Wave 3 Kraken training:
      PAGE-XML 2019, rich `.meta.json` sidecars, and color-coded QC overlays).
 """
 
+from rediscover.ocr.synth_lab.archival_defects import (
+    ARCHIVAL_DEFECT_FAMILIES,
+    ARCHIVAL_DEFECT_PROFILES,
+    apply_3d_normal_lighting_and_curl,
+    apply_conservation_artifacts,
+    apply_iron_gall_pinholes,
+    apply_microfilm_artifacts,
+    apply_nontext_manuscript_elements,
+    apply_palimpsest_undertext,
+    apply_quill_dynamics_and_feathering,
+)
 from rediscover.ocr.synth_lab.calibrator import (
     calibrate_real_vs_synthetic,
     extract_image_realism_metrics,
@@ -64,6 +75,8 @@ from rediscover.ocr.synth_lab.weight_optimizer import (
 )
 
 __all__ = [
+    "ARCHIVAL_DEFECT_FAMILIES",
+    "ARCHIVAL_DEFECT_PROFILES",
     "FRAMING_MODES",
     "INK_STYLES",
     "LAYOUT_TEMPLATES",
@@ -76,6 +89,13 @@ __all__ = [
     "PlacedLine",
     "WarpedLine",
     "analyze_document_substrate",
+    "apply_3d_normal_lighting_and_curl",
+    "apply_conservation_artifacts",
+    "apply_iron_gall_pinholes",
+    "apply_microfilm_artifacts",
+    "apply_nontext_manuscript_elements",
+    "apply_palimpsest_undertext",
+    "apply_quill_dynamics_and_feathering",
     "build_substrate_atlas_contact_sheet",
     "calibrate_real_vs_synthetic",
     "classify_substrate_material",

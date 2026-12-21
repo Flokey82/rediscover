@@ -698,6 +698,23 @@ A generative handwriting synthesizer built from **real human-transcribed scribal
   - **Commercial-Safe Licensing:** Building allograph banks purely from `CC0` / `CC-BY` / `Apache-2.0` / `PDM` scribes yields 100% clean, commercially shareable synthetic corpora (natural collaboration bridge with HeOCR!).
   - **Strict Hygiene Rule:** Always keep allograph-synthesized lines strictly in **separate `synthetic_augmented: True` checkpoints**, enforce `≥ 10` real variants per glyph + elastic perturbation to prevent single-crop memorization, and gate every model via zero-leakage A/B against real held-out manuscripts.
 
+---
+
+### 14.7 Wave 7+ Professional Archival Defects, 3D Physics & Two-Tier Handwriting (`synth_lab/archival_defects.py`)
+
+Benchmarking Rediscover's synthetic pipeline against leading open-source, commercial, and academic document-synthesis libraries (**Augraphy**, **DocCreator**, **Genalog**, **SynthDoG**, **Doc3D / UVDoc**, and few-shot neural handwriting generators **One-DM / DiffusionPen / VATr++**) confirmed our existing core is already unusually strong on historical manuscript substrate physics (real zero-leakage tiled swatches, empirical script→substrate atlas, real leaf contours, analytic curved/multi-origin PAGE-XML, and Wasserstein-1 realism calibration). To close the remaining real-world archival failure modes — especially given that **`bw_microfilm_scan` accounts for `10.7%` of all surveyed scans** (`55%` Ethiopic, `30%` Hebrew Codex, `23%` Arabic Naskh) — we add 7 targeted upgrades:
+
+1. **Microfilm & B&W Digitization Artifacts (`apply_microfilm_artifacts`):** Vertical microfilm emulsion scratches & fine dust hairs, harsh adaptive-binarization / photocopy stroke dropout (hollowed thick strokes, broken thin hairlines, edge pepper speckle halos), and low-DPI JPEG DCT / halftone micro-ringing (applied strictly on `bw_microfilm_scan` substrates).
+2. **Conservation & Museum-Digitization Artifacts (`apply_conservation_artifacts`):** Translucent Japanese tissue / cellophane repair tape strips over tears & ink, charred/scorched dark-gradient burnt outer borders, anisotropic glass-platen specular glare hotspots, book-cradle foam/mylar hold-down straps, museum Macbeth color-checker reference bars, and faint archival graphite pencil shelfmarks (strictly respecting `occupied_mask` / outer margins).
+3. **True Palimpsest Undertext & Iron-Gall Corrosion Flaking (`apply_palimpsest_undertext`, `apply_iron_gall_pinholes`):** Scraped-off `90°`-rotated or offset older hand (Origin B) rendered at `8–20%` opacity with patchy pumice-scraping erasure underneath the primary script (never annotated as foreground baselines, teaching BLLA to ignore palimpsest undertext!), plus distance-transform-guided iron-gall acid burn-through pinholes inside the thickest ink junctions.
+4. **3D Normal-Map Fold Lighting & Parametric 3D Page Curl (`apply_3d_normal_lighting_and_curl`):** Lightweight pure-NumPy/OpenCV 3D heightfield `Z(x, y)` (book-spine gutter + fold ridges + parchment cockling) computing exact surface normals `(nx, ny, nz)` for raking studio Lambertian + specular lighting, paired with an exact analytic 3D perspective/gutter curl warp (`cv2.remap`) that propagates every `PlacedLine` baseline & polygon with `< 0.5 px` inverse error (zero Blender dependency).
+5. **Non-Text Manuscript Elements (`apply_nontext_manuscript_elements`):** Collision-checked negative zones for BLLA — hand-ruled apothecary/abjad ledger grids, circular astrological/medical diagrams (e.g., *Sphere of Apuleius* concentric rings & radial spokes), and double-ruled vermilion/iron-gall marginal borders & brackets — preventing false text-line hallucinations on diagrams and tables.
+6. **Anisotropic Capillary Ink Feathering & Quill Pressure Dynamics (`apply_quill_dynamics_and_feathering`):** Direction-weighted capillary ink wicking along horizontal paper fibers plus cyclic sawtooth quill ink-depletion (freshly dipped dark stroke fading across 3–6 words until re-dipped), applied in crop-local coordinates before rotation so fibers track true line orientation.
+7. **Two-Tier Handwriting Generation Architecture (Roadmap Companion to `§14.6`):**
+   - **Tier 1 (Zero-GPU, Commercial-Safe):** Per-scribe Allograph "Living Font" (`§14.6`) for discrete/semi-joining scripts (Hebrew, Greek, Latin, Coptic, Armenian, Ethiopic, Slavonic).
+   - **Tier 2 (Cursive Joining Scripts):** Positional `iso/init/med/fin` PAW/bigram graft banks for Arabic, Syriac, Devanagari, and German *Kurrent*, with an optional future `One-DM` / `DiffusionPen` neural handwriting generator prototype for scarce cursive hands (strictly gated in separate `synthetic_augmented: True` weights).
+
+
 
 
 
