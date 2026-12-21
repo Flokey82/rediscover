@@ -1402,6 +1402,8 @@ def _prune_char_outliers_medoid(
         [float(max(1, g.alpha.shape[1])) / float(max(1, g.alpha.shape[0])) for g in candidates],
         dtype=np.float64,
     )
+    heights = np.asarray([max(1.0, float(g.alpha.shape[0])) for g in candidates], dtype=np.float64)
+    med_h = float(np.median(heights))
     advances = np.asarray([max(1.0, float(g.advance_px)) for g in candidates], dtype=np.float64)
     med_adv = float(np.median(advances))
 
@@ -1431,20 +1433,27 @@ def _prune_char_outliers_medoid(
     medoid_idx = int(np.argmin(np.sum(dist_mat, axis=1)))
     d_to_med = dist_mat[:, medoid_idx]
 
-    # Also add mild penalty for extreme advance outliers (e.g. dilated justification letter!)
+    # Penalize extreme width OR height outliers (prevents tiny dot specks from sneaking past 24x24 scaling!)
     adv_err = np.abs(np.log(advances / max(1.0, med_adv)))
-    score_dist = d_to_med + 0.25 * adv_err
+    h_err = np.abs(np.log(heights / max(1.0, med_h)))
+    score_dist = d_to_med + 0.25 * adv_err + 0.45 * h_err
 
-    # Prune top `outlier_prune_frac` furthest candidates, plus any extreme outliers (> med + 2.2*IQR)
+    # Prune top `outlier_prune_frac` furthest candidates, plus any extreme outliers or tiny speck crops
     n_keep_prune = max(4, int(round(n * (1.0 - max(0.0, min(0.45, outlier_prune_frac))))))
     order = list(np.argsort(score_dist))
     med_d = float(np.median(score_dist))
     mad_d = float(np.median(np.abs(score_dist - med_d)))
     hard_cap = med_d + max(0.28, 3.0 * mad_d)
 
-    survivors = [int(i) for i in order[:n_keep_prune] if float(score_dist[int(i)]) <= hard_cap or len(order) <= 5]
+    survivors = [
+        int(i)
+        for i in order[:n_keep_prune]
+        if (float(heights[int(i)]) >= 0.48 * med_h)
+        and (float(score_dist[int(i)]) <= hard_cap or len(order) <= 5)
+    ]
     if len(survivors) < min(4, n):
-        survivors = [int(i) for i in order[: min(4, n)]]
+        non_tiny = [int(i) for i in order if float(heights[int(i)]) >= 0.45 * med_h]
+        survivors = non_tiny[: min(4, len(non_tiny))] if non_tiny else [int(i) for i in order[: min(4, n)]]
 
     # Rank survivors by combined medoid centrality + alignment confidence, preferring line diversity
     ranked = sorted(
@@ -1920,7 +1929,11 @@ def _apply_consensus_envelope_mask(
             trimmed_out.append(g)
             continue
 
-        ys, xs = np.nonzero(cleaned > 0.08)
+        # Suppress ultra-faint dust halos (< 0.10) before tight bounding-box trim
+        cleaned = np.where(cleaned >= 0.10, cleaned, 0.0)
+        ys, xs = np.nonzero(cleaned >= 0.14)
+        if ys.size < 4:
+            ys, xs = np.nonzero(cleaned >= 0.10)
         if ys.size < 4:
             trimmed_out.append(g)
             continue
@@ -1935,13 +1948,14 @@ def _apply_consensus_envelope_mask(
 
         removed_frac = (orig_mass - new_mass) / orig_mass
         width_shrank = tight.shape[1] < gw
+        height_shrank = tight.shape[0] < gh
         # Snap slightly floating/sinking variants smoothly onto the character's consensus baseline via dy
         snapped_bl = float(g.baseline_y + dy - py0)
-        if removed_frac >= 0.012 or width_shrank or abs(dy) >= 2:
+        if removed_frac >= 0.012 or width_shrank or height_shrank or abs(dy) >= 2 or abs(float(g.advance_px) - float(tight.shape[1])) > 0.5:
             if removed_frac >= 0.012 or width_shrank:
                 trimmed_count += 1
             new_u8 = np.clip(np.round(tight * 255.0), 0, 255).astype(np.uint8)
-            new_adv = float(tight.shape[1]) if width_shrank else float(g.advance_px)
+            new_adv = float(tight.shape[1])
             trimmed_out.append(
                 AllographGlyph(
                     char=g.char,
@@ -2012,11 +2026,35 @@ _HIGH_HANGING_CHARS: frozenset[str] = frozenset(
 )
 
 
+def _primary_ink_ys(alpha_u8: np.ndarray, thresh: int = 48) -> np.ndarray:
+    """Return y-coordinates of primary ink component(s), ignoring detached stray specks."""
+    bin_m = (alpha_u8 >= thresh).astype(np.uint8)
+    n_cc, lbl, _, _ = cv2.connectedComponentsWithStats(bin_m, connectivity=8)
+    if n_cc <= 2:
+        return np.nonzero(bin_m)[0]
+    masses: list[tuple[int, float]] = []
+    tot = 0.0
+    for c in range(1, n_cc):
+        m = float(np.sum(alpha_u8[lbl == c]))
+        masses.append((c, m))
+        tot += m
+    if tot <= 1e-5:
+        return np.nonzero(bin_m)[0]
+    # Keep components holding >= 12% of ink mass (keeps Hebrew ה left leg while dropping tiny 3-5% stray dots!)
+    keep_mask = np.zeros_like(bin_m)
+    max_c = max(masses, key=lambda kv: kv[1])[0]
+    for c, m in masses:
+        if c == max_c or (m / tot) >= 0.12:
+            keep_mask[lbl == c] = 1
+    ys = np.nonzero(keep_mask)[0]
+    return ys if ys.size >= 4 else np.nonzero(bin_m)[0]
+
+
 def _snap_glyph_baseline_y(ch: str, alpha_u8: np.ndarray, baseline_y: float) -> float:
-    """Anchor standard letters to their ink foot and bound descenders so noisy source baselines never sink glyphs."""
+    """Anchor standard letters to their primary ink foot and bound descenders so noisy baselines never sink glyphs."""
     if not ch or ch in _HIGH_HANGING_CHARS or not ch.isalpha():
         return float(baseline_y)
-    ys = np.nonzero(alpha_u8 >= 48)[0]
+    ys = _primary_ink_ys(alpha_u8, thresh=48)
     if ys.size < 6:
         return float(baseline_y)
     y_top = float(np.percentile(ys, 5))
@@ -2024,7 +2062,7 @@ def _snap_glyph_baseline_y(ch: str, alpha_u8: np.ndarray, baseline_y: float) -> 
     ink_h = max(4.0, y_foot - y_top)
 
     if ch in _DESCENDER_CHARS:
-        # A genuine descender's baseline always sits below its upper bowl/body (~45%..80% of ink height).
+        # A genuine descender's baseline always sits below its upper bowl/body (~44%..80% of ink height).
         # If a noisy source PAGE-XML baseline sits near the very top (causing a "submarine p") or below
         # the tail, clamp it cleanly into the physical bowl-bottom zone.
         lo_bl = y_top + 0.44 * ink_h
@@ -2048,8 +2086,8 @@ def _snap_glyph_baseline_y(ch: str, alpha_u8: np.ndarray, baseline_y: float) -> 
             return float(max(lo_bl, min(hi_bl, inferred)))
         return float(baseline_y)
 
-    # Standard baseline-sitting letter: blend tightly toward physical ink foot (eliminates vertical bounce!)
-    return float(0.85 * y_foot + 0.15 * float(baseline_y))
+    # Standard baseline-sitting letter: anchor tightly to primary ink foot (eliminates systematic drift & bounce!)
+    return float(0.95 * y_foot + 0.05 * float(baseline_y))
 
 
 def _crop_glyph_from_alpha(
@@ -2084,13 +2122,17 @@ def _crop_glyph_from_alpha(
         local_bot = min(patch.shape[0] - 1, y_body_bot - vy0)
         patch = _strip_detached_sub_baseline_marks(patch, local_top, local_bot)
 
-    ink_mask = patch > 0.10
+    # Zero ultra-faint dust halos (< 0.10) before tight ink bounding-box crop
+    patch = np.where(patch >= 0.10, patch, 0.0)
+    ink_mask = patch >= 0.14
+    if int(np.count_nonzero(ink_mask)) < 6:
+        ink_mask = patch >= 0.10
     if int(np.count_nonzero(ink_mask)) < 6:
         return None
 
     ys, xs = np.nonzero(ink_mask)
-    py0 = max(0, int(ys.min()) - 2)
-    py1 = min(patch.shape[0], int(ys.max()) + 3)
+    py0 = max(0, int(ys.min()) - 1)
+    py1 = min(patch.shape[0], int(ys.max()) + 2)
     px0 = max(0, int(xs.min()) - 1)
     px1 = min(patch.shape[1], int(xs.max()) + 2)
     tight = patch[py0:py1, px0:px1]
@@ -2101,9 +2143,9 @@ def _crop_glyph_from_alpha(
     if tight.shape[1] > int(2.6 * body_h) or tight.shape[0] > int(3.2 * body_h):
         return None
 
-    # Exact baseline_y relative to row 0 of `tight`
+    # Exact baseline_y relative to row 0 of `tight`; advance_px strictly matches tight glyph width (no double-spacing!)
     local_bl_y = float(canon_bl_y - (vy0 + py0))
-    advance_px = float(max(tight.shape[1], cx1 - cx0))
+    advance_px = float(tight.shape[1])
     alpha_u8 = np.clip(np.round(tight * 255.0), 0, 255).astype(np.uint8)
     return alpha_u8, local_bl_y, advance_px
 
@@ -3241,8 +3283,11 @@ def render_living_font_line(
         # Transform glyph baseline anchor point (cx_in, glyph.baseline_y)
         new_bl_y = float(M[1, 0] * cx_in + M[1, 1] * glyph.baseline_y + M[1, 2])
 
-        # Trim zero-alpha padding after affine warp
-        nz_y, nz_x = np.nonzero(g_xform > 0.04)
+        # Trim zero/dust-alpha padding tightly after affine warp (prevents faint halos inflating bboxes!)
+        g_xform = np.where(g_xform >= 0.08, g_xform, 0.0)
+        nz_y, nz_x = np.nonzero(g_xform >= 0.12)
+        if nz_y.size == 0:
+            nz_y, nz_x = np.nonzero(g_xform >= 0.08)
         if nz_y.size > 0:
             ty0, ty1 = int(nz_y.min()), int(nz_y.max()) + 1
             tx0, tx1 = int(nz_x.min()), int(nz_x.max()) + 1
@@ -3270,10 +3315,10 @@ def render_living_font_line(
             }
         )
 
-        # Advance past glyph ink width with subtle kerning jitter
-        base_adv = max(float(g_xform.shape[1]), glyph.advance_px * sc * 0.92)
-        adv_step = base_adv * r.uniform(1.0 - kerning_jitter * 0.65, 1.0 + kerning_jitter * 0.65)
-        cursor_x += max(2.5, adv_step)
+        # Advance strictly by tight ink width (inter-letter gap + horizontal jitter already applied above!)
+        base_adv = float(g_xform.shape[1])
+        adv_step = base_adv * r.uniform(1.0 - kerning_jitter * 0.50, 1.0 + kerning_jitter * 0.50)
+        cursor_x += max(2.0, adv_step)
         prev_ch_vis = ch
 
     if not placements:
