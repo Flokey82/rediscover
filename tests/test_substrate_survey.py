@@ -326,3 +326,76 @@ def test_harvest_substrate_library_commercial_safe_only_blocks_nc_and_unverified
     assert all(s["source_corpus"] == "greek_eparchos_16c" for s in idx_doc["swatches"])
     assert all(s["source_license"] == "CC-BY-4.0" for s in idx_doc["swatches"])
 
+
+def test_quilt_real_swatch_preserve_axis_avoids_laid_paper_crosshatch() -> None:
+    from rediscover.ocr.synth_lab.multi_orient_composer import (
+        _quilt_real_swatch,
+        _should_preserve_grain_axis,
+    )
+
+    assert _should_preserve_grain_axis(material="laid_rag_paper") is True
+    assert _should_preserve_grain_axis(material="papyrus_fibrous") is True
+    assert _should_preserve_grain_axis(material="foxed_parchment", anisotropy=0.10) is False
+    assert _should_preserve_grain_axis(material="water_stained_rag", anisotropy=0.35) is True
+
+    # Build a synthetic laid-paper swatch with crisp horizontal wire lines
+    ys = np.arange(256, dtype=np.float32)[:, None]
+    laid = 195.0 + 18.0 * np.sin(2.0 * np.pi * ys / 10.0)
+    sw = np.repeat(laid[:, :, None], 3, axis=2)
+    sw = np.broadcast_to(sw, (256, 256, 3)).copy().astype(np.uint8)
+
+    def _hv_bias(img_f32: np.ndarray) -> float:
+        gray = cv2.cvtColor(np.clip(img_f32, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY).astype(np.float32)
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+        ex, ey = float(np.mean(gx * gx)), float(np.mean(gy * gy))
+        return (ey - ex) / max(1e-6, ey + ex)
+
+    preserved = _quilt_real_swatch(sw, 640, 640, random.Random(7), np.random.default_rng(7), preserve_axis=True)
+    rotated = _quilt_real_swatch(sw, 640, 640, random.Random(7), np.random.default_rng(7), preserve_axis=False)
+
+    # Horizontal wire lines produce strong vertical gradient (ey >> ex => positive bias)
+    bias_preserved = _hv_bias(preserved)
+    bias_rotated = _hv_bias(rotated)
+    assert bias_preserved > 0.60, f"Expected preserved horizontal grain (>0.60), got {bias_preserved:.3f}"
+    assert bias_preserved > bias_rotated + 0.30, (
+        f"Expected preserve_axis=True ({bias_preserved:.3f}) to preserve orientation much better than "
+        f"preserve_axis=False ({bias_rotated:.3f})"
+    )
+
+
+def test_quilt_real_swatch_multi_swatch_tone_matching_and_peer_selector() -> None:
+    from rediscover.ocr.synth_lab.multi_orient_composer import (
+        _quilt_real_swatch,
+        _select_tone_matched_peer_swatches,
+    )
+
+    pool = [
+        {"swatch_id": "sw0", "lab_median": [75.0, 2.0, 12.0]},
+        {"swatch_id": "sw1", "lab_median": [76.0, 2.5, 11.5]},
+        {"swatch_id": "sw2", "lab_median": [74.0, 1.5, 13.0]},
+        {"swatch_id": "sw_far", "lab_median": [30.0, 20.0, -15.0]},
+    ]
+    peers = _select_tone_matched_peer_swatches(pool[0], pool, random.Random(11), max_peers=2, max_lab_delta=10.0)
+    peer_ids = {p["swatch_id"] for p in peers}
+    assert peer_ids == {"sw1", "sw2"}
+    assert "sw0" not in peer_ids
+    assert "sw_far" not in peer_ids
+
+    # Build 3 distinct noisy swatches with slightly different mean brightness; DC alignment must keep output smooth
+    rng_np = np.random.default_rng(123)
+    sw0 = np.clip(190.0 + rng_np.normal(0.0, 6.0, (256, 256, 3)), 0, 255).astype(np.uint8)
+    sw1 = np.clip(165.0 + rng_np.normal(0.0, 6.0, (256, 256, 3)), 0, 255).astype(np.uint8)
+    sw2 = np.clip(215.0 + rng_np.normal(0.0, 6.0, (256, 256, 3)), 0, 255).astype(np.uint8)
+
+    out = _quilt_real_swatch(
+        sw0, 720, 540, random.Random(9), np.random.default_rng(9), extra_swatches=[sw1, sw2], preserve_axis=False
+    )
+    assert out.shape == (540, 720, 3)
+    # Output mean should stay close to sw0's ~190 (modulo gentle vignette), with low macro patchiness
+    assert 160.0 < float(out.mean()) < 200.0
+    # Macro block std (128px downsampled) should stay small (no checkerboard brightness jumps from sw1/sw2)
+    low = cv2.GaussianBlur(out.mean(axis=2), (65, 65), 0)
+    assert float(np.std(low)) < 10.0
+
+

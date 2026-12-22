@@ -1436,48 +1436,236 @@ def _load_substrate_library_cached(library_dir: Path | None) -> dict[str, Any] |
     return bundle
 
 
+_AXIS_PRESERVING_MATERIALS: frozenset[str] = frozenset({
+    "laid_rag_paper",
+    "clean_laid_rag",
+    "papyrus_fibrous",
+    "fibrous_papyrus_tan",
+    "pothi_ochre_paper",
+})
+
+
+def _should_preserve_grain_axis(
+    material: str = "",
+    substrate_kind: str = "",
+    anisotropy: float | None = None,
+) -> bool:
+    """Return True when rotating patches by 90 deg would create an unnatural cross-hatch plaid."""
+    if str(material).strip().lower() in _AXIS_PRESERVING_MATERIALS:
+        return True
+    if str(substrate_kind).strip().lower() in _AXIS_PRESERVING_MATERIALS:
+        return True
+    if anisotropy is not None:
+        try:
+            if float(anisotropy) >= 0.28:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return False
+
+
+def _select_tone_matched_peer_swatches(
+    chosen_sw: dict[str, Any],
+    pool: Sequence[dict[str, Any]],
+    rng: random.Random,
+    *,
+    max_peers: int = 4,
+    max_lab_delta: float = 12.0,
+) -> list[dict[str, Any]]:
+    """Select up to `max_peers` tone- and grain-matched peer swatches to eliminate macro repetition."""
+    if max_peers <= 0 or len(pool) <= 1:
+        return []
+    chosen_id = str(chosen_sw.get("swatch_id") or "")
+    others = [
+        s for s in pool
+        if s is not chosen_sw and (not chosen_id or str(s.get("swatch_id") or "") != chosen_id)
+    ]
+    if not others:
+        return []
+
+    chosen_lab = chosen_sw.get("lab_median")
+    chosen_hf = chosen_sw.get("hf_grain")
+    chosen_corpus = str(chosen_sw.get("source_corpus") or "")
+    has_lab = isinstance(chosen_lab, (list, tuple)) and len(chosen_lab) == 3
+    has_hf = chosen_hf is not None and float(chosen_hf) > 1e-4
+
+    if has_lab or has_hf:
+        c_arr = (
+            np.array([float(chosen_lab[0]), float(chosen_lab[1]), float(chosen_lab[2])], dtype=np.float32)
+            if has_lab
+            else None
+        )
+        c_hf = float(chosen_hf) if has_hf else 1.0
+        scored: list[tuple[float, float, dict[str, Any]]] = []
+        for cand in others:
+            d_lab = 0.0
+            if c_arr is not None:
+                cl = cand.get("lab_median")
+                if isinstance(cl, (list, tuple)) and len(cl) == 3:
+                    d_lab = float(np.linalg.norm(
+                        np.array([float(cl[0]), float(cl[1]), float(cl[2])], dtype=np.float32) - c_arr
+                    ))
+                else:
+                    d_lab = 20.0
+            d_hf = 0.0
+            if has_hf and cand.get("hf_grain") is not None and float(cand["hf_grain"]) > 1e-4:
+                ratio = float(cand["hf_grain"]) / c_hf
+                d_hf = abs(math.log(max(0.1, ratio))) * 14.0
+            # Small bonus for same archival corpus (matches scanner DPI & paper stock)
+            corpus_bonus = -1.5 if (chosen_corpus and str(cand.get("source_corpus") or "") == chosen_corpus) else 0.0
+            scored.append((d_lab + d_hf + corpus_bonus, d_lab, cand))
+        scored.sort(key=lambda pair: pair[0])
+        # Keep peers whose color and grain roughness are genuinely compatible (no smooth-vs-grainy islands)
+        close = [cand for score, d_lab, cand in scored if d_lab <= max_lab_delta and score <= (max_lab_delta + 8.0)]
+        if not close:
+            close = [cand for _, d_lab, cand in scored[: max(max_peers, 4)] if d_lab <= max_lab_delta * 1.35]
+        close = close[: max(max_peers * 2 + 2, 10)]
+        if not close:
+            return []
+        k = min(max_peers, len(close))
+        return rng.sample(close, k) if k < len(close) else list(close)
+
+    k = min(max_peers, len(others))
+    return rng.sample(others, k) if k < len(others) else list(others)
+
+
+def _swatch_hv_bias(sw_f32: np.ndarray) -> float:
+    """Return signed vertical-vs-horizontal Sobel energy bias in [-1, 1] (+ = horizontal lines/fibers)."""
+    gray = cv2.cvtColor(np.clip(sw_f32, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY).astype(np.float32)
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    ex = float(np.mean(gx * gx))
+    ey = float(np.mean(gy * gy))
+    return (ey - ex) / max(1e-6, ey + ex)
+
+
+def _detrend_swatch_to_mean(
+    swatch_bgr: np.ndarray,
+    target_mean: np.ndarray,
+    target_hf_std: float | None = None,
+) -> np.ndarray:
+    """Remove low-frequency studio lighting tilt, align DC color, and softly match grain contrast."""
+    sw = swatch_bgr.astype(np.float32)
+    sh, sw_w = sw.shape[:2]
+    blur_k = max(31, (min(sh, sw_w) // 3) | 1)
+    low = cv2.GaussianBlur(sw, (blur_k, blur_k), 0)
+    hf = sw - low
+    if target_hf_std is not None and target_hf_std > 0.5:
+        cur_std = float(np.std(hf))
+        if cur_std > 0.5:
+            # Clamp gain to avoid amplifying sensor noise on ultra-flat patches while matching grain contrast
+            gain = float(np.clip(target_hf_std / cur_std, 0.55, 1.85))
+            hf = hf * gain
+    return np.clip(target_mean + hf, 0.0, 255.0)
+
+
 def _quilt_real_swatch(
     swatch_bgr: np.ndarray,
     w: int,
     h: int,
     rng: random.Random,
     np_rng: np.random.Generator,
+    *,
+    extra_swatches: Sequence[np.ndarray] | None = None,
+    preserve_axis: bool = False,
 ) -> np.ndarray:
-    """Seamlessly quilt a real 256x256 blank substrate swatch to (h, w) via cosine-feathered overlap.
+    """Seamlessly quilt real blank substrate swatch(es) to (h, w) via cosine-feathered overlap.
 
-    Detrends slow studio illumination gradient inside the swatch first so opposing edges match
-    perfectly, then overlaps 50%-strided dihedral-transformed patches with a 2D Hann window so
-    zero tiling grid seams or mirror stripes appear.
+    Detrends slow studio illumination gradient inside each swatch and DC-matches optional peer
+    swatches to the primary swatch's tone so opposing edges match with zero color blotches.
+    Overlaps 50%-strided patches with a 2D Hann window, interior sub-crop phase jitter, neighbor
+    de-duplication, and either:
+      - 4 axis-preserving symmetries (`0°`/`180°` × optional `fliplr`) when `preserve_axis=True`
+        so directional laid-paper wire lines and papyrus fibers never cross-hatch into a plaid; or
+      - 8 full dihedral symmetries for isotropic parchment/vellum/microfilm.
     """
-    sw = swatch_bgr.astype(np.float32)
-    sh, sw_w = sw.shape[:2]
-    # Remove any linear/low-frequency illumination tilt across the swatch while keeping mean color & fine grain
-    mean_col = np.mean(sw, axis=(0, 1), keepdims=True)
-    blur_k = max(31, (min(sh, sw_w) // 3) | 1)
-    low = cv2.GaussianBlur(sw, (blur_k, blur_k), 0)
-    detrended = np.clip(mean_col + (sw - low), 0.0, 255.0)
+    sw0 = swatch_bgr.astype(np.float32)
+    sh, sw_w = sw0.shape[:2]
+    primary_mean = np.mean(sw0, axis=(0, 1), keepdims=True)
 
-    # Slight scale variation (0.9x..1.25x) so paper grain matches target canvas resolution
+    # Slight scale variation (0.92x..1.22x) so paper grain matches target canvas resolution,
+    # plus an interior margin for random per-patch sub-crop phase shifts (zero wrap seams).
     tile_sz = max(128, min(320, int(round(min(sh, sw_w) * rng.uniform(0.92, 1.22)))))
-    tile_base = cv2.resize(detrended, (tile_sz, tile_sz), interpolation=cv2.INTER_AREA)
+    jitter_px = max(12, tile_sz // 8)
+    src_sz = tile_sz + 2 * jitter_px
+
+    det0 = _detrend_swatch_to_mean(swatch_bgr, primary_mean)
+    primary_hf_std = float(np.std(det0 - primary_mean))
+    primary_hv_bias = _swatch_hv_bias(det0) if preserve_axis else 0.0
+    interp0 = cv2.INTER_CUBIC if min(det0.shape[0], det0.shape[1]) < src_sz else cv2.INTER_AREA
+    tile_pool: list[np.ndarray] = [cv2.resize(det0, (src_sz, src_sz), interpolation=interp0)]
+
+    for raw_sw in (extra_swatches or ()):
+        if raw_sw is None or raw_sw.ndim != 3 or raw_sw.shape[2] != 3 or raw_sw.size == 0:
+            continue
+        raw_det = _detrend_swatch_to_mean(raw_sw, primary_mean)
+        peer_hf_std = float(np.std(raw_det - primary_mean))
+        # Reject peers whose texture contrast differs wildly from primary (prevents smooth-vs-grainy islands)
+        if primary_hf_std > 1.5 and peer_hf_std > 0.2:
+            contrast_ratio = peer_hf_std / primary_hf_std
+            if contrast_ratio < 0.50 or contrast_ratio > 2.0:
+                continue
+        det = _detrend_swatch_to_mean(raw_sw, primary_mean, target_hf_std=primary_hf_std)
+        if preserve_axis and abs(primary_hv_bias) > 0.04:
+            peer_bias = _swatch_hv_bias(det)
+            # Align peer fiber axis to primary swatch if orthogonal (avoids mixing horizontal & vertical grains)
+            if abs(peer_bias) > 0.04 and (peer_bias * primary_hv_bias) < 0.0:
+                det = np.rot90(det, 1)
+        interp = cv2.INTER_CUBIC if min(det.shape[0], det.shape[1]) < src_sz else cv2.INTER_AREA
+        tile_pool.append(cv2.resize(det, (src_sz, src_sz), interpolation=interp))
 
     # 2D raised-cosine Hann blending window (sum of 50%-overlapping windows is strictly constant!)
     win1d = np.hanning(tile_sz).astype(np.float32)
     win1d = np.maximum(win1d, 1e-3)
     win2d = np.outer(win1d, win1d)[:, :, None]
 
+    symmetries: tuple[tuple[int, bool], ...] = (
+        ((0, False), (0, True), (2, False), (2, True))
+        if preserve_axis
+        else (
+            (0, False), (0, True),
+            (1, False), (1, True),
+            (2, False), (2, True),
+            (3, False), (3, True),
+        )
+    )
+    n_tiles = len(tile_pool)
+    n_syms = len(symmetries)
+
     stride = max(48, tile_sz // 2)
     accum = np.zeros((h, w, 3), dtype=np.float32)
     w_sum = np.zeros((h, w, 1), dtype=np.float32)
 
-    for y0 in range(-stride, h + stride, stride):
-        for x0 in range(-stride, w + stride, stride):
-            patch = tile_base
-            # Random dihedral orientation (8 symmetries) breaks periodicity completely
-            k_rot = rng.randint(0, 3)
+    ys = list(range(-stride, h + stride, stride))
+    xs = list(range(-stride, w + stride, stride))
+    prev_row_choices: list[tuple[int, int] | None] = [None] * len(xs)
+
+    for y0 in ys:
+        left_choice: tuple[int, int] | None = None
+        cur_row_choices: list[tuple[int, int] | None] = []
+        for col_idx, x0 in enumerate(xs):
+            top_choice = prev_row_choices[col_idx]
+            # Pick a (tile_idx, sym_idx) distinct from immediate top/left neighbors when possible
+            choice = (rng.randrange(n_tiles), rng.randrange(n_syms))
+            for _ in range(4):
+                if choice != left_choice and choice != top_choice:
+                    if n_tiles == 1 or (
+                        (left_choice is None or choice[0] != left_choice[0])
+                        and (top_choice is None or choice[0] != top_choice[0])
+                    ):
+                        break
+                choice = (rng.randrange(n_tiles), rng.randrange(n_syms))
+            left_choice = choice
+            cur_row_choices.append(choice)
+
+            tile_idx, sym_idx = choice
+            k_rot, do_flip = symmetries[sym_idx]
+            oy = rng.randint(0, 2 * jitter_px)
+            ox = rng.randint(0, 2 * jitter_px)
+            patch = tile_pool[tile_idx][oy : oy + tile_sz, ox : ox + tile_sz]
             if k_rot:
                 patch = np.rot90(patch, k_rot)
-            if rng.random() < 0.5:
+            if do_flip:
                 patch = np.fliplr(patch)
             # Subtle natural reflectance jitter per patch
             patch = patch * rng.uniform(0.985, 1.015)
@@ -1495,6 +1683,7 @@ def _quilt_real_swatch(
             w_crop = win2d[sy0:sy1, sx0:sx1]
             accum[py0:py1, px0:px1] += patch[sy0:sy1, sx0:sx1] * w_crop
             w_sum[py0:py1, px0:px1] += w_crop
+        prev_row_choices = cur_row_choices
 
     out = accum / np.maximum(w_sum, 1e-4)
     # Re-introduce very gentle natural macro illumination drift across the whole sheet
@@ -1807,7 +1996,30 @@ def _make_aged_parchment(
         sw_path = lib_dir / chosen_sw["rel_path"] if chosen_sw.get("rel_path") else Path(chosen_sw["swatch_path"])
         sw_bgr = _read_bgr(sw_path) if sw_path.exists() else None
         if sw_bgr is not None and sw_bgr.size > 0:
-            canvas = _quilt_real_swatch(sw_bgr, w, h, rng, np_rng)
+            # Mix up to 4 tone-matched peer swatches from the same material pool to break macro repetition
+            peer_meta = _select_tone_matched_peer_swatches(chosen_sw, pool, rng, max_peers=4)
+            extra_bgrs: list[np.ndarray] = []
+            mixed_ids: list[str] = [str(chosen_sw.get("swatch_id") or "")]
+            for peer in peer_meta:
+                p_path = lib_dir / peer["rel_path"] if peer.get("rel_path") else Path(peer["swatch_path"])
+                p_bgr = _read_bgr(p_path) if p_path.exists() else None
+                if p_bgr is not None and p_bgr.size > 0:
+                    extra_bgrs.append(p_bgr)
+                    mixed_ids.append(str(peer.get("swatch_id") or ""))
+            preserve_axis = _should_preserve_grain_axis(
+                material=str(chosen_sw.get("material") or sampled_material),
+                substrate_kind=kind,
+                anisotropy=chosen_sw.get("anisotropy"),
+            )
+            canvas = _quilt_real_swatch(
+                sw_bgr,
+                w,
+                h,
+                rng,
+                np_rng,
+                extra_swatches=extra_bgrs,
+                preserve_axis=preserve_axis,
+            )
             # Layer subtle script-matched macro physical defects onto the real paper substrate
             if kind == "bw_microfilm_scan":
                 gray_m = cv2.cvtColor(np.clip(canvas, 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY).astype(np.float32)
@@ -1835,6 +2047,8 @@ def _make_aged_parchment(
                 "swatch_id": str(chosen_sw.get("swatch_id") or ""),
                 "swatch_material": str(chosen_sw.get("material") or ""),
                 "swatch_script": str(chosen_sw.get("script") or ""),
+                "mixed_swatch_count": len(mixed_ids),
+                "preserve_axis": bool(preserve_axis),
             }
             return np.clip(canvas, 0, 255).astype(np.uint8), kind, sub_info
 
