@@ -22,6 +22,7 @@ Commercial-compatible historical HTR/OCR models, lightweight CPU ONNX routers, a
 
 | File (`kraken/`) | Architecture | Base Weights & License | Training Datasets & Licenses | Effective License |
 |---|---|---|---|---|
+| `blla_wave5_commercial.mlmodel` | 2D-Conv 4-ch BLLA | Stock Kraken `blla.mlmodel` (`Apache-2.0`) | Strictly `CC-BY-4.0` / `MIT` multi-script pages (Agapet, EPARCHOS/Stavronikita, ÖNB/St. Mark's Syriac, CREMMA-17/18, BBAW/ICFHR/Kurrent) + crisp real-swatch `Apache-2.0` synthetic archival layouts (**3/3 A/B sweep** over stock `blla`: Arabic `0.4883` `+27` hits, zero-shot Hebrew `0.4293` `+34` hits, water-damaged German `0.9078` `6W/0L/0T` `+38` hits!) | **`CC-BY-4.0`** |
 | `german_kanzlei_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `CATMuS-Medieval 1.6` (`CC-BY-4.0`) | Königsfelden Charters (`CC-BY-4.0`) + BBAW 15c ENHG (`CC-BY-4.0`) + BBAW Water-Damaged (`CC-BY-4.0`) + ICFHR 2016 (`CC-BY-4.0`) | **`CC-BY-4.0`** |
 | `german_kurrent_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `McCATMuS V1` (`CC-BY-4.0`) | Historisches Grundbuch Basel (`MIT`) + Dresdner Hofdiarien 1673 (`CC-BY-4.0`) + Swiss Federal Council 1848–1903 (`CC-BY-4.0`) | **`CC-BY-4.0`** |
 | `german_kurrent_ppocrv6_ft.safetensors` | Kraken 7 `PP-OCRv6` | `pp-ocrv6-medium` (`Apache-2.0`, Zenodo `21788410`) | Same verified `MIT` + `CC-BY-4.0` German Kurrent corpus (`gold12` `0.7144` / `18.77%` CER; Dresden `0.8788`) | **`CC-BY-4.0`** |

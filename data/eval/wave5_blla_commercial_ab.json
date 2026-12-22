@@ -1,0 +1,65 @@
+{
+  "candidate": "/home/frohrweck/kraken-models/blla_wave5_commercial_cand.mlmodel",
+  "packs": {
+    "gold20_arabic_regional": {
+      "n": 20,
+      "stock": {
+        "tri_f1": 0.4672,
+        "skel_cer": 0.5287,
+        "gt_hits": 848
+      },
+      "wave4_nc": {
+        "tri_f1": 0.4862,
+        "skel_cer": 0.5036,
+        "gt_hits": 839
+      },
+      "wave5_comm": {
+        "tri_f1": 0.4883,
+        "skel_cer": 0.4935,
+        "gt_hits": 875
+      },
+      "delta_vs_stock": 0.0212,
+      "wlt_vs_stock": "10W/4L/6T"
+    },
+    "gold20_genizah_hebrew": {
+      "n": 20,
+      "stock": {
+        "tri_f1": 0.4246,
+        "skel_cer": 0.5722,
+        "gt_hits": 1008
+      },
+      "wave4_nc": {
+        "tri_f1": 0.431,
+        "skel_cer": 0.5664,
+        "gt_hits": 1027
+      },
+      "wave5_comm": {
+        "tri_f1": 0.4293,
+        "skel_cer": 0.5659,
+        "gt_hits": 1042
+      },
+      "delta_vs_stock": 0.0047,
+      "wlt_vs_stock": "8W/4L/8T"
+    },
+    "s13_eval_german_bbaw_waterdamaged": {
+      "n": 6,
+      "stock": {
+        "tri_f1": 0.8753,
+        "skel_cer": 0.1959,
+        "gt_hits": 819
+      },
+      "wave4_nc": {
+        "tri_f1": 0.8915,
+        "skel_cer": 0.1827,
+        "gt_hits": 840
+      },
+      "wave5_comm": {
+        "tri_f1": 0.9078,
+        "skel_cer": 0.1461,
+        "gt_hits": 857
+      },
+      "delta_vs_stock": 0.0325,
+      "wlt_vs_stock": "6W/0L/0T"
+    }
+  }
+}

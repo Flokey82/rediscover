@@ -129,6 +129,7 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
 KRAKEN_SEG_MODEL_VERSIONS: dict[str, str] = {
     "stock_blla": "stock_blla_default",
     "blla_wave4_archival": "wave4_archival_v1",
+    "blla_wave5_commercial": "wave5_commercial_v2",
 }
 
 
@@ -680,6 +681,20 @@ KRAKEN_SEG_MODELS: dict[str, dict[str, Any]] = {
         "path": "",
         "synthetic_augmented": False,
         "description": "Untouched stock Kraken blla.mlmodel baseline & region segmenter.",
+    },
+    "blla_wave5_commercial": {
+        "id": "blla_wave5_commercial",
+        "label": "Wave 5 Commercial Archival BLLA (CC-BY-4.0, Real-Swatch Synth)",
+        "path": _mpath("blla_wave5_commercial.mlmodel"),
+        "license": "CC-BY-4.0",
+        "synthetic_augmented": True,
+        "base_clean_model": "stock_blla",
+        "description": (
+            "100% commercial-safe (CC-BY-4.0) 4-channel (--resize fail) archival BLLA trained on "
+            "6 commercial-safe scripts + crisp real CC-BY swatch multi-zone layouts (0.78 bottom baselines). "
+            "3/3 zero-leakage A/B sweep over stock blla (+0.0212 Arabic/+27 hits, +0.0047 zero-shot Hebrew/+34 hits, "
+            "+0.0325 water-damaged German 6W/0L/0T/+38 hits) — outperforms Wave 4 NC in GT word hits on all 3 packs."
+        ),
     },
     "blla_wave4_archival": {
         "id": "blla_wave4_archival",

@@ -89,6 +89,23 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
     # 1. STRICTLY COMMERCIAL-SAFE REPO (`frohrweck/rediscover-models`)
     # =========================================================================
     HfModelReleaseItem(
+        filename="blla_wave5_commercial.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=(
+            "s13_arabic_agapet",
+            "greek_eparchos_16c",
+            "syriac_onb_syr1",
+            "s13_french_cremma17",
+            "s13_german_bbaw_waterdamaged",
+            "s13_german_dresden_kurrent",
+        ),
+        extra_licenses=("CC-BY-4.0", "MIT", "Apache-2.0"),
+        wave="wave5",
+        synthetic_augmented=True,
+        notes="100% commercial-safe 4-channel archival BLLA (3/3 A/B sweep over stock blla & beats Wave 4 NC in GT hits on all 3 packs).",
+    ),
+    HfModelReleaseItem(
         filename="german_kanzlei_ft.mlmodel",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="CC-BY-4.0",
