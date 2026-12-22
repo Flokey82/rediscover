@@ -1,6 +1,6 @@
 {
   "updated_at": "2026-12-01T14:48:59.803565+00:00",
-  "total_corpora": 23,
+  "total_corpora": 28,
   "total_with_transcription": 22,
   "total_images": 1430,
   "total_transcribed_lines": 190810,
@@ -31,7 +31,11 @@
       "n_transcribed_lines": 744,
       "n_parquets": 2,
       "parquet_rows": 744,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "Apache-2.0",
+      "image_license": "Apache-2.0",
+      "effective_license": "Apache-2.0",
+      "commercial_safe": true
     },
     {
       "id": "em_bullinger_lat_deu_16c",
@@ -58,7 +62,11 @@
       "n_transcribed_lines": 0,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-SA-4.0",
+      "image_license": "CC-BY-SA-4.0",
+      "effective_license": "CC-BY-SA-4.0",
+      "commercial_safe": true
     },
     {
       "id": "em_catmus_modern_multilang",
@@ -90,7 +98,11 @@
       "n_transcribed_lines": 371,
       "n_parquets": 6,
       "parquet_rows": 371,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "em_english_sloane_17c",
@@ -117,7 +129,11 @@
       "n_transcribed_lines": 7372,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-NC-SA-4.0",
+      "image_license": "CC-BY-NC-SA-4.0",
+      "effective_license": "CC-BY-NC-SA-4.0",
+      "commercial_safe": false
     },
     {
       "id": "em_gwalther_16c_humanist",
@@ -144,7 +160,11 @@
       "n_transcribed_lines": 34546,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "em_italian_episearch_18c",
@@ -171,7 +191,12 @@
       "n_transcribed_lines": 296,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "license_note": "Repository XML is CC-BY-SA-4.0; README documents underlying Internet Culturale images as CC-BY-NC-SA-3.0.",
+      "annotation_license": "CC-BY-SA-4.0",
+      "image_license": "CC-BY-NC-SA-3.0",
+      "effective_license": "CC-BY-NC-SA-4.0",
+      "commercial_safe": false
     },
     {
       "id": "german_stabs_ratsbuch_16c",
@@ -198,7 +223,11 @@
       "n_transcribed_lines": 16742,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-NC-SA-4.0",
+      "image_license": "CC-BY-NC-SA-4.0",
+      "effective_license": "CC-BY-NC-SA-4.0",
+      "commercial_safe": false
     },
     {
       "id": "greek_eparchos_16c",
@@ -225,7 +254,11 @@
       "n_transcribed_lines": 21254,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "greek_hpgtr_barocci",
@@ -252,7 +285,11 @@
       "n_transcribed_lines": 1768,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-NC-SA-3.0",
+      "image_license": "CC-BY-NC-SA-3.0",
+      "effective_license": "CC-BY-NC-SA-4.0",
+      "commercial_safe": false
     },
     {
       "id": "greek_palatine_anthology_10c",
@@ -279,7 +316,11 @@
       "n_transcribed_lines": 3374,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "greek_stavronikita_14c",
@@ -306,7 +347,11 @@
       "n_transcribed_lines": 7009,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "greek_stavronikita_15c",
@@ -333,7 +378,11 @@
       "n_transcribed_lines": 6942,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "greek_stavronikita_79_16c",
@@ -360,7 +409,11 @@
       "n_transcribed_lines": 5654,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "greek_uncial_vaticanus_iiif",
@@ -382,7 +435,12 @@
       "n_transcribed_lines": 0,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "license_note": "Router visual coverage only; DigiVatLib IIIF research/non-commercial image terms.",
+      "annotation_license": "none_router_only",
+      "image_license": "DigiVatLib-Institutional-NC",
+      "effective_license": "CC-BY-NC-4.0",
+      "commercial_safe": false
     },
     {
       "id": "greek_vat2228_phil130",
@@ -409,7 +467,11 @@
       "n_transcribed_lines": 10905,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-SA-4.0",
+      "image_license": "CC-BY-SA-4.0",
+      "effective_license": "CC-BY-SA-4.0",
+      "commercial_safe": true
     },
     {
       "id": "hebrew_biblia_med",
@@ -436,7 +498,12 @@
       "n_transcribed_lines": 12459,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "license_note": "BiblIA README.txt specifies CC-BY-NC-SA-4.0; BAV images linked via DigiVatLib IIIF.",
+      "annotation_license": "CC-BY-NC-SA-4.0",
+      "image_license": "CC-BY-NC-SA-4.0",
+      "effective_license": "CC-BY-NC-SA-4.0",
+      "commercial_safe": false
     },
     {
       "id": "italian_htromance_med",
@@ -463,7 +530,11 @@
       "n_transcribed_lines": 5912,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "latin_onb_2160_9c_carol",
@@ -490,7 +561,11 @@
       "n_transcribed_lines": 11257,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "latin_onb_3891_13c",
@@ -517,7 +592,11 @@
       "n_transcribed_lines": 3415,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "latin_paris_bible_gothic",
@@ -544,7 +623,11 @@
       "n_transcribed_lines": 1700,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "latin_transcriboquest_2025",
@@ -571,7 +654,11 @@
       "n_transcribed_lines": 549,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-NC-SA-4.0",
+      "image_license": "CC-BY-NC-SA-4.0",
+      "effective_license": "CC-BY-NC-SA-4.0",
+      "commercial_safe": false
     },
     {
       "id": "syriac_onb_syr1",
@@ -601,7 +688,11 @@
       "n_transcribed_lines": 2869,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     },
     {
       "id": "syriac_stmarks_36_12c",
@@ -632,7 +723,81 @@
       "n_transcribed_lines": 35672,
       "n_parquets": 0,
       "parquet_rows": 0,
-      "eval_overlap_stems": 0
+      "eval_overlap_stems": 0,
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
+    },
+    {
+      "corpus_id": "latin_catmus_caroline",
+      "title": "CATMuS/medieval (Caroline) — Clean Handwritten Paleographic Subset",
+      "script": "latin",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/datasets/CATMuS/medieval",
+      "line_count": 200,
+      "script_type_gt": "Caroline",
+      "id": "latin_catmus_caroline",
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
+    },
+    {
+      "corpus_id": "latin_catmus_textualis",
+      "title": "CATMuS/medieval (Textualis) — Clean Handwritten Paleographic Subset",
+      "script": "latin",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/datasets/CATMuS/medieval",
+      "line_count": 200,
+      "script_type_gt": "Textualis",
+      "id": "latin_catmus_textualis",
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
+    },
+    {
+      "corpus_id": "latin_catmus_humanistica",
+      "title": "CATMuS/medieval (Humanistica) — Clean Handwritten Paleographic Subset",
+      "script": "latin",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/datasets/CATMuS/medieval",
+      "line_count": 200,
+      "script_type_gt": "Humanistica",
+      "id": "latin_catmus_humanistica",
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
+    },
+    {
+      "corpus_id": "latin_catmus_hybrida",
+      "title": "CATMuS/medieval (Hybrida) — Clean Handwritten Paleographic Subset",
+      "script": "latin",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/datasets/CATMuS/medieval",
+      "line_count": 200,
+      "script_type_gt": "Hybrida",
+      "id": "latin_catmus_hybrida",
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
+    },
+    {
+      "corpus_id": "latin_catmus_cursiva",
+      "title": "CATMuS/medieval (Cursiva) — Clean Handwritten Paleographic Subset",
+      "script": "latin",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/datasets/CATMuS/medieval",
+      "line_count": 200,
+      "script_type_gt": "Cursiva",
+      "id": "latin_catmus_cursiva",
+      "annotation_license": "CC-BY-4.0",
+      "image_license": "CC-BY-4.0",
+      "effective_license": "CC-BY-4.0",
+      "commercial_safe": true
     }
   ]
 }

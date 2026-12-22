@@ -396,23 +396,38 @@ _KNOWN_EXTRA_CORPUS_LICENSES: dict[str, dict[str, str]] = {
     },
     "s13_greek_helldate": {
         "title": "Hell-Date Ancient Greek Papyri Ground Truth",
-        "license": "CC-BY-4.0",
-        "source_url": "",
+        "license": "CC-BY-NC-4.0",
+        "source_url": "https://zenodo.org/records/15083590",
     },
     "w5_greek_icdar2023_papyri": {
         "title": "ICDAR 2023 Greek Papyri Ground Truth",
         "license": "CC-BY-NC-4.0",
-        "source_url": "",
+        "source_url": "https://zenodo.org/records/13825619",
     },
     "armenian_nomikos": {
-        "title": "Nomikos Medieval Armenian Codex Ground Truth",
-        "license": "CC-BY-4.0",
-        "source_url": "",
+        "title": "Nomikos Medieval Armenian Codex Ground Truth (BnF Gallica / UCLA NC images)",
+        "license": "CC-BY-NC-4.0",
+        "source_url": "https://huggingface.co/datasets/nomikos-project/armenian-manuscript-htr",
+    },
+    "s13_greek_bnf1360": {
+        "title": "Nomikos Greek Manuscript HTR — BnF Grec 1360 (Gallica NC images)",
+        "license": "CC-BY-NC-4.0",
+        "source_url": "https://huggingface.co/datasets/nomikos-project/greek-manuscript-htr",
+    },
+    "s13_syriac_alqosh65": {
+        "title": "Nomikos East Syriac Manuscript HTR — Alqosh 65 (holding-collection image terms)",
+        "license": "CC-BY-NC-4.0",
+        "source_url": "https://huggingface.co/datasets/nomikos-project/syriac-manuscript-htr",
+    },
+    "s13_arabic_muharaf_pagexml": {
+        "title": "Muharaf Dataset with Standard PageXML",
+        "license": "CC-BY-NC-SA-4.0",
+        "source_url": "https://zenodo.org/records/21453896",
     },
     "ethiopic_hhd": {
         "title": "HHD Historical Ethiopic (Ge'ez) Ground Truth",
         "license": "CC-BY-4.0",
-        "source_url": "",
+        "source_url": "https://huggingface.co/datasets/OCR-Ethiopic/HHD-Ethiopic",
     },
 }
 
@@ -441,7 +456,9 @@ def _load_corpus_catalog_map(catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_
             out[cid] = {
                 "corpus_id": cid,
                 "title": str(rec.get("title") or cid),
-                "license": str(rec.get("license") or "UNKNOWN").strip(),
+                "license": str(rec.get("effective_license") or rec.get("license") or "UNKNOWN").strip(),
+                "annotation_license": str(rec.get("annotation_license") or rec.get("license") or "UNKNOWN").strip(),
+                "image_license": str(rec.get("image_license") or rec.get("license") or "UNKNOWN").strip(),
                 "source_url": str(rec.get("source_url") or "").strip(),
             }
     except Exception:
@@ -453,9 +470,9 @@ def _load_corpus_catalog_map(catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_
 def is_license_commercial_safe(license_str: str) -> bool:
     """Return True strictly for recognized open licenses permitting commercial reuse (no NC/research-only/unknown)."""
     low = (license_str or "").strip().lower()
-    if not low or low in {"unknown", "unspecified", "proprietary", "all-rights-reserved"}:
+    if not low or low in {"unknown", "unspecified", "proprietary", "all-rights-reserved", "other", "mixed"}:
         return False
-    if any(tok in low for tok in ("-nc", "non-commercial", "noncommercial", "research", "nd", "restricted")):
+    if any(tok in low for tok in ("-nc", "nc-", "non-commercial", "noncommercial", "research", "institutional", "gallica", "digivatlib", "holding", "nd", "restricted")):
         return False
     return any(
         tok in low

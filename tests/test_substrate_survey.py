@@ -294,3 +294,35 @@ def test_end_to_end_survey_and_profile_loader(tmp_path: Path) -> None:
     prof_alias = load_script_substrate_profile("hebrew", survey_json=json_p)
     assert prof_alias["script"] == "hebrew_genizah"
     assert prof_alias["sample_count"] >= 1
+
+
+def test_harvest_substrate_library_commercial_safe_only_blocks_nc_and_unverified(tmp_path: Path) -> None:
+    comm_img = tmp_path / "greek_eparchos_16c" / "eparchos_page_01.jpg"
+    nc_biblia = tmp_path / "hebrew_biblia_med" / "biblia_page_01.jpg"
+    nc_img_split = tmp_path / "em_italian_episearch_18c" / "episearch_page_01.jpg"
+    unverified = tmp_path / "mystery_private_scans" / "unknown_page_01.jpg"
+    for idx, p in enumerate((comm_img, nc_biblia, nc_img_split, unverified), start=1):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(p), _make_smooth_vellum(700, 900, seed=10 + idx))
+
+    candidates = [
+        {"path": str(comm_img), "script": "greek_byzantine", "corpus_name": "greek_eparchos_16c", "split": "train_pool", "harvest_eligible": True},
+        {"path": str(nc_biblia), "script": "hebrew_codex", "corpus_name": "hebrew_biblia_med", "split": "train_pool", "harvest_eligible": True},
+        {"path": str(nc_img_split), "script": "european_early_modern", "corpus_name": "em_italian_episearch_18c", "split": "train_pool", "harvest_eligible": True},
+        {"path": str(unverified), "script": "other_archival", "corpus_name": "mystery_private_scans", "split": "train_pool", "harvest_eligible": True},
+    ]
+
+    lib_out = tmp_path / "comm_safe_lib"
+    idx_doc = harvest_substrate_library(
+        candidates,
+        output_dir=lib_out,
+        eval_root=None,
+        swatch_size=192,
+        commercial_safe_only=True,
+    )
+    assert idx_doc["commercial_safe_only"] is True
+    assert idx_doc["skipped_non_commercial_candidates"] == 3
+    assert idx_doc["swatch_count"] >= 1
+    assert all(s["source_corpus"] == "greek_eparchos_16c" for s in idx_doc["swatches"])
+    assert all(s["source_license"] == "CC-BY-4.0" for s in idx_doc["swatches"])
+

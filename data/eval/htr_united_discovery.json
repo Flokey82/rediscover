@@ -1,0 +1,2734 @@
+{
+  "generated_at_utc": "2026-12-22T13:58:20.790776+00:00",
+  "source_url": "https://raw.githubusercontent.com/HTR-United/htr-united/master/catalog.json",
+  "total_catalog_entries": 138,
+  "matched_entries": 138,
+  "summary": {
+    "new_non_latin_commercial_safe": 15,
+    "new_non_latin_nc_or_unknown": 0,
+    "new_latin_commercial_safe": 98,
+    "top_scripts": {
+      "Latn": 119,
+      "Grek": 12,
+      "Arab": 5,
+      "Latf": 4,
+      "Deva": 2,
+      "Hant": 1,
+      "Mlym": 1,
+      "Hebr": 1,
+      "Syre": 1,
+      "Syrj": 1
+    },
+    "top_languages": {
+      "fra": 57,
+      "lat": 31,
+      "deu": 15,
+      "frm": 12,
+      "eng": 11,
+      "grc": 10,
+      "ita": 6,
+      "fro": 6,
+      "nld": 5,
+      "spa": 5,
+      "ara": 4,
+      "gmh": 4,
+      "osp": 2,
+      "heb": 2,
+      "syr": 2,
+      "cat": 2,
+      "ces": 2,
+      "por": 2,
+      "arg": 1,
+      "hin": 1
+    }
+  },
+  "entries": [
+    {
+      "title": "Ibero-Romance Handwriting in Arabic Script (IRHAS)",
+      "url": "https://doi.org/10.5281/zenodo.21824878",
+      "languages": [
+        "osp",
+        "arg",
+        "ara"
+      ],
+      "scripts": [
+        "Arab"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1400–1610",
+      "format": "Alto-XML",
+      "volume": "480 files, 10,825 lines, 550,299 characters",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "TranscriboQuest_Arabic_team",
+      "url": "https://doi.org/10.5281/zenodo.13757236",
+      "languages": [
+        "ara"
+      ],
+      "scripts": [
+        "Arab"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1200–1600",
+      "format": "Alto-XML",
+      "volume": "153 lines",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground truth data for printed Devanagari",
+      "url": "https://doi.org/10.11588/data/EGOKEI",
+      "languages": [
+        "hin",
+        "san",
+        "bra"
+      ],
+      "scripts": [
+        "Deva"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1880–1953",
+      "format": "Alto-XML",
+      "volume": "4,333 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground truth for the Palatine Anthology (HTR_CPgr23)",
+      "url": "https://gitlab.huma-num.fr/ecrinum/anthologia/htr_cpgr23",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "900–1000",
+      "format": "Alto-XML",
+      "volume": "114,273 characters, 70 files, 3,374 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "old-ancient-greek-print-dataset",
+      "url": "https://doi.org/10.5281/zenodo.22098097",
+      "languages": [
+        "grc",
+        "lat"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1644–2000",
+      "format": "Alto-XML",
+      "volume": "37 files, 2,113 lines, 69,351 characters",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CHI-KNOW-PO CORPUS",
+      "url": "https://github.com/calfa-co/chi-know-po",
+      "languages": [
+        "lzh"
+      ],
+      "scripts": [
+        "Hant"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1604–1921",
+      "format": "Page-XML",
+      "volume": "1,248 lines, 104,536 characters, 327 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Eutyches",
+      "url": "https://github.com/malamatenia/Eutyches",
+      "languages": [
+        "lat",
+        "grc"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "850–900",
+      "format": "Alto-XML",
+      "volume": "65 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FoNDUE-GasparoSardiToponomasia-Dataset",
+      "url": "https://github.com/PaulineJac/GasparoSardiToponomasia/tree/main/HTR",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn",
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1561–1570",
+      "format": "Alto-XML",
+      "volume": "49 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "GT4HistCommentLayout: Layout Ground Truth for Historical Commentaries",
+      "url": "https://github.com/AjaxMultiCommentary/GT-commentaries-OLR",
+      "languages": [
+        "eng",
+        "deu",
+        "lat",
+        "grc"
+      ],
+      "scripts": [
+        "Latn",
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1835–1903",
+      "format": "Alto-XML",
+      "volume": "0 characters, 371 files, 0 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "LiDi1.0-project",
+      "url": "https://github.com/Giorgiaagostini/LiDi1.0-project",
+      "languages": [
+        "ita"
+      ],
+      "scripts": [
+        "Latn",
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1568–1580",
+      "format": "Alto-XML",
+      "volume": "195 files",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Projet Exposition universelle de 1878",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/TNAH-2021-Expositions_Universelles",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn",
+        "Grek",
+        "Deva",
+        "Arab"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1881–1881",
+      "format": "Alto-XML",
+      "volume": "155,022 characters, 56 files, 2,620 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "gt_structure_text",
+      "url": "https://github.com/OCR-D/gt_structure_text",
+      "languages": [
+        "eng",
+        "fra",
+        "deu",
+        "heb",
+        "lat"
+      ],
+      "scripts": [
+        "Latn",
+        "Latf"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1500–1900",
+      "format": "Page-XML",
+      "volume": "640,976 characters, 217 files, 6,608 lines",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Incunabula Reichenau",
+      "url": "https://doi.org/10.5281/zenodo.11046061",
+      "languages": [
+        "lat",
+        "deu"
+      ],
+      "scripts": [
+        "Latn",
+        "Latf"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1470–1510",
+      "format": "Page-XML",
+      "volume": "2,200 pages",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Shakespeare-Scott translations",
+      "url": "https://github.com/millawell/ocr-data",
+      "languages": [
+        "eng",
+        "deu"
+      ],
+      "scripts": [
+        "Latn",
+        "Latf"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1815–1852",
+      "format": "Alto-XML",
+      "volume": "5,354 lines, 131 files, 131 regions",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground Truth data for printed Malayalam",
+      "url": "https://doi.org/10.11588/data/L2KRZO",
+      "languages": [
+        "mal"
+      ],
+      "scripts": [
+        "Mlym"
+      ],
+      "non_latin": true,
+      "script_type": "only-typed",
+      "time": "1850–1996",
+      "format": "Page-XML",
+      "volume": "43 pages",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "RASAM 1",
+      "url": "https://github.com/calfa-co/rasam-dataset",
+      "languages": [
+        "ara"
+      ],
+      "scripts": [
+        "Arab"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1700–1899",
+      "format": "Page-XML",
+      "volume": "300 pages, 7,540 lines, 300 files",
+      "declared_license": "Apache-2.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "TariMa",
+      "url": "https://github.com/calfa-co/tarima",
+      "languages": [
+        "ara"
+      ],
+      "scripts": [
+        "Arab"
+      ],
+      "non_latin": true,
+      "script_type": "mainly-manuscript",
+      "time": "1500–1899",
+      "format": "Page-XML",
+      "volume": "120 files, 2,673 lines, 146,667 characters",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "EPARCHOS",
+      "url": "https://zenodo.org/records/4095301",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1500–1530",
+      "format": "Page-XML",
+      "volume": "2,272 lines, 116,894 characters, 120 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground-Truthed Data Set of Zenon Papyri for Handwritten Text Recognition",
+      "url": "https://zenodo.org/records/6565706",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "-250–-230",
+      "format": "Page-XML",
+      "volume": "321 lines, 5,850 characters, 27 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Stavronikita Monastery Collection No. 114",
+      "url": "https://zenodo.org/records/5578251",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1401–1500",
+      "format": "Page-XML",
+      "volume": "1,006 lines, 44 files, 44 regions",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Stavronikita Monastery Collection No. 53",
+      "url": "https://zenodo.org/records/5595669",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1301–1350",
+      "format": "Page-XML",
+      "volume": "1,038 lines, 54 files, 54 regions",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Stavronikita Monastery Collection No. 79",
+      "url": "https://zenodo.org/records/5578136",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1501–1600",
+      "format": "Page-XML",
+      "volume": "803 lines, 40 files, 40 regions",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "BiblIA",
+      "url": "https://zenodo.org/record/5167263",
+      "languages": [
+        "heb"
+      ],
+      "scripts": [
+        "Hebr"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1000–1499",
+      "format": "Alto-XML",
+      "volume": "202 files, 202 pages, 12,461 lines",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Diplomatic HTR ground truth dataset for an Early New High German transcription model (15th century), Version 2",
+      "url": "https://zenodo.org/records/21257167",
+      "languages": [
+        "gmh"
+      ],
+      "scripts": [
+        "Latf"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1480–1485",
+      "format": "Page-XML",
+      "volume": "2,177 lines, 110,618 characters, 50 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "MS Jerusalem, Saint Mark’s Monastery 36, Ground Truth from HTR Winter School 2025",
+      "url": "https://doi.org/10.5281/zenodo.18157525",
+      "languages": [
+        "syr"
+      ],
+      "scripts": [
+        "Syre"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1100–1399",
+      "format": "Page-XML",
+      "volume": "266 pages, 17,836 lines, 311,392 characters",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "ÖNB Cod. Syr. 1, Ground Truth from HTR Winter School 2024",
+      "url": "https://doi.org/10.5281/zenodo.14714089",
+      "languages": [
+        "syr"
+      ],
+      "scripts": [
+        "Syrj"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "1545–1545",
+      "format": "Page-XML",
+      "volume": "2,869 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HPGTR Dataset",
+      "url": "https://github.com/vivianpl/hpgtr",
+      "languages": [
+        "grc"
+      ],
+      "scripts": [
+        "Grek"
+      ],
+      "non_latin": true,
+      "script_type": "only-manuscript",
+      "time": "0901–1600",
+      "format": "Page-XML",
+      "volume": "1,698 lines, 70 files, 178 regions",
+      "declared_license": "CC-BY-NC-SA 3.0",
+      "commercial_safe_declared": false,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "AMSMB HTR",
+      "url": "https://dataverse.bsc.es/citation?persistentId=perma:BSC/0VB0MC",
+      "languages": [
+        "lat",
+        "cat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1208–1499",
+      "format": "Page-XML",
+      "volume": "3,369 lines, 100 files",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "ANR e-NDP Ground Truth",
+      "url": "https://zenodo.org/records/7575693",
+      "languages": [
+        "fra",
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1326–1504",
+      "format": "Page-XML",
+      "volume": "512 pages, 34,231 lines, 3,320,407 characters",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Antoine Verard extracts",
+      "url": "https://github.com/LaurieHoeben/Verard-corpus",
+      "languages": [
+        "frm"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-typed",
+      "time": "1489–1503",
+      "format": "Page-XML",
+      "volume": "4,710 lines",
+      "declared_license": "Etalab OL 2.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Argus des Brevets",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/TNAH-2021-ArgusDesBrevets",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1910–1910",
+      "format": "Alto-XML",
+      "volume": "55,156 characters, 17 files, 1,962 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "ARletta",
+      "url": "https://zenodo.org/records/11191457",
+      "languages": [
+        "nld",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1600–1940",
+      "format": "Page-XML",
+      "volume": "431,359 lines, 44,536 regions, 10,267 pages",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Belfort",
+      "url": "https://zenodo.org/record/8041668",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1790–1946",
+      "format": "Image-Text-Pairs",
+      "volume": "24,105 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Burchards Dekret Digital (BDD) Segmentation Data",
+      "url": "https://github.com/michaelscho/bdd-segmentation-data",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1000–1199",
+      "format": "Page-XML",
+      "volume": "3,000 pages",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Caroline Minuscule by Rescribe",
+      "url": "https://github.com/rescribe/carolineminuscule-groundtruth",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "800–1199",
+      "format": "Alto-XML",
+      "volume": "17,155 characters, 17 files, 457 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Charters and Records of Königsfelden Abbey and Bailiwick (1308-1662)",
+      "url": "https://doi.org/10.5281/zenodo.5179361",
+      "languages": [
+        "lat",
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1292–1570",
+      "format": "Page-XML",
+      "volume": "60,000 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Chateau de Chavigny",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/HN2021-ChateauChavigny",
+      "languages": [
+        "frm"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1568–1599",
+      "format": "Alto-XML",
+      "volume": "9,126 characters, 6 files, 253 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Copiste d’un jour",
+      "url": "https://github.com/banq-dcn/Copiste-d-un-jour",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "2024–2024",
+      "format": "Alto-XML",
+      "volume": "333 files, 333 pages, 316,715 characters",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Corpus Modern Roman Languages",
+      "url": "https://github.com/HTRomance-Project/modern-roman-languages",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1600–1800",
+      "format": "Alto-XML",
+      "volume": "114,094 characters, 168 files, 3,386 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA Early Modern Books",
+      "url": "https://github.com/HTR-United/cremma-16-17-print",
+      "languages": [
+        "frm",
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1779",
+      "format": "Alto-XML",
+      "volume": "84,726 characters, 98 files, 2,603 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA Manuscrits du 17e",
+      "url": "https://github.com/HTR-United/CREMMA-MSS-17",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1600–1699",
+      "format": "Alto-XML",
+      "volume": "81,909 characters, 111 files, 2,245 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA Manuscrits du 18e",
+      "url": "https://github.com/HTR-United/CREMMA-MSS-18",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1700–1799",
+      "format": "Alto-XML",
+      "volume": "141,690 characters, 125 files, 4,019 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA Manuscrits du 19e",
+      "url": "https://github.com/HTR-United/CREMMA-MSS-19",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1800–1899",
+      "format": "Alto-XML",
+      "volume": "55,581 characters, 69 files, 1,807 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA Manuscrits du 20e",
+      "url": "https://github.com/HTR-United/CREMMA-MSS-20",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1900–1999",
+      "format": "Alto-XML",
+      "volume": "5,764 characters, 13 files, 224 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Cremma Medieval",
+      "url": "https://github.com/HTR-United/cremma-medieval",
+      "languages": [
+        "fra",
+        "fro"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1100–1499",
+      "format": "Alto-XML",
+      "volume": "612,000 characters, 279 files, 22,848 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA Medii Aevi",
+      "url": "https://github.com/HTR-United/CREMMA-Medieval-LAT",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1100–1599",
+      "format": "Alto-XML",
+      "volume": "263,222 characters, 121 files, 7,274 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA MSS 16",
+      "url": "https://github.com/HTR-United/CREMMA-MSS-16",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1500–1599",
+      "format": "Alto-XML",
+      "volume": "10,911 characters, 9 files, 244 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA WIKIPEDIA",
+      "url": "https://github.com/HTR-United/cremma-wikipedia",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "2022–2023",
+      "format": "Alto-XML",
+      "volume": "99,680 characters, 350 files, 1,971 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "CREMMA-AN Testament De Poilus",
+      "url": "https://github.com/HTR-United/CREMMA-AN-TestamentDePoilus",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1914–1918",
+      "format": "Alto-XML",
+      "volume": "87,726 characters, 226 files, 3,330 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "DAHN Corpus",
+      "url": "https://github.com/HTR-United/dahncorpus",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1914–1924",
+      "format": "Alto-XML",
+      "volume": "475,849 characters, 547 files, 12,539 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Dataset for late medieval Castilian text recognition",
+      "url": "https://doi.org/10.5281/zenodo.7386489",
+      "languages": [
+        "spa"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1300–1500",
+      "format": "Alto-XML",
+      "volume": "28,000 lines",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "De la généalogie des dieux",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/HN2021-Boccace",
+      "languages": [
+        "frm",
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1472–1498",
+      "format": "Alto-XML",
+      "volume": "109,409 characters, 47 files, 3,656 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "DecameronFR",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/TNAH-2021-DecameronFR",
+      "languages": [
+        "frm"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1430–1455",
+      "format": "Alto-XML",
+      "volume": "19,821 characters, 9 files, 751 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "DISTINGUO : Ground truth for Handwritten Text Recognition (HTR) on Collections of Distinctions (late 13th to late 15th century)",
+      "url": "https://nakala.fr/10.34847/nkl.48ad8b8d",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1250–1499",
+      "format": "Page-XML",
+      "volume": "15,190 lines, 682,486 characters, 1,076 regions",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Données HTR incunables du 15e siècle",
+      "url": "https://github.com/Gallicorpora/HTR-incunable-15e-siecle",
+      "languages": [
+        "frm",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1400–1500",
+      "format": "Alto-XML",
+      "volume": "245,094 characters, 149 files, 7,608 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Données HTR manuscrits du 15e siècle",
+      "url": "https://github.com/Gallicorpora/HTR-MSS-15e-Siecle",
+      "languages": [
+        "frm",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1400–1500",
+      "format": "Alto-XML",
+      "volume": "169,207 characters, 85 files, 5,937 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Données imprimés du 16e siècle",
+      "url": "https://github.com/Gallicorpora/HTR-imprime-16e-siecle",
+      "languages": [
+        "frm",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1599",
+      "format": "Alto-XML",
+      "volume": "186,202 characters, 180 files, 4,918 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Données imprimés du 18e siècle",
+      "url": "https://github.com/Gallicorpora/HTR-imprime-18e-siecle",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1700–1799",
+      "format": "Alto-XML",
+      "volume": "255,981 characters, 327 files, 8,950 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Données vérité de terrain HTR+ Annuaire des propriétaires et des propriétés de Paris et du département de la Seine (1898-1923)",
+      "url": "http://dx.doi.org/10.34847/nkl.acb724xs",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1898–1923",
+      "format": "Alto-XML",
+      "volume": "169 pages, 19,022 lines, 641,401 characters",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "EHRI Dataset",
+      "url": "https://github.com/FloChiff/ehri-dataset",
+      "languages": [
+        "eng",
+        "ces",
+        "deu",
+        "slk",
+        "hun",
+        "pol",
+        "dan"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1936–1958",
+      "format": "Alto-XML",
+      "volume": "252 files, 540,645 characters, 9,203 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Fabliaux",
+      "url": "https://github.com/CIHAM-HTR/Fabliaux",
+      "languages": [
+        "fro"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1200–1402",
+      "format": "Alto-XML",
+      "volume": "44,963 characters, 25 files, 2,070 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FoNDUE Spanish chapbooks 19th c. Dataset",
+      "url": "https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset",
+      "languages": [
+        "cat",
+        "spa",
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1770–1920",
+      "format": "Alto-XML",
+      "volume": "270,718 characters, 12,526 lines, 198 pages",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-EN-PRINT-20",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-EN-PRINT-20",
+      "languages": [
+        "eng"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1999–1900",
+      "format": "Alto-XML",
+      "volume": "82,834 characters, 30 files, 1,728 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-ES-PRINT-19",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-ES-PRINT-19",
+      "languages": [
+        "spa"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1899–1800",
+      "format": "Alto-XML",
+      "volume": "64,038 characters, 48 files, 1,668 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-FR-MSS-18",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-FR-MSS-18",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1700–1799",
+      "format": "Alto-XML",
+      "volume": "232,519 characters, 228 files, 6,446 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-FR-PRINT-16",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-FR-PRINT-16",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1600",
+      "format": "Alto-XML",
+      "volume": "504,656 characters, 930 files, 17,817 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-FR-PRINT-20",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-FR-PRINT-20",
+      "languages": [
+        "eng"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1999–1900",
+      "format": "Alto-XML",
+      "volume": "80,643 characters, 54 files, 1,581 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-IT-PRINT-20",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-IT-PRINT-20",
+      "languages": [
+        "ita"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1999–1900",
+      "format": "Alto-XML",
+      "volume": "54,628 characters, 28 files, 1,150 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-MLT-ART",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-MLT-ART",
+      "languages": [
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1842–1961",
+      "format": "Alto-XML",
+      "volume": "141,786 characters, 215 files, 5,664 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FONDUE-MLT-CAT",
+      "url": "https://github.com/FoNDUE-HTR/FONDUE-MLT-CAT",
+      "languages": [
+        "por",
+        "fra",
+        "ita"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1818–1972",
+      "format": "Alto-XML",
+      "volume": "1,285,113 characters, 1,381 files, 43,112 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "FoNDUE_Kunsthistorisches-UZH_Archivdatenbank",
+      "url": "https://github.com/FoNDUE-HTR/FoNDUE_Kunsthistorisches-UZH_Archivdatenbank",
+      "languages": [
+        "deu",
+        "fra",
+        "ita"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "evenly-mixed",
+      "time": "1900–1999",
+      "format": "Alto-XML",
+      "volume": "1,100 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "GenAuto TD Corpus",
+      "url": "https://github.com/jpmjpmjpm/genauto-td-htr.git",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1792–1902",
+      "format": "Alto-XML",
+      "volume": "300 pages, 150 images, 150 files",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground truth for Neue Zürcher Zeitung black letter period",
+      "url": "https://zenodo.org/record/3333627#.YhN1G1vMLUQ",
+      "languages": [
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1780–1946",
+      "format": "Alto-XML",
+      "volume": "43,173 lines, 167 files, 6,318 regions",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground Truth Set for Handwritten Text Recognition (HTR/OCR): Dresdner Hofdiarium 1653-56 (Mscr.Dresd.K.113) - 17th century Kurrent manuscript",
+      "url": "https://doi.org/10.5281/zenodo.15303398",
+      "languages": [
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1653–1656",
+      "format": "Alto-XML",
+      "volume": "12 pages",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "GT and HTR of VOC (Dutch East-Asia Company), WIC (Dutch West-Asia Company) and notarial deeds.",
+      "url": "https://doi.org/10.5281/zenodo.6414086",
+      "languages": [
+        "nld"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1600–1899",
+      "format": "Page-XML",
+      "volume": "6,000 pages, 251,889 lines, 6,350 files",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "GT Celestine Doniau-Danest",
+      "url": "https://github.com/alix-tz/dataset-celestine-doniau-danest",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1914–1915",
+      "format": "Alto-XML",
+      "volume": "8,024 characters, 4 files, 144 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTR - Araucania manuscript XIX",
+      "url": "https://github.com/Proyecto-Ocupacion-Araucania-UChile/HTR_Araucania_XIX",
+      "languages": [
+        "spa"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1859–1877",
+      "format": "Alto-XML",
+      "volume": "117,155 characters, 180 files, 3,932 lines",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTR Front Justice",
+      "url": "https://github.com/Front-Justice/htr-front-justice.git",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "evenly-mixed",
+      "time": "1914–1919",
+      "format": "Alto-XML",
+      "volume": "1,726,913 characters, 1,286 files, 32,352 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTR-SETAF-Jean-Michel",
+      "url": "https://github.com/SETAFDH/HTR-SETAF-Jean-Michel",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1600",
+      "format": "Alto-XML",
+      "volume": "651,491 characters, 858 files, 25,406 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTR-SETAF-LesFaictzJCH",
+      "url": "https://github.com/SETAFDH/HTR-SETAF-LesFaictzJCH",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1600",
+      "format": "Alto-XML",
+      "volume": "311,547 characters, 232 files, 6,853 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTR-SETAF-Pierre-de-Vingle",
+      "url": "https://github.com/SETAFDH/HTR-SETAF-Pierre-de-Vingle",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1600",
+      "format": "Alto-XML",
+      "volume": "1,952,820 characters, 1,992 files, 72,618 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTRomance, Medieval French corpus of ground-truth for Handwritten Text Recognition and Layout Segmentation",
+      "url": "https://github.com/HTRomance-Project/medieval-french",
+      "languages": [
+        "fro"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1200–1499",
+      "format": "Alto-XML",
+      "volume": "301,037 characters, 138 files, 10,769 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTRomance, Medieval Latin corpus of ground-truth for Handwritten Text Recognition and Layout Segmentation",
+      "url": "https://github.com/HTRomance-Project/medieval-latin",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1100–1499",
+      "format": "Alto-XML",
+      "volume": "297,334 characters, 143 files, 9,008 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTRomance, Medieval Spain corpus of ground-truth for Handwritten Text Recognition and Layout Segmentation",
+      "url": "https://github.com/HTRomance-Project/middle-ages-in-spain",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1100–1499",
+      "format": "Alto-XML",
+      "volume": "160,772 characters, 86 files, 4,504 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "iForal-Dataset",
+      "url": "https://github.com/Arch-W/iForal-Dataset",
+      "languages": [
+        "lat",
+        "por"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1217–1491",
+      "format": "Page-XML",
+      "volume": "776,873 characters, 180 files, 8,009 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Imprimés 17e siècle",
+      "url": "https://github.com/Gallicorpora/HTR-imprime-17e-siecle",
+      "languages": [
+        "frm",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1600–1699",
+      "format": "Alto-XML",
+      "volume": "255,981 characters, 327 files, 8,950 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Jeu de données HTR « Titres nobiliaires 17e-18e siècles »",
+      "url": "https://github.com/HisMoDoc-HTR/TitresNobiliaires_17_18/tree/main",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1600–1799",
+      "format": "Alto-XML",
+      "volume": "726 lines, 44 pages, 242 regions",
+      "declared_license": "Etalab OL 2.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Jeu de données OCR - Incunables sévillans 1494-1500",
+      "url": "https://doi.org/10.5281/zenodo.3643393",
+      "languages": [
+        "spa"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1494–1500",
+      "format": "Alto-XML",
+      "volume": "4,836 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "John Calvin’s handwriting",
+      "url": "https://github.com/pippaJeanne/HTR-Jean-Calvin",
+      "languages": [
+        "fra",
+        "frm"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1500–1599",
+      "format": "Image-Text-Pairs",
+      "volume": "13 pages",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Joseph Hooker HTR",
+      "url": "https://github.com/jschaefer738b/JosephHookerHTR.git",
+      "languages": [
+        "eng"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1850–1911",
+      "format": "Page-XML",
+      "volume": "7,100 lines, 337 files, 337 pages",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Klosterneuburg, Stiftsbibl., Cod. 48 - Ground Truth: Initial Release",
+      "url": "https://doi.org/10.5281/zenodo.7466927",
+      "languages": [
+        "gmh"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1440–1449",
+      "format": "Alto-XML",
+      "volume": "68 pages, 4,605 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "La Correspondances Jacques Doucet - René Jean",
+      "url": "https://gitlab.inha.fr/snr/LaCorrespondanceDoucetReneJean",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1908–1929",
+      "format": "Alto-XML",
+      "volume": "83,312 characters, 2,987 lines, 200 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Les carnets de fouilles manuscrits de Jean-Jacques Hatt: verité de terrain pour un modèle HTR",
+      "url": "https://nakala.fr/10.34847/nkl.116al580",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1942–1944",
+      "format": "Image-Text-Pairs",
+      "volume": "107 pages",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Les Papiers Barye",
+      "url": "https://gitlab.inha.fr/snr/LesPapiersBarye",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1819–1914",
+      "format": "Alto-XML",
+      "volume": "362,629 characters, 17,880 lines, 918 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Liber",
+      "url": "https://github.com/CIHAM-HTR/Liber",
+      "languages": [
+        "fro",
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1300–1400",
+      "format": "Alto-XML",
+      "volume": "134,899 characters, 37 files, 3,789 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Maxime Kovalewsky - Coutume contemporaine et loi ancienne: droit coutumier ossétien",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/HN2021-Kovalewsky-1893",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1893–1893",
+      "format": "Alto-XML",
+      "volume": "45,626 characters, 28 files, 983 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Medieval Anglicana Legal Texts (13th-14th Century)",
+      "url": "https://huggingface.co/datasets/digital-history-bielefeld/image-text_anglicana-legal-texts",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1200–1400",
+      "format": "Image-Text-Pairs",
+      "volume": "21,579 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Memorials for Jane Lathrop Stanford",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/HN2021-Memorials_Jane_Lathrop_Stanford",
+      "languages": [
+        "eng"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "evenly-mixed",
+      "time": "1905–1905",
+      "format": "Alto-XML",
+      "volume": "18,323 characters, 41 files, 774 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ministerie van Kolonien, 2.10.01 & 2.10.02, ground truth for HTR training (1814-1900)",
+      "url": "https://zenodo.org/records/19549948",
+      "languages": [
+        "nld"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1814–1900",
+      "format": "Page-XML",
+      "volume": "2,773 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Miscellaneous archives, ground truth for HTR training (16th to 19th centruy)",
+      "url": "https://zenodo.org/records/19450810",
+      "languages": [
+        "nld"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1500–1900",
+      "format": "Page-XML",
+      "volume": "1,879 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Moonshines",
+      "url": "https://github.com/alix-tz/moonshines",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "2023–2023",
+      "format": "Alto-XML",
+      "volume": "27,734 characters, 45 files, 1,016 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Notaires de Paris - Bronod",
+      "url": "https://github.com/HTR-United/lectaurep-bronod",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1742–1745",
+      "format": "Page-XML",
+      "volume": "359,094 characters, 100 files, 3,702 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Notaires de Paris - Mariages et Divorces",
+      "url": "https://github.com/HTR-United/lectaurep-mariages-et-divorces",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1829–1928",
+      "format": "Page-XML",
+      "volume": "1,969,488 characters, 104 files, 20,304 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Notaires de Paris - Répertoires",
+      "url": "https://github.com/HTR-United/lectaurep-repertoires",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1830–1939",
+      "format": "Alto-XML",
+      "volume": "525,786 characters, 218 files, 29,410 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "NuBIS-OCR",
+      "url": "https://github.com/ksefil/NuBIS-OCR",
+      "languages": [
+        "fra",
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1602–1989",
+      "format": "Alto-XML",
+      "volume": "57 pages",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "OCR Corse",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/HN2021-OCR-Poesie-Corse",
+      "languages": [
+        "cos",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1926–1927",
+      "format": "Alto-XML",
+      "volume": "41,205 characters, 47 files, 1,681 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "OCR17plus",
+      "url": "https://github.com/e-ditiones/OCR17plus",
+      "languages": [
+        "frm"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1600–1700",
+      "format": "Alto-XML",
+      "volume": "25,628 lines, 965 files, 3,923 regions",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Padeřov-Bible-handwriting-ground-truth",
+      "url": "https://zenodo.org/record/7467034#.Y6LQZBWZM2w",
+      "languages": [
+        "ces"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1432–1435",
+      "format": "Page-XML",
+      "volume": "63 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Peraire Ground Truth",
+      "url": "https://github.com/alix-tz/peraire-ground-truth",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1928–1990",
+      "format": "Alto-XML",
+      "volume": "97,505 characters, 67 files, 2,307 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Projet Correspondance Berlioz",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/TNAH-2021-Projet-Correspondance-Berlioz",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1823–1844",
+      "format": "Alto-XML",
+      "volume": "13,474 characters, 16 files, 367 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Projet Notre-Dame",
+      "url": "https://github.com/PSL-Chartes-HTR-Students/TNAH-2021-Projet-Notre-Dame",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1860–1860",
+      "format": "Alto-XML",
+      "volume": "29,286 characters, 12 files, 735 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "SETAF-autres-gothique",
+      "url": "https://github.com/SETAFDH/SETAF-autres-gothique",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1600",
+      "format": "Alto-XML",
+      "volume": "11,337 characters, 15 files, 590 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "SETAF-autres-romain",
+      "url": "https://github.com/SETAFDH/SETAF-autres-romain",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1500–1600",
+      "format": "Alto-XML",
+      "volume": "1,141,651 characters, 1,738 files, 51,050 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Staten-Generaal, 1.01.02, ground truth for HTR training (1576-1796)",
+      "url": "https://zenodo.org/records/19551834",
+      "languages": [
+        "nld"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1576–1796",
+      "format": "Page-XML",
+      "volume": "905 files",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Tables_decennales_HTR",
+      "url": "https://github.com/Lucie-Louis/Tables_decennales_HTR",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1902–1913",
+      "format": "Alto-XML",
+      "volume": "1,632 lines, 17 images, 31,870 characters",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Tapus Corpus",
+      "url": "https://github.com/HTR-United/tapuscorpus",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-typed",
+      "time": "1900–1999",
+      "format": "Page-XML",
+      "volume": "131,511 characters, 151 files, 4,376 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "The POPP datasets",
+      "url": "https://zenodo.org/record/6581158",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1926–1926",
+      "format": "Alto-XML",
+      "volume": "7,050 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "The Revolutionary City Corpus (1758-1805): Ground Truth for Handwritten Text Recognition (HTR) for 18th Century Documents in English",
+      "url": "https://zenodo.org/records/15776323",
+      "languages": [
+        "eng",
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1758–1805",
+      "format": "Alto-XML",
+      "volume": "3,316 files, 95,990 lines, 9,439 regions",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "TIMEUS Corpus",
+      "url": "https://github.com/HTR-United/timeuscorpus",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "evenly-mixed",
+      "time": "1858–1858",
+      "format": "Page-XML",
+      "volume": "401,304 characters, 250 files, 7,701 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "TranscriboQuest 2024 Medieval Literary",
+      "url": "10.5281/zenodo.13757440",
+      "languages": [
+        "lat",
+        "dum",
+        "fro",
+        "gmh"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "800–1500",
+      "format": "Alto-XML",
+      "volume": "800 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "TranscriboQuest 2025 Medieval Vernacular Religious Texts",
+      "url": "https://doi.org/10.5281/zenodo.17062963",
+      "languages": [
+        "fro",
+        "frm",
+        "mga",
+        "lat",
+        "osp",
+        "swe",
+        "bar"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1000–1499",
+      "format": "Alto-XML",
+      "volume": "18 files, 74 lines, 59,696 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Transcriptions from medieval manuscripts related to the Augustinian canonesses in Inzigkofen",
+      "url": "https://doi.org/10.5281/zenodo.17978574",
+      "languages": [
+        "gmh"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1400–1499",
+      "format": "Page-XML",
+      "volume": "9,726 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "University of Denver Jewish Consumptives Relief Society Medical Records   Training and Validation Set",
+      "url": "http://dx.doi.org/10.5281/zenodo.4243023",
+      "languages": [
+        "eng"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "mainly-manuscript",
+      "time": "1900–1950",
+      "format": "Page-XML",
+      "volume": "36,027 lines, 3,494,619 characters, 2,660 files",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Wien ÖNB, Cod. 940, ff. 13r-142v Ground Truth from HTR Winter School 2024",
+      "url": "https://github.com/HTR-School-Vienna/-2024--carolingian-latin.git",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "800–850",
+      "format": "Page-XML",
+      "volume": "7,835 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Éditer la correspondance de Constance de Salm (1767-1845)",
+      "url": "https://github.com/sbiay/CdS-edition/tree/main/htr/verite-terrain",
+      "languages": [
+        "fra"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1800–1825",
+      "format": "Alto-XML",
+      "volume": "1,754 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Bullinger HTR Dataset",
+      "url": "https://github.com/pstroe/bullinger-htr",
+      "languages": [
+        "lat",
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1523–1575",
+      "format": "Image-Text-Pairs",
+      "volume": "165,673 lines",
+      "declared_license": "CC-BY-SA 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "EpiSearch HTR",
+      "url": "https://github.com/vedph/episearch-htr",
+      "languages": [
+        "ita"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1705–1709",
+      "format": "Alto-XML",
+      "volume": "34 files",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground Truth Set for Handwritten Text Recognition (HTR/OCR): Dresdner Hofdiarium 1673 (Mscr.Dresd.K.117) - 17th century Kurrent manuscript",
+      "url": "https://doi.org/10.5281/zenodo.15303243",
+      "languages": [
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1673–1673",
+      "format": "Alto-XML",
+      "volume": "20 pages",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Gwalther Handwriting Ground Truth",
+      "url": "https://zenodo.org/record/4780947#.YhN5pVvMLUQ",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1540–1580",
+      "format": "Alto-XML",
+      "volume": "4,040 lines, 142 files, 155 regions",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Handwritten Text Recognition Ground Truth Set: StABS Ratsbücher O10, Urfehdenbuch X",
+      "url": "https://doi.org/10.5281/zenodo.5153263",
+      "languages": [
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1563–1569",
+      "format": "Page-XML",
+      "volume": "8,000 lines",
+      "declared_license": "CC-BY-SA-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "HTRomance, Medieval Italian corpus of ground-truth for Handwritten Text Recognition and Layout Segmentation",
+      "url": "https://github.com/HTRomance-Project/medieval-italian",
+      "languages": [
+        "ita",
+        "vec"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1100–1499",
+      "format": "Alto-XML",
+      "volume": "84,694 characters, 61 files, 2,956 lines",
+      "declared_license": "CC-BY 4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Paris Bible Project (PBP)",
+      "url": "https://github.com/parisbible/ground_truth",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1200–1399",
+      "format": "Alto-XML",
+      "volume": "1,700 lines, 19 files, 40 regions",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Wien ÖNB Cod. 2160 f. 164-184 Ground Truth from HTR Winter School 2022",
+      "url": "https://zenodo.org/record/7467027#.Y6LRj3bMK3B",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "850–900",
+      "format": "Alto-XML",
+      "volume": "40 pages",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "ÖNB, Cod. 3891. Ground Truth",
+      "url": "10.5281/zenodo.7467249",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1200–1299",
+      "format": "Page-XML",
+      "volume": "952 lines",
+      "declared_license": "CC-BY-4.0",
+      "commercial_safe_declared": true,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Ground Truth Set for Handwritten Text Recognition (HTR/OCR): Dresdner Hofdiarium 1665 (Mscr.Dresd.K.80) - 17th century Kurrent manuscript",
+      "url": "https://doi.org/10.5281/zenodo.14356190",
+      "languages": [
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1665–1665",
+      "format": "Alto-XML",
+      "volume": "10 pages",
+      "declared_license": "CC-BY-NC-SA 4.0",
+      "commercial_safe_declared": false,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "Recensement Valaisan (Valais Time Machine)",
+      "url": "https://github.com/PonteIneptique/valais-recensement",
+      "languages": [
+        "fra",
+        "deu"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1870–1890",
+      "format": "Alto-XML",
+      "volume": "282,260 characters, 915 files, 59,368 lines",
+      "declared_license": "CC-BY-NC-4.0",
+      "commercial_safe_declared": false,
+      "already_in_rediscover": false,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "The Sloane Lab HTR Model",
+      "url": "https://github.com/sloanelab-org/HTR-Model",
+      "languages": [
+        "eng"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "1680–1750",
+      "format": "Alto-XML",
+      "volume": "196 pages",
+      "declared_license": "CC BY-NC-SA 4.0",
+      "commercial_safe_declared": false,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    },
+    {
+      "title": "TranscriboQuest 2025: Medieval Latin",
+      "url": "https://www.doi.org/10.5281/zenodo.17062009",
+      "languages": [
+        "lat"
+      ],
+      "scripts": [
+        "Latn"
+      ],
+      "non_latin": false,
+      "script_type": "only-manuscript",
+      "time": "800–1499",
+      "format": "Alto-XML",
+      "volume": "37 files, 5,060 lines, 358 regions",
+      "declared_license": "CC-BY-NC-SA 4.0",
+      "commercial_safe_declared": false,
+      "already_in_rediscover": true,
+      "note": "Verify image_license separately (holding-library scans may differ from catalog XML license)."
+    }
+  ]
+}

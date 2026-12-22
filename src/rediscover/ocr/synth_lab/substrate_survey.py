@@ -1422,6 +1422,61 @@ def _extract_clean_swatches_from_image(
     return chosen
 
 
+def _load_commercial_safe_corpus_lookup(
+    catalog_path: Path | None = Path("data/corpora_htr/CATALOG.json"),
+) -> dict[str, tuple[str, bool]]:
+    """Map corpus_id -> (effective_license, commercial_safe) from default_registry.yaml + CATALOG.json."""
+    from rediscover.ocr.datasets.registry import (
+        combine_licenses,
+        is_license_commercial_safe,
+        load_dataset_registry,
+    )
+
+    out: dict[str, tuple[str, bool]] = {}
+    try:
+        for cid, sp in load_dataset_registry().items():
+            out[cid.lower()] = (sp.effective_license, bool(sp.commercial_safe))
+    except Exception:
+        pass
+
+    if catalog_path is not None and catalog_path.exists():
+        try:
+            raw = json.loads(catalog_path.read_text(encoding="utf-8"))
+            for rec in raw.get("corpora") or []:
+                cid = str(rec.get("id") or rec.get("corpus_id") or "").strip().lower()
+                if not cid:
+                    continue
+                ann = str(rec.get("annotation_license") or rec.get("license") or "unknown").strip()
+                img = str(rec.get("image_license") or rec.get("license") or "unknown").strip()
+                eff = str(rec.get("effective_license") or combine_licenses(ann, img)).strip()
+                comm = is_license_commercial_safe(img) and (
+                    ann == "none_router_only" or is_license_commercial_safe(ann)
+                )
+                if "commercial_safe" in rec:
+                    comm = bool(rec["commercial_safe"]) and comm
+                out[cid] = (eff, comm)
+        except Exception:
+            pass
+    return out
+
+
+def _resolve_candidate_license(
+    corpus_name: str,
+    fp: Path,
+    lookup: dict[str, tuple[str, bool]],
+) -> tuple[str, bool]:
+    """Return `(effective_license, commercial_safe)` for a survey candidate (defaults to unverified=False)."""
+    cands = [corpus_name.strip().lower()]
+    for part in fp.parts:
+        pl = part.strip().lower()
+        if pl and pl not in cands:
+            cands.append(pl)
+    for key in cands:
+        if key in lookup:
+            return lookup[key]
+    return "unknown", False
+
+
 def harvest_substrate_library(
     candidates: Sequence[dict[str, Any]],
     output_dir: Path = Path("data/synth_substrate_library"),
@@ -1432,6 +1487,8 @@ def harvest_substrate_library(
     max_swatches_per_image: int = 2,
     max_swatches_per_bucket: int = 18,
     max_side: int = 1024,
+    commercial_safe_only: bool = False,
+    catalog_path: Path | None = Path("data/corpora_htr/CATALOG.json"),
 ) -> dict[str, Any]:
     """Harvest clean, zero-leakage real blank substrate swatches & torn leaf edge contours.
 
@@ -1439,6 +1496,8 @@ def harvest_substrate_library(
       Only candidates with `split == "train_pool"` AND `harvest_eligible == True` AND
       NOT matching `load_eval_exclude_stems(eval_root)` (or explicit `exclude_stems`)
       are ever read for pixel harvesting!
+      When `commercial_safe_only=True`, candidates whose corpus is not verified commercial-safe
+      (both `annotation_license` and `image_license`) are also strictly skipped.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     swatches_dir = output_dir / "swatches"
@@ -1448,11 +1507,13 @@ def harvest_substrate_library(
     if eval_root is not None and eval_root.exists():
         quarantine_stems |= load_eval_exclude_stems(eval_root)
     raw_ex, norm_ex = _build_exclude_lookup(quarantine_stems)
+    lic_lookup = _load_commercial_safe_corpus_lookup(catalog_path=catalog_path)
 
     bucket_counts: dict[tuple[str, str], int] = defaultdict(int)
     swatches_meta: list[dict[str, Any]] = []
     contours_meta: list[dict[str, Any]] = []
     skipped_eval_count = 0
+    skipped_nc_count = 0
     processed_train_count = 0
 
     for item in candidates:
@@ -1471,6 +1532,10 @@ def harvest_substrate_library(
 
         script = str(item.get("script", "other_archival"))
         corpus_name = str(item.get("corpus_name", fp.parent.name))
+        src_lic, src_comm = _resolve_candidate_license(corpus_name, fp, lic_lookup)
+        if commercial_safe_only and not src_comm:
+            skipped_nc_count += 1
+            continue
         # Reuse pre-computed material if present to throttle saturated (material, script) buckets
         pre_mat = item.get("material")
         if pre_mat and bucket_counts[(str(pre_mat), script)] >= max_swatches_per_bucket:
@@ -1537,6 +1602,8 @@ def harvest_substrate_library(
                         "composer_substrate": MATERIAL_TO_COMPOSER_SUBSTRATE.get(material, "clean_laid_rag"),
                         "framing_mode": analysis["framing_mode"],
                         "source_corpus": corpus_name,
+                        "source_license": src_lic,
+                        "source_commercial_safe": src_comm,
                         "source_stem": fp.stem,
                         "swatch_path": abs_path.as_posix(),
                         "rel_path": rel_path.as_posix(),
@@ -1573,6 +1640,7 @@ def harvest_substrate_library(
             {
                 "contour_count": len(contours_meta),
                 "zero_leakage_verified": True,
+                "commercial_safe_only": bool(commercial_safe_only),
                 "contours": contours_meta,
             },
             ensure_ascii=False,
@@ -1585,9 +1653,11 @@ def harvest_substrate_library(
         "schema_version": "1.0",
         "swatch_size": int(swatch_size),
         "zero_leakage_verified": True,
+        "commercial_safe_only": bool(commercial_safe_only),
         "eval_exclude_stem_count": len(quarantine_stems),
         "eval_overlap_count": 0,
         "skipped_eval_candidates": int(skipped_eval_count),
+        "skipped_non_commercial_candidates": int(skipped_nc_count),
         "processed_train_images": int(processed_train_count),
         "swatch_count": len(swatches_meta),
         "contour_count": len(contours_meta),
@@ -1888,6 +1958,7 @@ def run_substrate_survey(
     max_side: int = 1024,
     workers: int = 4,
     harvest_library: bool = True,
+    commercial_safe_only: bool = False,
     swatch_size: int = 256,
     max_swatches_per_bucket: int = 18,
 ) -> dict[str, Any]:
@@ -1899,6 +1970,9 @@ def run_substrate_survey(
         else set()
     )
     raw_ex, norm_ex = _build_exclude_lookup(exclude_stems)
+    lic_lookup = _load_commercial_safe_corpus_lookup(
+        catalog_path=(corpora_root / "CATALOG.json") if (corpora_root / "CATALOG.json").exists() else Path("data/corpora_htr/CATALOG.json")
+    )
 
     candidates = discover_survey_corpora(
         corpora_root=corpora_root,
@@ -1918,10 +1992,11 @@ def run_substrate_survey(
     swatches_meta: list[dict[str, Any]] = []
     contours_meta: list[dict[str, Any]] = []
     skipped_eval_count = 0
+    skipped_nc_count = 0
     processed_train_count = 0
 
     def _analyze_one(rec: dict[str, Any]) -> dict[str, Any] | None:
-        nonlocal skipped_eval_count, processed_train_count
+        nonlocal skipped_eval_count, skipped_nc_count, processed_train_count
         fp = Path(rec["path"])
         bgr = _read_bgr_unicode(fp)
         if bgr is None:
@@ -1935,6 +2010,7 @@ def run_substrate_survey(
         quarantined = _is_stem_excluded(fp.stem, raw_ex, norm_ex) or _is_stem_excluded(
             fp.parent.name, raw_ex, norm_ex
         )
+        src_lic, src_comm = _resolve_candidate_license(str(rec["corpus_name"]), fp, lic_lookup)
         can_harvest = (
             do_lib
             and rec["split"] == "train_pool"
@@ -1942,7 +2018,11 @@ def run_substrate_survey(
             and (not in_eval_path)
             and (not quarantined)
         )
-        if do_lib and not can_harvest:
+        if can_harvest and commercial_safe_only and not src_comm:
+            can_harvest = False
+            with lib_lock:
+                skipped_nc_count += 1
+        elif do_lib and not can_harvest:
             with lib_lock:
                 skipped_eval_count += 1
 
@@ -2007,6 +2087,8 @@ def run_substrate_survey(
                                     ),
                                     "framing_mode": metrics["framing_mode"],
                                     "source_corpus": rec["corpus_name"],
+                                    "source_license": src_lic,
+                                    "source_commercial_safe": src_comm,
                                     "source_stem": fp.stem,
                                     "swatch_path": abs_path.as_posix(),
                                     "rel_path": rel_path.as_posix(),
@@ -2112,9 +2194,11 @@ def run_substrate_survey(
             "schema_version": "1.0",
             "swatch_size": int(swatch_size),
             "zero_leakage_verified": True,
+            "commercial_safe_only": bool(commercial_safe_only),
             "eval_exclude_stem_count": len(exclude_stems),
             "eval_overlap_count": 0,
             "skipped_eval_candidates": int(skipped_eval_count),
+            "skipped_non_commercial_candidates": int(skipped_nc_count),
             "processed_train_images": int(processed_train_count),
             "swatch_count": len(swatches_meta),
             "contour_count": len(contours_meta),

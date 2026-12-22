@@ -6,8 +6,10 @@ Replaces ad-hoc per-corpus fetch/convert scripts with a single declarative regis
 
 ## Components
 
-1. **Declarative Registry (`default_registry.yaml`, `registry.py`):**
-   - Tracks Zenodo, HuggingFace, URL, and local HTR corpora with `script`, `route_bucket`, `format`, `license`, `commercial_safe`, `unicode_norm`, and `max_line_width`.
+1. **Declarative Registry & Dual-Layer License Guardrail (`default_registry.yaml`, `registry.py`):**
+   - Tracks Zenodo, HuggingFace, URL, and local HTR corpora with `script`, `route_bucket`, `format`, `annotation_license`, `image_license`, `effective_license`, `commercial_safe`, `unicode_norm`, and `max_line_width`.
+   - Enforces strict commercial-safety: `commercial_safe` is forced `False` whenever *either* `annotation_license` or `image_license` carries NC, institutional-NC, or unverified terms (e.g., `CC-BY-4.0` XML paired with Gallica/DigiVatLib/Internet Culturale NC images).
+   - Provides `compute_effective_model_license()` and `validate_hf_release_target()` to compute the strictest combined license across `(base_model_license, dataset annotation_licenses, dataset image_licenses)` and block NC/unverified weights from being uploaded to `frohrweck/rediscover-models`.
    - Extend or override locally without editing source code by creating `data/corpora_htr/registry_local.yaml`.
 2. **Canonical Converters (`converters.py`):**
    - `alto_xml` → PAGE-XML 2019 (preserves or synthesizes baselines)

@@ -2334,6 +2334,7 @@ def synth_survey_cmd(
     max_side: int = typer.Option(1024, help="Max image dimension for fast CPU feature analysis"),
     workers: int = typer.Option(4, help="Worker threads (capped at 4 to keep Chrome Remote Desktop responsive)"),
     harvest_library: bool = typer.Option(True, "--harvest-library/--no-harvest-library", help="Harvest zero-leakage real blank substrate swatches & edge contours from train_pool images"),
+    commercial_safe_only: bool = typer.Option(False, "--commercial-safe-only", help="Only harvest swatches/contours from verified commercial-safe corpora (skips NC/institutional/unverified scans)"),
     swatch_size: int = typer.Option(256, help="Harvested square swatch size in pixels"),
     max_swatches_per_bucket: int = typer.Option(18, help="Max swatches harvested per (material, script) bucket"),
 ) -> None:
@@ -2351,6 +2352,7 @@ def synth_survey_cmd(
         max_side=max_side,
         workers=workers,
         harvest_library=harvest_library,
+        commercial_safe_only=commercial_safe_only,
         swatch_size=swatch_size,
         max_swatches_per_bucket=max_swatches_per_bucket,
     )

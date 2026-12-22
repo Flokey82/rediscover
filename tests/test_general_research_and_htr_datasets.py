@@ -37,7 +37,16 @@ from rediscover.ocr.datasets.converters import (
     scrub_macos_junk,
 )
 from rediscover.ocr.datasets.preflight import render_preflight_markdown, run_preflight_audit
-from rediscover.ocr.datasets.registry import filter_datasets, get_dataset_spec, load_dataset_registry
+from rediscover.ocr.datasets.registry import (
+    COMMERCIAL_SAFE_HF_REPO,
+    NC_HF_REPO,
+    combine_licenses,
+    compute_effective_model_license,
+    filter_datasets,
+    get_dataset_spec,
+    load_dataset_registry,
+    validate_hf_release_target,
+)
 
 
 class _FakeLLMRouter:
@@ -286,11 +295,90 @@ def test_htr_dataset_registry_and_local_override(tmp_path: Path) -> None:
     local_dir = tmp_path / "corpora_htr"
     local_dir.mkdir(parents=True)
     (local_dir / "registry_local.yaml").write_text(
-        "datasets:\n  - id: my_custom_charters\n    title: Custom Charters\n    source_kind: local\n    format: line_pairs\n    script: latin\n    route_bucket: german_kanzlei\n    license: CC0\n    commercial_safe: true\n",
+        "datasets:\n"
+        "  - id: my_custom_charters\n"
+        "    title: Custom Charters\n"
+        "    source_kind: local\n"
+        "    format: line_pairs\n"
+        "    script: latin\n"
+        "    route_bucket: german_kanzlei\n"
+        "    license: CC0\n"
+        "    commercial_safe: true\n"
+        "  - id: split_nc_image_dataset\n"
+        "    title: Split License Dataset\n"
+        "    source_kind: local\n"
+        "    format: page_xml\n"
+        "    script: greek\n"
+        "    route_bucket: greek_byzantine\n"
+        "    annotation_license: CC-BY-4.0\n"
+        "    image_license: Gallica-BnF-Institutional-NC\n"
+        "    commercial_safe: true\n",
         encoding="utf-8",
     )
     sp = get_dataset_spec("my_custom_charters", data_root=tmp_path)
     assert sp.license == "CC0"
+    assert sp.commercial_safe is True
+
+    # Guardrail: even if commercial_safe: true is mistakenly declared, NC image_license forces False!
+    sp_nc = get_dataset_spec("split_nc_image_dataset", data_root=tmp_path)
+    assert sp_nc.annotation_license == "CC-BY-4.0"
+    assert sp_nc.image_license == "Gallica-BnF-Institutional-NC"
+    assert sp_nc.effective_license == "CC-BY-NC-4.0"
+    assert sp_nc.commercial_safe is False
+
+
+def test_dual_layer_license_guardrail_and_hf_release_gate(tmp_path: Path) -> None:
+    # 1. Built-in split-image datasets must never pass commercial_safe_only
+    for nc_img_id in ("s13_syriac_alqosh65", "s13_greek_bnf1360", "s13_coptic_scam_b", "em_italian_episearch_18c", "s13_arabic_muharaf_pagexml"):
+        sp = get_dataset_spec(nc_img_id, data_root=tmp_path)
+        assert sp.commercial_safe is False, f"{nc_img_id} should not be commercial_safe"
+
+    # 2. License lattice covers all key audit combinations
+    assert combine_licenses("Apache-2.0", "CC0-1.0") == "Apache-2.0"
+    assert combine_licenses("CC-BY-4.0", "Apache-2.0") == "CC-BY-4.0"
+    assert combine_licenses("CC-BY-SA-4.0", "CC-BY-NC-4.0") == "CC-BY-NC-SA-4.0"
+    assert combine_licenses("CC-BY-4.0", "CC-BY-NC-SA-4.0") == "CC-BY-NC-SA-4.0"
+    assert combine_licenses("CC-BY-4.0", "unknown") == "NC-or-Verify"
+
+    # 3. Model-level audit catches CATMuS CC-BY-4.0 base + Apache-2.0 data -> CC-BY-4.0 (commercial-safe)
+    skt = compute_effective_model_license("CC-BY-4.0", ["s13_sanskrit_himalaya"], data_root=tmp_path)
+    assert skt["effective_license"] == "CC-BY-4.0"
+    assert skt["commercial_safe"] is True
+    assert skt["recommended_hf_repo"] == COMMERCIAL_SAFE_HF_REPO
+    ok, _ = validate_hf_release_target(COMMERCIAL_SAFE_HF_REPO, skt)
+    assert ok is True
+
+    # 4. Muharaf CC-BY-4.0 base + Muharaf PageXML CC-BY-NC-SA-4.0 -> blocked from commercial-safe HF repo
+    ar = compute_effective_model_license(
+        "CC-BY-4.0",
+        ["s13_arabic_agapet", "s13_arabic_muharaf_pagexml"],
+        extra_licenses=["Apache-2.0"],
+        data_root=tmp_path,
+    )
+    assert ar["effective_license"] == "CC-BY-NC-SA-4.0"
+    assert ar["commercial_safe"] is False
+    assert ar["requires_share_alike"] is True
+    assert ar["recommended_hf_repo"] == NC_HF_REPO
+    ok_comm, msg = validate_hf_release_target(COMMERCIAL_SAFE_HF_REPO, ar)
+    assert ok_comm is False
+    assert "s13_arabic_muharaf_pagexml" in msg
+    ok_nc, _ = validate_hf_release_target(NC_HF_REPO, ar)
+    assert ok_nc is True
+
+    # 5. PTA CC-BY-SA-4.0 base + Hell-Date NC -> CC-BY-NC-SA-4.0 (preserves ShareAlike!)
+    grk = compute_effective_model_license("CC-BY-SA-4.0", ["s13_greek_helldate"], data_root=tmp_path)
+    assert grk["effective_license"] == "CC-BY-NC-SA-4.0"
+    assert grk["requires_share_alike"] is True
+
+    # 6. McCATMuS CC-BY-4.0 + EpiSearch (CC-BY-SA XML, CC-BY-NC-SA-3.0 images) -> blocked from commercial repo!
+    eu = compute_effective_model_license(
+        "CC-BY-4.0",
+        ["s13_french_cremma17", "s13_french_cremma18", "em_italian_episearch_18c"],
+        data_root=tmp_path,
+    )
+    assert eu["effective_license"] == "CC-BY-NC-SA-4.0"
+    assert eu["commercial_safe"] is False
+    assert any("em_italian_episearch_18c:image" in b for b in eu["blocking_nc_inputs"])
 
 
 def test_htr_converters_alto_cvat_linepairs_and_downscale(tmp_path: Path) -> None:

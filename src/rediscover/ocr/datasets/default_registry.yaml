@@ -1,5 +1,11 @@
 # Declarative HTR Corpus Registry for Rediscover
 # Override or extend locally by creating `data/corpora_htr/registry_local.yaml`
+#
+# Dual-layer license guardrail:
+#   - `annotation_license`: publisher license on transcriptions / XML / line polygons
+#   - `image_license`: holding-library or publisher license on manuscript images
+#   - `license`: strictest combined effective license (`combine_licenses(annotation_license, image_license)`)
+#   - `commercial_safe`: strictly True ONLY when BOTH annotation_license and image_license are commercial-compatible.
 datasets:
   - id: s13_german_dresden_kurrent
     title: "Dresdner Hofdiarien 1673 (SLUB Mscr.Dresd.K.117, Saxon Kanzleikurrent)"
@@ -12,6 +18,8 @@ datasets:
     region: german_swiss
     century: 17.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -27,6 +35,8 @@ datasets:
     region: german_swiss
     century: 19.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -42,6 +52,8 @@ datasets:
     region: german_swiss
     century: 15.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -57,6 +69,8 @@ datasets:
     region: german_swiss
     century: 15.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -72,6 +86,8 @@ datasets:
     region: german_swiss
     century: 16.5
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -87,6 +103,8 @@ datasets:
     region: western_europe
     century: 17.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -102,6 +120,8 @@ datasets:
     region: western_europe
     century: 18.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -117,6 +137,8 @@ datasets:
     region: levant_egypt
     century: 14.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -132,9 +154,29 @@ datasets:
     region: mena
     century: 13.0
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
+
+  - id: s13_arabic_muharaf_pagexml
+    title: "Muharaf Dataset with Standard PageXML (1,216 Arabic Manuscript Pages)"
+    source_kind: zenodo
+    zenodo_record_id: 21453896
+    format: page_xml
+    script: arabic
+    route_bucket: arabic_documentary
+    language: "Arabic (Documentary / Codices)"
+    region: levant_egypt
+    century: 18.5
+    license: "CC-BY-NC-SA-4.0"
+    annotation_license: "CC-BY-NC-SA-4.0"
+    image_license: "CC-BY-NC-SA-4.0"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Muharaf base model (Zenodo 14295489) is CC-BY-4.0, but the PageXML dataset (Zenodo 21453896) is CC-BY-NC-SA-4.0."
 
   - id: s13_greek_helldate
     title: "Hell-Date EGRAPSA Hellenistic Dated Papyri Dataset"
@@ -147,6 +189,8 @@ datasets:
     region: egypt
     century: -2.0
     license: "CC-BY-NC-4.0"
+    annotation_license: "CC-BY-NC-4.0"
+    image_license: "CC-BY-NC-4.0"
     commercial_safe: false
     unicode_norm: NFC
     max_line_width: 1600
@@ -161,10 +205,13 @@ datasets:
     language: "Classical Syriac (East Syriac)"
     region: mesopotamia
     century: 19.0
-    license: "CC-BY-4.0"
-    commercial_safe: true
+    license: "CC-BY-NC-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "Holding-Collection-Institutional-NC"
+    commercial_safe: false
     unicode_norm: NFC
     max_line_width: 1800
+    notes: "NOMOS XML/transcriptions are CC-BY-4.0; page images remain subject to holding-collection institutional terms."
 
   - id: s13_greek_bnf1360
     title: "Nomikos Greek Manuscript HTR (BnF Grec 1360)"
@@ -176,10 +223,13 @@ datasets:
     language: "Byzantine Greek"
     region: byzantium
     century: 14.0
-    license: "CC-BY-4.0"
-    commercial_safe: true
+    license: "CC-BY-NC-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "Gallica-BnF-Institutional-NC"
+    commercial_safe: false
     unicode_norm: NFC
     max_line_width: 1800
+    notes: "NOMOS XML/transcriptions are CC-BY-4.0; page images are governed by BnF Gallica non-commercial terms."
 
   - id: s13_coptic_scam_b
     title: "SCAM-B Napoli Sahidic Coptic (annotations + transcriptions)"
@@ -192,10 +242,13 @@ datasets:
     language: "Sahidic Coptic"
     region: egypt
     century: 10.0
-    license: "CC-BY-4.0"
-    commercial_safe: true
+    license: "CC-BY-NC-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "Italian-State-Library-Institutional-NC"
+    commercial_safe: false
     unicode_norm: NFC
     max_line_width: 1600
+    notes: "SCAM annotations are CC-BY-4.0; SCAM-A (DigiVatLib) and SCAM-B (Napoli BNN) images carry institutional non-commercial terms."
 
   - id: s13_sanskrit_himalaya
     title: "Himalaya-AI Devanagari OCR Dataset (Apache-2.0 commercial-safe)"
@@ -208,9 +261,12 @@ datasets:
     region: south_asia
     century: 18.0
     license: "Apache-2.0"
+    annotation_license: "Apache-2.0"
+    image_license: "Apache-2.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1400
+    notes: "Aggregates 7 public Devanagari OCR sub-corpora; verify individual sub-corpus terms if redistributing raw crops."
 
   - id: em_gwalther_16c_humanist
     title: "Gwalther Handwriting GT — 16th-c. Humanist Latin Correspondence"
@@ -223,6 +279,8 @@ datasets:
     region: german_swiss
     century: 15.6
     license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
@@ -237,7 +295,136 @@ datasets:
     language: "Early Modern Italian"
     region: western_europe
     century: 17.1
-    license: "CC-BY-SA-4.0"
+    license: "CC-BY-NC-SA-4.0"
+    annotation_license: "CC-BY-SA-4.0"
+    image_license: "CC-BY-NC-SA-3.0"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Repository XML is CC-BY-SA-4.0, but README documents underlying Internet Culturale page images as CC-BY-NC-SA-3.0."
+
+  - id: htru_sanskrit_heidelberg_deva
+    title: "Heidelberg UB Printed Devanagari Ground Truth (1880-1953, heiDATA EGOKEI)"
+    source_kind: url
+    urls: ["https://doi.org/10.11588/data/EGOKEI"]
+    format: alto_xml
+    script: devanagari
+    route_bucket: sanskrit_devanagari
+    language: "Sanskrit / Hindi / Braj (Devanagari)"
+    region: south_asia
+    century: 19.2
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1600
+    notes: "Verified CC-BY-4.0 (University Library Heidelberg / FID4SA, 4,333 ALTO lines)."
+
+  - id: htru_layout_gt4hist_commentaries
+    title: "GT4HistCommentLayout — Ajax Multi-Commentary Historical Layout GT (371 pages)"
+    source_kind: url
+    urls: ["https://github.com/AjaxMultiCommentary/GT-commentaries-OLR/archive/refs/heads/main.zip"]
+    format: alto_xml
+    script: latin
+    route_bucket: greek_byzantine
+    language: "Greek / Latin / English / German / French (Commentaries)"
+    region: western_europe
+    century: 18.7
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "Public-Domain"
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
+    notes: "Verified CC-BY-4.0 annotations over Public Domain 19th-c. classical commentaries — ideal for commercial-safe BLLA multi-zone layout training."
+
+  - id: htru_arabic_irhas_aljamiado
+    title: "IRHAS — Ibero-Romance Handwriting in Arabic Script / Aljamiado (1400-1610)"
+    source_kind: zenodo
+    zenodo_record_id: 21824878
+    format: alto_xml
+    script: arabic
+    route_bucket: arabic_maghrebi
+    language: "Old Spanish / Aragonese / Arabic (Aljamiado)"
+    region: maghreb
+    century: 15.0
+    license: "CC-BY-NC-SA-4.0"
+    annotation_license: "CC-BY-NC-SA-4.0"
+    image_license: "Holding-Collection-Institutional-NC"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "HTR-United catalog lists CC-BY-SA-4.0, but Zenodo 21824878 deposit is CC-BY-NC-SA-4.0 with per-institution image terms (10,825 lines)."
+
+  - id: htru_armenian_dulaurier
+    title: "Calfa Dulaurier Medieval Armenian Manuscripts (14 BnF MSS, SegmOnto PAGE-XML)"
+    source_kind: url
+    urls: ["https://github.com/calfa-co/datalab-dulaurier/archive/refs/heads/main.zip"]
+    format: page_xml
+    script: armenian
+    route_bucket: armenian_bolorgir
+    language: "Classical Armenian"
+    region: caucasus_levant
+    century: 14.0
+    license: "CC-BY-NC-4.0"
+    annotation_license: "Apache-2.0"
+    image_license: "Gallica-BnF-Institutional-NC"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Repo XML is Apache-2.0; images fetched via BnF Gallica IIIF (`list-images.tsv`) under Gallica terms."
+
+  - id: htru_arabic_tarima
+    title: "Calfa TariMa Maghrebi Arabic Ground Truth (BULAC IIIF)"
+    source_kind: url
+    urls: ["https://github.com/calfa-co/tarima/archive/refs/heads/main.zip"]
+    format: page_xml
+    script: arabic
+    route_bucket: arabic_maghrebi
+    language: "Arabic (Maghrebi)"
+    region: maghreb
+    century: 18.0
+    license: "NC-or-Verify"
+    annotation_license: "Apache-2.0"
+    image_license: "Holding-Collection-Verify"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Repo XML is Apache-2.0; images fetched via BULAC BINA IIIF (`list-images.tsv`) — confirm BULAC Etalab/open terms per MS before commercial use."
+
+  - id: htru_bilingual_eutyches_9c
+    title: "Eutyches — 9th-c. Glossed Bilingual Latin & Greek Grammatical Manuscripts (65 pp.)"
+    source_kind: url
+    urls: ["https://github.com/malamatenia/Eutyches/archive/refs/heads/main.zip"]
+    format: alto_xml
+    script: latin
+    route_bucket: latin_medieval
+    language: "Medieval Latin / Ancient Greek (Bilingual)"
+    region: western_europe
+    century: 8.8
+    license: "CC-BY-NC-4.0"
+    annotation_license: "Apache-2.0"
+    image_license: "Gallica-BnF-Institutional-NC"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Repo XML is Apache-2.0; underlying manuscript images come from BnF Gallica / institutional libraries."
+
+  - id: htru_layout_burchards_dekret
+    title: "Burchards Dekret Digital — 11th-c. Latin Segmentation Data (3,000 pp.)"
+    source_kind: url
+    urls: ["https://github.com/michaelscho/bdd-segmentation-data/archive/refs/heads/main.zip"]
+    format: page_xml
+    script: latin
+    route_bucket: latin_medieval
+    language: "Medieval Latin"
+    region: western_europe
+    century: 10.5
+    license: "CC-BY-NC-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "Holding-Collection-Institutional-NC"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "PAGE-XML annotations are CC-BY-4.0; images are fetched via per-library URL mappings (BSB, Vatican, etc.) — filter to CC0/PDM libraries only for commercial BLLA."
