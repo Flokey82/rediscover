@@ -44,17 +44,12 @@ ASSETS_URLS: tuple[str, ...] = (
 )
 
 KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
-    ("blla_archival_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_archival_ft.mlmodel"),
-    ("arabic_documentary_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_documentary_ft.mlmodel"),
     ("german_kanzlei_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft.mlmodel"),
     ("german_kurrent_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft.mlmodel"),
-    ("greek_byz_ren_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_byz_ren_ft.mlmodel"),
+    ("german_kurrent_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ppocrv6_ft.safetensors"),
     ("greek_papyrus_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_ft.mlmodel"),
-    ("syriac_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft.mlmodel"),
     ("western_early_modern_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft.mlmodel"),
-    ("european_vernacular_em_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/european_vernacular_em_ft.mlmodel"),
     ("slavonic_cyrillic.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/slavonic_cyrillic.mlmodel"),
-    ("coptic_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/coptic_codex_ft.mlmodel"),
     ("ethiopic_geez_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft.mlmodel"),
     ("sanskrit_devanagari_apache_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_apache_ft.mlmodel"),
     ("pp-ocrv6-ethiopic.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-ethiopic.safetensors"),
@@ -62,31 +57,43 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
 )
 
 KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
-    ("blla_wave4_archival.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave4_archival.mlmodel"),
-    ("arabic_documentary_ft_synth_v3.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_documentary_ft_synth_v3.mlmodel"),
     ("german_kanzlei_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft_synth_v2.mlmodel"),
     ("german_kurrent_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft_synth_v2.mlmodel"),
-    ("greek_byz_ren_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_byz_ren_ft_synth_v2.mlmodel"),
-    ("syriac_codex_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/syriac_codex_ft_synth_v2.mlmodel"),
     ("western_early_modern_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft_synth_v2.mlmodel"),
-    ("european_vernacular_em_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/european_vernacular_em_ft_synth_v2.mlmodel"),
     ("ethiopic_geez_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft_synth_v2.mlmodel"),
     ("sanskrit_devanagari_apache_ft_synth_v1.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_apache_ft_synth_v1.mlmodel"),
 )
 
 KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (
-    ("hebrew_genizah_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft.mlmodel"),
-    ("hebrew_codex_biblia_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_codex_biblia_ft.mlmodel"),
+    ("blla_archival_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/blla_archival_ft.mlmodel"),
+    ("arabic_documentary_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/arabic_documentary_ft.mlmodel"),
+    ("arabic_documentary_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/arabic_documentary_ppocrv6_ft.safetensors"),
+    ("greek_byz_ren_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_byz_ren_ft.mlmodel"),
+    ("syriac_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/syriac_codex_ft.mlmodel"),
+    ("european_vernacular_em_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/european_vernacular_em_ft.mlmodel"),
+    ("coptic_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/coptic_codex_ft.mlmodel"),
     ("armenian_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ft.mlmodel"),
+    ("armenian_codex_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ppocrv6_ft.safetensors"),
     ("sanskrit_devanagari_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft.mlmodel"),
     ("greek_papyrus_ft_v3_nc.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_v3_nc.mlmodel"),
+    ("greek_papyrus_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ppocrv6_ft.safetensors"),
+    ("hebrew_genizah_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft.mlmodel"),
+    ("hebrew_genizah_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ppocrv6_ft.safetensors"),
+    ("hebrew_codex_biblia_ft.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_codex_biblia_ft.mlmodel"),
 )
 
 KRAKEN_NC_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
-    ("hebrew_genizah_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft_synth_v2.mlmodel"),
-    ("hebrew_codex_biblia_ft_synth_v1.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_codex_biblia_ft_synth_v1.mlmodel"),
+    ("blla_wave4_archival.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/blla_wave4_archival.mlmodel"),
+    ("arabic_documentary_ft_synth_v3.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/arabic_documentary_ft_synth_v3.mlmodel"),
+    ("greek_byz_ren_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_byz_ren_ft_synth_v2.mlmodel"),
+    ("syriac_codex_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/syriac_codex_ft_synth_v2.mlmodel"),
+    ("european_vernacular_em_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/european_vernacular_em_ft_synth_v2.mlmodel"),
     ("sanskrit_devanagari_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft_synth_v2.mlmodel"),
     ("greek_papyrus_ft_synth_v4.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_synth_v4.mlmodel"),
+    ("greek_papyrus_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ppocrv6_ft_synth_v1.safetensors"),
+    ("hebrew_genizah_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ft_synth_v2.mlmodel"),
+    ("hebrew_genizah_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors"),
+    ("hebrew_codex_biblia_ft_synth_v1.mlmodel", f"https://huggingface.co/{HF_HEBREW_NC_REPO}/resolve/main/kraken/hebrew_codex_biblia_ft_synth_v1.mlmodel"),
 )
 
 WSL_SETUP_SCRIPT = r"""# Run inside WSL2 (Ubuntu/Debian) or native Linux:
@@ -99,15 +106,16 @@ python3 -m venv ~/kraken-venv
 mkdir -p ~/kraken-models
 cd ~/kraken-models
 
-# 1) Fetch open-license base Kraken models (verify latest DOIs in OCR_ROADMAP.md Section 7.1):
+# 1) Fetch open-license base Kraken models (verify latest DOIs in docs/CORPUS_AND_LICENSE_ATLAS.md):
 # - Arabic Muharaf (CC-BY-4.0):   ~/kraken-venv/bin/kraken get 10.5281/zenodo.14295489
-# - Hebrew BiblIA (CC-BY-NC-SA):  ~/kraken-venv/bin/kraken get 10.5281/zenodo.5167263
+# - Hebrew BiblIA (CC-BY-NC-SA):  ~/kraken-venv/bin/kraken get 10.5281/zenodo.5468286
 # - Greek PTA (CC-BY-SA-4.0):     ~/kraken-venv/bin/kraken get 10.5281/zenodo.15838142
 # - Medieval Latin CATMuS 1.6 & Early Modern McCATMuS V1: download from Zenodo/HF into ~/kraken-models/
 
 # 2) Fetch Rediscover fine-tuned Kraken specialists from Hugging Face:
-#   https://huggingface.co/frohrweck/rediscover-models  (Apache-2.0 / CC-BY-4.0 / CC-BY-SA-4.0)
-#   https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc  (CC-BY-NC-SA-4.0, optional)
+#   https://huggingface.co/frohrweck/rediscover-models              (Apache-2.0 / CC-BY-4.0 / CC-BY-SA-4.0)
+#   https://huggingface.co/frohrweck/rediscover-models-nc           (CC-BY-NC-4.0 / CC-BY-NC-SA-4.0, optional)
+#   https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc   (CC-BY-NC-4.0 / CC-BY-NC-SA-4.0, optional)
 # Or run:
 #   python scripts/setup_reproduce.py --download-kraken-models --kraken-dest ~/kraken-models
 """

@@ -127,7 +127,7 @@ def test_warm_transcribe_attaches_provenance_and_defaults_cpu(
             script="hebrew",
         )
 
-    m_get.assert_called_once_with(threads=8, seg_device="cpu")
+    m_get.assert_called_once_with(threads=8, seg_device="cpu", rec_device="cpu")
     assert seen_payloads[0]["seg_device"] == "cpu"
     prov = page.metadata["model_provenance"]
     assert prov["preset_id"] == "hebrew_genizah_ft"

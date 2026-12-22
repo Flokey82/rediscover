@@ -16,10 +16,12 @@ KRAKEN_MODELS_DIR: str = os.environ.get("REDISCOVER_KRAKEN_MODELS_DIR", "~/krake
 KRAKEN_WSL_PYTHON: str = os.environ.get("REDISCOVER_KRAKEN_PYTHON", "~/kraken-venv/bin/python")
 KRAKEN_ROCM_WSL_PYTHON: str = os.environ.get("REDISCOVER_KRAKEN_ROCM_PYTHON", "~/kraken-rocm-venv/bin/python")
 DEFAULT_KRAKEN_BLLA_DEVICE: str = os.environ.get("REDISCOVER_KRAKEN_BLLA_DEVICE", "cpu")
+DEFAULT_KRAKEN_REC_DEVICE: str = os.environ.get("REDISCOVER_KRAKEN_REC_DEVICE", "cpu")
 ROCM_BLLA_ENV: dict[str, str] = {
     "HSA_ENABLE_DXG_DETECTION": "1",
     "HSA_TOOLS_DISABLE_REGISTER": "1",
     "MIOPEN_FIND_MODE": "FAST",
+    "TORCH_COMPILE_DISABLE": "1",
 }
 
 
@@ -42,6 +44,27 @@ def resolve_blla_device(seg_device: str | None = None) -> str:
 def is_gpu_blla_device(seg_device: str | None = None) -> bool:
     """Return True iff the resolved BLLA segmentation device requests ROCm/CUDA GPU."""
     return resolve_blla_device(seg_device).startswith("cuda")
+
+
+def resolve_rec_device(rec_device: str | None = None) -> str:
+    """Resolve optional Kraken 7 `PP-OCRv6` (`.safetensors`) recognition device (`cpu` default; opt-in `cuda:0` / `rocm` / `gpu`).
+
+    Strictly defaults to `"cpu"` so busy GPU workloads stay untouched. When opted in for `.safetensors`
+    2D-attention `PP-OCRv6` checkpoints, Radeon 890M ROCm runs `2.73x` faster (`4.19s/p` vs `11.46s/p` CPU).
+    Legacy 1D-BiLSTM `.mlmodel` networks always stay on CPU.
+    """
+    raw = rec_device if rec_device is not None else os.environ.get("REDISCOVER_KRAKEN_REC_DEVICE", "cpu")
+    norm = (raw or "cpu").strip().lower()
+    if norm in {"rocm", "gpu", "cuda"}:
+        return "cuda:0"
+    if norm.startswith("cuda:"):
+        return norm
+    return "cpu"
+
+
+def is_gpu_rec_device(rec_device: str | None = None) -> bool:
+    """Return True iff the resolved recognition device requests ROCm/CUDA GPU."""
+    return resolve_rec_device(rec_device).startswith("cuda")
 
 
 def _mpath(filename: str) -> str:
@@ -94,6 +117,13 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "sanskrit_devanagari_apache_ft": "w5_v1_clean",
     "sanskrit_devanagari_apache_ft_synth_v1": "w5_synth_v1",
     "ppocrv6_multilingual": "ppocrv6_medium_base",
+    "greek_papyrus_ppocrv6_ft": "w6_v1_clean",
+    "greek_papyrus_ppocrv6_ft_synth_v1": "w6_synth_v1",
+    "hebrew_genizah_ppocrv6_ft": "w6_v1_clean",
+    "hebrew_genizah_ppocrv6_ft_synth_v1": "w6_synth_v1",
+    "arabic_documentary_ppocrv6_ft": "w6_v1_clean",
+    "german_kurrent_ppocrv6_ft": "w6_v1_clean",
+    "armenian_codex_ppocrv6_ft": "w6_v1_clean",
 }
 
 KRAKEN_SEG_MODEL_VERSIONS: dict[str, str] = {
@@ -539,24 +569,24 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
     },
     "sanskrit_devanagari_apache_ft": {
         "id": "sanskrit_devanagari_apache_ft",
-        "label": "Commercial-Safe Devanagari / Sanskrit Print & Document (Apache-2.0)",
+        "label": "Commercial-Safe Devanagari / Sanskrit Print & Document (CC-BY-4.0)",
         "path": _mpath("sanskrit_devanagari_apache_ft.mlmodel"),
         "script": "sanskrit",
         "rtl": False,
         "synthetic_augmented": False,
-        "license": "Apache-2.0",
-        "description": "100% commercial-safe Apache-2.0 specialist trained fresh from CATMuS 1.6 (--resize new) on 4,437 visually QC-filtered himalaya-ai Devanagari lines (5.43% test CER; zero NC data).",
+        "license": "CC-BY-4.0",
+        "description": "Commercial-safe CC-BY-4.0 specialist trained fresh from CATMuS 1.6 (CC-BY-4.0, --resize new) on 4,437 visually QC-filtered himalaya-ai Devanagari lines (Apache-2.0; 5.43% test CER; zero NC data).",
     },
     "sanskrit_devanagari_apache_ft_synth_v1": {
         "id": "sanskrit_devanagari_apache_ft_synth_v1",
-        "label": "Commercial-Safe Devanagari / Sanskrit (Wave 5 Joint Synthetic V1, Apache-2.0)",
+        "label": "Commercial-Safe Devanagari / Sanskrit (Wave 5 Joint Synthetic V1, CC-BY-4.0)",
         "path": _mpath("sanskrit_devanagari_apache_ft_synth_v1.mlmodel"),
         "script": "sanskrit",
         "rtl": False,
         "synthetic_augmented": True,
         "base_clean_model": "sanskrit_devanagari_apache_ft",
-        "license": "Apache-2.0",
-        "description": "Fresh from CATMuS 1.6 (--resize new) on 4,437 Apache-2.0 Devanagari lines + 1,480 (25.0%) pothi-damage curriculum synth lines (4.77% held-out CER).",
+        "license": "CC-BY-4.0",
+        "description": "Fresh from CATMuS 1.6 (CC-BY-4.0, --resize new) on 4,437 himalaya-ai Devanagari lines + 1,480 (25.0%) pothi-damage curriculum synth lines (4.77% held-out CER).",
     },
     "ppocrv6_multilingual": {
         "id": "ppocrv6_multilingual",
@@ -564,7 +594,80 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "path": _mpath("pp-ocrv6-medium.safetensors"),
         "script": "cyrillic",
         "rtl": False,
+        "license": "Apache-2.0",
         "description": "Inria Kraken 7.2 PP-OCRv6 medium covering 44 languages / 10 scripts incl. Church Slavonic, Georgian, Persian & Ottoman (Zenodo 21788410).",
+    },
+    "greek_papyrus_ppocrv6_ft": {
+        "id": "greek_papyrus_ppocrv6_ft",
+        "label": "Ancient Greek Papyri — 2D-Attention (PP-OCRv6 Wave 6 Clean, CC-BY-NC-4.0)",
+        "path": _mpath("greek_papyrus_ppocrv6_ft.safetensors"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "license": "CC-BY-NC-4.0",
+        "description": "Kraken 7 PP-OCRv6 (pruned Greek codec) trained fresh from pp-ocrv6-medium (Apache-2.0) on 4,943 Zenon+Hell-Date+ICDAR23 papyrus lines (p2 0.5595 greedy / 0.5912 Beam, 38.27% CER; helldate 0.2633).",
+    },
+    "greek_papyrus_ppocrv6_ft_synth_v1": {
+        "id": "greek_papyrus_ppocrv6_ft_synth_v1",
+        "label": "Ancient Greek Papyri — 2D-Attention (PP-OCRv6 Wave 6 Synth V1, CC-BY-NC-4.0)",
+        "path": _mpath("greek_papyrus_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "greek_papyrus_ppocrv6_ft",
+        "license": "CC-BY-NC-4.0",
+        "description": "Fresh from pp-ocrv6-medium on 4,943 Greek papyrus clean lines + 1,438 (~22.5%) Phase 5.3e curriculum synth lines (p2 0.5390 greedy / 0.5634 Beam; helldate 0.2628).",
+    },
+    "hebrew_genizah_ppocrv6_ft": {
+        "id": "hebrew_genizah_ppocrv6_ft",
+        "label": "Cairo Genizah Hebrew / Judaeo-Arabic — 2D-Attention (PP-OCRv6 Wave 6 Clean, CC-BY-NC-4.0)",
+        "path": _mpath("hebrew_genizah_ppocrv6_ft.safetensors"),
+        "script": "hebrew",
+        "rtl": True,
+        "synthetic_augmented": False,
+        "license": "CC-BY-NC-4.0",
+        "description": "Kraken 7 PP-OCRv6 (pruned Hebrew codec) trained fresh from pp-ocrv6-medium (Apache-2.0) on 20,899 PGP Genizah lines (gold20 0.5136 Beam / 1,617 GT hits; heldout 0.3289; no BiblIA SA).",
+    },
+    "hebrew_genizah_ppocrv6_ft_synth_v1": {
+        "id": "hebrew_genizah_ppocrv6_ft_synth_v1",
+        "label": "Cairo Genizah Hebrew / Judaeo-Arabic — 2D-Attention (PP-OCRv6 Wave 6 Synth V1, CC-BY-NC-4.0)",
+        "path": _mpath("hebrew_genizah_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "hebrew",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "hebrew_genizah_ppocrv6_ft",
+        "license": "CC-BY-NC-4.0",
+        "description": "Fresh from pp-ocrv6-medium on 20,899 PGP Genizah lines + 7,097 (25.3%) Phase 5.3e synth lines (all-time record gold20 0.5140 Beam; tricky 0.3242).",
+    },
+    "arabic_documentary_ppocrv6_ft": {
+        "id": "arabic_documentary_ppocrv6_ft",
+        "label": "Arabic Documentary & Genizah Petitions — 2D-Attention (PP-OCRv6 Wave 6 Clean, CC-BY-NC-SA-4.0)",
+        "path": _mpath("arabic_documentary_ppocrv6_ft.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": False,
+        "license": "CC-BY-NC-SA-4.0",
+        "description": "Kraken 7 PP-OCRv6 (pruned Arabic codec) trained fresh from pp-ocrv6-medium on 19,714 PGP+RASAM+Muharaf+Agapet lines (zero-overlap PGP-OOD10 0.2759 greedy / 0.3005 Beam; full gold20 0.5625 Beam).",
+    },
+    "german_kurrent_ppocrv6_ft": {
+        "id": "german_kurrent_ppocrv6_ft",
+        "label": "Historic German Kurrent 17th-20th c. — 2D-Attention (PP-OCRv6 Wave 6 Clean, CC-BY-4.0)",
+        "path": _mpath("german_kurrent_ppocrv6_ft.safetensors"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "license": "CC-BY-4.0",
+        "description": "100% commercial-safe CC-BY-4.0 Kraken 7 PP-OCRv6 specialist on 7,405 Basel+Dresden+Swiss 19c Kurrent lines (gold12 0.7144 / 18.77% CER; Dresden 1673 0.8788).",
+    },
+    "armenian_codex_ppocrv6_ft": {
+        "id": "armenian_codex_ppocrv6_ft",
+        "label": "Classical Armenian Manuscripts — 2D-Attention (PP-OCRv6 Wave 6 Clean, CC-BY-NC-4.0)",
+        "path": _mpath("armenian_codex_ppocrv6_ft.safetensors"),
+        "script": "armenian",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "license": "CC-BY-NC-4.0",
+        "description": "Kraken 7 PP-OCRv6 (Georgian-pruned Armenian-only codec) on Nomikos BnF Arm. 172 + UCLA MS 72 (7.77% raw CER, 122/313 exact, 0 leaked Georgian chars vs 1,298 0-shot).",
     },
 }
 

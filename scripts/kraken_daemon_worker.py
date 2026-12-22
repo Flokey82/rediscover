@@ -365,6 +365,28 @@ def _align_mat_to_codec(mat: np.ndarray, id_to_char: dict[int, str]) -> np.ndarr
     return mat
 
 
+def _logits_to_probs(raw_out: Any, id_to_char: dict[int, str]) -> np.ndarray | None:
+    """Convert raw Kraken CTC outputs (either probabilities or unnormalized logits) to `(C, T)` probs."""
+    if raw_out is None:
+        return None
+    if hasattr(raw_out, "detach"):
+        arr = raw_out.detach().float().cpu().numpy()
+    else:
+        arr = np.asarray(raw_out, dtype=np.float32)
+    if arr.size == 0:
+        return None
+    mat = _align_mat_to_codec(arr.astype(np.float32, copy=False), id_to_char)
+    if mat.ndim != 2 or mat.shape[1] == 0:
+        return None
+    # Unnormalized logits (as emitted by Kraken 7 PPOCRv6Model return_logits=True) have negatives or >1 values
+    if float(mat.min()) < -1e-4 or float(mat.max()) > 1.05:
+        shifted = mat - mat.max(axis=0, keepdims=True)
+        probs = np.exp(shifted)
+        probs /= np.clip(probs.sum(axis=0, keepdims=True), 1e-8, None)
+        return probs.astype(np.float32, copy=False)
+    return mat
+
+
 def _project_probs_to_target_vocab(
     probs_src: np.ndarray,
     src_i2c: dict[int, str],
@@ -469,11 +491,14 @@ class WarmKrakenServer:
         self.seg_models_cache[seg_path] = seg_net
         return seg_net
 
-    def get_model(self, model_path: str) -> tuple[Any, dict[int, str], bool]:
-        if model_path in self.models_cache:
-            self.models_cache.move_to_end(model_path)
-            return self.models_cache[model_path]
+    def get_model(self, model_path: str, rec_device: str = "cpu") -> tuple[Any, dict[int, str], bool, str, str]:
         is_v7 = model_path.lower().endswith(".safetensors")
+        eff_rec_dev, rec_dev_fb = _resolve_seg_device(rec_device) if is_v7 else ("cpu", "")
+        cache_key = f"{model_path}@@{eff_rec_dev}"
+        if cache_key in self.models_cache:
+            self.models_cache.move_to_end(cache_key)
+            net, i2c, v7_flag = self.models_cache[cache_key]
+            return net, i2c, v7_flag, eff_rec_dev, rec_dev_fb
         if is_v7:
             from kraken.configs import RecognitionInferenceConfig
             from kraken.models import load_models
@@ -482,15 +507,26 @@ class WarmKrakenServer:
             if not nets:
                 raise RuntimeError(f"No recognition model found in {model_path}")
             net = nets[0]
-            net.prepare_for_inference(RecognitionInferenceConfig(accelerator="cpu", num_threads=self.threads))
-            i2c: dict[int, str] = {}
+            use_gpu = eff_rec_dev.startswith("cuda")
+            net.prepare_for_inference(
+                RecognitionInferenceConfig(
+                    accelerator="gpu" if use_gpu else "cpu",
+                    device=1 if use_gpu else "auto",
+                    precision="32-true",
+                    num_threads=self.threads,
+                    num_line_workers=0,
+                    batch_size=16 if use_gpu else 8,
+                    return_logits=True,
+                )
+            )
+            i2c = _build_id_to_char(getattr(net, "codec", None))
         else:
             net = models.load_any(model_path)
             i2c = _build_id_to_char(net.codec)
-        self.models_cache[model_path] = (net, i2c, is_v7)
+        self.models_cache[cache_key] = (net, i2c, is_v7)
         while len(self.models_cache) > self.max_models:
             self.models_cache.popitem(last=False)
-        return net, i2c, is_v7
+        return net, i2c, is_v7, eff_rec_dev, rec_dev_fb
 
     def get_lm(self, script: str, lex_json: str, bg_json: str) -> HistoricalLanguageModel | None:
         if not lex_json or not Path(lex_json).exists():
@@ -524,15 +560,15 @@ class WarmKrakenServer:
         beta_space = float(req.get("beta_space", 1.10))
         alpha_bigram = float(req.get("alpha_bigram", 0.45))
 
-        rec_model, id_to_char, is_v7 = self.get_model(model_path)
-        ens_model, ens_i2c, ens_is_v7 = (
-            self.get_model(ens_path) if (not is_v7 and ens_path and Path(ens_path).exists()) else (None, None, False)
-        )
-        if ens_is_v7:
-            ens_model, ens_i2c = None, None
+        req_rec_dev = str(req.get("rec_device") or "cpu").strip().lower()
+        rec_model, id_to_char, is_v7, eff_rec_dev, rec_dev_fallback = self.get_model(model_path, rec_device=req_rec_dev)
+        if ens_path and Path(ens_path).exists():
+            ens_model, ens_i2c, ens_is_v7, _, _ = self.get_model(ens_path, rec_device=req_rec_dev)
+        else:
+            ens_model, ens_i2c, ens_is_v7 = None, None, False
         lm = (
             self.get_lm(script, str(req.get("lexicon_json") or ""), str(req.get("bigrams_json") or ""))
-            if (decode_mode == "beam" and not is_v7)
+            if (decode_mode == "beam" and id_to_char)
             else None
         )
 
@@ -563,16 +599,21 @@ class WarmKrakenServer:
                 seg = blla.segment(im, text_direction=seg_dir, device=eff_seg_dev)
             rec_im = im
 
-        # Run primary recognizer and collect raw CTC lattices + exact per-char/word boxes (Phase 5.3c)
+        # Run primary recognizer and collect raw CTC lattices + exact per-char/word boxes (Phase 5.3c / Wave 6)
         img_w, img_h = im.size
         prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None, list[dict[str, Any]], list[dict[str, Any]]]] = []
         if is_v7:
+            if hasattr(rec_model, "_inf_config") and rec_model._inf_config is not None:
+                rec_model._inf_config.bidi_reordering = bdir
+                rec_model._inf_config.return_logits = True
             for rec in rec_model.predict(rec_im, seg):
                 k_pred = str(rec.prediction or "").strip()
                 k_conf = float(np.mean(rec.confidences)) if getattr(rec, "confidences", None) else 0.0
                 bbox = _line_bbox_from_rec(rec)
                 c_boxes, w_boxes = _extract_char_and_word_boxes(rec, bbox, img_w, img_h)
-                prim_records.append((k_pred, k_conf, bbox, None, c_boxes, w_boxes))
+                raw_logits = getattr(rec, "logits", None)
+                mat = _logits_to_probs(raw_logits, id_to_char) if (raw_logits is not None and id_to_char) else None
+                prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes))
         else:
             for rec in rpred.rpred(rec_model, rec_im, seg, bidi_reordering=bdir):
                 k_pred = str(rec.prediction or "").strip()
@@ -580,18 +621,29 @@ class WarmKrakenServer:
                 bbox = _line_bbox_from_rec(rec)
                 c_boxes, w_boxes = _extract_char_and_word_boxes(rec, bbox, img_w, img_h)
                 raw_out = getattr(rec_model, "outputs", None)
-                mat = _align_mat_to_codec(np.asarray(raw_out, dtype=np.float32), id_to_char) if raw_out is not None else None
+                mat = _logits_to_probs(raw_out, id_to_char) if raw_out is not None else None
                 prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes))
 
         # Optional 2nd-model CTC log-probability ensembling on the exact same segmentation lines!
         ens_mats: list[np.ndarray | None] = [None] * len(prim_records)
         if ens_model is not None and ens_i2c is not None and prim_records:
-            for idx, rec2 in enumerate(rpred.rpred(ens_model, rec_im, seg, bidi_reordering=bdir)):
-                if idx >= len(ens_mats):
-                    break
-                raw2 = getattr(ens_model, "outputs", None)
-                if raw2 is not None:
-                    ens_mats[idx] = _align_mat_to_codec(np.asarray(raw2, dtype=np.float32), ens_i2c)
+            if ens_is_v7:
+                if hasattr(ens_model, "_inf_config") and ens_model._inf_config is not None:
+                    ens_model._inf_config.bidi_reordering = bdir
+                    ens_model._inf_config.return_logits = True
+                for idx, rec2 in enumerate(ens_model.predict(rec_im, seg)):
+                    if idx >= len(ens_mats):
+                        break
+                    raw2 = getattr(rec2, "logits", None)
+                    if raw2 is not None:
+                        ens_mats[idx] = _logits_to_probs(raw2, ens_i2c)
+            else:
+                for idx, rec2 in enumerate(rpred.rpred(ens_model, rec_im, seg, bidi_reordering=bdir)):
+                    if idx >= len(ens_mats):
+                        break
+                    raw2 = getattr(ens_model, "outputs", None)
+                    if raw2 is not None:
+                        ens_mats[idx] = _logits_to_probs(raw2, ens_i2c)
 
         rtl_rev = self.rtl_rev_cache.get(model_path)
         lines_out: list[dict[str, Any]] = []
@@ -711,7 +763,9 @@ class WarmKrakenServer:
             "seg_device_requested": req_seg_dev,
             "seg_device_used": eff_seg_dev,
             "seg_device_fallback": seg_dev_fallback,
-            "rec_device_used": "cpu",
+            "rec_device_requested": req_rec_dev,
+            "rec_device_used": eff_rec_dev,
+            "rec_device_fallback": rec_dev_fallback,
             "rec_model": self.get_file_provenance(model_path),
             "ensemble_model": self.get_file_provenance(ens_path) if ens_path else None,
             "seg_model": (

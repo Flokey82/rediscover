@@ -175,12 +175,12 @@ Rediscover follows a strict set of research and engineering conventions develope
 - **Fresh-from-Original-Base (No Chaining):** Always train clean specialist `.mlmodel` checkpoints **fresh from the original foundation base** on the full combined clean dataset (`existing_clean + new_clean`) in one run. Never chain `clean_v1 → clean_v2` or `synth_v1 → synth_v2`.
 - **Separate Synthetic Models & Curriculum:** Keep synthetic-augmented models strictly separate (`<domain>_ft_synth_vN.mlmodel`, `synthetic_augmented: True`), trained fresh from the original foundation base on **~75% clean + ~25% curriculum-synthetic** lines (~70% with 1–2 damage types + thinning tail of 3–6 defects). Always apply Tier-2 zone-aware label trimming (`htr_trim`) so erased glyphs are never hallucinated, and visually inspect synthetic QC contact sheets before training.
 - **Preflight, Quarantine & Split-Expert Promotion Gate:** Prefer dual-use transcribed corpora, scrub archive junk (`._*`, `__MACOSX`), run `rediscover htr-preflight` (catching `>1600px` lines, script leakage, and eval-pack leakage), and gate every candidate on frozen zero-leakage benchmarks before promotion. If a new script/hand style degrades an existing specialist, split it into a dedicated routed expert rather than diluting the specialist.
-- **License-Segregated Releases:** Publish commercial-safe weights (`Apache-2.0`/`CC-BY-4.0`/`CC-BY-SA-4.0`) to `frohrweck/rediscover-models` and non-commercial weights (`CC-BY-NC-SA-4.0`) to `frohrweck/rediscover-hebrew-genizah-nc`; never bundle restricted library scans.
+- **License-Segregated Releases & Dual-Layer Guardrail:** Every dataset tracks both `annotation_license` and `image_license` (see [docs/CORPUS_AND_LICENSE_ATLAS.md](docs/CORPUS_AND_LICENSE_ATLAS.md) and `src/rediscover/ocr/datasets/registry.py`). Commercial-compatible weights (`Apache-2.0`/`CC-BY-4.0`/`CC-BY-SA-4.0`) publish to `frohrweck/rediscover-models`, non-commercial specialists (`CC-BY-NC-4.0`/`CC-BY-NC-SA-4.0`) to `frohrweck/rediscover-models-nc`, and Cairo Genizah/BiblIA Hebrew weights to `frohrweck/rediscover-hebrew-genizah-nc` — enforced programmatically via `scripts/sync_hf_models.py`. Never bundle restricted library scans.
 
 ### Local LLM, Curation Vault & Multi-Discipline Workbench
 - **Local LLM Defaults & Attribution:** Prefer MTP GGUF variants on Lemonade (`Gemma-4-31B-it-MTP-GGUF`, `Gemma-4-26B-A4B-it-MTP-GGUF`, `Qwen3.6-27B-MTP-GGUF`); disable thinking (`disable_thinking=True`) on dense models for structured JSON and batch audits. Always record which model evaluated each dossier or dictionary check (including negative results).
 - **Rebuild-Proof Curation & Readable Outputs:** Preserve all human verifications, notes, and substantive dossier revisions in `data/curation/curation.db` + `curation_export.json`, retain manual passage translations across re-analyses, and surface Latin romanization + plain-English glosses alongside historical scripts.
-- **Multi-Discipline & Doc Sync:** Keep lenses, prompts, and UI filters domain-general via `/api/explorer/schema`. Whenever best practices, training policies, or workflows evolve, keep `README.md`, `PROJECT.md`, `RESEARCH_ROADMAP.md`, `OCR_ROADMAP.md`, `AGENTS.md`, and `.agents/skills/*/SKILL.md` updated in sync.
+- **Multi-Discipline & Doc Sync:** Keep lenses, prompts, and UI filters domain-general via `/api/explorer/schema`. Whenever best practices, training policies, or workflows evolve, keep `README.md`, `docs/FINETUNING_RECIPE.md`, `PROJECT.md`, `RESEARCH_ROADMAP.md`, `OCR_ROADMAP.md`, `AGENTS.md`, and `.agents/skills/*/SKILL.md` updated in sync.
 
 ---
 
@@ -203,14 +203,16 @@ Copy [`.env.example`](.env.example) to `.env` and fill in any optional values yo
 
 ## Licensing: Source Code vs. Model Weights & Data
 
-* **Source Code (`src/`, `scripts/`, `tests/`):** Licensed under **Apache-2.0** (see [LICENSE](LICENSE)).
-* **Trained Model Weights (`.mlmodel`, `.onnx`):** Distributed separately from this Git repository (e.g., via Zenodo / Hugging Face) under their respective compatible open licenses (`CC-BY-4.0`, `CC-BY-SA-4.0`, or `CC-BY-NC-SA-4.0` depending on base model & training scans — see [OCR_ROADMAP.md](OCR_ROADMAP.md) Section 7.1).
-* **Manuscript Images & Corpora:** Never bundled in this repository; fetched reproducibly from holding libraries (IIIF) and open repositories (Zenodo, HTR-United, GitHub, Hugging Face) under each archive's terms (cataloged in [data/corpora_htr/CATALOG.json](data/corpora_htr/CATALOG.json)).
+* **Source Code (`src/`, `scripts/`, `tests/`):** Licensed under **Apache-2.0** (see [LICENSE](LICENSE)). All synthetic damage & layout synthesis code (`src/rediscover/ocr/synthetic/`, `src/rediscover/ocr/synth_lab/`) is pure procedural `Apache-2.0` with zero third-party textures or fonts bundled in Git.
+* **Trained Model Weights (`.mlmodel`, `.safetensors`, `.onnx`):** Distributed separately via Hugging Face under their audited effective open licenses (`Apache-2.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `CC-BY-NC-4.0`, or `CC-BY-NC-SA-4.0` depending on base model + dataset annotation/image licenses — enforced by `scripts/sync_hf_models.py` and documented in [docs/CORPUS_AND_LICENSE_ATLAS.md](docs/CORPUS_AND_LICENSE_ATLAS.md) and `docs/hf_cards/`).
+* **Manuscript Images & Corpora:** Never bundled in this repository; fetched reproducibly from holding libraries (IIIF) and open repositories (Zenodo, HTR-United via `scripts/discover_htr_united.py`, GitHub, Hugging Face) under each archive's terms (cataloged with split `annotation_license` & `image_license` in [data/corpora_htr/CATALOG.json](data/corpora_htr/CATALOG.json) and [default_registry.yaml](src/rediscover/ocr/datasets/default_registry.yaml)).
 
 ---
 
 ## Documentation, Roadmaps & Agent Rules
 
+* [docs/FINETUNING_RECIPE.md](docs/FINETUNING_RECIPE.md) — **Master HTR/OCR Fine-Tuning Recipe & Empirical Playbook** (1D-BiLSTM, Kraken 7.3 `PP-OCRv6` ROCm/pre-pruning, 4-channel BLLA, synthetic curriculum, hyperparameters, and empirical lessons log — kept continuously updated).
+* [docs/CORPUS_AND_LICENSE_ATLAS.md](docs/CORPUS_AND_LICENSE_ATLAS.md) — **Master Corpus & License Atlas** (all active HTR datasets, base checkpoints, text corpora, and frontier expansion archives with URLs, split `annotation_license` vs. `image_license`, and commercial-safety status).
 * [OCR_ROADMAP.md](OCR_ROADMAP.md) — Detailed OCR architecture, benchmark scorecards, fine-tune licensing matrix, and retraining playbook.
 * [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md) — Philological & cross-lingual discovery roadmap and scientific standards.
 * [PROJECT.md](PROJECT.md) — Historical background, system design notes, and documentation sync policy.

@@ -26,6 +26,8 @@ Rediscover is a domain-agnostic historical text, rare-word, protocol, and manusc
 - **Keep Rediscover Multi-Discipline:** Medicine is one lens alongside chemistry/alchemy, rituals/magic, civic/festival protocols, law/charters, crafts, and Bring-Your-Own-Source (`custom_*`) collections. Whenever expanding domain/lens support, update LLM prompts, UI filters, and schemas together so nothing stays hardcoded to medical Arabic.
 - **Keep Rules, Skills, README & Roadmaps in Sync:** Whenever establishing or changing best practices, training policies, CLI commands, model rules, or major capabilities, update **all relevant human-facing and agent-facing docs together** so they never drift:
   - Agent guardrails & runbooks: `AGENTS.md` and `.agents/skills/*/SKILL.md`
+  - Master HTR/OCR fine-tuning playbook: `docs/FINETUNING_RECIPE.md` (follow it before every fine-tuning run and update it whenever a new training recipe, hyperparameter, architecture, or empirical failure lesson is verified)
+  - Master Corpus & License Atlas: `docs/CORPUS_AND_LICENSE_ATLAS.md` (keep in sync with `src/rediscover/ocr/datasets/default_registry.yaml` and `data/corpora_htr/CATALOG.json` whenever discovering, ingesting, or training on a corpus — always verifying both `annotation_license` and `image_license`)
   - Public documentation & roadmaps: `README.md`, `PROJECT.md`, `RESEARCH_ROADMAP.md`, relevant module `README.md` files, and `OCR_ROADMAP.md` (coordinate with any active training conversation before editing `OCR_ROADMAP.md`).
 - **Windows & Repo Pitfalls:**
   - Never issue parallel `edit_file` calls targeting the same file on Windows (triggers file-mapping lock errors); apply same-file edits sequentially.

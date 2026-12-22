@@ -867,3 +867,44 @@ def test_curriculum_budget_and_build_set_cli(tmp_path: Path):
     assert hist.get(3, 0) + hist.get(4, 0) >= 2  # thinning multi-defect tail
     assert (out_dir / "combined_train_xmls_wsl.txt").exists()
     assert (out_dir / "qc_sheet_curriculum_genizah_fragment.jpg").exists()
+
+
+def test_apply_substrate_fiber_texture_real_tile_eliminates_hard_seams_and_preserves_axis():
+    from rediscover.ocr.synthetic.decompose import DocumentLayers
+    from rediscover.ocr.synthetic.operators_substrate import apply_substrate_fiber_texture
+
+    # Create a 128x128 tile with both horizontal fibers AND a strong linear lighting ramp
+    # (which produces glaring grid seams under raw np.tile!)
+    yy, xx = np.mgrid[0:128, 0:128].astype(np.float32)
+    rng = np.random.default_rng(77)
+    ramp = (xx / 128.0 - 0.5) * 0.45 + (yy / 128.0 - 0.5) * 0.35
+    fibers = 0.08 * np.sin(2.0 * np.pi * yy / 8.0) + rng.normal(0.0, 0.02, (128, 128)).astype(np.float32)
+    tile = np.repeat((ramp + fibers)[:, :, None], 3, axis=2).astype(np.float32)
+
+    h, w = 400, 440
+    layers = DocumentLayers(
+        substrate_smooth=np.full((h, w, 3), 0.85, dtype=np.float32),
+        substrate_micro=np.zeros((h, w, 3), dtype=np.float32),
+        ink_density=np.zeros((h, w, 3), dtype=np.float32),
+        ink_alpha=np.zeros((h, w), dtype=np.float32),
+        parchment_mask=np.full((h, w), 255, dtype=np.uint8),
+        extra_density=np.zeros((h, w, 3), dtype=np.float32),
+    )
+    layers, meta = apply_substrate_fiber_texture(
+        layers, np.random.default_rng(99), style="papyrus", strength=0.30, tile=tile
+    )
+    delta = layers.substrate_micro[:, :, 0]
+    assert meta["quilt_mode"] == "hann_axis_preserved"
+
+    # Check border jump at x=128 vs interior gradient: raw np.tile has a massive jump at x=128
+    seam_jump = float(np.mean(np.abs(delta[:, 128] - delta[:, 127])))
+    interior_diff = float(np.mean(np.abs(delta[:, 64] - delta[:, 63])))
+    assert seam_jump < max(0.015, interior_diff * 2.2), (
+        f"Unexpected tile seam jump at x=128: seam={seam_jump:.5f} vs interior={interior_diff:.5f}"
+    )
+
+    # Check horizontal fiber axis preserved (vertical gradient energy > horizontal gradient energy)
+    gx = cv2.Sobel(delta, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(delta, cv2.CV_32F, 0, 1, ksize=3)
+    assert float(np.mean(gy * gy)) > float(np.mean(gx * gx)) * 2.0
+

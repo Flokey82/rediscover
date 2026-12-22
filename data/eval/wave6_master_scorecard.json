@@ -1,0 +1,4730 @@
+{
+  "updated_utc": "2026-12-22T15:53:59.945684+00:00",
+  "models": {
+    "greek_papyrus_ppocrv6_ft": {
+      "tier": "Tier 1A",
+      "license": "CC-BY-NC-4.0",
+      "model": "~/kraken-models/greek_papyrus_ppocrv6_ft.safetensors",
+      "train_min": 143.7,
+      "train": {
+        "tag": "greek_papyrus_ppocrv6_clean_p2",
+        "device": "rocm_fp16",
+        "elapsed_min": 69.65,
+        "epochs": 3,
+        "batch_size": 16,
+        "acc_grad": 1,
+        "max_width": 1024,
+        "lr": 0.00012,
+        "prune_info": {},
+        "selected_ckpt": "/dev/shm/w6_greek_papyrus_ppocrv6_clean_p2/model/best_0.7461.safetensors",
+        "out_model": "~/kraken-models/greek_papyrus_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.746,
+        "val_accs": [
+          0.724,
+          0.734,
+          0.746
+        ]
+      },
+      "eval": {
+        "p2_greedy": {
+          "pack": "p2_greek_papyri_byz",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 4,
+          "sec_per_page": 63.28,
+          "tri_f1": 0.5595,
+          "cer": 0.3827,
+          "skel_cer": 0.3827,
+          "word_prec": 0.0614,
+          "word_rec": 0.053,
+          "gt_word_hits": 7,
+          "per_item": [
+            {
+              "id": "P.Cair.Zen.II.59263r",
+              "tri_f1": 0.6431,
+              "cer": 0.2707,
+              "skel_cer": 0.2707,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "P.Cair.Zen.III.59376",
+              "tri_f1": 0.6621,
+              "cer": 0.2103,
+              "skel_cer": 0.2103,
+              "word_prec": 0.2,
+              "word_rec": 0.1765,
+              "gt_word_hits": 6
+            },
+            {
+              "id": "P.Cair.Zen.III.59377",
+              "tri_f1": 0.5956,
+              "cer": 0.3946,
+              "skel_cer": 0.3946,
+              "word_prec": 0.0455,
+              "word_rec": 0.0357,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "P.Cair.Zen.III.59381r",
+              "tri_f1": 0.3372,
+              "cer": 0.6552,
+              "skel_cer": 0.6552,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        },
+        "p2_beam": {
+          "pack": "p2_greek_papyri_byz",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 4,
+          "sec_per_page": 57.71,
+          "tri_f1": 0.5912,
+          "cer": 0.3721,
+          "skel_cer": 0.3721,
+          "word_prec": 0.1079,
+          "word_rec": 0.1036,
+          "gt_word_hits": 12,
+          "per_item": [
+            {
+              "id": "P.Cair.Zen.II.59263r",
+              "tri_f1": 0.6517,
+              "cer": 0.2611,
+              "skel_cer": 0.2611,
+              "word_prec": 0.0769,
+              "word_rec": 0.0909,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "P.Cair.Zen.III.59376",
+              "tri_f1": 0.6813,
+              "cer": 0.2029,
+              "skel_cer": 0.2029,
+              "word_prec": 0.3548,
+              "word_rec": 0.3235,
+              "gt_word_hits": 11
+            },
+            {
+              "id": "P.Cair.Zen.III.59377",
+              "tri_f1": 0.6156,
+              "cer": 0.3922,
+              "skel_cer": 0.3922,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "P.Cair.Zen.III.59381r",
+              "tri_f1": 0.4162,
+              "cer": 0.6322,
+              "skel_cer": 0.6322,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        },
+        "helldate_greedy": {
+          "pack": "s13_eval_greek_papyrus_helldate",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 8,
+          "sec_per_page": 82.57,
+          "tri_f1": 0.2633,
+          "cer": 0.7845,
+          "skel_cer": 0.7845,
+          "word_prec": 0.0085,
+          "word_rec": 0.0085,
+          "gt_word_hits": 4,
+          "per_item": [
+            {
+              "id": "s13_greek_helldate_test / TM1137_P.Cair.Zen.3.59499_R",
+              "tri_f1": 0.5812,
+              "cer": 0.5329,
+              "skel_cer": 0.5329,
+              "word_prec": 0.0678,
+              "word_rec": 0.0678,
+              "gt_word_hits": 4
+            },
+            {
+              "id": "s13_greek_helldate_test / TM127_BGU.3.999",
+              "tri_f1": 0.2467,
+              "cer": 0.7303,
+              "skel_cer": 0.7303,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM18497_BGU.4.1053",
+              "tri_f1": 0.36,
+              "cer": 0.8142,
+              "skel_cer": 0.8142,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM3283_P.Enteux.6",
+              "tri_f1": 0.2316,
+              "cer": 1.1721,
+              "skel_cer": 1.1721,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM3286_P.Enteux.9",
+              "tri_f1": 0.1989,
+              "cer": 0.7852,
+              "skel_cer": 0.7852,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM56_BGU.3.994",
+              "tri_f1": 0.2193,
+              "cer": 0.7675,
+              "skel_cer": 0.7675,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM5842_P.Eleph.8",
+              "tri_f1": 0.014,
+              "cer": 0.9236,
+              "skel_cer": 0.9236,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM8808_SB.24.16285",
+              "tri_f1": 0.2547,
+              "cer": 0.5505,
+              "skel_cer": 0.5505,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        },
+        "helldate_beam": {
+          "pack": "s13_eval_greek_papyrus_helldate",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 8,
+          "sec_per_page": 84.85,
+          "tri_f1": 0.294,
+          "cer": 0.7834,
+          "skel_cer": 0.7834,
+          "word_prec": 0.0106,
+          "word_rec": 0.0106,
+          "gt_word_hits": 5,
+          "per_item": [
+            {
+              "id": "s13_greek_helldate_test / TM1137_P.Cair.Zen.3.59499_R",
+              "tri_f1": 0.6028,
+              "cer": 0.5261,
+              "skel_cer": 0.5261,
+              "word_prec": 0.0847,
+              "word_rec": 0.0847,
+              "gt_word_hits": 5
+            },
+            {
+              "id": "s13_greek_helldate_test / TM127_BGU.3.999",
+              "tri_f1": 0.28,
+              "cer": 0.7253,
+              "skel_cer": 0.7253,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM18497_BGU.4.1053",
+              "tri_f1": 0.4057,
+              "cer": 0.8044,
+              "skel_cer": 0.8044,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM3283_P.Enteux.6",
+              "tri_f1": 0.2629,
+              "cer": 1.2004,
+              "skel_cer": 1.2004,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM3286_P.Enteux.9",
+              "tri_f1": 0.2589,
+              "cer": 0.7808,
+              "skel_cer": 0.7808,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM56_BGU.3.994",
+              "tri_f1": 0.2302,
+              "cer": 0.7626,
+              "skel_cer": 0.7626,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM5842_P.Eleph.8",
+              "tri_f1": 0.0211,
+              "cer": 0.9201,
+              "skel_cer": 0.9201,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM8808_SB.24.16285",
+              "tri_f1": 0.2906,
+              "cer": 0.5479,
+              "skel_cer": 0.5479,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        }
+      },
+      "status": "PROMOTED",
+      "summary_line": "`p2`: Greedy 0.5595 (`38.27%` CER, `7` hits) / Beam 0.5912 · `helldate`: 0.2633 (vs BiLSTM v3 `0.4849` / `0.2414`)"
+    },
+    "greek_papyrus_ppocrv6_ft_synth_v1": {
+      "tier": "Tier 1A-Synth",
+      "license": "CC-BY-NC-4.0",
+      "model": "~/kraken-models/greek_papyrus_ppocrv6_ft_synth_v1.safetensors",
+      "train_min": 119.52,
+      "train": {
+        "tag": "greek_papyrus_ppocrv6_synth_v1",
+        "device": "rocm_fp16",
+        "elapsed_min": 119.52,
+        "epochs": 4,
+        "batch_size": 16,
+        "acc_grad": 1,
+        "max_width": 1024,
+        "lr": 0.0002,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_greek_papyrus_ppocrv6_synth_v1/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_greek_papyrus_ppocrv6_synth_v1/model/best_0.7413.safetensors",
+        "out_model": "~/kraken-models/greek_papyrus_ppocrv6_ft_synth_v1.safetensors",
+        "best_val_acc": 0.741,
+        "val_accs": [
+          0.633,
+          0.692,
+          0.734,
+          0.741
+        ]
+      },
+      "eval": {
+        "p2_greedy": {
+          "pack": "p2_greek_papyri_byz",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 4,
+          "sec_per_page": 68.45,
+          "tri_f1": 0.539,
+          "cer": 0.426,
+          "skel_cer": 0.426,
+          "word_prec": 0.0426,
+          "word_rec": 0.0383,
+          "gt_word_hits": 5,
+          "per_item": [
+            {
+              "id": "P.Cair.Zen.II.59263r",
+              "tri_f1": 0.6055,
+              "cer": 0.2898,
+              "skel_cer": 0.2898,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "P.Cair.Zen.III.59376",
+              "tri_f1": 0.6301,
+              "cer": 0.2372,
+              "skel_cer": 0.2372,
+              "word_prec": 0.1333,
+              "word_rec": 0.1176,
+              "gt_word_hits": 4
+            },
+            {
+              "id": "P.Cair.Zen.III.59377",
+              "tri_f1": 0.5872,
+              "cer": 0.4069,
+              "skel_cer": 0.4069,
+              "word_prec": 0.037,
+              "word_rec": 0.0357,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "P.Cair.Zen.III.59381r",
+              "tri_f1": 0.3333,
+              "cer": 0.7701,
+              "skel_cer": 0.7701,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        },
+        "p2_beam": {
+          "pack": "p2_greek_papyri_byz",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 4,
+          "sec_per_page": 62.6,
+          "tri_f1": 0.5634,
+          "cer": 0.4217,
+          "skel_cer": 0.4217,
+          "word_prec": 0.0643,
+          "word_rec": 0.0604,
+          "gt_word_hits": 8,
+          "per_item": [
+            {
+              "id": "P.Cair.Zen.II.59263r",
+              "tri_f1": 0.6441,
+              "cer": 0.2834,
+              "skel_cer": 0.2834,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "P.Cair.Zen.III.59376",
+              "tri_f1": 0.6339,
+              "cer": 0.2274,
+              "skel_cer": 0.2274,
+              "word_prec": 0.2188,
+              "word_rec": 0.2059,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "P.Cair.Zen.III.59377",
+              "tri_f1": 0.5931,
+              "cer": 0.3946,
+              "skel_cer": 0.3946,
+              "word_prec": 0.0385,
+              "word_rec": 0.0357,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "P.Cair.Zen.III.59381r",
+              "tri_f1": 0.3825,
+              "cer": 0.7816,
+              "skel_cer": 0.7816,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        },
+        "helldate_greedy": {
+          "pack": "s13_eval_greek_papyrus_helldate",
+          "subset_filter": null,
+          "model": "~/kraken-models/greek_papyrus_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 8,
+          "sec_per_page": 80.88,
+          "tri_f1": 0.2628,
+          "cer": 0.7912,
+          "skel_cer": 0.7912,
+          "word_prec": 0.0054,
+          "word_rec": 0.0073,
+          "gt_word_hits": 2,
+          "per_item": [
+            {
+              "id": "s13_greek_helldate_test / TM1137_P.Cair.Zen.3.59499_R",
+              "tri_f1": 0.5548,
+              "cer": 0.5464,
+              "skel_cer": 0.5464,
+              "word_prec": 0.0172,
+              "word_rec": 0.0169,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "s13_greek_helldate_test / TM127_BGU.3.999",
+              "tri_f1": 0.2611,
+              "cer": 0.7192,
+              "skel_cer": 0.7192,
+              "word_prec": 0.0256,
+              "word_rec": 0.0417,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "s13_greek_helldate_test / TM18497_BGU.4.1053",
+              "tri_f1": 0.381,
+              "cer": 0.8225,
+              "skel_cer": 0.8225,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM3283_P.Enteux.6",
+              "tri_f1": 0.2029,
+              "cer": 1.2135,
+              "skel_cer": 1.2135,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM3286_P.Enteux.9",
+              "tri_f1": 0.1849,
+              "cer": 0.7925,
+              "skel_cer": 0.7925,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM56_BGU.3.994",
+              "tri_f1": 0.205,
+              "cer": 0.7675,
+              "skel_cer": 0.7675,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM5842_P.Eleph.8",
+              "tri_f1": 0.021,
+              "cer": 0.9201,
+              "skel_cer": 0.9201,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "s13_greek_helldate_test / TM8808_SB.24.16285",
+              "tri_f1": 0.2914,
+              "cer": 0.5479,
+              "skel_cer": 0.5479,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            }
+          ]
+        }
+      },
+      "status": "INSTALLED_SEPARATE",
+      "summary_line": "`p2`: Greedy 0.5390 (`42.60%` CER, `5` hits) / Beam 0.5634 · `helldate`: 0.2628"
+    },
+    "hebrew_print_apache_ppocrv6_ft": {
+      "tier": "Tier 1C",
+      "license": "Apache-2.0",
+      "model": "~/kraken-models/hebrew_print_apache_ppocrv6_ft.safetensors",
+      "train_min": 121.34,
+      "train": {
+        "tag": "hebrew_print_apache_ppocrv6",
+        "device": "rocm_fp16",
+        "elapsed_min": 121.34,
+        "epochs": 3,
+        "batch_size": 16,
+        "acc_grad": 1,
+        "max_width": 1024,
+        "lr": 0.0002,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_hebrew_print_apache_ppocrv6/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_hebrew_print_apache_ppocrv6/model/best_0.9754.safetensors",
+        "out_model": "~/kraken-models/hebrew_print_apache_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.975,
+        "val_accs": [
+          0.965,
+          0.975,
+          0.97
+        ]
+      },
+      "eval": {
+        "zero_shot_cc0": {
+          "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+          "n_lines": 300,
+          "cer_pct": 0.36,
+          "exact": 249,
+          "exact_pct": 83.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 106.3,
+          "lines_per_sec": 2.82
+        },
+        "bilstm_biblia_cc0": {
+          "model": "~/kraken-models/hebrew_codex_biblia_ft.mlmodel",
+          "n_lines": 300,
+          "cer_pct": 7.34,
+          "exact": 8,
+          "exact_pct": 2.7,
+          "georgian_leak_chars": 0,
+          "sec_total": 51.65,
+          "lines_per_sec": 5.81
+        },
+        "ppocrv6_apache_cc0": {
+          "model": "~/kraken-models/hebrew_print_apache_ppocrv6_ft.safetensors",
+          "n_lines": 300,
+          "cer_pct": 0.73,
+          "exact": 223,
+          "exact_pct": 74.3,
+          "georgian_leak_chars": 0,
+          "sec_total": 102.86,
+          "lines_per_sec": 2.92
+        },
+        "zeroshot_biblia19": {
+          "pack": "gold19_hebrew_biblia_codex",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_print_apache_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 18,
+          "sec_per_page": 66.87,
+          "tri_f1": 0.6952,
+          "cer": 0.683,
+          "skel_cer": 0.6807,
+          "word_prec": 0.5319,
+          "word_rec": 0.6879,
+          "gt_word_hits": 2455,
+          "per_item": [
+            {
+              "id": "Vat.ebr.481",
+              "tri_f1": 0.0518,
+              "cer": 1.6023,
+              "skel_cer": 1.5906,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "Vat.ebr.25",
+              "tri_f1": 0.8717,
+              "cer": 0.1859,
+              "skel_cer": 0.1859,
+              "word_prec": 0.8412,
+              "word_rec": 0.8938,
+              "gt_word_hits": 143
+            },
+            {
+              "id": "Vat.ebr.9",
+              "tri_f1": 0.7455,
+              "cer": 0.1881,
+              "skel_cer": 0.187,
+              "word_prec": 0.596,
+              "word_rec": 0.6866,
+              "gt_word_hits": 149
+            },
+            {
+              "id": "Vat.ebr.6",
+              "tri_f1": 0.8301,
+              "cer": 0.7923,
+              "skel_cer": 0.7881,
+              "word_prec": 0.7234,
+              "word_rec": 0.8047,
+              "gt_word_hits": 136
+            },
+            {
+              "id": "Vat.ebr.481",
+              "tri_f1": 0.3333,
+              "cer": 0.9415,
+              "skel_cer": 0.9415,
+              "word_prec": 0.2121,
+              "word_rec": 0.25,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "BnF héb. 24",
+              "tri_f1": 0.8984,
+              "cer": 0.5802,
+              "skel_cer": 0.5771,
+              "word_prec": 0.6537,
+              "word_rec": 0.7401,
+              "gt_word_hits": 168
+            },
+            {
+              "id": "BnF héb. 47",
+              "tri_f1": 0.7564,
+              "cer": 0.4882,
+              "skel_cer": 0.4882,
+              "word_prec": 0.5588,
+              "word_rec": 0.7808,
+              "gt_word_hits": 57
+            },
+            {
+              "id": "BnF héb. 72",
+              "tri_f1": 0.9098,
+              "cer": 0.7131,
+              "skel_cer": 0.7088,
+              "word_prec": 0.7727,
+              "word_rec": 0.7312,
+              "gt_word_hits": 68
+            },
+            {
+              "id": "BnF héb. 107",
+              "tri_f1": 0.224,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.134,
+              "word_rec": 0.8145,
+              "gt_word_hits": 101
+            },
+            {
+              "id": "BnF héb. 6",
+              "tri_f1": 0.8467,
+              "cer": 0.6078,
+              "skel_cer": 0.6046,
+              "word_prec": 0.7265,
+              "word_rec": 0.8629,
+              "gt_word_hits": 170
+            },
+            {
+              "id": "BnF héb. 9",
+              "tri_f1": 0.8023,
+              "cer": 0.4448,
+              "skel_cer": 0.4448,
+              "word_prec": 0.6186,
+              "word_rec": 0.8372,
+              "gt_word_hits": 180
+            },
+            {
+              "id": "BnF héb. 39",
+              "tri_f1": 0.7215,
+              "cer": 0.6094,
+              "skel_cer": 0.6087,
+              "word_prec": 0.5532,
+              "word_rec": 0.7471,
+              "gt_word_hits": 130
+            },
+            {
+              "id": "BnF héb. 25",
+              "tri_f1": 0.8603,
+              "cer": 0.448,
+              "skel_cer": 0.4467,
+              "word_prec": 0.6976,
+              "word_rec": 0.7688,
+              "gt_word_hits": 399
+            },
+            {
+              "id": "BnF héb. 37",
+              "tri_f1": 0.5717,
+              "cer": 0.6364,
+              "skel_cer": 0.6317,
+              "word_prec": 0.3333,
+              "word_rec": 0.5821,
+              "gt_word_hits": 78
+            },
+            {
+              "id": "BnF héb. 30",
+              "tri_f1": 0.8634,
+              "cer": 0.658,
+              "skel_cer": 0.6552,
+              "word_prec": 0.6765,
+              "word_rec": 0.7836,
+              "gt_word_hits": 297
+            },
+            {
+              "id": "BnF héb. 85",
+              "tri_f1": 0.6288,
+              "cer": 0.9457,
+              "skel_cer": 0.9417,
+              "word_prec": 0.383,
+              "word_rec": 0.6067,
+              "gt_word_hits": 108
+            },
+            {
+              "id": "BnF héb. 73",
+              "tri_f1": 0.7502,
+              "cer": 0.3545,
+              "skel_cer": 0.3534,
+              "word_prec": 0.3968,
+              "word_rec": 0.6329,
+              "gt_word_hits": 50
+            },
+            {
+              "id": "Vat.ebr.299",
+              "tri_f1": 0.8475,
+              "cer": 0.0984,
+              "skel_cer": 0.0984,
+              "word_prec": 0.6971,
+              "word_rec": 0.8594,
+              "gt_word_hits": 214
+            }
+          ]
+        },
+        "zeroshot_genizah20": {
+          "pack": "gold20_genizah_hebrew",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_print_apache_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 20,
+          "sec_per_page": 62.75,
+          "tri_f1": 0.3664,
+          "cer": 0.59,
+          "skel_cer": 0.5881,
+          "word_prec": 0.253,
+          "word_rec": 0.2102,
+          "gt_word_hits": 763,
+          "per_item": [
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.158,
+              "cer": 0.7234,
+              "skel_cer": 0.7203,
+              "word_prec": 0.0301,
+              "word_rec": 0.0173,
+              "gt_word_hits": 5
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.214,
+              "cer": 0.7283,
+              "skel_cer": 0.726,
+              "word_prec": 0.1099,
+              "word_rec": 0.049,
+              "gt_word_hits": 10
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.1674,
+              "cer": 0.7328,
+              "skel_cer": 0.7286,
+              "word_prec": 0.087,
+              "word_rec": 0.0428,
+              "gt_word_hits": 8
+            },
+            {
+              "id": "ENA 2805.12",
+              "tri_f1": 0.5025,
+              "cer": 0.4354,
+              "skel_cer": 0.435,
+              "word_prec": 0.2579,
+              "word_rec": 0.2539,
+              "gt_word_hits": 65
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.2204,
+              "cer": 0.7295,
+              "skel_cer": 0.7251,
+              "word_prec": 0.0615,
+              "word_rec": 0.0708,
+              "gt_word_hits": 8
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.7063,
+              "cer": 0.1235,
+              "skel_cer": 0.1224,
+              "word_prec": 0.5655,
+              "word_rec": 0.5899,
+              "gt_word_hits": 82
+            },
+            {
+              "id": "ENA 3011.1",
+              "tri_f1": 0.1281,
+              "cer": 1.042,
+              "skel_cer": 1.0373,
+              "word_prec": 0.0205,
+              "word_rec": 0.0353,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "ENA 2557.1",
+              "tri_f1": 0.4259,
+              "cer": 0.3982,
+              "skel_cer": 0.3939,
+              "word_prec": 0.1903,
+              "word_rec": 0.1845,
+              "gt_word_hits": 43
+            },
+            {
+              "id": "ENA 2805.19",
+              "tri_f1": 0.265,
+              "cer": 0.7453,
+              "skel_cer": 0.7425,
+              "word_prec": 0.2011,
+              "word_rec": 0.0856,
+              "gt_word_hits": 38
+            },
+            {
+              "id": "ENA 4010.47",
+              "tri_f1": 0.6747,
+              "cer": 0.424,
+              "skel_cer": 0.4225,
+              "word_prec": 0.5,
+              "word_rec": 0.4056,
+              "gt_word_hits": 73
+            },
+            {
+              "id": "ENA 2805.18.1",
+              "tri_f1": 0.3423,
+              "cer": 0.571,
+              "skel_cer": 0.568,
+              "word_prec": 0.2218,
+              "word_rec": 0.1693,
+              "gt_word_hits": 53
+            },
+            {
+              "id": "T-S 12.468",
+              "tri_f1": 0.633,
+              "cer": 0.4007,
+              "skel_cer": 0.4007,
+              "word_prec": 0.5776,
+              "word_rec": 0.4786,
+              "gt_word_hits": 67
+            },
+            {
+              "id": "T-S 10J17.18",
+              "tri_f1": 0.6362,
+              "cer": 0.361,
+              "skel_cer": 0.361,
+              "word_prec": 0.5586,
+              "word_rec": 0.4526,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.2563,
+              "cer": 0.7067,
+              "skel_cer": 0.7021,
+              "word_prec": 0.1214,
+              "word_rec": 0.0875,
+              "gt_word_hits": 21
+            },
+            {
+              "id": "T-S 13J25.3",
+              "tri_f1": 0.2665,
+              "cer": 0.6921,
+              "skel_cer": 0.6904,
+              "word_prec": 0.094,
+              "word_rec": 0.0445,
+              "gt_word_hits": 11
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Misc.25.103",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.5556,
+              "cer": 0.3497,
+              "skel_cer": 0.3497,
+              "word_prec": 0.4214,
+              "word_rec": 0.362,
+              "gt_word_hits": 59
+            },
+            {
+              "id": "T-S 8J16.23",
+              "tri_f1": 0.6476,
+              "cer": 0.2978,
+              "skel_cer": 0.2969,
+              "word_prec": 0.6214,
+              "word_rec": 0.5029,
+              "gt_word_hits": 87
+            },
+            {
+              "id": "T-S 8J7.23",
+              "tri_f1": 0.5278,
+              "cer": 0.3393,
+              "skel_cer": 0.3393,
+              "word_prec": 0.4198,
+              "word_rec": 0.3716,
+              "gt_word_hits": 68
+            }
+          ]
+        }
+      },
+      "status": "HELD",
+      "summary_line": "CC0 Test N=300: 0-shot `0.36%` / BiblIA `7.34%` → **`0.73%` CER** (`223/300` exact) · 0-shot BiblIA19 `0.6952`"
+    },
+    "hebrew_genizah_ppocrv6_ft": {
+      "tier": "Tier 1B",
+      "license": "CC-BY-NC-4.0",
+      "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft.safetensors",
+      "train_min": 190.0,
+      "train": {
+        "tag": "hebrew_genizah_ppocrv6_clean",
+        "epochs": 2,
+        "best_val_acc": 0.8137,
+        "val_accs": [
+          0.8012,
+          0.8137
+        ],
+        "selected_ckpt": "checkpoint_01-0.8137.ckpt"
+      },
+      "eval": {
+        "gold20_greedy": {
+          "pack": "gold20_genizah_hebrew",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 20,
+          "sec_per_page": 11.37,
+          "tri_f1": 0.4719,
+          "cer": 0.5632,
+          "skel_cer": 0.5614,
+          "word_prec": 0.4347,
+          "word_rec": 0.3286,
+          "gt_word_hits": 1270,
+          "per_item": [
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.1224,
+              "cer": 0.8831,
+              "skel_cer": 0.8823,
+              "word_prec": 0.2432,
+              "word_rec": 0.0311,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.3866,
+              "cer": 0.6631,
+              "skel_cer": 0.6614,
+              "word_prec": 0.4057,
+              "word_rec": 0.2108,
+              "gt_word_hits": 43
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.3169,
+              "cer": 0.6781,
+              "skel_cer": 0.6753,
+              "word_prec": 0.2826,
+              "word_rec": 0.139,
+              "gt_word_hits": 26
+            },
+            {
+              "id": "ENA 2805.12",
+              "tri_f1": 0.6921,
+              "cer": 0.3181,
+              "skel_cer": 0.3181,
+              "word_prec": 0.5927,
+              "word_rec": 0.5742,
+              "gt_word_hits": 147
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.387,
+              "cer": 0.6962,
+              "skel_cer": 0.6907,
+              "word_prec": 0.1756,
+              "word_rec": 0.2035,
+              "gt_word_hits": 23
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.8307,
+              "cer": 0.072,
+              "skel_cer": 0.072,
+              "word_prec": 0.7021,
+              "word_rec": 0.7122,
+              "gt_word_hits": 99
+            },
+            {
+              "id": "ENA 3011.1",
+              "tri_f1": 0.1246,
+              "cer": 1.0575,
+              "skel_cer": 1.0451,
+              "word_prec": 0.0207,
+              "word_rec": 0.0353,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "ENA 2557.1",
+              "tri_f1": 0.5984,
+              "cer": 0.2964,
+              "skel_cer": 0.2958,
+              "word_prec": 0.3975,
+              "word_rec": 0.4077,
+              "gt_word_hits": 95
+            },
+            {
+              "id": "ENA 2805.19",
+              "tri_f1": 0.3772,
+              "cer": 0.711,
+              "skel_cer": 0.7098,
+              "word_prec": 0.5083,
+              "word_rec": 0.2072,
+              "gt_word_hits": 92
+            },
+            {
+              "id": "ENA 4010.47",
+              "tri_f1": 0.7178,
+              "cer": 0.3918,
+              "skel_cer": 0.391,
+              "word_prec": 0.6467,
+              "word_rec": 0.5389,
+              "gt_word_hits": 97
+            },
+            {
+              "id": "ENA 2805.18.1",
+              "tri_f1": 0.4329,
+              "cer": 0.6409,
+              "skel_cer": 0.6394,
+              "word_prec": 0.6111,
+              "word_rec": 0.2812,
+              "gt_word_hits": 88
+            },
+            {
+              "id": "T-S 12.468",
+              "tri_f1": 0.6713,
+              "cer": 0.3965,
+              "skel_cer": 0.3965,
+              "word_prec": 0.625,
+              "word_rec": 0.5,
+              "gt_word_hits": 70
+            },
+            {
+              "id": "T-S 10J17.18",
+              "tri_f1": 0.7887,
+              "cer": 0.2933,
+              "skel_cer": 0.2924,
+              "word_prec": 0.8667,
+              "word_rec": 0.6642,
+              "gt_word_hits": 91
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.4705,
+              "cer": 0.6676,
+              "skel_cer": 0.6618,
+              "word_prec": 0.3409,
+              "word_rec": 0.25,
+              "gt_word_hits": 60
+            },
+            {
+              "id": "T-S 13J25.3",
+              "tri_f1": 0.4334,
+              "cer": 0.6347,
+              "skel_cer": 0.6335,
+              "word_prec": 0.3333,
+              "word_rec": 0.1781,
+              "gt_word_hits": 44
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 0.9955,
+              "skel_cer": 0.9955,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Misc.25.103",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.7016,
+              "cer": 0.308,
+              "skel_cer": 0.308,
+              "word_prec": 0.635,
+              "word_rec": 0.5337,
+              "gt_word_hits": 87
+            },
+            {
+              "id": "T-S 8J16.23",
+              "tri_f1": 0.7611,
+              "cer": 0.2583,
+              "skel_cer": 0.2583,
+              "word_prec": 0.7786,
+              "word_rec": 0.6301,
+              "gt_word_hits": 109
+            },
+            {
+              "id": "T-S 8J7.23",
+              "tri_f1": 0.6251,
+              "cer": 0.3019,
+              "skel_cer": 0.3019,
+              "word_prec": 0.5273,
+              "word_rec": 0.4754,
+              "gt_word_hits": 87
+            }
+          ]
+        },
+        "gold20_beam": {
+          "pack": "gold20_genizah_hebrew",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 20,
+          "sec_per_page": 11.65,
+          "tri_f1": 0.5136,
+          "cer": 0.551,
+          "skel_cer": 0.5496,
+          "word_prec": 0.5463,
+          "word_rec": 0.412,
+          "gt_word_hits": 1617,
+          "per_item": [
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.133,
+              "cer": 0.8749,
+              "skel_cer": 0.8736,
+              "word_prec": 0.2857,
+              "word_rec": 0.0484,
+              "gt_word_hits": 14
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.4451,
+              "cer": 0.6466,
+              "skel_cer": 0.6461,
+              "word_prec": 0.6569,
+              "word_rec": 0.3284,
+              "gt_word_hits": 67
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.407,
+              "cer": 0.6522,
+              "skel_cer": 0.6508,
+              "word_prec": 0.4945,
+              "word_rec": 0.2406,
+              "gt_word_hits": 45
+            },
+            {
+              "id": "ENA 2805.12",
+              "tri_f1": 0.7458,
+              "cer": 0.2992,
+              "skel_cer": 0.2978,
+              "word_prec": 0.75,
+              "word_rec": 0.6914,
+              "gt_word_hits": 177
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.4441,
+              "cer": 0.7007,
+              "skel_cer": 0.6962,
+              "word_prec": 0.2782,
+              "word_rec": 0.3274,
+              "gt_word_hits": 37
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.8869,
+              "cer": 0.0514,
+              "skel_cer": 0.0514,
+              "word_prec": 0.8112,
+              "word_rec": 0.8345,
+              "gt_word_hits": 116
+            },
+            {
+              "id": "ENA 3011.1",
+              "tri_f1": 0.1436,
+              "cer": 1.0715,
+              "skel_cer": 1.0638,
+              "word_prec": 0.0261,
+              "word_rec": 0.0471,
+              "gt_word_hits": 4
+            },
+            {
+              "id": "ENA 2557.1",
+              "tri_f1": 0.6728,
+              "cer": 0.2644,
+              "skel_cer": 0.2639,
+              "word_prec": 0.5877,
+              "word_rec": 0.5751,
+              "gt_word_hits": 134
+            },
+            {
+              "id": "ENA 2805.19",
+              "tri_f1": 0.4285,
+              "cer": 0.6969,
+              "skel_cer": 0.6959,
+              "word_prec": 0.6973,
+              "word_rec": 0.2905,
+              "gt_word_hits": 129
+            },
+            {
+              "id": "ENA 4010.47",
+              "tri_f1": 0.7704,
+              "cer": 0.385,
+              "skel_cer": 0.3843,
+              "word_prec": 0.7792,
+              "word_rec": 0.6667,
+              "gt_word_hits": 120
+            },
+            {
+              "id": "ENA 2805.18.1",
+              "tri_f1": 0.4587,
+              "cer": 0.6306,
+              "skel_cer": 0.6286,
+              "word_prec": 0.7095,
+              "word_rec": 0.3355,
+              "gt_word_hits": 105
+            },
+            {
+              "id": "T-S 12.468",
+              "tri_f1": 0.6796,
+              "cer": 0.3799,
+              "skel_cer": 0.3799,
+              "word_prec": 0.6807,
+              "word_rec": 0.5786,
+              "gt_word_hits": 81
+            },
+            {
+              "id": "T-S 10J17.18",
+              "tri_f1": 0.78,
+              "cer": 0.2962,
+              "skel_cer": 0.2952,
+              "word_prec": 0.8796,
+              "word_rec": 0.6934,
+              "gt_word_hits": 95
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.5395,
+              "cer": 0.6546,
+              "skel_cer": 0.6492,
+              "word_prec": 0.5349,
+              "word_rec": 0.3833,
+              "gt_word_hits": 92
+            },
+            {
+              "id": "T-S 13J25.3",
+              "tri_f1": 0.4897,
+              "cer": 0.6163,
+              "skel_cer": 0.6157,
+              "word_prec": 0.5,
+              "word_rec": 0.2794,
+              "gt_word_hits": 69
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 0.9955,
+              "skel_cer": 0.9955,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Misc.25.103",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.7525,
+              "cer": 0.2794,
+              "skel_cer": 0.2794,
+              "word_prec": 0.7357,
+              "word_rec": 0.6319,
+              "gt_word_hits": 103
+            },
+            {
+              "id": "T-S 8J16.23",
+              "tri_f1": 0.7571,
+              "cer": 0.252,
+              "skel_cer": 0.252,
+              "word_prec": 0.8014,
+              "word_rec": 0.6763,
+              "gt_word_hits": 117
+            },
+            {
+              "id": "T-S 8J7.23",
+              "tri_f1": 0.7371,
+              "cer": 0.2727,
+              "skel_cer": 0.2727,
+              "word_prec": 0.7179,
+              "word_rec": 0.612,
+              "gt_word_hits": 112
+            }
+          ]
+        },
+        "heldout_greedy": {
+          "pack": "genizah_heldout",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 6,
+          "sec_per_page": 10.72,
+          "tri_f1": 0.3289,
+          "cer": 0.9207,
+          "skel_cer": 0.9203,
+          "word_prec": 0.3944,
+          "word_rec": 0.1908,
+          "gt_word_hits": 526,
+          "per_item": [
+            {
+              "id": "Bodl. MS heb. d 66/48 + Bodl. MS heb. d 66/47",
+              "tri_f1": 0.5144,
+              "cer": 0.6075,
+              "skel_cer": 0.6069,
+              "word_prec": 0.7031,
+              "word_rec": 0.3659,
+              "gt_word_hits": 135
+            },
+            {
+              "id": "Bodl. MS heb. d 66/50 + Bodl. MS heb. d 66/49",
+              "tri_f1": 0.4995,
+              "cer": 0.6438,
+              "skel_cer": 0.6433,
+              "word_prec": 0.4872,
+              "word_rec": 0.2298,
+              "gt_word_hits": 57
+            },
+            {
+              "id": "Bodl. MS heb. e 74/57 + Bodl. MS heb. e 74/58",
+              "tri_f1": 0.0,
+              "cer": 0.9843,
+              "skel_cer": 0.9843,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S 10J6.5",
+              "tri_f1": 0.5962,
+              "cer": 0.5364,
+              "skel_cer": 0.5356,
+              "word_prec": 0.6175,
+              "word_rec": 0.3565,
+              "gt_word_hits": 205
+            },
+            {
+              "id": "T-S Ar.30.30",
+              "tri_f1": 0.0,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "CUL Or.1080 J24",
+              "tri_f1": 0.3632,
+              "cer": 0.7521,
+              "skel_cer": 0.7518,
+              "word_prec": 0.5584,
+              "word_rec": 0.1925,
+              "gt_word_hits": 129
+            }
+          ]
+        },
+        "tricky_greedy": {
+          "pack": "tricky_gauntlet",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 16,
+          "sec_per_page": 9.64,
+          "tri_f1": 0.3196,
+          "cer": 0.7833,
+          "skel_cer": 0.782,
+          "word_prec": 0.289,
+          "word_rec": 0.1872,
+          "gt_word_hits": 744,
+          "per_item": [
+            {
+              "id": "T-S 10J6.5",
+              "tri_f1": 0.5962,
+              "cer": 0.5364,
+              "skel_cer": 0.5356,
+              "word_prec": 0.6175,
+              "word_rec": 0.3565,
+              "gt_word_hits": 205
+            },
+            {
+              "id": "CUL Or.1080 J24",
+              "tri_f1": 0.3632,
+              "cer": 0.7521,
+              "skel_cer": 0.7518,
+              "word_prec": 0.5584,
+              "word_rec": 0.1925,
+              "gt_word_hits": 129
+            },
+            {
+              "id": "Bodl. MS heb. d 66/50",
+              "tri_f1": 0.4995,
+              "cer": 0.6438,
+              "skel_cer": 0.6433,
+              "word_prec": 0.4872,
+              "word_rec": 0.2298,
+              "gt_word_hits": 57
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.3866,
+              "cer": 0.6631,
+              "skel_cer": 0.6614,
+              "word_prec": 0.4057,
+              "word_rec": 0.2108,
+              "gt_word_hits": 43
+            },
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.1224,
+              "cer": 0.8831,
+              "skel_cer": 0.8823,
+              "word_prec": 0.2432,
+              "word_rec": 0.0311,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.3169,
+              "cer": 0.6781,
+              "skel_cer": 0.6753,
+              "word_prec": 0.2826,
+              "word_rec": 0.139,
+              "gt_word_hits": 26
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.4705,
+              "cer": 0.6676,
+              "skel_cer": 0.6618,
+              "word_prec": 0.3409,
+              "word_rec": 0.25,
+              "gt_word_hits": 60
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.387,
+              "cer": 0.6962,
+              "skel_cer": 0.6907,
+              "word_prec": 0.1756,
+              "word_rec": 0.2035,
+              "gt_word_hits": 23
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 0.9955,
+              "skel_cer": 0.9955,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "Bodl. MS heb. e 74/57 + Bodl. MS heb. e 74/58 (tri_f1=0.000)",
+              "tri_f1": 0.0,
+              "cer": 0.9843,
+              "skel_cer": 0.9843,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.30",
+              "tri_f1": 0.0,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 0.0,
+              "skel_cer": 0.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.8307,
+              "cer": 0.072,
+              "skel_cer": 0.072,
+              "word_prec": 0.7021,
+              "word_rec": 0.7122,
+              "gt_word_hits": 99
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.7016,
+              "cer": 0.308,
+              "skel_cer": 0.308,
+              "word_prec": 0.635,
+              "word_rec": 0.5337,
+              "gt_word_hits": 87
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.4387,
+              "cer": 0.6532,
+              "skel_cer": 0.6498,
+              "word_prec": 0.1765,
+              "word_rec": 0.1364,
+              "gt_word_hits": 6
+            }
+          ]
+        }
+      },
+      "status": "PROMOTED",
+      "summary_line": "`gold20`: Greedy 0.4719 (`56.14%` skel, `1270` hits) / Beam **0.5136** (`1617` hits; vs 0-shot `0.4979` & BiLSTM+Beam `0.509`) · `held`: 0.3289 · `tricky`: 0.3196"
+    },
+    "hebrew_genizah_ppocrv6_ft_synth_v1": {
+      "tier": "Tier 1B-Synth",
+      "license": "CC-BY-NC-4.0",
+      "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors",
+      "train_min": 262.52,
+      "train": {
+        "tag": "hebrew_genizah_ppocrv6_synth_v1",
+        "device": "rocm_fp16",
+        "elapsed_min": 262.52,
+        "epochs": 2,
+        "batch_size": 16,
+        "acc_grad": 2,
+        "max_width": 1024,
+        "lr": 0.00015,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_hebrew_genizah_ppocrv6_synth_v1/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_hebrew_genizah_ppocrv6_synth_v1/model/best_0.8125.safetensors",
+        "out_model": "~/kraken-models/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors",
+        "best_val_acc": 0.812,
+        "val_accs": [
+          0.805,
+          0.812
+        ]
+      },
+      "eval": {
+        "gold20_greedy": {
+          "pack": "gold20_genizah_hebrew",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 20,
+          "sec_per_page": 11.59,
+          "tri_f1": 0.4735,
+          "cer": 0.5638,
+          "skel_cer": 0.5625,
+          "word_prec": 0.4231,
+          "word_rec": 0.3243,
+          "gt_word_hits": 1248,
+          "per_item": [
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.156,
+              "cer": 0.8589,
+              "skel_cer": 0.8571,
+              "word_prec": 0.1778,
+              "word_rec": 0.0277,
+              "gt_word_hits": 8
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.3902,
+              "cer": 0.6687,
+              "skel_cer": 0.6665,
+              "word_prec": 0.3925,
+              "word_rec": 0.2059,
+              "gt_word_hits": 42
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.3055,
+              "cer": 0.6767,
+              "skel_cer": 0.6746,
+              "word_prec": 0.3146,
+              "word_rec": 0.1497,
+              "gt_word_hits": 28
+            },
+            {
+              "id": "ENA 2805.12",
+              "tri_f1": 0.7061,
+              "cer": 0.3172,
+              "skel_cer": 0.3172,
+              "word_prec": 0.5894,
+              "word_rec": 0.5664,
+              "gt_word_hits": 145
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.39,
+              "cer": 0.7129,
+              "skel_cer": 0.7084,
+              "word_prec": 0.1679,
+              "word_rec": 0.1947,
+              "gt_word_hits": 22
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.8284,
+              "cer": 0.0751,
+              "skel_cer": 0.0751,
+              "word_prec": 0.6806,
+              "word_rec": 0.705,
+              "gt_word_hits": 98
+            },
+            {
+              "id": "ENA 3011.1",
+              "tri_f1": 0.1254,
+              "cer": 1.0778,
+              "skel_cer": 1.0731,
+              "word_prec": 0.0204,
+              "word_rec": 0.0353,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "ENA 2557.1",
+              "tri_f1": 0.6032,
+              "cer": 0.2937,
+              "skel_cer": 0.2937,
+              "word_prec": 0.3814,
+              "word_rec": 0.3863,
+              "gt_word_hits": 90
+            },
+            {
+              "id": "ENA 2805.19",
+              "tri_f1": 0.3778,
+              "cer": 0.7092,
+              "skel_cer": 0.7074,
+              "word_prec": 0.4624,
+              "word_rec": 0.1937,
+              "gt_word_hits": 86
+            },
+            {
+              "id": "ENA 4010.47",
+              "tri_f1": 0.7307,
+              "cer": 0.394,
+              "skel_cer": 0.3933,
+              "word_prec": 0.6757,
+              "word_rec": 0.5556,
+              "gt_word_hits": 100
+            },
+            {
+              "id": "ENA 2805.18.1",
+              "tri_f1": 0.434,
+              "cer": 0.6379,
+              "skel_cer": 0.6375,
+              "word_prec": 0.5986,
+              "word_rec": 0.2812,
+              "gt_word_hits": 88
+            },
+            {
+              "id": "T-S 12.468",
+              "tri_f1": 0.6646,
+              "cer": 0.3874,
+              "skel_cer": 0.3874,
+              "word_prec": 0.6339,
+              "word_rec": 0.5071,
+              "gt_word_hits": 71
+            },
+            {
+              "id": "T-S 10J17.18",
+              "tri_f1": 0.7926,
+              "cer": 0.2952,
+              "skel_cer": 0.2943,
+              "word_prec": 0.8532,
+              "word_rec": 0.6788,
+              "gt_word_hits": 93
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.4686,
+              "cer": 0.6672,
+              "skel_cer": 0.6618,
+              "word_prec": 0.3371,
+              "word_rec": 0.25,
+              "gt_word_hits": 60
+            },
+            {
+              "id": "T-S 13J25.3",
+              "tri_f1": 0.4297,
+              "cer": 0.6381,
+              "skel_cer": 0.6358,
+              "word_prec": 0.2899,
+              "word_rec": 0.1619,
+              "gt_word_hits": 40
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 0.9925,
+              "skel_cer": 0.9925,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Misc.25.103",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.697,
+              "cer": 0.3088,
+              "skel_cer": 0.3088,
+              "word_prec": 0.6131,
+              "word_rec": 0.5153,
+              "gt_word_hits": 84
+            },
+            {
+              "id": "T-S 8J16.23",
+              "tri_f1": 0.7435,
+              "cer": 0.2628,
+              "skel_cer": 0.2628,
+              "word_prec": 0.7429,
+              "word_rec": 0.6012,
+              "gt_word_hits": 104
+            },
+            {
+              "id": "T-S 8J7.23",
+              "tri_f1": 0.627,
+              "cer": 0.3019,
+              "skel_cer": 0.3019,
+              "word_prec": 0.5309,
+              "word_rec": 0.4699,
+              "gt_word_hits": 86
+            }
+          ]
+        },
+        "gold20_beam": {
+          "pack": "gold20_genizah_hebrew",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 20,
+          "sec_per_page": 11.86,
+          "tri_f1": 0.514,
+          "cer": 0.5552,
+          "skel_cer": 0.5536,
+          "word_prec": 0.5259,
+          "word_rec": 0.4077,
+          "gt_word_hits": 1599,
+          "per_item": [
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.1761,
+              "cer": 0.8537,
+              "skel_cer": 0.8515,
+              "word_prec": 0.193,
+              "word_rec": 0.0381,
+              "gt_word_hits": 11
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.4526,
+              "cer": 0.6523,
+              "skel_cer": 0.6517,
+              "word_prec": 0.6111,
+              "word_rec": 0.3235,
+              "gt_word_hits": 66
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.3855,
+              "cer": 0.6627,
+              "skel_cer": 0.6606,
+              "word_prec": 0.5217,
+              "word_rec": 0.2567,
+              "gt_word_hits": 48
+            },
+            {
+              "id": "ENA 2805.12",
+              "tri_f1": 0.7442,
+              "cer": 0.3091,
+              "skel_cer": 0.3082,
+              "word_prec": 0.7427,
+              "word_rec": 0.6992,
+              "gt_word_hits": 179
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.4532,
+              "cer": 0.7173,
+              "skel_cer": 0.7118,
+              "word_prec": 0.2707,
+              "word_rec": 0.3186,
+              "gt_word_hits": 36
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.8873,
+              "cer": 0.0504,
+              "skel_cer": 0.0504,
+              "word_prec": 0.8227,
+              "word_rec": 0.8345,
+              "gt_word_hits": 116
+            },
+            {
+              "id": "ENA 3011.1",
+              "tri_f1": 0.1378,
+              "cer": 1.1151,
+              "skel_cer": 1.1058,
+              "word_prec": 0.019,
+              "word_rec": 0.0353,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "ENA 2557.1",
+              "tri_f1": 0.663,
+              "cer": 0.2713,
+              "skel_cer": 0.2703,
+              "word_prec": 0.5272,
+              "word_rec": 0.5408,
+              "gt_word_hits": 126
+            },
+            {
+              "id": "ENA 2805.19",
+              "tri_f1": 0.4289,
+              "cer": 0.6966,
+              "skel_cer": 0.6946,
+              "word_prec": 0.7081,
+              "word_rec": 0.295,
+              "gt_word_hits": 131
+            },
+            {
+              "id": "ENA 4010.47",
+              "tri_f1": 0.7646,
+              "cer": 0.3955,
+              "skel_cer": 0.3948,
+              "word_prec": 0.7468,
+              "word_rec": 0.6389,
+              "gt_word_hits": 115
+            },
+            {
+              "id": "ENA 2805.18.1",
+              "tri_f1": 0.4559,
+              "cer": 0.6306,
+              "skel_cer": 0.6294,
+              "word_prec": 0.6645,
+              "word_rec": 0.3227,
+              "gt_word_hits": 101
+            },
+            {
+              "id": "T-S 12.468",
+              "tri_f1": 0.6724,
+              "cer": 0.3691,
+              "skel_cer": 0.3691,
+              "word_prec": 0.6529,
+              "word_rec": 0.5643,
+              "gt_word_hits": 79
+            },
+            {
+              "id": "T-S 10J17.18",
+              "tri_f1": 0.7859,
+              "cer": 0.3019,
+              "skel_cer": 0.301,
+              "word_prec": 0.8661,
+              "word_rec": 0.708,
+              "gt_word_hits": 97
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.5463,
+              "cer": 0.6555,
+              "skel_cer": 0.65,
+              "word_prec": 0.5193,
+              "word_rec": 0.3917,
+              "gt_word_hits": 94
+            },
+            {
+              "id": "T-S 13J25.3",
+              "tri_f1": 0.4836,
+              "cer": 0.6238,
+              "skel_cer": 0.6226,
+              "word_prec": 0.4172,
+              "word_rec": 0.2551,
+              "gt_word_hits": 63
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 0.9835,
+              "skel_cer": 0.9835,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Misc.25.103",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.7598,
+              "cer": 0.2835,
+              "skel_cer": 0.2835,
+              "word_prec": 0.7286,
+              "word_rec": 0.6258,
+              "gt_word_hits": 102
+            },
+            {
+              "id": "T-S 8J16.23",
+              "tri_f1": 0.7539,
+              "cer": 0.2529,
+              "skel_cer": 0.2529,
+              "word_prec": 0.7763,
+              "word_rec": 0.6821,
+              "gt_word_hits": 118
+            },
+            {
+              "id": "T-S 8J7.23",
+              "tri_f1": 0.7298,
+              "cer": 0.2797,
+              "skel_cer": 0.2797,
+              "word_prec": 0.7308,
+              "word_rec": 0.623,
+              "gt_word_hits": 114
+            }
+          ]
+        },
+        "heldout_greedy": {
+          "pack": "genizah_heldout",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 6,
+          "sec_per_page": 10.34,
+          "tri_f1": 0.3316,
+          "cer": 0.9204,
+          "skel_cer": 0.9201,
+          "word_prec": 0.388,
+          "word_rec": 0.1901,
+          "gt_word_hits": 526,
+          "per_item": [
+            {
+              "id": "Bodl. MS heb. d 66/48 + Bodl. MS heb. d 66/47",
+              "tri_f1": 0.5035,
+              "cer": 0.6118,
+              "skel_cer": 0.6112,
+              "word_prec": 0.6154,
+              "word_rec": 0.3252,
+              "gt_word_hits": 120
+            },
+            {
+              "id": "Bodl. MS heb. d 66/50 + Bodl. MS heb. d 66/49",
+              "tri_f1": 0.5108,
+              "cer": 0.638,
+              "skel_cer": 0.638,
+              "word_prec": 0.521,
+              "word_rec": 0.25,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "Bodl. MS heb. e 74/57 + Bodl. MS heb. e 74/58",
+              "tri_f1": 0.0041,
+              "cer": 0.9826,
+              "skel_cer": 0.9826,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S 10J6.5",
+              "tri_f1": 0.6015,
+              "cer": 0.5393,
+              "skel_cer": 0.5384,
+              "word_prec": 0.6306,
+              "word_rec": 0.3652,
+              "gt_word_hits": 210
+            },
+            {
+              "id": "T-S Ar.30.30",
+              "tri_f1": 0.0,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "CUL Or.1080 J24",
+              "tri_f1": 0.3696,
+              "cer": 0.7509,
+              "skel_cer": 0.7504,
+              "word_prec": 0.5607,
+              "word_rec": 0.2,
+              "gt_word_hits": 134
+            }
+          ]
+        },
+        "tricky_greedy": {
+          "pack": "tricky_gauntlet",
+          "subset_filter": null,
+          "model": "~/kraken-models/hebrew_genizah_ppocrv6_ft_synth_v1.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 16,
+          "sec_per_page": 9.59,
+          "tri_f1": 0.3242,
+          "cer": 0.7834,
+          "skel_cer": 0.7823,
+          "word_prec": 0.2866,
+          "word_rec": 0.1889,
+          "gt_word_hits": 755,
+          "per_item": [
+            {
+              "id": "T-S 10J6.5",
+              "tri_f1": 0.6015,
+              "cer": 0.5393,
+              "skel_cer": 0.5384,
+              "word_prec": 0.6306,
+              "word_rec": 0.3652,
+              "gt_word_hits": 210
+            },
+            {
+              "id": "CUL Or.1080 J24",
+              "tri_f1": 0.3696,
+              "cer": 0.7509,
+              "skel_cer": 0.7504,
+              "word_prec": 0.5607,
+              "word_rec": 0.2,
+              "gt_word_hits": 134
+            },
+            {
+              "id": "Bodl. MS heb. d 66/50",
+              "tri_f1": 0.5108,
+              "cer": 0.638,
+              "skel_cer": 0.638,
+              "word_prec": 0.521,
+              "word_rec": 0.25,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "ENA 2805.26",
+              "tri_f1": 0.3902,
+              "cer": 0.6687,
+              "skel_cer": 0.6665,
+              "word_prec": 0.3925,
+              "word_rec": 0.2059,
+              "gt_word_hits": 42
+            },
+            {
+              "id": "ENA 2805.13",
+              "tri_f1": 0.156,
+              "cer": 0.8589,
+              "skel_cer": 0.8571,
+              "word_prec": 0.1778,
+              "word_rec": 0.0277,
+              "gt_word_hits": 8
+            },
+            {
+              "id": "ENA 2805.21",
+              "tri_f1": 0.3055,
+              "cer": 0.6767,
+              "skel_cer": 0.6746,
+              "word_prec": 0.3146,
+              "word_rec": 0.1497,
+              "gt_word_hits": 28
+            },
+            {
+              "id": "T-S 13J29.2",
+              "tri_f1": 0.4686,
+              "cer": 0.6672,
+              "skel_cer": 0.6618,
+              "word_prec": 0.3371,
+              "word_rec": 0.25,
+              "gt_word_hits": 60
+            },
+            {
+              "id": "ENA 2805.17",
+              "tri_f1": 0.39,
+              "cer": 0.7129,
+              "skel_cer": 0.7084,
+              "word_prec": 0.1679,
+              "word_rec": 0.1947,
+              "gt_word_hits": 22
+            },
+            {
+              "id": "JRL B 4089",
+              "tri_f1": 0.0,
+              "cer": 0.9925,
+              "skel_cer": 0.9925,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "Bodl. MS heb. e 74/57 + Bodl. MS heb. e 74/58 (tri_f1=0.000)",
+              "tri_f1": 0.0041,
+              "cer": 0.9826,
+              "skel_cer": 0.9826,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.30",
+              "tri_f1": 0.0,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0,
+              "cer": 2.0,
+              "skel_cer": 2.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 0.0,
+              "skel_cer": 0.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA 2772.1",
+              "tri_f1": 0.8284,
+              "cer": 0.0751,
+              "skel_cer": 0.0751,
+              "word_prec": 0.6806,
+              "word_rec": 0.705,
+              "gt_word_hits": 98
+            },
+            {
+              "id": "ENA NS 48.8",
+              "tri_f1": 0.697,
+              "cer": 0.3088,
+              "skel_cer": 0.3088,
+              "word_prec": 0.6131,
+              "word_rec": 0.5153,
+              "gt_word_hits": 84
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.4661,
+              "cer": 0.6633,
+              "skel_cer": 0.6633,
+              "word_prec": 0.1892,
+              "word_rec": 0.1591,
+              "gt_word_hits": 7
+            }
+          ]
+        }
+      },
+      "status": "INSTALLED_SEPARATE",
+      "summary_line": "`gold20`: Greedy 0.4735 (`1248` hits) / Beam 0.5140 · `tricky`: 0.3242"
+    },
+    "arabic_documentary_ppocrv6_ft": {
+      "tier": "Tier 1D",
+      "license": "CC-BY-NC-SA-4.0",
+      "model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+      "train_min": 189.69,
+      "train": {
+        "tag": "arabic_doc_ppocrv6_clean",
+        "device": "rocm_fp16",
+        "elapsed_min": 189.69,
+        "epochs": 2,
+        "batch_size": 16,
+        "acc_grad": 2,
+        "max_width": 1024,
+        "lr": 0.00015,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_arabic_doc_ppocrv6_clean/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_arabic_doc_ppocrv6_clean/model/best_0.8172.safetensors",
+        "out_model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.817,
+        "val_accs": [
+          0.801,
+          0.817
+        ]
+      },
+      "eval": {
+        "bilstm_v6_pgp_ood10": {
+          "pack": "gold20_arabic_regional",
+          "subset_filter": "pgp_only",
+          "model": "~/kraken-models/arabic_documentary_ft.mlmodel",
+          "decode_mode": "greedy",
+          "n_pages": 10,
+          "sec_per_page": 6.04,
+          "tri_f1": 0.2499,
+          "cer": 0.7908,
+          "skel_cer": 0.782,
+          "word_prec": 0.1199,
+          "word_rec": 0.0803,
+          "gt_word_hits": 113,
+          "per_item": [
+            {
+              "id": "T-S Ar.38.1",
+              "tri_f1": 0.0811,
+              "cer": 0.8123,
+              "skel_cer": 0.8245,
+              "word_prec": 0.0909,
+              "word_rec": 0.0208,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.154",
+              "tri_f1": 0.4235,
+              "cer": 0.6609,
+              "skel_cer": 0.6381,
+              "word_prec": 0.1574,
+              "word_rec": 0.1043,
+              "gt_word_hits": 17
+            },
+            {
+              "id": "L-G Ar. I.49",
+              "tri_f1": 0.3264,
+              "cer": 0.844,
+              "skel_cer": 0.8304,
+              "word_prec": 0.1724,
+              "word_rec": 0.2632,
+              "gt_word_hits": 10
+            },
+            {
+              "id": "T-S 13Ja1.1",
+              "tri_f1": 0.2252,
+              "cer": 0.8387,
+              "skel_cer": 0.8333,
+              "word_prec": 0.1548,
+              "word_rec": 0.0379,
+              "gt_word_hits": 13
+            },
+            {
+              "id": "T-S NS 306.1b",
+              "tri_f1": 0.2342,
+              "cer": 0.796,
+              "skel_cer": 0.7851,
+              "word_prec": 0.1707,
+              "word_rec": 0.0753,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.1663,
+              "cer": 0.8522,
+              "skel_cer": 0.8494,
+              "word_prec": 0.0784,
+              "word_rec": 0.018,
+              "gt_word_hits": 4
+            },
+            {
+              "id": "T-S Ar.40.56",
+              "tri_f1": 0.598,
+              "cer": 0.5297,
+              "skel_cer": 0.4918,
+              "word_prec": 0.2679,
+              "word_rec": 0.1931,
+              "gt_word_hits": 45
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0085,
+              "cer": 0.9915,
+              "skel_cer": 0.9915,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 2.29",
+              "tri_f1": 0.4358,
+              "cer": 0.5829,
+              "skel_cer": 0.5756,
+              "word_prec": 0.106,
+              "word_rec": 0.0909,
+              "gt_word_hits": 16
+            }
+          ]
+        },
+        "ppocrv6_0shot_pgp_ood10": {
+          "pack": "gold20_arabic_regional",
+          "subset_filter": "pgp_only",
+          "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 10,
+          "sec_per_page": 7.15,
+          "tri_f1": 0.1825,
+          "cer": 0.8426,
+          "skel_cer": 0.8378,
+          "word_prec": 0.1297,
+          "word_rec": 0.0482,
+          "gt_word_hits": 78,
+          "per_item": [
+            {
+              "id": "T-S Ar.38.1",
+              "tri_f1": 0.1495,
+              "cer": 0.8641,
+              "skel_cer": 0.849,
+              "word_prec": 0.125,
+              "word_rec": 0.0208,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.154",
+              "tri_f1": 0.3475,
+              "cer": 0.6946,
+              "skel_cer": 0.6743,
+              "word_prec": 0.2184,
+              "word_rec": 0.1166,
+              "gt_word_hits": 19
+            },
+            {
+              "id": "L-G Ar. I.49",
+              "tri_f1": 0.34,
+              "cer": 0.7695,
+              "skel_cer": 0.7634,
+              "word_prec": 0.0952,
+              "word_rec": 0.1053,
+              "gt_word_hits": 4
+            },
+            {
+              "id": "T-S 13Ja1.1",
+              "tri_f1": 0.1815,
+              "cer": 0.8739,
+              "skel_cer": 0.8748,
+              "word_prec": 0.1833,
+              "word_rec": 0.0321,
+              "gt_word_hits": 11
+            },
+            {
+              "id": "T-S NS 306.1b",
+              "tri_f1": 0.1562,
+              "cer": 0.8322,
+              "skel_cer": 0.8312,
+              "word_prec": 0.1,
+              "word_rec": 0.0323,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.0347,
+              "cer": 0.9727,
+              "skel_cer": 0.9744,
+              "word_prec": 0.2,
+              "word_rec": 0.0045,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "T-S Ar.40.56",
+              "tri_f1": 0.5217,
+              "cer": 0.5597,
+              "skel_cer": 0.5287,
+              "word_prec": 0.2701,
+              "word_rec": 0.1588,
+              "gt_word_hits": 37
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0,
+              "cer": 0.9966,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "ENA NS 2.29",
+              "tri_f1": 0.0939,
+              "cer": 0.863,
+              "skel_cer": 0.882,
+              "word_prec": 0.1053,
+              "word_rec": 0.0114,
+              "gt_word_hits": 2
+            }
+          ]
+        },
+        "gold20_greedy": {
+          "pack": "gold20_arabic_regional",
+          "subset_filter": null,
+          "model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 20,
+          "sec_per_page": 8.3,
+          "tri_f1": 0.5403,
+          "cer": 0.514,
+          "skel_cer": 0.4915,
+          "word_prec": 0.3438,
+          "word_rec": 0.2942,
+          "gt_word_hits": 1103,
+          "per_item": [
+            {
+              "id": "T-S Ar.38.1",
+              "tri_f1": 0.1484,
+              "cer": 0.7605,
+              "skel_cer": 0.7755,
+              "word_prec": 0.1429,
+              "word_rec": 0.0417,
+              "gt_word_hits": 2
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.154",
+              "tri_f1": 0.4376,
+              "cer": 0.6559,
+              "skel_cer": 0.6196,
+              "word_prec": 0.1983,
+              "word_rec": 0.1411,
+              "gt_word_hits": 23
+            },
+            {
+              "id": "L-G Ar. I.49",
+              "tri_f1": 0.318,
+              "cer": 0.9468,
+              "skel_cer": 0.933,
+              "word_prec": 0.0862,
+              "word_rec": 0.1316,
+              "gt_word_hits": 5
+            },
+            {
+              "id": "T-S 13Ja1.1",
+              "tri_f1": 0.3164,
+              "cer": 0.7981,
+              "skel_cer": 0.7887,
+              "word_prec": 0.1695,
+              "word_rec": 0.0583,
+              "gt_word_hits": 20
+            },
+            {
+              "id": "T-S NS 306.1b",
+              "tri_f1": 0.2797,
+              "cer": 0.7985,
+              "skel_cer": 0.7799,
+              "word_prec": 0.2308,
+              "word_rec": 0.0968,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.1475,
+              "cer": 0.8573,
+              "skel_cer": 0.858,
+              "word_prec": 0.0476,
+              "word_rec": 0.009,
+              "gt_word_hits": 2
+            },
+            {
+              "id": "T-S Ar.40.56",
+              "tri_f1": 0.6559,
+              "cer": 0.5031,
+              "skel_cer": 0.4464,
+              "word_prec": 0.2807,
+              "word_rec": 0.206,
+              "gt_word_hits": 48
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0211,
+              "cer": 0.9848,
+              "skel_cer": 0.9852,
+              "word_prec": 1.0,
+              "word_rec": 0.0128,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "ENA NS 2.29",
+              "tri_f1": 0.4342,
+              "cer": 0.5671,
+              "skel_cer": 0.5577,
+              "word_prec": 0.0909,
+              "word_rec": 0.0739,
+              "gt_word_hits": 13
+            },
+            {
+              "id": "BULAC MS.ARA.1926 (0157)",
+              "tri_f1": 0.6646,
+              "cer": 0.3761,
+              "skel_cer": 0.3387,
+              "word_prec": 0.3333,
+              "word_rec": 0.25,
+              "gt_word_hits": 8
+            },
+            {
+              "id": "BULAC MS.ARA.1946 (0033)",
+              "tri_f1": 0.8842,
+              "cer": 0.084,
+              "skel_cer": 0.0683,
+              "word_prec": 0.5545,
+              "word_rec": 0.6747,
+              "gt_word_hits": 56
+            },
+            {
+              "id": "BULAC MS.ARA.1947 (178606)",
+              "tri_f1": 0.7098,
+              "cer": 0.7631,
+              "skel_cer": 0.7232,
+              "word_prec": 0.375,
+              "word_rec": 0.4286,
+              "gt_word_hits": 51
+            },
+            {
+              "id": "BULAC MS.ARA.1960 (180927)",
+              "tri_f1": 0.8251,
+              "cer": 0.217,
+              "skel_cer": 0.1776,
+              "word_prec": 0.4952,
+              "word_rec": 0.581,
+              "gt_word_hits": 104
+            },
+            {
+              "id": "BULAC MS.ARA.1977 (0071)",
+              "tri_f1": 0.6801,
+              "cer": 0.2589,
+              "skel_cer": 0.2465,
+              "word_prec": 0.2853,
+              "word_rec": 0.2627,
+              "gt_word_hits": 109
+            },
+            {
+              "id": "BULAC MS.ARA.1982 (182152)",
+              "tri_f1": 0.8622,
+              "cer": 0.1052,
+              "skel_cer": 0.0857,
+              "word_prec": 0.5231,
+              "word_rec": 0.6247,
+              "gt_word_hits": 238
+            },
+            {
+              "id": "BULAC MS.ARA.1983 (177822)",
+              "tri_f1": 0.8426,
+              "cer": 0.1172,
+              "skel_cer": 0.0931,
+              "word_prec": 0.5233,
+              "word_rec": 0.5911,
+              "gt_word_hits": 146
+            },
+            {
+              "id": "BULAC MS.ARA.417 (0035)",
+              "tri_f1": 0.8847,
+              "cer": 0.1695,
+              "skel_cer": 0.1437,
+              "word_prec": 0.7308,
+              "word_rec": 0.6667,
+              "gt_word_hits": 38
+            },
+            {
+              "id": "BULAC MS.ARA.45b (36416)",
+              "tri_f1": 0.8768,
+              "cer": 0.1346,
+              "skel_cer": 0.083,
+              "word_prec": 0.4406,
+              "word_rec": 0.5779,
+              "gt_word_hits": 115
+            },
+            {
+              "id": "BULAC MS.ARA.6 (49789)",
+              "tri_f1": 0.8173,
+              "cer": 0.1824,
+              "skel_cer": 0.1265,
+              "word_prec": 0.3674,
+              "word_rec": 0.4563,
+              "gt_word_hits": 115
+            }
+          ]
+        },
+        "gold20_beam": {
+          "pack": "gold20_arabic_regional",
+          "subset_filter": null,
+          "model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 20,
+          "sec_per_page": 8.72,
+          "tri_f1": 0.5625,
+          "cer": 0.5018,
+          "skel_cer": 0.4826,
+          "word_prec": 0.4334,
+          "word_rec": 0.3724,
+          "gt_word_hits": 1372,
+          "per_item": [
+            {
+              "id": "T-S Ar.38.1",
+              "tri_f1": 0.1824,
+              "cer": 0.7411,
+              "skel_cer": 0.7551,
+              "word_prec": 0.1765,
+              "word_rec": 0.0625,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.154",
+              "tri_f1": 0.4888,
+              "cer": 0.6352,
+              "skel_cer": 0.6099,
+              "word_prec": 0.2941,
+              "word_rec": 0.2147,
+              "gt_word_hits": 35
+            },
+            {
+              "id": "L-G Ar. I.49",
+              "tri_f1": 0.3556,
+              "cer": 0.9716,
+              "skel_cer": 0.9286,
+              "word_prec": 0.1935,
+              "word_rec": 0.3158,
+              "gt_word_hits": 12
+            },
+            {
+              "id": "T-S 13Ja1.1",
+              "tri_f1": 0.3394,
+              "cer": 0.7863,
+              "skel_cer": 0.7801,
+              "word_prec": 0.2727,
+              "word_rec": 0.105,
+              "gt_word_hits": 36
+            },
+            {
+              "id": "T-S NS 306.1b",
+              "tri_f1": 0.2917,
+              "cer": 0.7934,
+              "skel_cer": 0.7809,
+              "word_prec": 0.3333,
+              "word_rec": 0.1398,
+              "gt_word_hits": 13
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.1941,
+              "cer": 0.8391,
+              "skel_cer": 0.8438,
+              "word_prec": 0.1765,
+              "word_rec": 0.0405,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "T-S Ar.40.56",
+              "tri_f1": 0.6783,
+              "cer": 0.4782,
+              "skel_cer": 0.445,
+              "word_prec": 0.4778,
+              "word_rec": 0.3691,
+              "gt_word_hits": 86
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0211,
+              "cer": 0.9848,
+              "skel_cer": 0.9852,
+              "word_prec": 1.0,
+              "word_rec": 0.0128,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "ENA NS 2.29",
+              "tri_f1": 0.4535,
+              "cer": 0.5403,
+              "skel_cer": 0.5382,
+              "word_prec": 0.1935,
+              "word_rec": 0.1705,
+              "gt_word_hits": 30
+            },
+            {
+              "id": "BULAC MS.ARA.1926 (0157)",
+              "tri_f1": 0.6463,
+              "cer": 0.3761,
+              "skel_cer": 0.3495,
+              "word_prec": 0.4138,
+              "word_rec": 0.375,
+              "gt_word_hits": 12
+            },
+            {
+              "id": "BULAC MS.ARA.1946 (0033)",
+              "tri_f1": 0.9156,
+              "cer": 0.0743,
+              "skel_cer": 0.0557,
+              "word_prec": 0.5889,
+              "word_rec": 0.6386,
+              "gt_word_hits": 53
+            },
+            {
+              "id": "BULAC MS.ARA.1947 (178606)",
+              "tri_f1": 0.7508,
+              "cer": 0.7617,
+              "skel_cer": 0.7081,
+              "word_prec": 0.4559,
+              "word_rec": 0.521,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "BULAC MS.ARA.1960 (180927)",
+              "tri_f1": 0.8561,
+              "cer": 0.1887,
+              "skel_cer": 0.1614,
+              "word_prec": 0.6341,
+              "word_rec": 0.7263,
+              "gt_word_hits": 130
+            },
+            {
+              "id": "BULAC MS.ARA.1977 (0071)",
+              "tri_f1": 0.6683,
+              "cer": 0.2664,
+              "skel_cer": 0.2515,
+              "word_prec": 0.285,
+              "word_rec": 0.2602,
+              "gt_word_hits": 108
+            },
+            {
+              "id": "BULAC MS.ARA.1982 (182152)",
+              "tri_f1": 0.8769,
+              "cer": 0.088,
+              "skel_cer": 0.0731,
+              "word_prec": 0.6405,
+              "word_rec": 0.706,
+              "gt_word_hits": 269
+            },
+            {
+              "id": "BULAC MS.ARA.1983 (177822)",
+              "tri_f1": 0.8869,
+              "cer": 0.0771,
+              "skel_cer": 0.0688,
+              "word_prec": 0.7336,
+              "word_rec": 0.7692,
+              "gt_word_hits": 190
+            },
+            {
+              "id": "BULAC MS.ARA.417 (0035)",
+              "tri_f1": 0.8945,
+              "cer": 0.1599,
+              "skel_cer": 0.132,
+              "word_prec": 0.7719,
+              "word_rec": 0.7719,
+              "gt_word_hits": 44
+            },
+            {
+              "id": "BULAC MS.ARA.45b (36416)",
+              "tri_f1": 0.8987,
+              "cer": 0.1186,
+              "skel_cer": 0.077,
+              "word_prec": 0.5294,
+              "word_rec": 0.6784,
+              "gt_word_hits": 135
+            },
+            {
+              "id": "BULAC MS.ARA.6 (49789)",
+              "tri_f1": 0.8506,
+              "cer": 0.1561,
+              "skel_cer": 0.108,
+              "word_prec": 0.4966,
+              "word_rec": 0.5714,
+              "gt_word_hits": 144
+            }
+          ]
+        },
+        "pgp_ood10_greedy": {
+          "pack": "gold20_arabic_regional",
+          "subset_filter": "pgp_only",
+          "model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 10,
+          "sec_per_page": 7.12,
+          "tri_f1": 0.2759,
+          "cer": 0.7872,
+          "skel_cer": 0.7744,
+          "word_prec": 0.2247,
+          "word_rec": 0.0771,
+          "gt_word_hits": 123,
+          "per_item": [
+            {
+              "id": "T-S Ar.38.1",
+              "tri_f1": 0.1484,
+              "cer": 0.7605,
+              "skel_cer": 0.7755,
+              "word_prec": 0.1429,
+              "word_rec": 0.0417,
+              "gt_word_hits": 2
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.154",
+              "tri_f1": 0.4376,
+              "cer": 0.6559,
+              "skel_cer": 0.6196,
+              "word_prec": 0.1983,
+              "word_rec": 0.1411,
+              "gt_word_hits": 23
+            },
+            {
+              "id": "L-G Ar. I.49",
+              "tri_f1": 0.318,
+              "cer": 0.9468,
+              "skel_cer": 0.933,
+              "word_prec": 0.0862,
+              "word_rec": 0.1316,
+              "gt_word_hits": 5
+            },
+            {
+              "id": "T-S 13Ja1.1",
+              "tri_f1": 0.3164,
+              "cer": 0.7981,
+              "skel_cer": 0.7887,
+              "word_prec": 0.1695,
+              "word_rec": 0.0583,
+              "gt_word_hits": 20
+            },
+            {
+              "id": "T-S NS 306.1b",
+              "tri_f1": 0.2797,
+              "cer": 0.7985,
+              "skel_cer": 0.7799,
+              "word_prec": 0.2308,
+              "word_rec": 0.0968,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.1475,
+              "cer": 0.8573,
+              "skel_cer": 0.858,
+              "word_prec": 0.0476,
+              "word_rec": 0.009,
+              "gt_word_hits": 2
+            },
+            {
+              "id": "T-S Ar.40.56",
+              "tri_f1": 0.6559,
+              "cer": 0.5031,
+              "skel_cer": 0.4464,
+              "word_prec": 0.2807,
+              "word_rec": 0.206,
+              "gt_word_hits": 48
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0211,
+              "cer": 0.9848,
+              "skel_cer": 0.9852,
+              "word_prec": 1.0,
+              "word_rec": 0.0128,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "ENA NS 2.29",
+              "tri_f1": 0.4342,
+              "cer": 0.5671,
+              "skel_cer": 0.5577,
+              "word_prec": 0.0909,
+              "word_rec": 0.0739,
+              "gt_word_hits": 13
+            }
+          ]
+        },
+        "pgp_ood10_beam": {
+          "pack": "gold20_arabic_regional",
+          "subset_filter": "pgp_only",
+          "model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+          "decode_mode": "beam",
+          "n_pages": 10,
+          "sec_per_page": 7.42,
+          "tri_f1": 0.3005,
+          "cer": 0.777,
+          "skel_cer": 0.7667,
+          "word_prec": 0.3118,
+          "word_rec": 0.1431,
+          "gt_word_hits": 225,
+          "per_item": [
+            {
+              "id": "T-S Ar.38.1",
+              "tri_f1": 0.1824,
+              "cer": 0.7411,
+              "skel_cer": 0.7551,
+              "word_prec": 0.1765,
+              "word_rec": 0.0625,
+              "gt_word_hits": 3
+            },
+            {
+              "id": "ENA 3965.12",
+              "tri_f1": 0.0,
+              "cer": 1.0,
+              "skel_cer": 1.0,
+              "word_prec": 0.0,
+              "word_rec": 0.0,
+              "gt_word_hits": 0
+            },
+            {
+              "id": "T-S Ar.30.154",
+              "tri_f1": 0.4888,
+              "cer": 0.6352,
+              "skel_cer": 0.6099,
+              "word_prec": 0.2941,
+              "word_rec": 0.2147,
+              "gt_word_hits": 35
+            },
+            {
+              "id": "L-G Ar. I.49",
+              "tri_f1": 0.3556,
+              "cer": 0.9716,
+              "skel_cer": 0.9286,
+              "word_prec": 0.1935,
+              "word_rec": 0.3158,
+              "gt_word_hits": 12
+            },
+            {
+              "id": "T-S 13Ja1.1",
+              "tri_f1": 0.3394,
+              "cer": 0.7863,
+              "skel_cer": 0.7801,
+              "word_prec": 0.2727,
+              "word_rec": 0.105,
+              "gt_word_hits": 36
+            },
+            {
+              "id": "T-S NS 306.1b",
+              "tri_f1": 0.2917,
+              "cer": 0.7934,
+              "skel_cer": 0.7809,
+              "word_prec": 0.3333,
+              "word_rec": 0.1398,
+              "gt_word_hits": 13
+            },
+            {
+              "id": "T-S NS 338.95",
+              "tri_f1": 0.1941,
+              "cer": 0.8391,
+              "skel_cer": 0.8438,
+              "word_prec": 0.1765,
+              "word_rec": 0.0405,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "T-S Ar.40.56",
+              "tri_f1": 0.6783,
+              "cer": 0.4782,
+              "skel_cer": 0.445,
+              "word_prec": 0.4778,
+              "word_rec": 0.3691,
+              "gt_word_hits": 86
+            },
+            {
+              "id": "T-S NS 320.45",
+              "tri_f1": 0.0211,
+              "cer": 0.9848,
+              "skel_cer": 0.9852,
+              "word_prec": 1.0,
+              "word_rec": 0.0128,
+              "gt_word_hits": 1
+            },
+            {
+              "id": "ENA NS 2.29",
+              "tri_f1": 0.4535,
+              "cer": 0.5403,
+              "skel_cer": 0.5382,
+              "word_prec": 0.1935,
+              "word_rec": 0.1705,
+              "gt_word_hits": 30
+            }
+          ]
+        },
+        "agapet_greedy": {
+          "pack": "s13_eval_arabic_agapet",
+          "subset_filter": null,
+          "model": "~/kraken-models/arabic_documentary_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 12,
+          "sec_per_page": 14.22,
+          "tri_f1": 0.8594,
+          "cer": 0.1756,
+          "skel_cer": 0.1335,
+          "word_prec": 0.5341,
+          "word_rec": 0.5707,
+          "gt_word_hits": 1870,
+          "per_item": [
+            {
+              "id": "s13_arabic_agapet / 0002_tn_Sinai  MF UCL Arabe 423 (2)",
+              "tri_f1": 0.6169,
+              "cer": 0.4784,
+              "skel_cer": 0.3886,
+              "word_prec": 0.3,
+              "word_rec": 0.3,
+              "gt_word_hits": 12
+            },
+            {
+              "id": "s13_arabic_agapet / 0003_tn_Sinai  MF UCL Arabe 423 (3)",
+              "tri_f1": 0.7924,
+              "cer": 0.255,
+              "skel_cer": 0.2254,
+              "word_prec": 0.487,
+              "word_rec": 0.4828,
+              "gt_word_hits": 56
+            },
+            {
+              "id": "s13_arabic_agapet / 0004_tn_Sinai  MF UCL Arabe 423 (4)",
+              "tri_f1": 0.8187,
+              "cer": 0.1793,
+              "skel_cer": 0.1488,
+              "word_prec": 0.4192,
+              "word_rec": 0.5385,
+              "gt_word_hits": 70
+            },
+            {
+              "id": "s13_arabic_agapet / 0005_tn_Sinai  MF UCL Arabe 423 (5)",
+              "tri_f1": 0.803,
+              "cer": 0.2507,
+              "skel_cer": 0.2112,
+              "word_prec": 0.4091,
+              "word_rec": 0.4696,
+              "gt_word_hits": 54
+            },
+            {
+              "id": "s13_arabic_agapet / 0006_tn_Sinai  MF UCL Arabe 423 (6)",
+              "tri_f1": 0.7339,
+              "cer": 0.3112,
+              "skel_cer": 0.3002,
+              "word_prec": 0.4783,
+              "word_rec": 0.55,
+              "gt_word_hits": 22
+            },
+            {
+              "id": "s13_arabic_agapet / 0007_tn_Sinai  MF UCL Arabe 423 (7)",
+              "tri_f1": 0.9015,
+              "cer": 0.105,
+              "skel_cer": 0.066,
+              "word_prec": 0.5775,
+              "word_rec": 0.5942,
+              "gt_word_hits": 123
+            },
+            {
+              "id": "s13_arabic_agapet / 0008_tn_Sinai  MF UCL Arabe 423 (8)",
+              "tri_f1": 0.9265,
+              "cer": 0.1146,
+              "skel_cer": 0.0718,
+              "word_prec": 0.6105,
+              "word_rec": 0.6134,
+              "gt_word_hits": 257
+            },
+            {
+              "id": "s13_arabic_agapet / 0009_tn_Sinai  MF UCL Arabe 423 (9)",
+              "tri_f1": 0.9391,
+              "cer": 0.078,
+              "skel_cer": 0.0377,
+              "word_prec": 0.6163,
+              "word_rec": 0.6463,
+              "gt_word_hits": 265
+            },
+            {
+              "id": "s13_arabic_agapet / 0010_tn_Sinai  MF UCL Arabe 423 (10)",
+              "tri_f1": 0.9324,
+              "cer": 0.083,
+              "skel_cer": 0.0425,
+              "word_prec": 0.6377,
+              "word_rec": 0.6718,
+              "gt_word_hits": 264
+            },
+            {
+              "id": "s13_arabic_agapet / 0011_tn_Sinai  MF UCL Arabe 423 (11)",
+              "tri_f1": 0.9583,
+              "cer": 0.0771,
+              "skel_cer": 0.0256,
+              "word_prec": 0.6019,
+              "word_rec": 0.6624,
+              "gt_word_hits": 257
+            },
+            {
+              "id": "s13_arabic_agapet / 0012_tn_Sinai  MF UCL Arabe 423 (13)",
+              "tri_f1": 0.9341,
+              "cer": 0.0944,
+              "skel_cer": 0.0494,
+              "word_prec": 0.5891,
+              "word_rec": 0.6264,
+              "gt_word_hits": 228
+            },
+            {
+              "id": "s13_arabic_agapet / 0013_tn_Sinai  MF UCL Arabe 423 (14)",
+              "tri_f1": 0.9561,
+              "cer": 0.0804,
+              "skel_cer": 0.0346,
+              "word_prec": 0.6823,
+              "word_rec": 0.6931,
+              "gt_word_hits": 262
+            }
+          ]
+        }
+      },
+      "status": "PROMOTED",
+      "summary_line": "PGP-OOD10: BiLSTM `0.2499` / 0-shot `0.1825` → Greedy **0.2759** / Beam **0.3005** · Full20 `0.5403` / `0.5625`"
+    },
+    "syriac_codex_ppocrv6_ft": {
+      "tier": "Tier 2B",
+      "license": "CC-BY-4.0",
+      "model": "~/kraken-models/syriac_codex_ppocrv6_ft.safetensors",
+      "train_min": 123.14,
+      "train": {
+        "tag": "syriac_codex_ppocrv6_clean",
+        "device": "rocm_fp16",
+        "elapsed_min": 123.14,
+        "epochs": 3,
+        "batch_size": 16,
+        "acc_grad": 1,
+        "max_width": 1024,
+        "lr": 0.0002,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_syriac_codex_ppocrv6_clean/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_syriac_codex_ppocrv6_clean/model/best_0.9346.safetensors",
+        "out_model": "~/kraken-models/syriac_codex_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.935,
+        "val_accs": [
+          0.924,
+          0.933,
+          0.935
+        ]
+      },
+      "eval": {
+        "bilstm_gold24": {
+          "pack": "gold24_syriac_serto_estrangelo",
+          "subset_filter": null,
+          "model": "~/kraken-models/syriac_codex_ft.mlmodel",
+          "decode_mode": "greedy",
+          "n_pages": 24,
+          "sec_per_page": 10.71,
+          "tri_f1": 0.7776,
+          "cer": 0.2999,
+          "skel_cer": 0.2999,
+          "word_prec": 0.7399,
+          "word_rec": 0.6684,
+          "gt_word_hits": 3114,
+          "per_item": [
+            {
+              "id": "syriac_onb_syr1 / 0255_00000270",
+              "tri_f1": 0.8032,
+              "cer": 0.2189,
+              "skel_cer": 0.2189,
+              "word_prec": 0.8776,
+              "word_rec": 0.7414,
+              "gt_word_hits": 86
+            },
+            {
+              "id": "syriac_onb_syr1 / 0256_00000271",
+              "tri_f1": 0.9094,
+              "cer": 0.091,
+              "skel_cer": 0.091,
+              "word_prec": 0.8469,
+              "word_rec": 0.8384,
+              "gt_word_hits": 83
+            },
+            {
+              "id": "syriac_onb_syr1 / 0257_00000272",
+              "tri_f1": 0.8607,
+              "cer": 0.142,
+              "skel_cer": 0.142,
+              "word_prec": 0.8367,
+              "word_rec": 0.7736,
+              "gt_word_hits": 82
+            },
+            {
+              "id": "syriac_onb_syr1 / 0258_00000273",
+              "tri_f1": 0.8473,
+              "cer": 0.1426,
+              "skel_cer": 0.1426,
+              "word_prec": 0.7563,
+              "word_rec": 0.72,
+              "gt_word_hits": 90
+            },
+            {
+              "id": "syriac_onb_syr1 / 0259_00000274",
+              "tri_f1": 0.8387,
+              "cer": 0.1558,
+              "skel_cer": 0.1558,
+              "word_prec": 0.8421,
+              "word_rec": 0.7477,
+              "gt_word_hits": 80
+            },
+            {
+              "id": "syriac_onb_syr1 / 0260_00000275",
+              "tri_f1": 0.8906,
+              "cer": 0.0954,
+              "skel_cer": 0.0954,
+              "word_prec": 0.8571,
+              "word_rec": 0.8136,
+              "gt_word_hits": 96
+            },
+            {
+              "id": "syriac_onb_syr1 / 0261_00000276",
+              "tri_f1": 0.8164,
+              "cer": 0.1887,
+              "skel_cer": 0.1887,
+              "word_prec": 0.8077,
+              "word_rec": 0.7636,
+              "gt_word_hits": 84
+            },
+            {
+              "id": "syriac_onb_syr1 / 0262_00000277",
+              "tri_f1": 0.6535,
+              "cer": 0.6096,
+              "skel_cer": 0.6096,
+              "word_prec": 0.8,
+              "word_rec": 0.5333,
+              "gt_word_hits": 56
+            },
+            {
+              "id": "syriac_onb_syr1 / 0263_00000278",
+              "tri_f1": 0.5355,
+              "cer": 0.5851,
+              "skel_cer": 0.5851,
+              "word_prec": 0.8491,
+              "word_rec": 0.4206,
+              "gt_word_hits": 45
+            },
+            {
+              "id": "syriac_onb_syr1 / 0315_00000330",
+              "tri_f1": 0.8178,
+              "cer": 0.192,
+              "skel_cer": 0.192,
+              "word_prec": 0.8229,
+              "word_rec": 0.7383,
+              "gt_word_hits": 79
+            },
+            {
+              "id": "syriac_onb_syr1 / 0318_00000333",
+              "tri_f1": 0.7901,
+              "cer": 0.1734,
+              "skel_cer": 0.1734,
+              "word_prec": 0.6915,
+              "word_rec": 0.619,
+              "gt_word_hits": 65
+            },
+            {
+              "id": "syriac_onb_syr1 / 0319_00000334",
+              "tri_f1": 0.4809,
+              "cer": 1.08,
+              "skel_cer": 1.08,
+              "word_prec": 0.1842,
+              "word_rec": 0.2917,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0258_SMMJ_00036__263",
+              "tri_f1": 0.8065,
+              "cer": 0.1986,
+              "skel_cer": 0.1986,
+              "word_prec": 0.7088,
+              "word_rec": 0.7163,
+              "gt_word_hits": 202
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0259_SMMJ_00036__264",
+              "tri_f1": 0.8184,
+              "cer": 0.1659,
+              "skel_cer": 0.1659,
+              "word_prec": 0.7361,
+              "word_rec": 0.6951,
+              "gt_word_hits": 212
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0260_SMMJ_00036__265",
+              "tri_f1": 0.7849,
+              "cer": 0.2023,
+              "skel_cer": 0.2023,
+              "word_prec": 0.7099,
+              "word_rec": 0.6549,
+              "gt_word_hits": 186
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0261_SMMJ_00036__266",
+              "tri_f1": 0.8096,
+              "cer": 0.1934,
+              "skel_cer": 0.1934,
+              "word_prec": 0.7472,
+              "word_rec": 0.6955,
+              "gt_word_hits": 201
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0262_SMMJ_00036__267",
+              "tri_f1": 0.7686,
+              "cer": 0.3947,
+              "skel_cer": 0.3947,
+              "word_prec": 0.7962,
+              "word_rec": 0.69,
+              "gt_word_hits": 207
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0263_SMMJ_00036__268",
+              "tri_f1": 0.776,
+              "cer": 0.2693,
+              "skel_cer": 0.2693,
+              "word_prec": 0.6836,
+              "word_rec": 0.6528,
+              "gt_word_hits": 188
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0264_SMMJ_00036__269",
+              "tri_f1": 0.6908,
+              "cer": 0.315,
+              "skel_cer": 0.315,
+              "word_prec": 0.6639,
+              "word_rec": 0.5809,
+              "gt_word_hits": 158
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0265_SMMJ_00036__270",
+              "tri_f1": 0.8541,
+              "cer": 0.7097,
+              "skel_cer": 0.7097,
+              "word_prec": 0.8123,
+              "word_rec": 0.7705,
+              "gt_word_hits": 225
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0266_SMMJ_00036__271",
+              "tri_f1": 0.8524,
+              "cer": 0.1474,
+              "skel_cer": 0.1474,
+              "word_prec": 0.7668,
+              "word_rec": 0.7578,
+              "gt_word_hits": 194
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0267_SMMJ_00036__272",
+              "tri_f1": 0.8113,
+              "cer": 0.21,
+              "skel_cer": 0.21,
+              "word_prec": 0.707,
+              "word_rec": 0.7016,
+              "gt_word_hits": 181
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0268_SMMJ_00036__273",
+              "tri_f1": 0.7156,
+              "cer": 0.2529,
+              "skel_cer": 0.2529,
+              "word_prec": 0.624,
+              "word_rec": 0.5613,
+              "gt_word_hits": 151
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0269_SMMJ_00036__274",
+              "tri_f1": 0.7294,
+              "cer": 0.464,
+              "skel_cer": 0.464,
+              "word_prec": 0.629,
+              "word_rec": 0.5632,
+              "gt_word_hits": 156
+            }
+          ]
+        },
+        "ppocrv6_0shot_gold24": {
+          "pack": "gold24_syriac_serto_estrangelo",
+          "subset_filter": null,
+          "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 24,
+          "sec_per_page": 16.13,
+          "tri_f1": 0.7871,
+          "cer": 0.2688,
+          "skel_cer": 0.2688,
+          "word_prec": 0.7289,
+          "word_rec": 0.6466,
+          "gt_word_hits": 3007,
+          "per_item": [
+            {
+              "id": "syriac_onb_syr1 / 0255_00000270",
+              "tri_f1": 0.8097,
+              "cer": 0.2315,
+              "skel_cer": 0.2315,
+              "word_prec": 0.798,
+              "word_rec": 0.681,
+              "gt_word_hits": 79
+            },
+            {
+              "id": "syriac_onb_syr1 / 0256_00000271",
+              "tri_f1": 0.8892,
+              "cer": 0.1009,
+              "skel_cer": 0.1009,
+              "word_prec": 0.7879,
+              "word_rec": 0.7879,
+              "gt_word_hits": 78
+            },
+            {
+              "id": "syriac_onb_syr1 / 0257_00000272",
+              "tri_f1": 0.8747,
+              "cer": 0.142,
+              "skel_cer": 0.142,
+              "word_prec": 0.866,
+              "word_rec": 0.7925,
+              "gt_word_hits": 84
+            },
+            {
+              "id": "syriac_onb_syr1 / 0258_00000273",
+              "tri_f1": 0.8658,
+              "cer": 0.1394,
+              "skel_cer": 0.1394,
+              "word_prec": 0.7778,
+              "word_rec": 0.728,
+              "gt_word_hits": 91
+            },
+            {
+              "id": "syriac_onb_syr1 / 0259_00000274",
+              "tri_f1": 0.8551,
+              "cer": 0.1594,
+              "skel_cer": 0.1594,
+              "word_prec": 0.8229,
+              "word_rec": 0.7383,
+              "gt_word_hits": 79
+            },
+            {
+              "id": "syriac_onb_syr1 / 0260_00000275",
+              "tri_f1": 0.9073,
+              "cer": 0.0908,
+              "skel_cer": 0.0908,
+              "word_prec": 0.8571,
+              "word_rec": 0.8136,
+              "gt_word_hits": 96
+            },
+            {
+              "id": "syriac_onb_syr1 / 0261_00000276",
+              "tri_f1": 0.8317,
+              "cer": 0.1951,
+              "skel_cer": 0.1951,
+              "word_prec": 0.7596,
+              "word_rec": 0.7182,
+              "gt_word_hits": 79
+            },
+            {
+              "id": "syriac_onb_syr1 / 0262_00000277",
+              "tri_f1": 0.6711,
+              "cer": 0.6072,
+              "skel_cer": 0.6072,
+              "word_prec": 0.8182,
+              "word_rec": 0.5143,
+              "gt_word_hits": 54
+            },
+            {
+              "id": "syriac_onb_syr1 / 0263_00000278",
+              "tri_f1": 0.5269,
+              "cer": 0.5912,
+              "skel_cer": 0.5912,
+              "word_prec": 0.7636,
+              "word_rec": 0.3925,
+              "gt_word_hits": 42
+            },
+            {
+              "id": "syriac_onb_syr1 / 0315_00000330",
+              "tri_f1": 0.8092,
+              "cer": 0.2029,
+              "skel_cer": 0.2029,
+              "word_prec": 0.6596,
+              "word_rec": 0.5794,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "syriac_onb_syr1 / 0318_00000333",
+              "tri_f1": 0.8007,
+              "cer": 0.1653,
+              "skel_cer": 0.1653,
+              "word_prec": 0.6667,
+              "word_rec": 0.5905,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "syriac_onb_syr1 / 0319_00000334",
+              "tri_f1": 0.707,
+              "cer": 0.28,
+              "skel_cer": 0.28,
+              "word_prec": 0.5294,
+              "word_rec": 0.375,
+              "gt_word_hits": 9
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0258_SMMJ_00036__263",
+              "tri_f1": 0.808,
+              "cer": 0.1944,
+              "skel_cer": 0.1944,
+              "word_prec": 0.7402,
+              "word_rec": 0.7376,
+              "gt_word_hits": 208
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0259_SMMJ_00036__264",
+              "tri_f1": 0.8101,
+              "cer": 0.1824,
+              "skel_cer": 0.1824,
+              "word_prec": 0.7071,
+              "word_rec": 0.6492,
+              "gt_word_hits": 198
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0260_SMMJ_00036__265",
+              "tri_f1": 0.7846,
+              "cer": 0.1975,
+              "skel_cer": 0.1975,
+              "word_prec": 0.692,
+              "word_rec": 0.6408,
+              "gt_word_hits": 182
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0261_SMMJ_00036__266",
+              "tri_f1": 0.8045,
+              "cer": 0.2007,
+              "skel_cer": 0.2007,
+              "word_prec": 0.7273,
+              "word_rec": 0.6644,
+              "gt_word_hits": 192
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0262_SMMJ_00036__267",
+              "tri_f1": 0.7567,
+              "cer": 0.4035,
+              "skel_cer": 0.4035,
+              "word_prec": 0.716,
+              "word_rec": 0.6133,
+              "gt_word_hits": 184
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0263_SMMJ_00036__268",
+              "tri_f1": 0.7737,
+              "cer": 0.2702,
+              "skel_cer": 0.2702,
+              "word_prec": 0.6788,
+              "word_rec": 0.6458,
+              "gt_word_hits": 186
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0264_SMMJ_00036__269",
+              "tri_f1": 0.7008,
+              "cer": 0.3072,
+              "skel_cer": 0.3072,
+              "word_prec": 0.6903,
+              "word_rec": 0.5735,
+              "gt_word_hits": 156
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0265_SMMJ_00036__270",
+              "tri_f1": 0.8313,
+              "cer": 0.708,
+              "skel_cer": 0.708,
+              "word_prec": 0.758,
+              "word_rec": 0.7295,
+              "gt_word_hits": 213
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0266_SMMJ_00036__271",
+              "tri_f1": 0.8483,
+              "cer": 0.1438,
+              "skel_cer": 0.1438,
+              "word_prec": 0.7471,
+              "word_rec": 0.7617,
+              "gt_word_hits": 195
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0267_SMMJ_00036__272",
+              "tri_f1": 0.8163,
+              "cer": 0.2074,
+              "skel_cer": 0.2074,
+              "word_prec": 0.7326,
+              "word_rec": 0.7326,
+              "gt_word_hits": 189
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0268_SMMJ_00036__273",
+              "tri_f1": 0.7129,
+              "cer": 0.2557,
+              "skel_cer": 0.2557,
+              "word_prec": 0.5958,
+              "word_rec": 0.5316,
+              "gt_word_hits": 143
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0269_SMMJ_00036__274",
+              "tri_f1": 0.6955,
+              "cer": 0.4738,
+              "skel_cer": 0.4738,
+              "word_prec": 0.6008,
+              "word_rec": 0.5271,
+              "gt_word_hits": 146
+            }
+          ]
+        },
+        "gold24_greedy": {
+          "pack": "gold24_syriac_serto_estrangelo",
+          "subset_filter": null,
+          "model": "~/kraken-models/syriac_codex_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 24,
+          "sec_per_page": 16.31,
+          "tri_f1": 0.7701,
+          "cer": 0.3052,
+          "skel_cer": 0.3052,
+          "word_prec": 0.7039,
+          "word_rec": 0.6464,
+          "gt_word_hits": 3109,
+          "per_item": [
+            {
+              "id": "syriac_onb_syr1 / 0255_00000270",
+              "tri_f1": 0.801,
+              "cer": 0.2223,
+              "skel_cer": 0.2223,
+              "word_prec": 0.7596,
+              "word_rec": 0.681,
+              "gt_word_hits": 79
+            },
+            {
+              "id": "syriac_onb_syr1 / 0256_00000271",
+              "tri_f1": 0.8978,
+              "cer": 0.0996,
+              "skel_cer": 0.0996,
+              "word_prec": 0.7961,
+              "word_rec": 0.8283,
+              "gt_word_hits": 82
+            },
+            {
+              "id": "syriac_onb_syr1 / 0257_00000272",
+              "tri_f1": 0.8551,
+              "cer": 0.1443,
+              "skel_cer": 0.1443,
+              "word_prec": 0.8283,
+              "word_rec": 0.7736,
+              "gt_word_hits": 82
+            },
+            {
+              "id": "syriac_onb_syr1 / 0258_00000273",
+              "tri_f1": 0.8366,
+              "cer": 0.1489,
+              "skel_cer": 0.1489,
+              "word_prec": 0.6807,
+              "word_rec": 0.648,
+              "gt_word_hits": 81
+            },
+            {
+              "id": "syriac_onb_syr1 / 0259_00000274",
+              "tri_f1": 0.8061,
+              "cer": 0.1795,
+              "skel_cer": 0.1795,
+              "word_prec": 0.7396,
+              "word_rec": 0.6636,
+              "gt_word_hits": 71
+            },
+            {
+              "id": "syriac_onb_syr1 / 0260_00000275",
+              "tri_f1": 0.8625,
+              "cer": 0.1138,
+              "skel_cer": 0.1138,
+              "word_prec": 0.7414,
+              "word_rec": 0.7288,
+              "gt_word_hits": 86
+            },
+            {
+              "id": "syriac_onb_syr1 / 0261_00000276",
+              "tri_f1": 0.8056,
+              "cer": 0.2004,
+              "skel_cer": 0.2004,
+              "word_prec": 0.7212,
+              "word_rec": 0.6818,
+              "gt_word_hits": 75
+            },
+            {
+              "id": "syriac_onb_syr1 / 0262_00000277",
+              "tri_f1": 0.6304,
+              "cer": 0.6154,
+              "skel_cer": 0.6154,
+              "word_prec": 0.7231,
+              "word_rec": 0.4476,
+              "gt_word_hits": 47
+            },
+            {
+              "id": "syriac_onb_syr1 / 0263_00000278",
+              "tri_f1": 0.5251,
+              "cer": 0.5814,
+              "skel_cer": 0.5814,
+              "word_prec": 0.7636,
+              "word_rec": 0.3925,
+              "gt_word_hits": 42
+            },
+            {
+              "id": "syriac_onb_syr1 / 0315_00000330",
+              "tri_f1": 0.7588,
+              "cer": 0.2272,
+              "skel_cer": 0.2272,
+              "word_prec": 0.5918,
+              "word_rec": 0.5421,
+              "gt_word_hits": 58
+            },
+            {
+              "id": "syriac_onb_syr1 / 0318_00000333",
+              "tri_f1": 0.7113,
+              "cer": 0.2154,
+              "skel_cer": 0.2154,
+              "word_prec": 0.5444,
+              "word_rec": 0.4667,
+              "gt_word_hits": 49
+            },
+            {
+              "id": "syriac_onb_syr1 / 0319_00000334",
+              "tri_f1": 0.3818,
+              "cer": 1.1667,
+              "skel_cer": 1.1667,
+              "word_prec": 0.1892,
+              "word_rec": 0.2917,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0258_SMMJ_00036__263",
+              "tri_f1": 0.8201,
+              "cer": 0.1867,
+              "skel_cer": 0.1867,
+              "word_prec": 0.731,
+              "word_rec": 0.7518,
+              "gt_word_hits": 212
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0259_SMMJ_00036__264",
+              "tri_f1": 0.8465,
+              "cer": 0.1607,
+              "skel_cer": 0.1607,
+              "word_prec": 0.7432,
+              "word_rec": 0.7213,
+              "gt_word_hits": 220
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0260_SMMJ_00036__265",
+              "tri_f1": 0.8009,
+              "cer": 0.184,
+              "skel_cer": 0.184,
+              "word_prec": 0.7068,
+              "word_rec": 0.662,
+              "gt_word_hits": 188
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0261_SMMJ_00036__266",
+              "tri_f1": 0.8133,
+              "cer": 0.193,
+              "skel_cer": 0.193,
+              "word_prec": 0.7239,
+              "word_rec": 0.6713,
+              "gt_word_hits": 194
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0262_SMMJ_00036__267",
+              "tri_f1": 0.7736,
+              "cer": 0.3886,
+              "skel_cer": 0.3886,
+              "word_prec": 0.7689,
+              "word_rec": 0.6767,
+              "gt_word_hits": 203
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0263_SMMJ_00036__268",
+              "tri_f1": 0.7918,
+              "cer": 0.2607,
+              "skel_cer": 0.2607,
+              "word_prec": 0.7046,
+              "word_rec": 0.6875,
+              "gt_word_hits": 198
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0264_SMMJ_00036__269",
+              "tri_f1": 0.7201,
+              "cer": 0.295,
+              "skel_cer": 0.295,
+              "word_prec": 0.7371,
+              "word_rec": 0.6287,
+              "gt_word_hits": 171
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0265_SMMJ_00036__270",
+              "tri_f1": 0.8596,
+              "cer": 0.7076,
+              "skel_cer": 0.7076,
+              "word_prec": 0.8327,
+              "word_rec": 0.8014,
+              "gt_word_hits": 234
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0266_SMMJ_00036__271",
+              "tri_f1": 0.8601,
+              "cer": 0.1425,
+              "skel_cer": 0.1425,
+              "word_prec": 0.7922,
+              "word_rec": 0.7891,
+              "gt_word_hits": 202
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0267_SMMJ_00036__272",
+              "tri_f1": 0.8407,
+              "cer": 0.1972,
+              "skel_cer": 0.1972,
+              "word_prec": 0.7556,
+              "word_rec": 0.7791,
+              "gt_word_hits": 201
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0268_SMMJ_00036__273",
+              "tri_f1": 0.742,
+              "cer": 0.2335,
+              "skel_cer": 0.2335,
+              "word_prec": 0.6532,
+              "word_rec": 0.6022,
+              "gt_word_hits": 162
+            },
+            {
+              "id": "syriac_stmarks_36_12c / 0269_SMMJ_00036__274",
+              "tri_f1": 0.7405,
+              "cer": 0.4613,
+              "skel_cer": 0.4613,
+              "word_prec": 0.6653,
+              "word_rec": 0.5957,
+              "gt_word_hits": 165
+            }
+          ]
+        },
+        "alqosh65_greedy": {
+          "pack": "s13_eval_syriac_east_alqosh65",
+          "subset_filter": null,
+          "model": "~/kraken-models/syriac_codex_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 2,
+          "sec_per_page": 9.46,
+          "tri_f1": 0.7382,
+          "cer": 0.1319,
+          "skel_cer": 0.1319,
+          "word_prec": 0.5737,
+          "word_rec": 0.566,
+          "gt_word_hits": 88,
+          "per_item": [
+            {
+              "id": "s13_syriac_alqosh65 / alqosh-65_0005",
+              "tri_f1": 0.7011,
+              "cer": 0.1748,
+              "skel_cer": 0.1748,
+              "word_prec": 0.5571,
+              "word_rec": 0.5417,
+              "gt_word_hits": 39
+            },
+            {
+              "id": "s13_syriac_alqosh65 / alqosh-65_0006",
+              "tri_f1": 0.7753,
+              "cer": 0.089,
+              "skel_cer": 0.089,
+              "word_prec": 0.5904,
+              "word_rec": 0.5904,
+              "gt_word_hits": 49
+            }
+          ]
+        }
+      },
+      "status": "HELD",
+      "summary_line": "`gold24`: BiLSTM `0.7776` / 0-shot `0.7871` → **`0.7701`** (`30.52%` CER) · `alqosh65`: `0.7382`"
+    },
+    "german_kurrent_ppocrv6_ft": {
+      "tier": "Tier 2C",
+      "license": "CC-BY-4.0",
+      "model": "~/kraken-models/german_kurrent_ppocrv6_ft.safetensors",
+      "train_min": 106.16,
+      "train": {
+        "tag": "german_kurrent_ppocrv6_clean",
+        "device": "rocm_fp16",
+        "elapsed_min": 106.16,
+        "epochs": 3,
+        "batch_size": 16,
+        "acc_grad": 1,
+        "max_width": 1024,
+        "lr": 0.0002,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_german_kurrent_ppocrv6_clean/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_german_kurrent_ppocrv6_clean/model/best_0.9162.safetensors",
+        "out_model": "~/kraken-models/german_kurrent_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.916,
+        "val_accs": [
+          0.885,
+          0.916,
+          0.909
+        ]
+      },
+      "eval": {
+        "bilstm_gold12": {
+          "pack": "gold12_german_kurrent",
+          "subset_filter": null,
+          "model": "~/kraken-models/german_kurrent_ft.mlmodel",
+          "decode_mode": "greedy",
+          "n_pages": 12,
+          "sec_per_page": 8.33,
+          "tri_f1": 0.63,
+          "cer": 0.2383,
+          "skel_cer": 0.2383,
+          "word_prec": 0.3972,
+          "word_rec": 0.4219,
+          "gt_word_hits": 282,
+          "per_item": [
+            {
+              "id": "HGB_1_024_100 (p.2)",
+              "tri_f1": 0.7681,
+              "cer": 0.0824,
+              "skel_cer": 0.0824,
+              "word_prec": 0.5556,
+              "word_rec": 0.5556,
+              "gt_word_hits": 5
+            },
+            {
+              "id": "HGB_1_001_034 (p.1)",
+              "tri_f1": 0.7626,
+              "cer": 0.1339,
+              "skel_cer": 0.1339,
+              "word_prec": 0.5,
+              "word_rec": 0.5647,
+              "gt_word_hits": 48
+            },
+            {
+              "id": "HGB_1_014_012 (p.3)",
+              "tri_f1": 0.6409,
+              "cer": 0.2698,
+              "skel_cer": 0.2698,
+              "word_prec": 0.3636,
+              "word_rec": 0.3711,
+              "gt_word_hits": 36
+            },
+            {
+              "id": "HGB_1_013_004 (p.3)",
+              "tri_f1": 0.6526,
+              "cer": 0.1773,
+              "skel_cer": 0.1773,
+              "word_prec": 0.5111,
+              "word_rec": 0.6053,
+              "gt_word_hits": 23
+            },
+            {
+              "id": "HGB_1_024_084 (p.1)",
+              "tri_f1": 0.5479,
+              "cer": 0.1902,
+              "skel_cer": 0.1902,
+              "word_prec": 0.28,
+              "word_rec": 0.2917,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "HGB_1_024_056 (p.3)",
+              "tri_f1": 0.4488,
+              "cer": 0.3835,
+              "skel_cer": 0.3835,
+              "word_prec": 0.2131,
+              "word_rec": 0.197,
+              "gt_word_hits": 13
+            },
+            {
+              "id": "HGB_1_010_034 (p.1)",
+              "tri_f1": 0.7333,
+              "cer": 0.1252,
+              "skel_cer": 0.1252,
+              "word_prec": 0.5541,
+              "word_rec": 0.5775,
+              "gt_word_hits": 41
+            },
+            {
+              "id": "HGB_1_024_114 (p.3)",
+              "tri_f1": 0.61,
+              "cer": 0.2348,
+              "skel_cer": 0.2348,
+              "word_prec": 0.325,
+              "word_rec": 0.3562,
+              "gt_word_hits": 26
+            },
+            {
+              "id": "HGB_1_010_048 (p.1)",
+              "tri_f1": 0.6597,
+              "cer": 0.3094,
+              "skel_cer": 0.3094,
+              "word_prec": 0.5455,
+              "word_rec": 0.6316,
+              "gt_word_hits": 24
+            },
+            {
+              "id": "HGB_1_018_011 (p.3)",
+              "tri_f1": 0.5057,
+              "cer": 0.3978,
+              "skel_cer": 0.3978,
+              "word_prec": 0.1707,
+              "word_rec": 0.1186,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "HGB_1_012_004 (p.4)",
+              "tri_f1": 0.7389,
+              "cer": 0.2329,
+              "skel_cer": 0.2329,
+              "word_prec": 0.5479,
+              "word_rec": 0.5797,
+              "gt_word_hits": 40
+            },
+            {
+              "id": "HGB_1_014_043 (p.3)",
+              "tri_f1": 0.4912,
+              "cer": 0.323,
+              "skel_cer": 0.323,
+              "word_prec": 0.2,
+              "word_rec": 0.2143,
+              "gt_word_hits": 12
+            }
+          ]
+        },
+        "ppocrv6_0shot_gold12": {
+          "pack": "gold12_german_kurrent",
+          "subset_filter": null,
+          "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 12,
+          "sec_per_page": 13.07,
+          "tri_f1": 0.7039,
+          "cer": 0.1957,
+          "skel_cer": 0.1957,
+          "word_prec": 0.5331,
+          "word_rec": 0.5613,
+          "gt_word_hits": 379,
+          "per_item": [
+            {
+              "id": "HGB_1_024_100 (p.2)",
+              "tri_f1": 0.7883,
+              "cer": 0.0706,
+              "skel_cer": 0.0706,
+              "word_prec": 0.7,
+              "word_rec": 0.7778,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "HGB_1_001_034 (p.1)",
+              "tri_f1": 0.8676,
+              "cer": 0.0826,
+              "skel_cer": 0.0826,
+              "word_prec": 0.7416,
+              "word_rec": 0.7765,
+              "gt_word_hits": 66
+            },
+            {
+              "id": "HGB_1_014_012 (p.3)",
+              "tri_f1": 0.7745,
+              "cer": 0.1978,
+              "skel_cer": 0.1978,
+              "word_prec": 0.58,
+              "word_rec": 0.5979,
+              "gt_word_hits": 58
+            },
+            {
+              "id": "HGB_1_013_004 (p.3)",
+              "tri_f1": 0.7119,
+              "cer": 0.1502,
+              "skel_cer": 0.1502,
+              "word_prec": 0.5116,
+              "word_rec": 0.5789,
+              "gt_word_hits": 22
+            },
+            {
+              "id": "HGB_1_024_084 (p.1)",
+              "tri_f1": 0.6047,
+              "cer": 0.1685,
+              "skel_cer": 0.1685,
+              "word_prec": 0.5,
+              "word_rec": 0.5,
+              "gt_word_hits": 12
+            },
+            {
+              "id": "HGB_1_024_056 (p.3)",
+              "tri_f1": 0.4847,
+              "cer": 0.2932,
+              "skel_cer": 0.2932,
+              "word_prec": 0.2933,
+              "word_rec": 0.3333,
+              "gt_word_hits": 22
+            },
+            {
+              "id": "HGB_1_010_034 (p.1)",
+              "tri_f1": 0.7427,
+              "cer": 0.1477,
+              "skel_cer": 0.1477,
+              "word_prec": 0.5915,
+              "word_rec": 0.5915,
+              "gt_word_hits": 42
+            },
+            {
+              "id": "HGB_1_024_114 (p.3)",
+              "tri_f1": 0.7259,
+              "cer": 0.1697,
+              "skel_cer": 0.1697,
+              "word_prec": 0.4557,
+              "word_rec": 0.4932,
+              "gt_word_hits": 36
+            },
+            {
+              "id": "HGB_1_010_048 (p.1)",
+              "tri_f1": 0.7791,
+              "cer": 0.2662,
+              "skel_cer": 0.2662,
+              "word_prec": 0.675,
+              "word_rec": 0.7105,
+              "gt_word_hits": 27
+            },
+            {
+              "id": "HGB_1_018_011 (p.3)",
+              "tri_f1": 0.6744,
+              "cer": 0.2495,
+              "skel_cer": 0.2495,
+              "word_prec": 0.5,
+              "word_rec": 0.4915,
+              "gt_word_hits": 29
+            },
+            {
+              "id": "HGB_1_012_004 (p.4)",
+              "tri_f1": 0.7548,
+              "cer": 0.229,
+              "skel_cer": 0.229,
+              "word_prec": 0.625,
+              "word_rec": 0.6522,
+              "gt_word_hits": 45
+            },
+            {
+              "id": "HGB_1_014_043 (p.3)",
+              "tri_f1": 0.5379,
+              "cer": 0.323,
+              "skel_cer": 0.323,
+              "word_prec": 0.2241,
+              "word_rec": 0.2321,
+              "gt_word_hits": 13
+            }
+          ]
+        },
+        "gold12_greedy": {
+          "pack": "gold12_german_kurrent",
+          "subset_filter": null,
+          "model": "~/kraken-models/german_kurrent_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 12,
+          "sec_per_page": 12.86,
+          "tri_f1": 0.7144,
+          "cer": 0.1877,
+          "skel_cer": 0.1877,
+          "word_prec": 0.5108,
+          "word_rec": 0.5298,
+          "gt_word_hits": 358,
+          "per_item": [
+            {
+              "id": "HGB_1_024_100 (p.2)",
+              "tri_f1": 0.913,
+              "cer": 0.0235,
+              "skel_cer": 0.0235,
+              "word_prec": 0.7778,
+              "word_rec": 0.7778,
+              "gt_word_hits": 7
+            },
+            {
+              "id": "HGB_1_001_034 (p.1)",
+              "tri_f1": 0.8343,
+              "cer": 0.0926,
+              "skel_cer": 0.0926,
+              "word_prec": 0.6517,
+              "word_rec": 0.6824,
+              "gt_word_hits": 58
+            },
+            {
+              "id": "HGB_1_014_012 (p.3)",
+              "tri_f1": 0.7539,
+              "cer": 0.21,
+              "skel_cer": 0.21,
+              "word_prec": 0.5455,
+              "word_rec": 0.5567,
+              "gt_word_hits": 54
+            },
+            {
+              "id": "HGB_1_013_004 (p.3)",
+              "tri_f1": 0.7365,
+              "cer": 0.1355,
+              "skel_cer": 0.1355,
+              "word_prec": 0.5455,
+              "word_rec": 0.6316,
+              "gt_word_hits": 24
+            },
+            {
+              "id": "HGB_1_024_084 (p.1)",
+              "tri_f1": 0.6645,
+              "cer": 0.1413,
+              "skel_cer": 0.1413,
+              "word_prec": 0.3478,
+              "word_rec": 0.3333,
+              "gt_word_hits": 8
+            },
+            {
+              "id": "HGB_1_024_056 (p.3)",
+              "tri_f1": 0.5366,
+              "cer": 0.2556,
+              "skel_cer": 0.2556,
+              "word_prec": 0.3788,
+              "word_rec": 0.3788,
+              "gt_word_hits": 25
+            },
+            {
+              "id": "HGB_1_010_034 (p.1)",
+              "tri_f1": 0.7743,
+              "cer": 0.1027,
+              "skel_cer": 0.1027,
+              "word_prec": 0.5972,
+              "word_rec": 0.6056,
+              "gt_word_hits": 43
+            },
+            {
+              "id": "HGB_1_024_114 (p.3)",
+              "tri_f1": 0.6758,
+              "cer": 0.2093,
+              "skel_cer": 0.2093,
+              "word_prec": 0.4103,
+              "word_rec": 0.4384,
+              "gt_word_hits": 32
+            },
+            {
+              "id": "HGB_1_010_048 (p.1)",
+              "tri_f1": 0.7578,
+              "cer": 0.2734,
+              "skel_cer": 0.2734,
+              "word_prec": 0.5952,
+              "word_rec": 0.6579,
+              "gt_word_hits": 25
+            },
+            {
+              "id": "HGB_1_018_011 (p.3)",
+              "tri_f1": 0.6093,
+              "cer": 0.2767,
+              "skel_cer": 0.2767,
+              "word_prec": 0.4182,
+              "word_rec": 0.3898,
+              "gt_word_hits": 23
+            },
+            {
+              "id": "HGB_1_012_004 (p.4)",
+              "tri_f1": 0.7494,
+              "cer": 0.2342,
+              "skel_cer": 0.2342,
+              "word_prec": 0.6111,
+              "word_rec": 0.6377,
+              "gt_word_hits": 44
+            },
+            {
+              "id": "HGB_1_014_043 (p.3)",
+              "tri_f1": 0.5672,
+              "cer": 0.2977,
+              "skel_cer": 0.2977,
+              "word_prec": 0.25,
+              "word_rec": 0.2679,
+              "gt_word_hits": 15
+            }
+          ]
+        },
+        "dresden_greedy": {
+          "pack": "s13_eval_german_dresden_kurrent",
+          "subset_filter": null,
+          "model": "~/kraken-models/german_kurrent_ppocrv6_ft.safetensors",
+          "decode_mode": "greedy",
+          "n_pages": 4,
+          "sec_per_page": 7.49,
+          "tri_f1": 0.8788,
+          "cer": 0.052,
+          "skel_cer": 0.052,
+          "word_prec": 0.7466,
+          "word_rec": 0.76,
+          "gt_word_hits": 189,
+          "per_item": [
+            {
+              "id": "s13_german_dresden_kurrent / 0105_00000111.tif.original",
+              "tri_f1": 0.8801,
+              "cer": 0.0438,
+              "skel_cer": 0.0438,
+              "word_prec": 0.7308,
+              "word_rec": 0.75,
+              "gt_word_hits": 57
+            },
+            {
+              "id": "s13_german_dresden_kurrent / 0104_00000110.tif.original",
+              "tri_f1": 0.8617,
+              "cer": 0.0704,
+              "skel_cer": 0.0704,
+              "word_prec": 0.7027,
+              "word_rec": 0.7429,
+              "gt_word_hits": 26
+            },
+            {
+              "id": "s13_german_dresden_kurrent / 0103_00000109.tif.original",
+              "tri_f1": 0.8566,
+              "cer": 0.0541,
+              "skel_cer": 0.0541,
+              "word_prec": 0.7381,
+              "word_rec": 0.747,
+              "gt_word_hits": 62
+            },
+            {
+              "id": "s13_german_dresden_kurrent / 0102_00000108.tif.original",
+              "tri_f1": 0.9167,
+              "cer": 0.0398,
+              "skel_cer": 0.0398,
+              "word_prec": 0.8148,
+              "word_rec": 0.8,
+              "gt_word_hits": 44
+            }
+          ]
+        }
+      },
+      "status": "PROMOTED",
+      "summary_line": "`gold12`: BiLSTM `0.6300` / 0-shot `0.7039` → **`0.7144`** (`18.77%` CER) · `dresden`: `0.8788`"
+    },
+    "ethiopic_geez_ppocrv6_ft": {
+      "tier": "Tier 2D",
+      "license": "CC-BY-4.0",
+      "model": "~/kraken-models/ethiopic_geez_ppocrv6_ft.safetensors",
+      "train_min": 120.25,
+      "train": {
+        "tag": "ethiopic_geez_ppocrv6_clean",
+        "device": "rocm_fp16",
+        "elapsed_min": 120.25,
+        "epochs": 2,
+        "batch_size": 16,
+        "acc_grad": 2,
+        "max_width": 896,
+        "lr": 0.00015,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1653,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1652,
+          "out_path": "/dev/shm/w6_ethiopic_geez_ppocrv6_clean/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_ethiopic_geez_ppocrv6_clean/model/best_0.8033.safetensors",
+        "out_model": "~/kraken-models/ethiopic_geez_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.803,
+        "val_accs": [
+          0.789,
+          0.803
+        ]
+      },
+      "eval": {
+        "base_eth_18th": {
+          "model": "~/kraken-models/pp-ocrv6-ethiopic.safetensors",
+          "n_lines": 150,
+          "cer_pct": 41.26,
+          "exact": 2,
+          "exact_pct": 1.3,
+          "georgian_leak_chars": 0,
+          "sec_total": 41.92,
+          "lines_per_sec": 3.58
+        },
+        "base_eth_rand": {
+          "model": "~/kraken-models/pp-ocrv6-ethiopic.safetensors",
+          "n_lines": 150,
+          "cer_pct": 36.37,
+          "exact": 5,
+          "exact_pct": 3.3,
+          "georgian_leak_chars": 0,
+          "sec_total": 31.47,
+          "lines_per_sec": 4.77
+        },
+        "bilstm_18th": {
+          "model": "~/kraken-models/ethiopic_geez_ft.mlmodel",
+          "n_lines": 150,
+          "cer_pct": 22.13,
+          "exact": 3,
+          "exact_pct": 2.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 17.69,
+          "lines_per_sec": 8.48
+        },
+        "bilstm_rand": {
+          "model": "~/kraken-models/ethiopic_geez_ft.mlmodel",
+          "n_lines": 150,
+          "cer_pct": 18.29,
+          "exact": 21,
+          "exact_pct": 14.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 10.24,
+          "lines_per_sec": 14.64
+        },
+        "ft_18th": {
+          "model": "~/kraken-models/ethiopic_geez_ppocrv6_ft.safetensors",
+          "n_lines": 150,
+          "cer_pct": 24.78,
+          "exact": 6,
+          "exact_pct": 4.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 39.54,
+          "lines_per_sec": 3.79
+        },
+        "ft_rand": {
+          "model": "~/kraken-models/ethiopic_geez_ppocrv6_ft.safetensors",
+          "n_lines": 150,
+          "cer_pct": 20.29,
+          "exact": 18,
+          "exact_pct": 12.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 30.19,
+          "lines_per_sec": 4.97
+        }
+      },
+      "status": "HELD",
+      "summary_line": "`18th`: Base `41.26%` / BiLSTM `22.13%` → **`24.78%`** · `rand`: BiLSTM `18.29%` → **`20.29%`**"
+    },
+    "sanskrit_devanagari_apache_ppocrv6_ft": {
+      "tier": "Tier 3A-Apache",
+      "license": "Apache-2.0",
+      "model": "~/kraken-models/sanskrit_devanagari_apache_ppocrv6_ft.safetensors",
+      "train_min": 119.23,
+      "train": {
+        "tag": "sanskrit_apache_ppocrv6_clean",
+        "device": "rocm_fp16",
+        "elapsed_min": 119.23,
+        "epochs": 5,
+        "batch_size": 16,
+        "acc_grad": 1,
+        "max_width": 1024,
+        "lr": 0.0003,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_sanskrit_apache_ppocrv6_clean/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_sanskrit_apache_ppocrv6_clean/model/best_0.7003.safetensors",
+        "out_model": "~/kraken-models/sanskrit_devanagari_apache_ppocrv6_ft.safetensors",
+        "best_val_acc": 0.7,
+        "val_accs": [
+          0.508,
+          0.653,
+          0.682,
+          0.7,
+          0.687
+        ]
+      },
+      "eval": {
+        "himalaya_test": {
+          "model": "~/kraken-models/sanskrit_devanagari_apache_ppocrv6_ft.safetensors",
+          "n_lines": 250,
+          "cer_pct": 20.58,
+          "exact": 16,
+          "exact_pct": 6.4,
+          "georgian_leak_chars": 0,
+          "sec_total": 47.2,
+          "lines_per_sec": 5.3
+        },
+        "pothi_M00635_zeroshot": {
+          "model": "~/kraken-models/sanskrit_devanagari_apache_ppocrv6_ft.safetensors",
+          "n_lines": 200,
+          "cer_pct": 60.2,
+          "exact": 0,
+          "exact_pct": 0.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 102.92,
+          "lines_per_sec": 1.94
+        }
+      },
+      "status": "INSTALLED_EVAL",
+      "summary_line": "Himalaya N=250: **`20.58%` CER** (`16/250` exact, vs BiLSTM `5.43%`) · 0-shot M00635 `60.20%`"
+    },
+    "sanskrit_devanagari_pothi_ppocrv6_ft": {
+      "tier": "Tier 3A-Pothi",
+      "license": "CC-BY-NC-4.0",
+      "model": "~/kraken-models/sanskrit_devanagari_pothi_ppocrv6_ft.safetensors",
+      "train_min": 157.79,
+      "train": {
+        "tag": "sanskrit_pothi_ppocrv6_clean",
+        "device": "rocm_fp16",
+        "elapsed_min": 157.79,
+        "epochs": 3,
+        "batch_size": 16,
+        "acc_grad": 2,
+        "max_width": 1024,
+        "lr": 0.0003,
+        "prune_info": {
+          "rows_scanned": 0,
+          "old_classes": 1622,
+          "new_classes": 1,
+          "kept_pretrained": 1,
+          "added_fresh": 0,
+          "deleted_other_scripts": 1621,
+          "out_path": "/dev/shm/w6_sanskrit_pothi_ppocrv6_clean/base_pruned.safetensors"
+        },
+        "selected_ckpt": "/dev/shm/w6_sanskrit_pothi_ppocrv6_clean/model/best_0.9997.safetensors",
+        "out_model": "~/kraken-models/sanskrit_devanagari_pothi_ppocrv6_ft.safetensors",
+        "best_val_acc": 1.0,
+        "val_accs": [
+          0.754,
+          0.999,
+          1.0
+        ]
+      },
+      "eval": {
+        "pothi_M00635": {
+          "model": "~/kraken-models/sanskrit_devanagari_pothi_ppocrv6_ft.safetensors",
+          "n_lines": 200,
+          "cer_pct": 79.8,
+          "exact": 0,
+          "exact_pct": 0.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 111.09,
+          "lines_per_sec": 1.8
+        },
+        "pothi_multi_ms": {
+          "model": "~/kraken-models/sanskrit_devanagari_pothi_ppocrv6_ft.safetensors",
+          "n_lines": 200,
+          "cer_pct": 80.59,
+          "exact": 0,
+          "exact_pct": 0.0,
+          "georgian_leak_chars": 0,
+          "sec_total": 85.37,
+          "lines_per_sec": 2.34
+        }
+      },
+      "status": "INSTALLED_EVAL",
+      "summary_line": "`M00635`: **`79.80%`** (vs BiLSTM `9.37%`) · `multi_ms`: **`80.59%`** (vs BiLSTM `11.09%`)"
+    }
+  },
+  "armenian": {
+    "status": "PROMOTED",
+    "model": "~/kraken-models/armenian_codex_ppocrv6_ft.safetensors",
+    "license": "CC-BY-NC-4.0",
+    "eval": {
+      "ppocrv6_0shot": {
+        "cer_pct": 57.69,
+        "exact": 3,
+        "n_lines": 313,
+        "georgian_leak_chars": 1298
+      },
+      "bilstm_v1_prod": {
+        "cer_pct": 8.33,
+        "exact": 120,
+        "n_lines": 313,
+        "georgian_leak_chars": 0
+      },
+      "ppocrv6_armenian_ft": {
+        "cer_pct": 7.77,
+        "exact": 122,
+        "n_lines": 313,
+        "georgian_leak_chars": 0
+      }
+    }
+  },
+  "coptic": {
+    "status": "PINNED",
+    "note": "Pinned at prod 1D-BiLSTM v1 (14.33% raw / 7.42% skel CER) until image-bearing Coptic corpus scales to 3k-6k lines."
+  }
+}

@@ -208,6 +208,76 @@ def apply_substrate_browning_and_cast(
     }
 
 
+def _quilt_density_tile(
+    tile: np.ndarray,
+    h: int,
+    w: int,
+    rng: np.random.Generator,
+    *,
+    preserve_axis: bool = True,
+) -> np.ndarray:
+    """Seamlessly quilt a small real optical-density tile to `(h, w, C)` via 2D Hann overlap.
+
+    Replaces raw `np.tile` (which causes hard seams and periodic grid repeats) with a zero-mean
+    50%-strided raised-cosine Hann quilt using interior sub-crop jitter and axis-preserving
+    symmetries (`0°`/`180°` × optional `fliplr`) so directional fibers never cross-hatch.
+    """
+    arr = tile.astype(np.float32)
+    if arr.ndim == 2:
+        arr = arr[:, :, None]
+    th, tw, ch = arr.shape
+    # Detrend slow illumination ramp inside the tile so opposing borders match smoothly
+    blur_k = max(15, (min(th, tw) // 3) | 1)
+    low = cv2.GaussianBlur(arr, (blur_k, blur_k), 0)
+    if low.ndim == 2:
+        low = low[:, :, None]
+    det = arr - low
+
+    patch_h = max(32, min(th, max(32, (th * 7) // 8)))
+    patch_w = max(32, min(tw, max(32, (tw * 7) // 8)))
+    max_oy = max(0, th - patch_h)
+    max_ox = max(0, tw - patch_w)
+
+    wy = np.maximum(np.hanning(patch_h).astype(np.float32), 1e-3)
+    wx = np.maximum(np.hanning(patch_w).astype(np.float32), 1e-3)
+    win2d = np.outer(wy, wx)[:, :, None]
+
+    stride_y = max(16, patch_h // 2)
+    stride_x = max(16, patch_w // 2)
+    accum = np.zeros((h, w, ch), dtype=np.float32)
+    w_sum = np.zeros((h, w, 1), dtype=np.float32)
+
+    can_rot90 = (not preserve_axis) and (patch_h == patch_w)
+    sym_rots = (0, 1, 2, 3) if can_rot90 else (0, 2)
+
+    for y0 in range(-stride_y, h + stride_y, stride_y):
+        for x0 in range(-stride_x, w + stride_x, stride_x):
+            oy = int(rng.integers(0, max_oy + 1)) if max_oy > 0 else 0
+            ox = int(rng.integers(0, max_ox + 1)) if max_ox > 0 else 0
+            patch = det[oy : oy + patch_h, ox : ox + patch_w]
+            k_rot = sym_rots[int(rng.integers(0, len(sym_rots)))]
+            if k_rot:
+                patch = np.rot90(patch, k_rot)
+            if bool(rng.integers(0, 2)):
+                patch = np.fliplr(patch)
+
+            py0 = max(0, y0)
+            px0 = max(0, x0)
+            py1 = min(h, y0 + patch_h)
+            px1 = min(w, x0 + patch_w)
+            if py1 <= py0 or px1 <= px0:
+                continue
+            sy0 = py0 - y0
+            sx0 = px0 - x0
+            sy1 = sy0 + (py1 - py0)
+            sx1 = sx0 + (px1 - px0)
+            w_crop = win2d[sy0:sy1, sx0:sx1]
+            accum[py0:py1, px0:px1] += patch[sy0:sy1, sx0:sx1] * w_crop
+            w_sum[py0:py1, px0:px1] += w_crop
+
+    return accum / np.maximum(w_sum, 1e-4)
+
+
 def apply_substrate_fiber_texture(
     layers: DocumentLayers,
     rng: np.random.Generator,
@@ -221,14 +291,15 @@ def apply_substrate_fiber_texture(
 
     doc_gate = (layers.parchment_mask > 0).astype(np.float32)
     if tile is not None and tile.ndim >= 2:
-        th, tw = tile.shape[:2]
-        reps_y = (h + th - 1) // th
-        reps_x = (w + tw - 1) // tw
-        tiled = np.tile(tile, (reps_y, reps_x, 1) if tile.ndim == 3 else (reps_y, reps_x))[:h, :w]
-        if tiled.ndim == 2:
-            tiled = tiled[:, :, None]
-        layers.substrate_micro += tiled.astype(np.float32) * float(strength) * doc_gate[:, :, None]
-        return layers, {"op": "substrate_fiber_texture", "style": f"real_tile:{style}", "strength": round(strength, 3)}
+        preserve_axis = style.lower() in {"papyrus", "palm_leaf", "laid", "laid_paper", "rag_paper"}
+        tiled = _quilt_density_tile(tile, h, w, rng, preserve_axis=preserve_axis)
+        layers.substrate_micro += tiled * float(strength) * doc_gate[:, :, None]
+        return layers, {
+            "op": "substrate_fiber_texture",
+            "style": f"real_tile:{style}",
+            "strength": round(float(strength), 3),
+            "quilt_mode": "hann_axis_preserved" if preserve_axis else "hann_dihedral",
+        }
 
     if style == "papyrus":
         # Distinct horizontal recto fibers + fainter vertical verso cross-fibers (`P.Cair.Zen.*`)

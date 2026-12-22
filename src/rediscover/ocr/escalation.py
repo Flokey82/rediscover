@@ -43,6 +43,7 @@ from rediscover.ocr.adapters.kraken_wsl import (
     default_kraken_preset_for_script,
     resolve_blla_device,
     resolve_kraken_model,
+    resolve_rec_device,
     resolve_model_version_meta,
     resolve_seg_model_version_meta,
     transcribe_page_kraken_wsl,
@@ -78,6 +79,7 @@ def _default_kraken_runner(
     *,
     seg_model_path: str | None = None,
     seg_device: str | None = None,
+    rec_device: str | None = None,
     threads: int = 8,
 ) -> OcrPage:
     model_info = KRAKEN_MODELS.get(preset) or resolve_kraken_model(preset=preset)
@@ -96,6 +98,7 @@ def _default_kraken_runner(
                 model_path=model_info["path"],
                 seg_model_path=seg_model_path,
                 seg_device=seg_device,
+                rec_device=rec_device,
                 script=script,
                 rtl=rtl,
                 decode_mode="greedy",
@@ -147,6 +150,7 @@ def _run_warm_beam_pass(
     legacy_segment: bool = False,
     seg_model_path: str | None = None,
     seg_device: str | None = None,
+    rec_device: str | None = None,
     lexicon_json: Path | None = None,
     bigrams_json: Path | None = None,
     ensemble_model_path: str | None = None,
@@ -168,6 +172,7 @@ def _run_warm_beam_pass(
             model_path=model_info["path"],
             seg_model_path=seg_model_path,
             seg_device=seg_device,
+            rec_device=rec_device,
             script=script,
             rtl=rtl,
             legacy_segment=legacy_segment,
@@ -1036,11 +1041,13 @@ def escalate_ocr_page(
     seg_model_path: str | None = None,
     seg_model_id: str = "stock_blla",
     seg_device: str | None = None,
+    rec_device: str | None = None,
     threads: int = 8,
 ) -> dict[str, Any]:
     """Run the unified Stage 0 -> Stage 4 OCR escalation ladder on a manuscript scan."""
     eff_seg_path = (seg_model_path or "").strip() or None
     eff_seg_device = resolve_blla_device(seg_device)
+    eff_rec_device = resolve_rec_device(rec_device)
     captured_provenance_by_preset: dict[str, dict[str, Any]] = {}
 
     def _capture_runner(base_fn: OcrRunnerFn) -> OcrRunnerFn:
@@ -1065,6 +1072,7 @@ def escalate_ocr_page(
                 r,
                 seg_model_path=eff_seg_path,
                 seg_device=eff_seg_device,
+                rec_device=eff_rec_device,
                 threads=threads,
             )
         )
@@ -2417,6 +2425,7 @@ def escalate_ocr_page(
                 legacy_segment=bool(r.get("_win_legacy", False)),
                 seg_model_path=eff_seg_path,
                 seg_device=eff_seg_device,
+                rec_device=eff_rec_device,
                 lexicon_json=beam_lexicon_json,
                 bigrams_json=beam_bigrams_json,
                 ensemble_model_path=use_ens,

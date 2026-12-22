@@ -20,8 +20,10 @@ from rediscover.ocr.adapters.kraken_wsl import (
     KRAKEN_WSL_PYTHON,
     ROCM_BLLA_ENV,
     is_gpu_blla_device,
+    is_gpu_rec_device,
     resolve_blla_device,
     resolve_model_version_meta,
+    resolve_rec_device,
     resolve_seg_model_version_meta,
     windows_to_wsl_path,
 )
@@ -150,9 +152,14 @@ _GLOBAL_DAEMONS: dict[bool, WarmKrakenDaemonClient] = {}
 _GLOBAL_LOCK = threading.Lock()
 
 
-def get_warm_kraken_daemon(*, threads: int = 8, seg_device: str | None = None) -> WarmKrakenDaemonClient:
-    """Return cached CPU-only (default) or opt-in ROCm-BLLA hybrid warm Kraken daemon."""
-    use_rocm = is_gpu_blla_device(seg_device)
+def get_warm_kraken_daemon(
+    *,
+    threads: int = 8,
+    seg_device: str | None = None,
+    rec_device: str | None = None,
+) -> WarmKrakenDaemonClient:
+    """Return cached CPU-only (default) or opt-in ROCm hybrid warm Kraken daemon."""
+    use_rocm = is_gpu_blla_device(seg_device) or is_gpu_rec_device(rec_device)
     with _GLOBAL_LOCK:
         client = _GLOBAL_DAEMONS.get(use_rocm)
         if client is None:
@@ -169,6 +176,7 @@ def transcribe_page_kraken_warm(
     model_path: str,
     seg_model_path: str | None = None,
     seg_device: str | None = None,
+    rec_device: str | None = None,
     script: str = "hebrew",
     rtl: bool = True,
     legacy_segment: bool = False,
@@ -187,15 +195,17 @@ def transcribe_page_kraken_warm(
 ) -> OcrPage:
     """Run Kraken HTR via the persistent warm WSL2 daemon and return a standard `OcrPage`.
 
-    `seg_device` defaults to `"cpu"` (or `REDISCOVER_KRAKEN_BLLA_DEVICE`, also `"cpu"` by default)
-    so the local Radeon 890M GPU stays 100% idle unless explicitly opted in (`seg_device="cuda:0"`
-    or `REDISCOVER_KRAKEN_BLLA_DEVICE=cuda:0`). 1D BiLSTM recognition always runs on CPU.
+    `seg_device` and `rec_device` default to `"cpu"` (or `REDISCOVER_KRAKEN_BLLA_DEVICE` /
+    `REDISCOVER_KRAKEN_REC_DEVICE`, also `"cpu"` by default) so the local Radeon 890M GPU stays
+    100% idle unless explicitly opted in. `.safetensors` `PP-OCRv6` models support ROCm GPU
+    recognition (`rec_device="cuda:0"`, `2.73x` faster) as well as CTC Beam & entropy extraction.
     """
     img_p = Path(image_path)
     sc = (script or "hebrew").strip().lower()
     if sc in {"persian", "ottoman"}:
         sc = "arabic"
     eff_seg_device = resolve_blla_device(seg_device)
+    eff_rec_device = resolve_rec_device(rec_device) if str(model_path).lower().endswith(".safetensors") else "cpu"
 
     lex_p = lexicon_json
     bg_p = bigrams_json
@@ -224,6 +234,7 @@ def transcribe_page_kraken_warm(
         "model_path": model_path,
         "seg_model_path": seg_model_path or "",
         "seg_device": eff_seg_device,
+        "rec_device": eff_rec_device,
         "ensemble_model_path": ensemble_model_path or "",
         "ensemble_weight": float(ensemble_weight),
         "script": sc,
@@ -239,7 +250,7 @@ def transcribe_page_kraken_warm(
         "alpha_bigram": float(alpha_bigram),
     }
 
-    daemon = get_warm_kraken_daemon(threads=threads, seg_device=eff_seg_device)
+    daemon = get_warm_kraken_daemon(threads=threads, seg_device=eff_seg_device, rec_device=eff_rec_device)
     resp = daemon.request(payload)
 
     lines: list[OcrLine] = []

@@ -1,0 +1,39 @@
+---
+license: cc-by-sa-4.0
+tags:
+  - ocr
+  - htr
+  - kraken
+  - historical-manuscripts
+  - paleography
+  - onnx
+library_name: kraken
+---
+
+# Rediscover Models (Commercial-Compatible Tier)
+
+Commercial-compatible historical HTR/OCR models, lightweight CPU ONNX routers, and zero-leakage historical lexicons for **[Rediscover](https://github.com/Flokey82/rediscover)** (source code: `Apache-2.0`).
+
+> **Strict Commercial-Safe Policy:** Every fine-tuned checkpoint in this repository is audited across **three layers** — base weights, annotation/XML license, and holding-library image license — and verified free of Non-Commercial (`NC`) or institutional-NC scan restrictions. Non-commercial research specialists live separately in [`frohrweck/rediscover-models-nc`](https://huggingface.co/frohrweck/rediscover-models-nc) and [`frohrweck/rediscover-hebrew-genizah-nc`](https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc).
+
+---
+
+## Per-Model Provenance & License Table
+
+| File (`kraken/`) | Architecture | Base Weights & License | Training Datasets & Licenses | Effective License |
+|---|---|---|---|---|
+| `german_kanzlei_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `CATMuS-Medieval 1.6` (`CC-BY-4.0`) | Königsfelden Charters (`CC-BY-4.0`) + BBAW 15c ENHG (`CC-BY-4.0`) + BBAW Water-Damaged (`CC-BY-4.0`) + ICFHR 2016 (`CC-BY-4.0`) | **`CC-BY-4.0`** |
+| `german_kurrent_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `McCATMuS V1` (`CC-BY-4.0`) | Historisches Grundbuch Basel (`MIT`) + Dresdner Hofdiarien 1673 (`CC-BY-4.0`) + Swiss Federal Council 1848–1903 (`CC-BY-4.0`) | **`CC-BY-4.0`** |
+| `german_kurrent_ppocrv6_ft.safetensors` | Kraken 7 `PP-OCRv6` | `pp-ocrv6-medium` (`Apache-2.0`, Zenodo `21788410`) | Same verified `MIT` + `CC-BY-4.0` German Kurrent corpus (`gold12` `0.7144` / `18.77%` CER; Dresden `0.8788`) | **`CC-BY-4.0`** |
+| `western_early_modern_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `McCATMuS V1` (`CC-BY-4.0`) | Gwalther 16c Humanist (`CC-BY-4.0`, Zenodo `4780947`) + Bullinger HTR (`CC-BY-SA-4.0`) | **`CC-BY-SA-4.0`** |
+| `greek_papyrus_ft.mlmodel` *(v1 Zenon-only)* | 1D-BiLSTM | PTA `greek_minuscule` (Zenodo `15838142`, `CC-BY-SA-4.0`) | Zenon Papyri HTR GT (Zenodo `6565706`, `CC-BY-4.0`; `v2/v3` + Hell-Date/ICDAR23 live in `-nc`) | **`CC-BY-SA-4.0`** |
+| `ethiopic_geez_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `CATMuS-Medieval 1.6` (`CC-BY-4.0`) | HHD-Ethiopic (`CC-BY-4.0`, `15,000` lines) | **`CC-BY-4.0`** |
+| `sanskrit_devanagari_apache_ft.mlmodel` (+ `_synth_v1`) | 1D-BiLSTM | `CATMuS-Medieval 1.6` (`CC-BY-4.0`) | `himalaya-ai/devanagari_ocr_dataset` (`Apache-2.0`, `4,437` QC lines) | **`CC-BY-4.0`** |
+| `slavonic_cyrillic.mlmodel` | 1D-BiLSTM | Stock mirror: `Cyr02full_best` (Zenodo `7755483`) | Stock upstream checkpoint | **`CC-BY-2.0`** |
+| `pp-ocrv6-medium.safetensors` | Kraken 7 `PP-OCRv6` | Stock mirror: Inria `pp-ocrv6-medium` (Zenodo `21788410`) | 44 languages / 10 scripts (`0.36%` CER 0-shot on `HeOCR/hebrew-line-pairs-cc0`) | **`Apache-2.0`** |
+| `pp-ocrv6-ethiopic.safetensors` | Kraken 7 `PP-OCRv6` | Stock mirror: Inria `pp-ocrv6-ethiopic` (Zenodo `22757232`) | 49 medieval/pre-modern Ge'ez codices | **`Apache-2.0`** |
+
+- **`onnx/` & `lexicons/` (`bundles/rediscover-onnx-and-lexicons-v1.tar.gz`):** Lightweight CPU ONNX routers (`script_router_cnn_v1.onnx`, `masked_glyph_cnn_v1.onnx`), `text_sorter_v1.json`, and zero-leakage historical lexicons (`CC-BY-SA-4.0`).
+- **Synthetic variants (`*_synth_vN`):** Always kept strictly separate from clean human-GT checkpoints, trained fresh from the original foundation base on ~75% clean human GT + ~25% procedural `Apache-2.0` synthetic archival damage.
+
+Full dataset URLs, dual annotation/image licenses, and zero-leakage scorecards: [`docs/CORPUS_AND_LICENSE_ATLAS.md`](https://github.com/Flokey82/rediscover/blob/main/docs/CORPUS_AND_LICENSE_ATLAS.md).
