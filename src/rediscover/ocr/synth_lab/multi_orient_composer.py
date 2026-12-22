@@ -1980,6 +1980,14 @@ def _make_aged_parchment(
     if use_real_swatches and substrate_library and substrate_library.get("swatches"):
         lib_dir: Path = substrate_library["lib_dir"]
         all_sw = substrate_library["swatches"]
+        # Exclude ultra-dark studio-mat / inverted-microfilm swatches (L* < 52) so ink remains clearly legible
+        legible_sw = [
+            s for s in all_sw
+            if not (isinstance(s.get("lab_median"), (list, tuple)) and len(s["lab_median"]) >= 1 and float(s["lab_median"][0]) < 52.0)
+        ]
+        if legible_sw:
+            all_sw = legible_sw
+
         # Match by material (or mapped composer substrate) + script preference
         target_mats = {sampled_material} if sampled_material else {
             m for m, ck in _MATERIAL_TO_COMPOSER_SUBSTRATE.items() if ck == kind
@@ -1995,7 +2003,7 @@ def _make_aged_parchment(
         chosen_sw = rng.choice(pool)
         sw_path = lib_dir / chosen_sw["rel_path"] if chosen_sw.get("rel_path") else Path(chosen_sw["swatch_path"])
         sw_bgr = _read_bgr(sw_path) if sw_path.exists() else None
-        if sw_bgr is not None and sw_bgr.size > 0:
+        if sw_bgr is not None and sw_bgr.size > 0 and float(sw_bgr.mean()) >= 112.0:
             # Mix up to 4 tone-matched peer swatches from the same material pool to break macro repetition
             peer_meta = _select_tone_matched_peer_swatches(chosen_sw, pool, rng, max_peers=4)
             extra_bgrs: list[np.ndarray] = []
