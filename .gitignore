@@ -49,6 +49,7 @@ data/eval/*
 !data/eval/*.json
 !data/eval/*.md
 !data/eval/*.jsonl
+data/eval/*_raw_cache.json
 !data/eval/packs/
 data/eval/packs/*
 !data/eval/packs/*/

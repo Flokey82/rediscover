@@ -908,3 +908,38 @@ def test_apply_substrate_fiber_texture_real_tile_eliminates_hard_seams_and_prese
     gy = cv2.Sobel(delta, cv2.CV_32F, 0, 1, ksize=3)
     assert float(np.mean(gy * gy)) > float(np.mean(gx * gx)) * 2.0
 
+
+@pytest.mark.parametrize("preset_name", ["modern_lined_notebook", "modern_grid_notebook"])
+def test_modern_notebook_presets_render_ruling_and_verso_bleedthrough(preset_name: str):
+    img, _ = _make_clean_manuscript(520, 420)
+    res = degrade_page(
+        img,
+        preset=preset_name,
+        tier=1,
+        severity="medium",
+        mode="htr",
+        damage_budget="all",
+        seed=123,
+    )
+    assert res.image_bgr.shape == img.shape
+    assert res.meta["preset"] == preset_name
+    ops = [m.get("op") for m in res.meta.get("ops", [])]
+    assert "substrate_fiber_texture" in ops
+    assert "verso_bleedthrough" in ops
+    # Confirm blue-grey verso tint was used
+    bleed_ops = [m for m in res.meta.get("ops", []) if m.get("op") == "verso_bleedthrough"]
+    assert bleed_ops and bleed_ops[0].get("tint") == "blue_grey"
+
+    # Also verify ruling fires even under sparse/natural defect budget (intrinsic paper structure)
+    res_nat = degrade_page(
+        img,
+        preset=preset_name,
+        tier=1,
+        severity="medium",
+        mode="htr",
+        damage_budget="natural",
+        seed=7,
+    )
+    assert "substrate_fiber_texture" in [m.get("op") for m in res_nat.meta.get("ops", [])]
+
+

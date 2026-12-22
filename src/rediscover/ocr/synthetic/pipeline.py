@@ -279,9 +279,10 @@ def degrade_page(
             )
             ops_trace.append(m)
 
-    if _bucket_on("fiber", _scale_prob(pr.fiber_prob, s)):
+    is_notebook_ruling = pr.fiber_style in {"lined_notebook", "grid_notebook"}
+    if (is_notebook_ruling and rng.random() < _scale_prob(pr.fiber_prob, s)) or _bucket_on("fiber", _scale_prob(pr.fiber_prob, s)):
         tile = None
-        if asset_bank is not None:
+        if asset_bank is not None and not is_notebook_ruling:
             pool_key = "papyrus" if pr.fiber_style == "papyrus" else ("parchment" if pr.fiber_style != "laid" else "rag_paper")
             tiles = asset_bank.substrates.get(pool_key)
             if tiles:
@@ -290,7 +291,7 @@ def degrade_page(
             layers,
             rng,
             style=pr.fiber_style,
-            strength=min(0.45, pr.fiber_strength * s * max(0.35, res_scale)),
+            strength=min(0.45, pr.fiber_strength * s * (1.0 if is_notebook_ruling else max(0.35, res_scale))),
             tile=tile,
         )
         ops_trace.append(m)

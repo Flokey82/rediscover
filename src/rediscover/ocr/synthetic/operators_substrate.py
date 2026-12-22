@@ -313,6 +313,55 @@ def apply_substrate_fiber_texture(
         horiz = fbm2d(h, w, rng, base_grid=max(14, h // 32), octaves=4, anisotropy=(4.2, 0.14)) - 0.5
         tex = horiz.astype(np.float32)
         fiber_bgr = np.array([1.18, 0.86, 0.55], dtype=np.float32)
+    elif style in {"lined_notebook", "grid_notebook"}:
+        # Modern thin lined/grid notebook paper (Apache-2.0 procedural — supports RTL & LTR margins)
+        y_idx = np.arange(h, dtype=np.float32)[:, None]
+        x_idx = np.arange(w, dtype=np.float32)[None, :]
+        # Scale line spacing realistically to page height (typical notebook has ~22-34 lines per page)
+        target_lines = float(rng.uniform(22.0, 34.0)) if style == "lined_notebook" else float(rng.uniform(32.0, 48.0))
+        spacing = float(np.clip(h / target_lines, 18.0, 64.0))
+        y_phase = float(rng.uniform(0.0, spacing))
+        line_sigma = float(rng.uniform(0.75, 1.35))
+        # Soft Gaussian ruled horizontal lines
+        dy = np.abs(((y_idx + y_phase) % spacing) - 0.5 * spacing)
+        h_rules = np.exp(-0.5 * (dy / line_sigma) ** 2).astype(np.float32)
+        # Optional top header margin (blank strip at top ~7-11% of page on full-page inputs)
+        if h >= 320 and rng.random() < 0.70:
+            header_y = int(h * rng.uniform(0.06, 0.11))
+            h_rules[:header_y, :] = 0.0
+        # Slight uneven offset-press ink density across the ruling
+        rule_mod = (0.78 + 0.36 * fbm2d(h, w, rng, base_grid=4, octaves=2)).astype(np.float32)
+        # Cool light-blue / blue-grey ruled ink (absorbs red & green slightly -> faint blue line)
+        rule_bgr = np.array([0.28, 0.62, 1.05], dtype=np.float32)
+        if style == "grid_notebook":
+            x_phase = float(rng.uniform(0.0, spacing))
+            dx = np.abs(((x_idx + x_phase) % spacing) - 0.5 * spacing)
+            v_rules = np.exp(-0.5 * (dx / line_sigma) ** 2).astype(np.float32)
+            rules = np.maximum(h_rules, v_rules) * rule_mod
+        else:
+            rules = h_rules * rule_mod
+        rule_density = rules[:, :, None] * rule_bgr[None, None, :] * float(strength) * 1.15
+
+        # Optional red/pink vertical margin rule (50% right side for RTL Hebrew notebooks, 50% left for LTR)
+        if w >= 280 and rng.random() < 0.65:
+            rtl_margin = bool(rng.random() < 0.50)
+            mx = int(w * (rng.uniform(0.86, 0.92) if rtl_margin else rng.uniform(0.08, 0.14)))
+            m_line = np.exp(-0.5 * ((x_idx - float(mx)) / (line_sigma * 1.15)) ** 2).astype(np.float32)
+            # Red-pink ink absorbs blue & green -> warm pink/red vertical margin line
+            margin_bgr = np.array([0.92, 0.88, 0.18], dtype=np.float32)
+            rule_density += (m_line * rule_mod)[:, :, None] * margin_bgr[None, None, :] * float(strength) * 0.95
+
+        # Subtle modern bond paper micro-grain
+        grain = (fbm2d(h, w, rng, base_grid=max(16, min(h, w) // 24), octaves=2) - 0.5).astype(np.float32)
+        grain_density = grain[:, :, None] * np.array([0.16, 0.16, 0.15], dtype=np.float32)[None, None, :] * float(strength)
+
+        layers.substrate_micro += (rule_density + grain_density) * doc_gate[:, :, None]
+        return layers, {
+            "op": "substrate_fiber_texture",
+            "style": style,
+            "strength": round(float(strength), 3),
+            "line_spacing_px": round(spacing, 2),
+        }
     else:  # laid paper
         # Periodic horizontal laid lines + wider vertical chain lines
         y_idx = np.arange(h, dtype=np.float32)[:, None]

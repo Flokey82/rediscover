@@ -195,20 +195,35 @@ def build_asset_bank(
     *,
     out_dir: str | Path = DEFAULT_ASSET_DIR,
     eval_root: str | Path = Path("data/eval"),
-    hole_scan_dirs: Iterable[str | Path] = (
-        Path("data/ft_genizah_v3/imgs"),
-        Path("data/ft_genizah_v4_new/imgs"),
-    ),
+    hole_scan_dirs: Iterable[str | Path] | None = None,
     substrate_sources: dict[str, list[Path]] | None = None,
+    commercial_safe_only: bool = False,
     max_holes: int = 120,
     max_tiles_per_style: int = 12,
     seed: int = 42,
 ) -> AssetBank:
-    """Harvest real holes and substrate grain tiles while strictly obeying eval quarantine."""
+    """Harvest real holes and substrate grain tiles while strictly obeying eval quarantine.
+
+    When `commercial_safe_only=True`, restricts default scan directories strictly to verified
+    commercial-safe (`CC-BY-4.0`) corpora and skips NC holding-library scans (CUDL/JTS Genizah, etc.).
+    """
     rng = np.random.default_rng(seed)
     quarantine = collect_eval_quarantine_stems(eval_root)
     root = Path(out_dir)
     root.mkdir(parents=True, exist_ok=True)
+
+    if hole_scan_dirs is None:
+        if commercial_safe_only:
+            hole_scan_dirs = (
+                Path("data/corpora_htr/s13_german_bbaw_waterdamaged"),
+                Path("data/ft_greek_papyrus_v1/train_xml"),
+                Path("data/corpora_htr/s13_german_bbaw_kanzlei"),
+            )
+        else:
+            hole_scan_dirs = (
+                Path("data/ft_genizah_v3/imgs"),
+                Path("data/ft_genizah_v4_new/imgs"),
+            )
 
     # 1. Harvest real irregular hole masks from training scans
     hole_candidates: list[Path] = []
@@ -216,7 +231,7 @@ def build_asset_bank(
         dp = Path(d)
         if dp.exists():
             for ext in ("*.jpg", "*.jpeg", "*.png"):
-                for p in sorted(dp.glob(ext)):
+                for p in sorted(dp.rglob(ext)):
                     if not is_quarantined_path(p, quarantine):
                         hole_candidates.append(p)
     rng.shuffle(hole_candidates)
@@ -238,11 +253,28 @@ def build_asset_bank(
 
     # 2. Harvest real clean substrate micro-texture tiles by substrate family
     if substrate_sources is None:
-        substrate_sources = {
-            "parchment": [Path("data/ft_syriac_codex_v2/train_page"), Path("data/ft_greek_byz_ren_v1/train_page")],
-            "rag_paper": [Path("data/ft_genizah_v4_new/prep_imgs"), Path("data/ft_western_em_v1/train_page")],
-            "papyrus": [Path("data/ft_greek_papyrus_v1/train_xml")],
-        }
+        if commercial_safe_only:
+            substrate_sources = {
+                "parchment": [
+                    Path("data/corpora_htr/syriac_onb_syr1"),
+                    Path("data/corpora_htr/greek_palatine_anthology_10c"),
+                    Path("data/corpora_htr/latin_onb_2160_9c_carol"),
+                ],
+                "rag_paper": [
+                    Path("data/corpora_htr/em_gwalther_16c_humanist"),
+                    Path("data/corpora_htr/s13_french_cremma17"),
+                    Path("data/corpora_htr/s13_german_bbaw_waterdamaged"),
+                ],
+                "papyrus": [
+                    Path("data/ft_greek_papyrus_v1/train_xml"),  # Zenon Papyri (CC-BY-4.0)
+                ],
+            }
+        else:
+            substrate_sources = {
+                "parchment": [Path("data/ft_syriac_codex_v2/train_page"), Path("data/ft_greek_byz_ren_v1/train_page")],
+                "rag_paper": [Path("data/ft_genizah_v4_new/prep_imgs"), Path("data/ft_western_em_v1/train_page")],
+                "papyrus": [Path("data/ft_greek_papyrus_v1/train_xml")],
+            }
 
     substrates: dict[str, list[np.ndarray]] = {}
     for style, dirs in substrate_sources.items():
@@ -250,7 +282,7 @@ def build_asset_bank(
         for d in dirs:
             if d.exists():
                 for ext in ("*.jpg", "*.jpeg", "*.png"):
-                    for p in sorted(d.glob(ext)):
+                    for p in sorted(d.rglob(ext)):
                         if not is_quarantined_path(p, quarantine):
                             imgs.append(p)
         rng.shuffle(imgs)
@@ -274,6 +306,8 @@ def build_asset_bank(
         np.savez_compressed(root / "substrates_bank.npz", **flat_tiles)
 
     meta = {
+        "commercial_safe_only": bool(commercial_safe_only),
+        "source_license_policy": "CC-BY-4.0 / Apache-2.0 / MIT only" if commercial_safe_only else "mixed (includes NC)",
         "quarantined_stems": len(quarantine),
         "holes_scanned": holes_scanned,
         "holes_harvested": len(holes),

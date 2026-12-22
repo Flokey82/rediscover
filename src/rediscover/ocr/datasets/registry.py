@@ -333,6 +333,7 @@ def compute_effective_model_license(
     and `recommended_hf_repo`.
     """
     reg: dict[str, HtrDatasetSpec] | None = None
+    catalog_map: dict[str, dict[str, Any]] | None = None
     all_lics: list[str] = [base_model_license]
     blocking_nc: list[str] = []
     sa_sources: list[str] = []
@@ -343,29 +344,59 @@ def compute_effective_model_license(
         sa_sources.append(f"base_model ({base_model_license})")
 
     for item in datasets:
+        ann = ""
+        img = ""
+        item_id = ""
         if isinstance(item, HtrDatasetSpec):
-            sp = item
+            item_id = item.id
+            ann = item.annotation_license or item.license
+            img = item.image_license or item.license
         else:
+            item_id = str(item)
             if reg is None:
                 reg = load_dataset_registry(data_root=data_root)
-            if item not in reg:
-                all_lics.append("unknown")
-                blocking_nc.append(f"{item} (unknown_dataset)")
-                continue
-            sp = reg[item]
+            if item_id in reg:
+                sp = reg[item_id]
+                ann = sp.annotation_license or sp.license
+                img = sp.image_license or sp.license
+            else:
+                if catalog_map is None:
+                    import json
 
-        ann = sp.annotation_license or sp.license
-        img = sp.image_license or sp.license
+                    catalog_map = {}
+                    cat_p = data_root / "corpora_htr" / "CATALOG.json"
+                    if cat_p.exists():
+                        try:
+                            raw_cat = json.loads(cat_p.read_text(encoding="utf-8"))
+                            entries = raw_cat.get("corpora", raw_cat) if isinstance(raw_cat, dict) else raw_cat
+                            if isinstance(entries, dict):
+                                for cid, val in entries.items():
+                                    if isinstance(val, dict):
+                                        catalog_map[str(cid)] = val
+                            elif isinstance(entries, list):
+                                for val in entries:
+                                    if isinstance(val, dict) and (val.get("id") or val.get("corpus_id")):
+                                        catalog_map[str(val.get("id") or val.get("corpus_id"))] = val
+                        except Exception:
+                            pass
+                if item_id not in catalog_map:
+                    all_lics.append("unknown")
+                    blocking_nc.append(f"{item_id} (unknown_dataset)")
+                    continue
+                ce = catalog_map[item_id]
+                ann = str(ce.get("annotation_license") or ce.get("license") or "unknown")
+                img = str(ce.get("image_license") or ce.get("license") or "unknown")
+
         all_lics.extend([ann, img])
 
         if not is_license_commercial_safe(ann):
-            blocking_nc.append(f"{sp.id}:annotation ({ann})")
+            blocking_nc.append(f"{item_id}:annotation ({ann})")
         if not is_license_commercial_safe(img):
-            blocking_nc.append(f"{sp.id}:image ({img})")
+            blocking_nc.append(f"{item_id}:image ({img})")
         if is_license_share_alike(ann):
-            sa_sources.append(f"{sp.id}:annotation ({ann})")
+            sa_sources.append(f"{item_id}:annotation ({ann})")
         if is_license_share_alike(img):
-            sa_sources.append(f"{sp.id}:image ({img})")
+            sa_sources.append(f"{item_id}:image ({img})")
 
     for idx, ex in enumerate(extra_licenses):
         ex_s = (ex or "").strip()

@@ -324,7 +324,7 @@ datasets:
   - id: htru_layout_gt4hist_commentaries
     title: "GT4HistCommentLayout — Ajax Multi-Commentary Historical Layout GT (371 pages)"
     source_kind: url
-    urls: ["https://github.com/AjaxMultiCommentary/GT-commentaries-OLR/archive/refs/heads/main.zip"]
+    urls: ["https://github.com/AjaxMultiCommentary/GT-commentaries-OLR/archive/refs/heads/master.zip"]
     format: alto_xml
     script: latin
     route_bucket: greek_byzantine
@@ -337,7 +337,7 @@ datasets:
     commercial_safe: true
     unicode_norm: NFC
     max_line_width: 1800
-    notes: "Verified CC-BY-4.0 annotations over Public Domain 19th-c. classical commentaries — ideal for commercial-safe BLLA multi-zone layout training."
+    notes: "Verified CC-BY-4.0 region-only ALTO annotations (<TextBlock>, no <Baseline>) over Public Domain 19th-c. classical commentaries — ideal for region/zone layout evaluation."
 
   - id: htru_arabic_irhas_aljamiado
     title: "IRHAS — Ibero-Romance Handwriting in Arabic Script / Aljamiado (1400-1610)"
