@@ -236,9 +236,11 @@ Run **every** new or combined corpus through these gates before launching `ketos
 | **8** | Post-crop `UVDoc` flattening regressed Gold-20 Hebrew & Arabic | UVDoc's 2D dewarp grid relies on full page borders | Always run `flatten_sheet_uvdoc()` **pre-crop** → **2/2** Gold-20 win (`-0.92pp` / `-1.68pp` skel CER). |
 | **9** | Devanagari `himalaya-ai` initial raw slice had noisy scene-text labels | `34,466` neon/inverted street-sign crops mixed with document lines | Visual/luminance QC filter (`prepare_wave5_sanskrit_apache.py`) → `4,437` clean document lines (`4.77%` CER). |
 | **10** | ROCm `7.14.0a` nightlies segfaulted inside WSL2 `/dev/dxg` | `rocr::AMD::GpuAgent::InitDma()` incompatibility with `librocdxg v1.2.2` | Pin **`rocm 7.13.0rc2`** + `torch 2.9.1+rocm7.13.0rc2` in `~/kraken-rocm-venv`. |
+| **11** | `blla_wave5_commercial` candidate 1 lost 3/3 packs (`-1.8` to `-6.2` pp vs stock `blla`) | Replacing Wave 4's dense straight archival templates (`baseline_y_frac = 0.792`) with 66% extreme-geometry `multi_orient_composer` arcs/waves/flips (`baseline_y_frac = 0.563`) pulled BLLA's baselines up into mid-line & broke dense straight lines (`val_bl_f1 0.610 → 0.559`) | For general archival BLLA, keep dense straight archival templates (`baseline_y_frac ~0.75–0.80`) upgraded with crisp real `CC-BY` swatches + seamless ink-only compositing; reserve extreme curved/180°/diagonal stress recipes to `<= 10%` or a dedicated curved-layout expert. |
 
 ---
 
 ## Changelog
 
+- **`2026-12-22` (v1.1):** Added Empirical Lesson #11 from Wave 5 Commercial BLLA Candidate 1 zero-leakage A/B hold (`baseline_y_frac` shift + extreme-curve dilution diagnosis).
 - **`2026-12-21` (v1.0):** Initial unified Master Fine-Tuning Recipe consolidating Sections 5–14 of `OCR_ROADMAP.md`, `.agents/skills/rediscover-ocr-training/SKILL.md`, `src/rediscover/ocr/synthetic/TRAINING_GUIDE.md`, Wave 4 BLLA (`--resize fail`), Wave 5 UVDoc/coherence/Coptic lessons, and Wave 6 `PP-OCRv6` ROCm FP16 + single-script codec pre-pruning.

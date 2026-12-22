@@ -1,20 +1,20 @@
-"""Build Strictly Commercial-Safe Wave 5 Multi-Zone Archival BLLA Training Dataset.
+"""Build Strictly Commercial-Safe Wave 5 v2 Archival BLLA Training Dataset.
 
-Zero Non-Commercial (`NC`) or institutional-NC images anywhere in the pipeline:
-  - Arabic:   RASAM (`Apache-2.0`) + Agapet (`CC-BY-4.0`)   [drops Muharaf PageXML NC-SA & PGP CUDL NC]
-  - Greek:    EPARCHOS + Stavronikita 53/114/79 (`CC-BY-4.0`) [drops Nomikos BnF 1360]
-  - Syriac:   ÖNB Cod. Syr. 1 + St. Mark's 36 (`CC-BY-4.0`)   [drops Nomikos Alqosh 65]
-  - French:   CREMMA-17 + CREMMA-18 (`CC-BY-4.0`)             [drops EpiSearch Internet Culturale NC]
-  - Latin:    Rudolf Gwalther 16c (`CC-BY-4.0`)
-  - German:   ICFHR 2016 + BBAW + BBAW Water-Damaged + Kurrent (`CC-BY-4.0` / `MIT`)
-  - Synth:    120 Wave 7 seamless ink-only multi-orientation pages generated via
-              `rediscover.ocr.synth_lab.multi_orient_composer.compose_multi_orient_page()`
-              using polygon-masked commercial-safe `IsolatedLine` pools (zero crop-box seams,
-              coherent single-script pages, and commercial-safe multi-swatch Hann-quilted substrates!).
+Combines the exact two proven wins (see `docs/FINETUNING_RECIPE.md` Lesson #11):
+  1. Wave 4's proven dense straight archival templates (`marginal_glosses`, `bilingual_two_column`,
+     `interlinear_gloss`, `ledger_table`, `cudl_blue_mat_scrap`, `jts_graph_grid_card`) with
+     bottom-of-body baselines (`mean_baseline_y_frac ~ 0.78`) — matching stock `blla.mlmodel`!
+  2. Upgraded crisp real `CC-BY-4.0` multi-swatch Hann-quilted substrates (`L* >= 55`) + seamless
+     ink-only extraction (`extract_ink_layer`, zero crop-box seams) + coherent single-script pools!
+  3. High-consistency `0.60-0.77` baseline real commercial-safe sources (dropping mid-line RASAM
+     `0.556` & Gwalther `0.561` so stock `blla` baselines are never pulled upward):
+       - Arabic:  Agapet (`CC-BY-4.0`, `0.667`)
+       - Greek:   EPARCHOS + Stavronikita 53/114/79 (`CC-BY-4.0`, `0.770`)
+       - Syriac:  ÖNB Cod. Syr. 1 + St. Mark's 36 (`CC-BY-4.0`, `0.595`)
+       - French:  CREMMA-17 + CREMMA-18 (`CC-BY-4.0`, `0.662`, blocks EpiSearch)
+       - German:  ICFHR 2016 + BBAW + BBAW Water-Damaged + Kurrent (`CC-BY-4.0` / `MIT`, `0.681`)
 
 Effective license of trained weights from stock `blla.mlmodel` (`Apache-2.0`): `CC-BY-4.0`.
-Strictly enforces stock `blla.mlmodel`'s 4-channel class schema (`TextRegion` -> `text`,
-`TextLine` -> `default`) for `ketos segtrain --resize fail` and global eval MD5/stem quarantine.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_wave4_blla_dataset import (
+    WEIGHTS_JSON,
     _extract_real_regions,
     _is_quarantined,
     _resolve_image_for_xml,
@@ -47,45 +48,43 @@ from rediscover.ocr.datasets.registry import (
     compute_effective_model_license,
     validate_hf_release_target,
 )
-from rediscover.ocr.synth_lab.layout_synth import _read_bgr
-from rediscover.ocr.synth_lab.multi_orient_composer import (
-    DEFAULT_SUBSTRATE_LIBRARY_DIR,
-    DEFAULT_SUBSTRATE_SURVEY_JSON,
-    MULTI_ORIENT_RECIPES,
-    IsolatedLine,
-    PlacedLine,
-    compose_multi_orient_page,
-    load_eval_exclude_stems,
-    load_isolated_line_bank,
-    write_kraken_blla_pagexml,
+from rediscover.ocr.synth_lab.layout_synth import (
+    LineSample,
+    _draw_qc_overlay,
+    _read_bgr,
+    synthesize_layout_page,
 )
 
 OUT_DIR = Path("data/ft_blla_wave5_commercial")
 
-# (tag, directory, target_pages, registry_dataset_id, allowed_stem_substrings, blocked_stem_substrings, script_family)
+# Strictly commercial-safe real sources with consistent bottom-of-body baselines (0.60 - 0.77)
 COMMERCIAL_REAL_SOURCES: list[tuple[str, Path, int, str, tuple[str, ...], tuple[str, ...], str]] = [
-    ("arabic_rasam", Path("data/ft_arabic_doc_v4/rasam_page"), 55, "arabic_rasam2_extra", (), ("pgp", "muharaf"), "arabic"),
-    ("arabic_agapet", Path("data/ft_arabic_doc_v6_clean"), 60, "s13_arabic_agapet", ("agapet",), ("pgp", "muharaf"), "arabic"),
-    ("greek_comm", Path("data/ft_greek_byz_ren_v1"), 45, "greek_eparchos_16c", (), ("bnf", "nomikos", "hpgtr"), "greek"),
-    ("syriac_comm", Path("data/ft_syriac_codex_v2"), 45, "syriac_onb_syr1", (), ("alqosh", "nomikos"), "syriac"),
-    ("french_cremma", Path("data/ft_western_em_v2"), 35, "s13_french_cremma17", ("cremma",), ("episearch",), "french"),
-    ("latin_gwalther", Path("data/ft_western_em_v1"), 30, "em_gwalther_16c_humanist", (), ("episearch", "transcribo"), "latin"),
-    ("german_kanzlei", Path("data/ft_german_kanzlei_v2"), 40, "s13_german_bbaw_waterdamaged", (), ("stabs",), "german"),
+    ("arabic_agapet", Path("data/ft_arabic_doc_v6_clean"), 80, "s13_arabic_agapet", ("agapet",), ("pgp", "muharaf"), "arabic"),
+    ("greek_comm", Path("data/ft_greek_byz_ren_v1"), 55, "greek_eparchos_16c", (), ("bnf", "nomikos", "hpgtr"), "greek"),
+    ("syriac_comm", Path("data/ft_syriac_codex_v2"), 50, "syriac_onb_syr1", (), ("alqosh", "nomikos"), "syriac"),
+    ("french_cremma", Path("data/ft_western_em_v2"), 45, "s13_french_cremma17", ("cremma",), ("episearch",), "french"),
+    ("german_kanzlei", Path("data/ft_german_kanzlei_v2"), 50, "s13_german_bbaw_waterdamaged", (), ("stabs",), "german"),
     ("german_kurrent", Path("data/ft_german_kurrent_v2"), 30, "s13_german_dresden_kurrent", (), ("stabs",), "german"),
 ]
 
 
-def _draw_placed_qc(canvas_bgr: np.ndarray, placed_lines: list[PlacedLine]) -> np.ndarray:
-    """Draw clean crisp baseline & polygon QC overlay without tinting/obscuring paper grain."""
-    vis = canvas_bgr.copy()
-    for ln in placed_lines:
-        poly = np.array([[int(round(x)), int(round(y))] for x, y in ln.polygon], dtype=np.int32)
-        bl = np.array([[int(round(x)), int(round(y))] for x, y in ln.baseline], dtype=np.int32)
-        if len(poly) >= 3:
-            cv2.polylines(vis, [poly], True, (60, 175, 75), 1, cv2.LINE_AA)
-        if len(bl) >= 2:
-            cv2.polylines(vis, [bl], False, (30, 55, 235), 2, cv2.LINE_AA)
-    return vis
+def _add_crisp_scanner_border(img_bgr: np.ndarray, tmpl: str, seed: int) -> np.ndarray:
+    """Add only a crisp dark outer archival desk border (no blurry stain smears over real parchment)."""
+    if tmpl in ("cudl_blue_mat_scrap", "jts_graph_grid_card"):
+        return img_bgr
+    rng = np.random.default_rng(seed)
+    if rng.random() > 0.70:
+        return img_bgr
+    out = img_bgr.copy()
+    h, w = out.shape[:2]
+    bx = int(w * float(rng.uniform(0.018, 0.042)))
+    by = int(h * float(rng.uniform(0.016, 0.038)))
+    border_val = np.array([rng.integers(18, 42), rng.integers(20, 45), rng.integers(22, 48)], dtype=np.uint8)
+    out[:by, :] = border_val
+    out[h - by :, :] = border_val
+    out[:, :bx] = border_val
+    out[:, w - bx :] = border_val
+    return out
 
 
 def main() -> int:
@@ -101,20 +100,8 @@ def main() -> int:
         raise RuntimeError(f"License gate FAILED for blla_wave5_commercial: {msg}")
     print(f"[LICENSE GATE OK] Effective={audit['effective_license']} | Target={COMMERCIAL_SAFE_HF_REPO}")
 
-    # Confirm commercial-safe substrate library is present
-    sub_idx_p = DEFAULT_SUBSTRATE_LIBRARY_DIR / "library_index.json"
-    use_real_swatches = False
-    if sub_idx_p.exists():
-        sub_idx = json.loads(sub_idx_p.read_text(encoding="utf-8"))
-        if sub_idx.get("commercial_safe_only") is True and sub_idx.get("swatch_count", 0) > 0:
-            use_real_swatches = True
-            print(f"[Substrate Library] Verified commercial_safe_only=True ({sub_idx['swatch_count']} CC-BY swatches)")
-        else:
-            print("[Substrate Library] Not commercial_safe_only -> falling back to pure Apache-2.0 procedural substrates")
-
-    rng = random.Random(202605)
+    rng = random.Random(2026052)
     qidx = collect_eval_quarantine_index(Path("data/eval"))
-    eval_exclude_stems = load_eval_exclude_stems(Path("data/eval"))
     print(
         f"[Quarantine] Loaded {len(qidx['stems'])} eval stems, "
         f"{len(qidx['norm_stems'])} norm stems, {len(qidx['md5s'])} MD5 hashes."
@@ -125,13 +112,13 @@ def main() -> int:
     pages_dir.mkdir(parents=True, exist_ok=True)
     synth_dir.mkdir(parents=True, exist_ok=True)
 
-    # Purge any previous synth_* pages so zero stale layout_synth pages remain
-    for old_f in list(pages_dir.glob("synth_*")) + list(synth_dir.glob("*")):
+    # Clean out previous pages/synth so zero mid-line RASAM/Gwalther or Wave-7 curved pages linger
+    for old_f in list(pages_dir.glob("*")) + list(synth_dir.glob("*")):
         if old_f.is_file():
             old_f.unlink(missing_ok=True)
 
     real_records: list[dict[str, Any]] = []
-    real_xmls_by_script: dict[str, list[Path]] = defaultdict(list)
+    line_pools_by_script: dict[str, list[LineSample]] = defaultdict(list)
     quarantined_skipped = 0
     blocked_nc_skipped = 0
 
@@ -175,16 +162,13 @@ def main() -> int:
 
             stem = f"real_{script_tag}_{kept_here:03d}"
             img_name = f"{stem}.jpg"
-            out_img_p = pages_dir / img_name
-            out_xml_p = pages_dir / f"{stem}.xml"
-            if not out_img_p.exists():
-                Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)).save(
-                    out_img_p, format="JPEG", quality=92
-                )
-            written_lines = _write_blla_normalized_xml(out_xml_p, img_name, W, H, regs)
+            Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)).save(
+                pages_dir / img_name, format="JPEG", quality=92
+            )
+            written_lines = _write_blla_normalized_xml(pages_dir / f"{stem}.xml", img_name, W, H, regs)
             if written_lines < 3:
-                out_img_p.unlink(missing_ok=True)
-                out_xml_p.unlink(missing_ok=True)
+                (pages_dir / img_name).unlink(missing_ok=True)
+                (pages_dir / f"{stem}.xml").unlink(missing_ok=True)
                 continue
 
             real_records.append(
@@ -198,124 +182,113 @@ def main() -> int:
                     "lines": written_lines,
                 }
             )
-            real_xmls_by_script[script_fam].append(out_xml_p)
             kept_here += 1
 
-        print(f"  [Real CC-BY/Apache] {script_tag:16s}: kept {kept_here:3d} pages")
+            # Harvest polygon-masked clean line crops per script family with generous vertical
+            # ascender/descender headroom so tall Arabic/Greek/German strokes are never clipped!
+            if len(line_pools_by_script[script_fam]) < 240:
+                flat_lines = [ln for r in regs for ln in r["lines"] if ln.get("text")]
+                rng.shuffle(flat_lines)
+                for li, ln in enumerate(flat_lines[:5]):
+                    poly = ln["polygon"]
+                    xs = [p[0] for p in poly]
+                    ys = [p[1] for p in poly]
+                    rx0, rx1, ry0, ry1 = min(xs), max(xs), min(ys), max(ys)
+                    rcw, rch = rx1 - rx0, ry1 - ry0
+                    if rcw >= 60 and 18 <= rch <= 145 and (rcw / max(1.0, float(rch))) >= 2.2:
+                        pad_top = max(8, int(round(rch * 0.22)))
+                        pad_bot = max(6, int(round(rch * 0.14)))
+                        pad_x = max(4, int(round(rch * 0.08)))
+                        x0 = max(0, rx0 - pad_x)
+                        x1 = min(W, rx1 + pad_x)
+                        y0 = max(0, ry0 - pad_top)
+                        y1 = min(H, ry1 + pad_bot)
+                        cw, ch = x1 - x0, y1 - y0
+                        crop = bgr[y0:y1, x0:x1].copy()
+                        # Dilate polygon mask slightly + soft-feather to preserve tall ascender tips with zero hard edge
+                        pmask = np.zeros((ch, cw), dtype=np.uint8)
+                        rel_poly = np.array([[px - x0, py - y0] for px, py in poly], dtype=np.int32)
+                        cv2.fillPoly(pmask, [rel_poly], 255)
+                        v_dil = max(3, int(round(rch * 0.16)))
+                        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, v_dil // 2), v_dil * 2 + 1))
+                        pmask = cv2.dilate(pmask, kernel, iterations=1)
+                        soft = cv2.GaussianBlur(pmask.astype(np.float32) / 255.0, (0, 0), sigmaX=2.0)
+                        inside = crop[pmask > 0]
+                        if inside.size > 0:
+                            bg_med = np.percentile(inside, 85, axis=0).astype(np.float32).reshape(1, 1, 3)
+                            crop = np.clip(
+                                crop.astype(np.float32) * soft[:, :, None] + bg_med * (1.0 - soft[:, :, None]),
+                                0.0,
+                                255.0,
+                            ).astype(np.uint8)
+                        line_pools_by_script[script_fam].append(
+                            LineSample(image_bgr=crop, text=ln["text"], source_id=f"{stem}_l{li}")
+                        )
 
-    # Build polygon-masked IsolatedLine banks per script family directly from our clean real pages!
-    # Staging per-script temp folders of symlinks/references isn't needed: pass source directories per script
-    banks_by_script: dict[str, list[IsolatedLine]] = {}
-    for fam, src_dirs in [
-        ("arabic", [Path("data/ft_arabic_doc_v4/rasam_page"), Path("data/ft_arabic_doc_v6_clean")]),
-        ("greek", [Path("data/ft_greek_byz_ren_v1")]),
-        ("syriac", [Path("data/ft_syriac_codex_v2")]),
-        ("latin", [Path("data/ft_western_em_v1")]),
-        ("german", [Path("data/ft_german_kanzlei_v2")]),
-    ]:
-        existing_dirs = [d for d in src_dirs if d.exists()]
-        if not existing_dirs:
-            continue
-        bank = load_isolated_line_bank(
-            existing_dirs,
-            max_lines=220,
-            max_lines_per_origin=35,
-            exclude_stems=eval_exclude_stems,
-            default_script=fam,
-            min_line_width=60,
-            min_line_height=18,
-            max_aspect_ratio=28.0,
-            seed=2026 + len(fam),
+        print(
+            f"  [Real CC-BY/Apache] {script_tag:16s}: kept {kept_here:3d} pages "
+            f"(script pool={len(line_pools_by_script[script_fam])})"
         )
-        # Keep only clean single-line aspect ratios (reject tall multi-line blobs!)
-        clean_bank = [
-            ln for ln in bank
-            if ln.image_bgr.shape[0] <= 150
-            and ln.image_bgr.shape[1] >= 70
-            and (ln.image_bgr.shape[1] / max(1.0, float(ln.image_bgr.shape[0]))) >= 2.2
-        ]
-        if len(clean_bank) >= 24:
-            banks_by_script[fam] = clean_bank
-            print(f"  [IsolatedLine Bank] {fam:10s}: {len(clean_bank)} clean polygon-masked lines")
 
-    script_fams = list(banks_by_script.keys())
-    if not script_fams:
-        raise RuntimeError("No clean commercial-safe IsolatedLine banks could be built!")
-
-    # Generate 120 seamless Wave 7 multi-orientation synthetic archival pages (single coherent script per page!)
+    # Load empirically calibrated Wave 4 layout weights
+    weights_doc = json.loads(WEIGHTS_JSON.read_text(encoding="utf-8"))
+    layout_mix: dict[str, float] = weights_doc["recommended_layout_synth_mix"]
     total_synth = 120
-    recipe_weights = [0.34, 0.22, 0.16, 0.16, 0.12]  # straight_perp_margins, diag_postscript, genizah_reuse_180, wrapping_arc_margins, wavy_multi_origin
-    recipes_sched = rng.choices(list(MULTI_ORIENT_RECIPES), weights=recipe_weights, k=total_synth)
+    tmpl_schedule: list[str] = []
+    for tmpl, w in layout_mix.items():
+        tmpl_schedule.extend([tmpl] * max(1, int(round(w * total_synth))))
+    while len(tmpl_schedule) < total_synth:
+        tmpl_schedule.append("marginal_glosses")
+    tmpl_schedule = tmpl_schedule[:total_synth]
 
-    print(f"[Synth Wave 7] Generating {total_synth} seamless ink-only multi-orientation pages...")
+    script_fams = [f for f, lst in line_pools_by_script.items() if len(lst) >= 16]
+    print(f"[Synth Wave 5 v2] Generating {len(tmpl_schedule)} crisp real-swatch archival layout pages across {script_fams}...")
     synth_records: list[dict[str, Any]] = []
-    qc_by_recipe: dict[str, np.ndarray] = {}
+    qc_by_tmpl: dict[str, np.ndarray] = {}
     zoom_sample: np.ndarray | None = None
-    recipe_counts: dict[str, int] = {}
+    tmpl_counts: dict[str, int] = {}
 
-    for idx, recipe in enumerate(recipes_sched):
+    for idx, tmpl in enumerate(tmpl_schedule):
         fam = script_fams[idx % len(script_fams)]
-        bank = banks_by_script[fam]
+        pool = line_pools_by_script[fam]
         w = rng.choice([1200, 1300, 1400])
-        h = rng.choice([1600, 1750, 1900])
-        canvas, placed, comp_meta = compose_multi_orient_page(
-            bank,
-            recipe=recipe,
-            width=w,
-            height=h,
-            seed=6200 + idx * 37,
-            framing_mode="auto",
-            substrate_kind="auto",
-            archival_finish=True,
-            archival_defects="auto",
-            enable_3d_curl=True,
-            substrate_library_dir=DEFAULT_SUBSTRATE_LIBRARY_DIR if use_real_swatches else None,
-            survey_json=DEFAULT_SUBSTRATE_SURVEY_JSON,
-            use_real_swatches=use_real_swatches,
-        )
-        if len(placed) < 4:
-            continue
+        h = rng.choice([1550, 1650, 1750])
+        canvas, regions = synthesize_layout_page(pool, tmpl, width=w, height=h, seed=7200 + idx * 31)
+        canvas = _add_crisp_scanner_border(canvas, tmpl, seed=9700 + idx * 17)
 
-        stem = f"synth_{idx:03d}_{fam}_{recipe}"
+        stem = f"synth_{idx:03d}_{fam}_{tmpl}"
         img_name = f"{stem}.jpg"
         jpg_quality = rng.randint(84, 94)
         pil_img = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB))
         pil_img.save(pages_dir / img_name, format="JPEG", quality=jpg_quality)
         pil_img.save(synth_dir / img_name, format="JPEG", quality=jpg_quality)
 
-        written_lines = write_kraken_blla_pagexml(pages_dir / f"{stem}.xml", img_name, w, h, placed)
-        recipe_counts[recipe] = recipe_counts.get(recipe, 0) + 1
+        written_lines = _write_blla_normalized_xml(pages_dir / f"{stem}.xml", img_name, w, h, regions)
+        tmpl_counts[tmpl] = tmpl_counts.get(tmpl, 0) + 1
         synth_records.append(
             {
                 "stem": stem,
-                "kind": "synth_multi_orient",
+                "kind": "synth_layout_v2",
                 "script_family": fam,
-                "recipe": recipe,
+                "template": tmpl,
                 "lines": written_lines,
                 "width": w,
                 "height": h,
-                "substrate_source": comp_meta.get("substrate_source", ""),
             }
         )
-        if recipe not in qc_by_recipe:
-            ov = _draw_placed_qc(canvas, placed)
+        if tmpl not in qc_by_tmpl:
+            ov = _draw_qc_overlay(canvas, regions)
             thumb = cv2.resize(ov, (440, 580), interpolation=cv2.INTER_AREA)
             cv2.rectangle(thumb, (0, 0), (440, 34), (20, 22, 26), -1)
-            cv2.putText(thumb, f"{recipe} ({fam})", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.60, (240, 244, 248), 1, cv2.LINE_AA)
-            qc_by_recipe[recipe] = thumb
-        if zoom_sample is None and recipe == "straight_perp_margins":
-            # Save a 1:1 native-pixel zoom crop of the center-right body+margin region for crisp seam inspection!
-            ov_full = _draw_placed_qc(canvas, placed)
-            cy, cx = h // 3, w // 3
-            zoom_sample = ov_full[cy : min(h, cy + 720), cx : min(w, cx + 840)].copy()
+            cv2.putText(thumb, f"{tmpl} ({fam})", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (240, 244, 248), 1, cv2.LINE_AA)
+            qc_by_tmpl[tmpl] = thumb
+        if zoom_sample is None and tmpl == "marginal_glosses":
+            ov_full = _draw_qc_overlay(canvas, regions)
+            cy, cx = h // 4, int(w * 0.42)
+            zoom_sample = ov_full[cy : min(h, cy + 680), cx : min(w, cx + 680)].copy()
 
-    # Save 5-panel overview QC contact sheet + 1:1 native-pixel zoom crop
-    thumbs = [qc_by_recipe[r] for r in MULTI_ORIENT_RECIPES if r in qc_by_recipe]
-    if zoom_sample is not None:
-        z_thumb = cv2.resize(zoom_sample, (440, 580), interpolation=cv2.INTER_AREA)
-        cv2.rectangle(z_thumb, (0, 0), (440, 34), (20, 22, 26), -1)
-        cv2.putText(z_thumb, "1:1 ZOOM DETAIL (seam check)", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (140, 240, 170), 1, cv2.LINE_AA)
-        thumbs.append(z_thumb)
+    qc_order = list(layout_mix.keys())
+    thumbs = [qc_by_tmpl[t] for t in qc_order if t in qc_by_tmpl]
     cols = 3
     rows = (len(thumbs) + cols - 1) // cols
     sheet = np.full((rows * 580, cols * 440, 3), 24, dtype=np.uint8)
@@ -329,7 +302,7 @@ def main() -> int:
             OUT_DIR / "qc_zoom_1to1_wave5_commercial.jpg", format="JPEG", quality=94
         )
 
-    # Full stratified 90/10 split + fast 180-page balanced training split (70% real / 30% synth)
+    # Stratified 90/10 full split + Wave-4-matched 160-page balanced training subset (112 real / 48 synth = 70/30!)
     rng.shuffle(real_records)
     rng.shuffle(synth_records)
     n_val_real = max(12, int(round(len(real_records) * 0.10)))
@@ -347,10 +320,10 @@ def main() -> int:
     )
 
     real_train = [r for r in train_recs if r["kind"] == "real"]
-    synth_train = [r for r in train_recs if r["kind"] == "synth_multi_orient"]
-    fast_train = real_train[:126] + synth_train[:54]
+    synth_train = [r for r in train_recs if r["kind"] == "synth_layout_v2"]
+    fast_train = real_train[:112] + synth_train[:48]
     rng.shuffle(fast_train)
-    fast_val = val_recs[:30]
+    fast_val = val_recs[:28]
     (OUT_DIR / "train_wave5_180.txt").write_text(
         "\n".join(f"pages/{r['stem']}.xml" for r in fast_train) + "\n", encoding="utf-8"
     )
@@ -362,18 +335,15 @@ def main() -> int:
         "commercial_safe": True,
         "effective_license": audit["effective_license"],
         "target_hf_repo": COMMERCIAL_SAFE_HF_REPO,
-        "synth_engine": "multi_orient_composer_wave7_seamless_ink",
-        "use_real_ccby_swatches": use_real_swatches,
+        "synth_engine": "layout_synth_v2_real_ccby_swatches_seamless_ink",
         "total_pages": len(real_records) + len(synth_records),
         "real_pages": len(real_records),
         "synth_layout_pages": len(synth_records),
-        "train_pages_full": len(train_recs),
-        "val_pages_full": len(val_recs),
         "train_pages_fast": len(fast_train),
         "val_pages_fast": len(fast_val),
         "quarantined_eval_pages_skipped": quarantined_skipped,
         "blocked_nc_pages_skipped": blocked_nc_skipped,
-        "synth_recipe_counts": recipe_counts,
+        "synth_template_counts": tmpl_counts,
         "blla_class_schema": {"baselines": ["default"], "regions": ["text"]},
         "qc_sheet": str(qc_path),
         "qc_zoom": str(OUT_DIR / "qc_zoom_1to1_wave5_commercial.jpg"),

@@ -226,9 +226,9 @@ trap 'rm -rf "{shm_dir}"' EXIT
   -o "{shm_dir}/{job.job_id}" \\
   {" ".join(train_args)}
 
-BEST_CKPT="$(find "{shm_dir}" -type f \( -name "best_*.safetensors" -o -name "best_*.mlmodel" -o -name "*_best*" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
+BEST_CKPT="$(find "{shm_dir}" -type f \\( -name "best_*.safetensors" -o -name "best_*.mlmodel" -o -name "*_best*" \\) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
 if [ -z "$BEST_CKPT" ]; then
-  BEST_CKPT="$(find "{shm_dir}" -type f \( -name "*.safetensors" -o -name "*.mlmodel" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
+  BEST_CKPT="$(find "{shm_dir}" -type f \\( -name "*.safetensors" -o -name "*.mlmodel" \\) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
 fi
 if [ -z "$BEST_CKPT" ]; then
   echo "[ERROR] No exported checkpoint found under {shm_dir}:"
@@ -236,6 +236,7 @@ if [ -z "$BEST_CKPT" ]; then
   exit 2
 fi
 echo "[DONE] Exporting $BEST_CKPT -> {out_wsl}"
+rm -f "{out_wsl}"
 if [[ "$BEST_CKPT" == *.mlmodel ]]; then
   cp -f "$BEST_CKPT" "{out_wsl}"
 else

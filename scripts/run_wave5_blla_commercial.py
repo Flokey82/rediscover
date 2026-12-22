@@ -62,9 +62,9 @@ cd "{wsl_data}"
   -o "{work_dir}/blla_w5_comm" \\
   -t "{train_list}" -e "{val_list}"
 
-BEST_CKPT="$(find "{work_dir}" -type f \( -name "best_*.safetensors" -o -name "best_*.mlmodel" -o -name "*_best*" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
+BEST_CKPT="$(find "{work_dir}" -type f \\( -name "best_*.safetensors" -o -name "best_*.mlmodel" -o -name "*_best*" \\) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
 if [ -z "$BEST_CKPT" ]; then
-  BEST_CKPT="$(find "{work_dir}" -type f \( -name "*.safetensors" -o -name "*.mlmodel" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
+  BEST_CKPT="$(find "{work_dir}" -type f \\( -name "*.safetensors" -o -name "*.mlmodel" \\) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
 fi
 if [ -z "$BEST_CKPT" ]; then
   echo "[ERROR] No exported checkpoint found under {work_dir}:"
@@ -72,6 +72,7 @@ if [ -z "$BEST_CKPT" ]; then
   exit 2
 fi
 echo "[BLLA Wave 5 Commercial] Exporting $BEST_CKPT -> {CAND_WSL}"
+rm -f "{CAND_WSL}"
 if [[ "$BEST_CKPT" == *.mlmodel ]]; then
   cp -f "$BEST_CKPT" "{CAND_WSL}"
 else
@@ -105,7 +106,7 @@ def _evaluate_ab() -> dict:
         for it in raw_items:
             iid = str(it.get("item_id") or it.get("id") or Path(it["image_path"]).stem)
             img_p = ROOT / it["image_path"] if not Path(it["image_path"]).is_absolute() else Path(it["image_path"])
-            items.append({"item_id": iid, "wsl_img": windows_to_wsl_path(img_p)})
+            items.append({"item_id": iid, "image_path": str(img_p)})
             gt_map[iid] = str(it.get("gt_text") or it.get("ground_truth") or "")
 
         print(f"\n[A/B Eval] {pid} (N={len(items)})...")
@@ -118,11 +119,11 @@ def _evaluate_ab() -> dict:
             per_item: dict[str, float] = {}
             for iid, gt in gt_map.items():
                 pred = (res_map.get(iid) or {}).get("text", "")
-                sc = score_prediction_vs_gt(pred, gt, script=pack["script"])
-                tf1 = float(sc.get("trigram_f1", 0.0))
+                sc = score_prediction_vs_gt(pred, gt, pack["script"])
+                tf1 = float(sc.get("tri_f1", 0.0))
                 tf1s.append(tf1)
-                cers.append(float(sc.get("skeleton_cer", 1.0)))
-                hits += int(sc.get("exact_gt_word_hits", 0))
+                cers.append(float(sc.get("skel_cer", 1.0)))
+                hits += int(sc.get("gt_word_hits", 0))
                 per_item[iid] = tf1
             n = max(1, len(tf1s))
             return sum(tf1s) / n, sum(cers) / n, hits, per_item

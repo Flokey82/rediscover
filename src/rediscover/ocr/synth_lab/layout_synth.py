@@ -125,20 +125,80 @@ def load_line_pool(source_dir: Path, max_lines: int = 250) -> list[LineSample]:
     return pool
 
 
-def _make_parchment_canvas(w: int, h: int, rng: random.Random, base_bgr: tuple[int, int, int] | None = None) -> np.ndarray:
+def _make_parchment_canvas(
+    w: int,
+    h: int,
+    rng: random.Random,
+    base_bgr: tuple[int, int, int] | None = None,
+    *,
+    use_real_swatches: bool = True,
+    substrate_library_dir: Path | None = Path("data/synth_substrate_library"),
+) -> np.ndarray:
+    """Create a crisp archival parchment/paper canvas using real CC-BY swatches when available."""
+    np_rng = np.random.default_rng(rng.randint(0, 2**31 - 1))
+    if use_real_swatches and base_bgr is None and substrate_library_dir is not None:
+        try:
+            from rediscover.ocr.synth_lab.multi_orient_composer import (
+                _load_substrate_library_cached,
+                _quilt_real_swatch,
+                _select_tone_matched_peer_swatches,
+                _should_preserve_grain_axis,
+            )
+
+            lib = _load_substrate_library_cached(substrate_library_dir)
+            swatches = list((lib or {}).get("swatches") or [])
+            # Keep only bright, legible paper/parchment swatches (L* >= 55, non-microfilm)
+            legible = [
+                s for s in swatches
+                if str(s.get("material") or "") != "bw_microfilm_scan"
+                and isinstance(s.get("lab_median"), (list, tuple))
+                and len(s["lab_median"]) >= 1
+                and float(s["lab_median"][0]) >= 55.0
+            ]
+            if legible and lib is not None:
+                lib_dir: Path = lib["lib_dir"]
+                chosen = rng.choice(legible)
+                sw_p = lib_dir / chosen["rel_path"] if chosen.get("rel_path") else Path(chosen["swatch_path"])
+                sw_bgr = _read_bgr(sw_p) if sw_p.exists() else None
+                if sw_bgr is not None and sw_bgr.size > 0 and float(sw_bgr.mean()) >= 125.0:
+                    same_mat = [s for s in legible if s.get("material") == chosen.get("material")]
+                    peers = _select_tone_matched_peer_swatches(chosen, same_mat or legible, rng, max_peers=4)
+                    extra_bgrs = []
+                    for peer in peers:
+                        pp = lib_dir / peer["rel_path"] if peer.get("rel_path") else Path(peer["swatch_path"])
+                        pb = _read_bgr(pp) if pp.exists() else None
+                        if pb is not None and pb.size > 0 and float(pb.mean()) >= 120.0:
+                            extra_bgrs.append(pb)
+                    preserve = _should_preserve_grain_axis(
+                        material=str(chosen.get("material") or ""),
+                        anisotropy=chosen.get("anisotropy"),
+                    )
+                    quilted = _quilt_real_swatch(
+                        sw_bgr, w, h, rng, np_rng, extra_swatches=extra_bgrs, preserve_axis=preserve
+                    )
+                    return np.clip(quilted, 0, 255).astype(np.uint8)
+        except Exception:
+            pass
+
     if base_bgr is None:
-        # Warm parchment / archival rag paper
+        # Warm parchment / archival rag paper fallback with multi-octave crisp grain
         b = rng.randint(172, 206)
         g = rng.randint(196, 224)
         r = rng.randint(212, 236)
         base_bgr = (b, g, r)
     canvas = np.full((h, w, 3), base_bgr, dtype=np.float32)
-    # Low-frequency mottling
-    np_rng = np.random.default_rng(rng.randint(0, 2**31 - 1))
-    coarse = np_rng.normal(0.0, 9.0, size=(max(8, h // 32), max(8, w // 32), 1)).astype(np.float32)
-    mottle = cv2.resize(coarse, (w, h), interpolation=cv2.INTER_CUBIC)[:, :, None]
-    grain = np_rng.normal(0.0, 2.8, size=(h, w, 3)).astype(np.float32)
-    canvas = np.clip(canvas + mottle + grain, 0, 255).astype(np.uint8)
+    coarse = cv2.resize(
+        np_rng.normal(0.0, 6.0, size=(max(8, h // 48), max(8, w // 48), 1)).astype(np.float32),
+        (w, h),
+        interpolation=cv2.INTER_CUBIC,
+    )[:, :, None]
+    mid = cv2.resize(
+        np_rng.normal(0.0, 3.8, size=(max(16, h // 8), max(16, w // 8), 1)).astype(np.float32),
+        (w, h),
+        interpolation=cv2.INTER_LINEAR,
+    )[:, :, None]
+    fine = np_rng.normal(0.0, 3.2, size=(h, w, 3)).astype(np.float32)
+    canvas = np.clip(canvas + coarse + mid + fine, 0, 255).astype(np.uint8)
     return canvas
 
 
@@ -153,13 +213,21 @@ def _blend_line_onto_canvas(
     alpha_scale: float = 0.94,
     rotate_ccw_90: bool = False,
 ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]] | None:
-    """Multiply-blend ink from a clean line crop onto the synthetic canvas & return (poly, baseline)."""
+    """Seamlessly transfer ink strokes (zero crop-box seams) onto `canvas` & return (poly, baseline)."""
     H, W = canvas.shape[:2]
     src = crop_bgr
     if rotate_ccw_90:
         src = cv2.rotate(src, cv2.ROTATE_90_COUNTERCLOCKWISE)
 
     sh, sw = src.shape[:2]
+    # Prevent squishing an ultra-wide full line into a tiny narrow margin/table column:
+    # slice a clean contiguous segment instead of shrinking text to an illegible 6px smudge.
+    if not rotate_ccw_90 and target_w > 24 and target_h > 14:
+        max_src_w = int(round(sh * (target_w / float(target_h)) * 1.35))
+        if sw > max_src_w and max_src_w >= max(48, sh * 2):
+            src = src[:, :max_src_w]
+            sh, sw = src.shape[:2]
+
     scale = min(target_w / float(max(1, sw)), target_h / float(max(1, sh)))
     nw = max(12, int(round(sw * scale)))
     nh = max(12, int(round(sh * scale)))
@@ -170,16 +238,35 @@ def _blend_line_onto_canvas(
     if x0 < 0 or y0 < 0 or x0 + nw > W or y0 + nh > H or nw < 12 or nh < 12:
         return None
 
-    resized = cv2.resize(src, (nw, nh), interpolation=cv2.INTER_AREA).astype(np.float32)
-    # Normalize crop background to 1.0 so multiply blending deposits ONLY the dark ink strokes cleanly!
-    bg_ref = np.percentile(resized, 90, axis=(0, 1), keepdims=True)
-    bg_ref = np.maximum(bg_ref, 40.0)
-    norm = np.clip(resized / bg_ref, 0.0, 1.0)
-    # Optional fading for interlinear / faint glosses
-    ink_layer = 1.0 - alpha_scale * (1.0 - norm)
+    resized = cv2.resize(src, (nw, nh), interpolation=cv2.INTER_AREA)
+    # Seamless ink-alpha extraction (strictly maps source paper background -> 0.0 -> ZERO crop-box seams!)
+    try:
+        from rediscover.ocr.synth_lab.multi_orient_composer import extract_ink_layer
+
+        ink_alpha = extract_ink_layer(resized)
+    except Exception:
+        gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        bg = float(np.percentile(gray, 88))
+        ink_alpha = np.clip((bg - gray - 12.0) / max(30.0, bg * 0.55), 0.0, 1.0)
+
+    # Softly fade outer 2px border of alpha to guarantee zero edge cutoffs from neighbor descenders
+    if nh >= 16 and nw >= 16:
+        ink_alpha[0, :] *= 0.25
+        ink_alpha[-1, :] *= 0.25
+        ink_alpha[:, 0] *= 0.25
+        ink_alpha[:, -1] *= 0.25
+
+    eff_alpha = np.clip(ink_alpha * float(alpha_scale), 0.0, 0.98)[:, :, None]
+    # Preserve authentic ink chromaticity from strong ink pixels (fallback: dark iron-gall)
+    strong = ink_alpha > 0.38
+    if int(np.count_nonzero(strong)) >= 12:
+        ink_col = np.percentile(resized[strong].astype(np.float32), 25, axis=0).reshape(1, 1, 3)
+        ink_col = np.clip(ink_col, 14.0, 92.0)
+    else:
+        ink_col = np.array([[[34.0, 42.0, 52.0]]], dtype=np.float32)
 
     roi = canvas[y0 : y0 + nh, x0 : x0 + nw].astype(np.float32)
-    blended = np.clip(roi * ink_layer, 0, 255).astype(np.uint8)
+    blended = np.clip(roi * (1.0 - eff_alpha) + ink_col * eff_alpha, 0.0, 255.0).astype(np.uint8)
     canvas[y0 : y0 + nh, x0 : x0 + nw] = blended
 
     poly = [(x0, y0), (x0 + nw - 1, y0), (x0 + nw - 1, y0 + nh - 1), (x0, y0 + nh - 1)]
