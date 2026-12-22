@@ -62,9 +62,14 @@ cd "{wsl_data}"
   -o "{work_dir}/blla_w5_comm" \\
   -t "{train_list}" -e "{val_list}"
 
-BEST_CKPT="$(ls -1t "{work_dir}"/blla_w5_comm_best* 2>/dev/null | head -n 1 || true)"
+BEST_CKPT="$(find "{work_dir}" -type f \( -name "best_*.safetensors" -o -name "best_*.mlmodel" -o -name "*_best*" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
 if [ -z "$BEST_CKPT" ]; then
-  BEST_CKPT="$(ls -1t "{work_dir}"/blla_w5_comm_*.safetensors "{work_dir}"/blla_w5_comm_*.mlmodel 2>/dev/null | head -n 1)"
+  BEST_CKPT="$(find "{work_dir}" -type f \( -name "*.safetensors" -o -name "*.mlmodel" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
+fi
+if [ -z "$BEST_CKPT" ]; then
+  echo "[ERROR] No exported checkpoint found under {work_dir}:"
+  find "{work_dir}" -maxdepth 3 -ls || true
+  exit 2
 fi
 echo "[BLLA Wave 5 Commercial] Exporting $BEST_CKPT -> {CAND_WSL}"
 if [[ "$BEST_CKPT" == *.mlmodel ]]; then

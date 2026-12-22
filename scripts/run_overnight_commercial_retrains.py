@@ -226,9 +226,14 @@ trap 'rm -rf "{shm_dir}"' EXIT
   -o "{shm_dir}/{job.job_id}" \\
   {" ".join(train_args)}
 
-BEST_CKPT="$(ls -1t "{shm_dir}"/{job.job_id}_best* 2>/dev/null | head -n 1 || true)"
+BEST_CKPT="$(find "{shm_dir}" -type f \( -name "best_*.safetensors" -o -name "best_*.mlmodel" -o -name "*_best*" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
 if [ -z "$BEST_CKPT" ]; then
-  BEST_CKPT="$(ls -1t "{shm_dir}"/{job.job_id}_*.safetensors "{shm_dir}"/{job.job_id}_*.mlmodel 2>/dev/null | head -n 1)"
+  BEST_CKPT="$(find "{shm_dir}" -type f \( -name "*.safetensors" -o -name "*.mlmodel" \) 2>/dev/null | xargs -r ls -1t | head -n 1 || true)"
+fi
+if [ -z "$BEST_CKPT" ]; then
+  echo "[ERROR] No exported checkpoint found under {shm_dir}:"
+  find "{shm_dir}" -maxdepth 3 -ls || true
+  exit 2
 fi
 echo "[DONE] Exporting $BEST_CKPT -> {out_wsl}"
 if [[ "$BEST_CKPT" == *.mlmodel ]]; then
