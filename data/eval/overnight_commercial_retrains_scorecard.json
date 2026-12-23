@@ -1,0 +1,169 @@
+{
+  "page_benchmarks": [
+    {
+      "domain": "European Vernacular EM (French 17-18c)",
+      "license": "CC-BY-4.0",
+      "candidate": "european_vernacular_em_commercial_ft_cand.mlmodel",
+      "pack_id": "s13_eval_french_cremma18",
+      "n": 8,
+      "base": {
+        "tri_f1": 0.924,
+        "skel_cer": 0.0449,
+        "gt_hits": 1023
+      },
+      "nc_ref": {
+        "tri_f1": 0.9058,
+        "skel_cer": 0.0549,
+        "gt_hits": 945
+      },
+      "comm_cand": {
+        "tri_f1": 0.9137,
+        "skel_cer": 0.0512,
+        "gt_hits": 985
+      },
+      "delta_vs_base": -0.0103,
+      "delta_vs_nc": 0.0079
+    },
+    {
+      "domain": "Classical Syriac (Serto + Estrangelo)",
+      "license": "CC-BY-4.0",
+      "candidate": "syriac_codex_commercial_ft_cand.mlmodel",
+      "pack_id": "gold24_syriac_serto_estrangelo",
+      "n": 24,
+      "base": {
+        "tri_f1": 0.6948,
+        "skel_cer": 0.3204,
+        "gt_hits": 2622
+      },
+      "nc_ref": {
+        "tri_f1": 0.7775,
+        "skel_cer": 0.2999,
+        "gt_hits": 3114
+      },
+      "comm_cand": {
+        "tri_f1": 0.7701,
+        "skel_cer": 0.2995,
+        "gt_hits": 3006
+      },
+      "delta_vs_base": 0.0753,
+      "delta_vs_nc": -0.0074
+    },
+    {
+      "domain": "Byzantine & Renaissance Greek",
+      "license": "CC-BY-SA-4.0",
+      "candidate": "greek_byz_ren_commercial_ft_cand.mlmodel",
+      "pack_id": "gold12_greek_byz_ren",
+      "n": 12,
+      "base": {
+        "tri_f1": 0.7063,
+        "skel_cer": 0.1777,
+        "gt_hits": 437
+      },
+      "nc_ref": {
+        "tri_f1": 0.9044,
+        "skel_cer": 0.0755,
+        "gt_hits": 641
+      },
+      "comm_cand": {
+        "tri_f1": 0.9077,
+        "skel_cer": 0.0664,
+        "gt_hits": 679
+      },
+      "delta_vs_base": 0.2014,
+      "delta_vs_nc": 0.0033
+    },
+    {
+      "domain": "Byzantine & Renaissance Greek",
+      "license": "CC-BY-SA-4.0",
+      "candidate": "greek_byz_ren_commercial_ft_cand.mlmodel",
+      "pack_id": "s13_eval_greek_palatine_10c",
+      "n": 8,
+      "base": {
+        "tri_f1": 0.7826,
+        "skel_cer": 0.3894,
+        "gt_hits": 738
+      },
+      "nc_ref": {
+        "tri_f1": 0.8973,
+        "skel_cer": 0.3386,
+        "gt_hits": 1054
+      },
+      "comm_cand": {
+        "tri_f1": 0.7546,
+        "skel_cer": 0.4078,
+        "gt_hits": 625
+      },
+      "delta_vs_base": -0.028,
+      "delta_vs_nc": -0.1427
+    },
+    {
+      "domain": "Arabic Bookhand / Maghrebi + Christian Arabic",
+      "license": "CC-BY-4.0",
+      "candidate": "arabic_commercial_ft_cand.mlmodel",
+      "pack_id": "s13_eval_arabic_agapet",
+      "n": 12,
+      "base": {
+        "tri_f1": 0.6674,
+        "skel_cer": 0.2697,
+        "gt_hits": 840
+      },
+      "nc_ref": {
+        "tri_f1": 0.7766,
+        "skel_cer": 0.186,
+        "gt_hits": 1418
+      },
+      "comm_cand": {
+        "tri_f1": 0.7714,
+        "skel_cer": 0.1963,
+        "gt_hits": 1330
+      },
+      "delta_vs_base": 0.104,
+      "delta_vs_nc": -0.0052
+    },
+    {
+      "domain": "Arabic Bookhand / Maghrebi + Christian Arabic",
+      "license": "CC-BY-4.0",
+      "candidate": "arabic_commercial_ft_cand.mlmodel",
+      "pack_id": "gold20_arabic_regional",
+      "n": 20,
+      "base": {
+        "tri_f1": 0.3494,
+        "skel_cer": 0.618,
+        "gt_hits": 354
+      },
+      "nc_ref": {
+        "tri_f1": 0.4672,
+        "skel_cer": 0.5287,
+        "gt_hits": 848
+      },
+      "comm_cand": {
+        "tri_f1": 0.4705,
+        "skel_cer": 0.5153,
+        "gt_hits": 972
+      },
+      "delta_vs_base": 0.1211,
+      "delta_vs_nc": 0.0033
+    }
+  ],
+  "devanagari_benchmarks": {
+    "old_comm_himalaya_only": {
+      "model": "sanskrit_devanagari_apache_ft.mlmodel",
+      "license": "CC-BY-4.0",
+      "himalaya_val_cer_pct": 7.39,
+      "heidelberg_holdout_cer_pct": 36.17
+    },
+    "new_comm_himalaya_plus_heidelberg": {
+      "model": "sanskrit_devanagari_ccby_ft_cand.mlmodel",
+      "license": "CC-BY-4.0",
+      "himalaya_val_cer_pct": 7.01,
+      "heidelberg_holdout_cer_pct": 12.95
+    },
+    "nc_pothi_egangotri": {
+      "model": "sanskrit_devanagari_ft.mlmodel",
+      "license": "CC-BY-NC-4.0",
+      "himalaya_val_cer_pct": 86.76,
+      "heidelberg_holdout_cer_pct": 95.93
+    }
+  },
+  "elapsed_min": 30.86
+}

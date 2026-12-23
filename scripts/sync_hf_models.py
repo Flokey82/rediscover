@@ -197,6 +197,48 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         notes="Effective license is CC-BY-4.0 due to CATMuS 1.6 base weights.",
     ),
     HfModelReleaseItem(
+        filename="european_vernacular_em_commercial_ft.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="CC-BY-4.0",
+        registry_datasets=("s13_french_cremma17", "s13_french_cremma18"),
+        wave="commercial_w6",
+        notes="Commercial-safe retrain from McCATMuS V1 on CREMMA-17/18 (0 EpiSearch). Beats NC on s13_eval_french_cremma18 (+0.0079 tri_f1, +40 GT hits).",
+    ),
+    HfModelReleaseItem(
+        filename="syriac_codex_commercial_ft.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="CC-BY-4.0",
+        extra_licenses=("CC-BY-4.0",),  # ÖNB Syr. 1 + St. Mark's 36 (0 Alqosh 65)
+        wave="commercial_w6",
+        notes="Commercial-safe retrain from Sophro Mhiro on ÖNB Syr. 1 + St. Mark's 36 (0 Alqosh 65). +0.0753 tri_f1 over base on gold24_syriac_serto_estrangelo.",
+    ),
+    HfModelReleaseItem(
+        filename="greek_byz_ren_commercial_ft.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="CC-BY-SA-4.0",
+        extra_licenses=("CC-BY-4.0", "CC-BY-SA-4.0"),  # EPARCHOS + Stavronikita 53/114/79 (0 BnF 1360)
+        wave="commercial_w6",
+        notes="Commercial-safe retrain from PTA Greek on EPARCHOS + Stavronikita 53/114/79 (0 BnF 1360). Beats NC on gold12_greek_byz_ren (+0.2014 vs base, +0.0033 & +38 GT hits vs NC).",
+    ),
+    HfModelReleaseItem(
+        filename="arabic_commercial_ft.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="CC-BY-4.0",
+        registry_datasets=("s13_arabic_agapet",),
+        extra_licenses=("Apache-2.0",),  # RASAM Maghrebi x2 (0 Muharaf PageXML / PGP)
+        wave="commercial_w6",
+        notes="Commercial-safe retrain from Muharaf base on RASAM x2 + Agapet (0 Muharaf PageXML/PGP). Beats NC on gold20_arabic_regional (+0.1211 vs base, +0.0033 & +124 GT hits vs NC).",
+    ),
+    HfModelReleaseItem(
+        filename="sanskrit_devanagari_ccby_ft.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="CC-BY-4.0",
+        registry_datasets=("s13_sanskrit_himalaya",),
+        extra_licenses=("CC-BY-4.0",),  # Heidelberg UB Devanagari doi:10.11588/data/EGOKEI (4,553 train lines)
+        wave="commercial_w6",
+        notes="Commercial-safe retrain from CATMuS 1.6 on himalaya-ai + Heidelberg UB Devanagari. Cuts unseen printed Devanagari CER 36.17% -> 12.95% (-23.22 pp) and himalaya_val 7.39% -> 7.01%.",
+    ),
+    HfModelReleaseItem(
         filename="slavonic_cyrillic.mlmodel",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="CC-BY-2.0",

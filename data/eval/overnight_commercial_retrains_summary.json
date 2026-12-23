@@ -1,0 +1,40 @@
+{
+  "total_elapsed_min": 300.14,
+  "results": [
+    {
+      "job_id": "syriac_codex_comm",
+      "out_model_wsl": "/home/frohrweck/kraken-models/syriac_codex_commercial_ft_cand.mlmodel",
+      "returncode": 0,
+      "elapsed_min": 59.12,
+      "log_path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\overnight_commercial_logs\\syriac_codex_comm.log"
+    },
+    {
+      "job_id": "european_vernacular_comm",
+      "out_model_wsl": "/home/frohrweck/kraken-models/european_vernacular_em_commercial_ft_cand.mlmodel",
+      "returncode": 0,
+      "elapsed_min": 68.58,
+      "log_path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\overnight_commercial_logs\\european_vernacular_comm.log"
+    },
+    {
+      "job_id": "greek_byz_ren_comm",
+      "out_model_wsl": "/home/frohrweck/kraken-models/greek_byz_ren_commercial_ft_cand.mlmodel",
+      "returncode": 0,
+      "elapsed_min": 57.92,
+      "log_path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\overnight_commercial_logs\\greek_byz_ren_comm.log"
+    },
+    {
+      "job_id": "arabic_comm",
+      "out_model_wsl": "/home/frohrweck/kraken-models/arabic_commercial_ft_cand.mlmodel",
+      "returncode": 0,
+      "elapsed_min": 184.35,
+      "log_path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\overnight_commercial_logs\\arabic_comm.log"
+    },
+    {
+      "job_id": "sanskrit_ccby",
+      "out_model_wsl": "/home/frohrweck/kraken-models/sanskrit_devanagari_ccby_ft_cand.mlmodel",
+      "returncode": 0,
+      "elapsed_min": 183.09,
+      "log_path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\overnight_commercial_logs\\sanskrit_ccby.log"
+    }
+  ]
+}
