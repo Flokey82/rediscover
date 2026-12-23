@@ -65,12 +65,12 @@
         "gt_hits": 641
       },
       "comm_cand": {
-        "tri_f1": 0.9077,
-        "skel_cer": 0.0664,
-        "gt_hits": 679
+        "tri_f1": 0.9071,
+        "skel_cer": 0.075,
+        "gt_hits": 643
       },
-      "delta_vs_base": 0.2014,
-      "delta_vs_nc": 0.0033
+      "delta_vs_base": 0.2008,
+      "delta_vs_nc": 0.0027
     },
     {
       "domain": "Byzantine & Renaissance Greek",
@@ -89,12 +89,12 @@
         "gt_hits": 1054
       },
       "comm_cand": {
-        "tri_f1": 0.7546,
-        "skel_cer": 0.4078,
-        "gt_hits": 625
+        "tri_f1": 0.899,
+        "skel_cer": 0.3406,
+        "gt_hits": 1057
       },
-      "delta_vs_base": -0.028,
-      "delta_vs_nc": -0.1427
+      "delta_vs_base": 0.1164,
+      "delta_vs_nc": 0.0017
     },
     {
       "domain": "Arabic Bookhand / Maghrebi + Christian Arabic",

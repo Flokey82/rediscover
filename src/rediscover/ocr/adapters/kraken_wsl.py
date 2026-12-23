@@ -126,7 +126,7 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "armenian_codex_ppocrv6_ft": "w6_v1_clean",
     "european_vernacular_em_commercial_ft": "comm_v1_clean",
     "syriac_codex_commercial_ft": "comm_v1_clean",
-    "greek_byz_ren_commercial_ft": "comm_v1_clean",
+    "greek_byz_ren_commercial_ft": "comm_v2_palatine_clean",
     "arabic_commercial_ft": "comm_v1_clean",
     "sanskrit_devanagari_ccby_ft": "comm_v2_clean",
 }
@@ -697,13 +697,13 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
     },
     "greek_byz_ren_commercial_ft": {
         "id": "greek_byz_ren_commercial_ft",
-        "label": "Byzantine & Renaissance Greek 14th-16th c. (Commercial-Safe CC-BY-SA-4.0)",
+        "label": "Byzantine & Renaissance Greek 10th-16th c. (Commercial-Safe CC-BY-SA-4.0)",
         "path": _mpath("greek_byz_ren_commercial_ft.mlmodel"),
         "script": "greek",
         "rtl": False,
         "synthetic_augmented": False,
         "license": "CC-BY-SA-4.0",
-        "description": "100% commercial-safe CC-BY-SA-4.0 Byzantine/Renaissance Greek specialist trained fresh from PTA base on EPARCHOS + Stavronikita 53/114/79 (0 BnF 1360 NC). gold12 0.9077 (679 GT hits, beats NC 0.9044/641).",
+        "description": "100% commercial-safe CC-BY-SA-4.0 Greek specialist v2 trained fresh from PTA base on 298 pages (7,385 lines): Palatine Anthology 10c + EPARCHOS 16c + Stavronikita 53/114/79 (0 BnF 1360 NC). Beats NC on BOTH gold12 (0.9071/643 vs 0.9044/641) AND palatine10c (0.8990/1057 vs 0.8973/1054).",
     },
     "european_vernacular_em_commercial_ft": {
         "id": "european_vernacular_em_commercial_ft",

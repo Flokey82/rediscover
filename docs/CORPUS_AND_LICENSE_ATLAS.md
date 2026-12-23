@@ -46,7 +46,7 @@
 
 | Corpus ID / Name | Source URL / DOI | Annotation License | Image License | Effective License | Commercial-Safe | Format & Volume | Used In |
 |---|---|---|---|---|---|---|---|
-| **`greek_palatine_anthology_10c` (`HTR_CPgr23`)** | https://gitlab.huma-num.fr/ecrinum/anthologia/htr_cpgr23 | `CC-BY-4.0` | `CC-BY-4.0` | `CC-BY-4.0` | **Yes** | `70` 10th-c. Byzantine minuscule pages (`3,374` ALTO lines) | `greek_byz_ren_ft`, `script_router` |
+| **`greek_palatine_anthology_10c` (`HTR_CPgr23`)** | https://gitlab.huma-num.fr/ecrinum/anthologia/htr_cpgr23 | `CC-BY-4.0` | `Public Domain Mark` (Heidelberg UB `diglit.3449`) | `CC-BY-4.0` | **Yes** | `70` 10th-c. Byzantine minuscule pages (`3,374` ALTO lines; `53` train / `8` eval) | `greek_byz_ren_commercial_ft` (v2), `greek_byz_ren_ft`, `script_router` |
 | **`greek_eparchos_16c` (EPARCHOS)** | https://zenodo.org/records/4095301 | `CC-BY-4.0` | `CC-BY-4.0` | `CC-BY-4.0` | **Yes** | `120` 16th-c. Renaissance Greek pages (`21,254` PAGE-XML lines) | `greek_byz_ren_ft`, `blla_wave4_archival` |
 | **`greek_stavronikita_14c` (No. 53)** | https://zenodo.org/records/5595669 | `CC-BY-4.0` | `CC-BY-4.0` | `CC-BY-4.0` | **Yes** | `54` 14th-c. Byzantine pages (`7,009` PAGE-XML lines) | `greek_byz_ren_ft` |
 | **`greek_stavronikita_15c` (No. 114)** | https://zenodo.org/records/5578251 | `CC-BY-4.0` | `CC-BY-4.0` | `CC-BY-4.0` | **Yes** | `44` 15th-c. Byzantine pages (`6,942` PAGE-XML lines) | `greek_byz_ren_ft` |

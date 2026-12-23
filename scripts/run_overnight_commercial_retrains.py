@@ -115,7 +115,7 @@ JOBS: tuple[CommercialRetrainJob, ...] = (
             "greek_stavronikita_79_16c",
         ),
         extra_licenses=(),
-        arrows=((ROOT / "data/ft_greek_byz_ren_v1/dataset.arrow", 1),),
+        arrows=((ROOT / "data/ft_greek_byz_ren_commercial_v2/dataset.arrow", 1),),
         resize_mode="union",
         base_dir="L",
         epochs=6,
@@ -307,11 +307,23 @@ def main() -> int:
                 f"{res['elapsed_min']:.1f} min | log={res['log_path']}"
             )
 
+    out_json = ROOT / "data/eval/overnight_commercial_retrains_summary.json"
+    merged_results = list(results)
+    if args.jobs and out_json.exists():
+        try:
+            prev = json.loads(out_json.read_text(encoding="utf-8")).get("results", [])
+            new_by_id = {r["job_id"]: r for r in results}
+            merged_results = [new_by_id.get(r["job_id"], r) for r in prev]
+            prev_ids = {r["job_id"] for r in prev}
+            for r in results:
+                if r["job_id"] not in prev_ids:
+                    merged_results.append(r)
+        except Exception:
+            pass
     summary = {
         "total_elapsed_min": round((time.perf_counter() - t_all) / 60.0, 2),
-        "results": results,
+        "results": merged_results,
     }
-    out_json = ROOT / "data/eval/overnight_commercial_retrains_summary.json"
     out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
     return 0 if all(r["returncode"] == 0 for r in results) else 1

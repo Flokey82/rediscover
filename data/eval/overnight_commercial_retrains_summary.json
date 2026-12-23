@@ -1,5 +1,5 @@
 {
-  "total_elapsed_min": 300.14,
+  "total_elapsed_min": 80.05,
   "results": [
     {
       "job_id": "syriac_codex_comm",
@@ -19,7 +19,7 @@
       "job_id": "greek_byz_ren_comm",
       "out_model_wsl": "/home/frohrweck/kraken-models/greek_byz_ren_commercial_ft_cand.mlmodel",
       "returncode": 0,
-      "elapsed_min": 57.92,
+      "elapsed_min": 80.05,
       "log_path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\overnight_commercial_logs\\greek_byz_ren_comm.log"
     },
     {

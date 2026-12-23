@@ -216,9 +216,9 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         filename="greek_byz_ren_commercial_ft.mlmodel",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="CC-BY-SA-4.0",
-        extra_licenses=("CC-BY-4.0", "CC-BY-SA-4.0"),  # EPARCHOS + Stavronikita 53/114/79 (0 BnF 1360)
+        extra_licenses=("CC-BY-4.0", "CC-BY-SA-4.0", "Public-Domain"),  # Palatine 10c (CC-BY-4.0 / PD Heidelberg UB diglit.3449) + EPARCHOS + Stavronikita 53/114/79 (0 BnF 1360)
         wave="commercial_w6",
-        notes="Commercial-safe retrain from PTA Greek on EPARCHOS + Stavronikita 53/114/79 (0 BnF 1360). Beats NC on gold12_greek_byz_ren (+0.2014 vs base, +0.0033 & +38 GT hits vs NC).",
+        notes="Commercial-safe v2 retrain from PTA Greek on 298 pages / 7,385 lines (Palatine 10c + EPARCHOS + Stavronikita 53/114/79, 0 BnF 1360). Beats NC on BOTH gold12 (0.9071 vs 0.9044) and palatine_10c (0.8990 vs 0.8973).",
     ),
     HfModelReleaseItem(
         filename="arabic_commercial_ft.mlmodel",
