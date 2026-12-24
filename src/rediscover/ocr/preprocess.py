@@ -26,6 +26,17 @@ import cv2
 import numpy as np
 
 from rediscover.ocr.schema import OcrPage
+from rediscover.ocr.watermark_ocr import (
+    OCR_ONLY_WATERMARK_NOTICE,
+    WatermarkDetectionReport,
+    WatermarkTemplate,
+    detect_and_suppress_single_page_watermark_for_ocr,
+    estimate_multipage_watermark_template,
+    inspect_pdf_overlay_watermark,
+    iter_pdf_primary_pages_for_ocr,
+    suppress_watermark_from_template,
+    transient_ocr_watermark_view,
+)
 
 PREPROCESS_RECIPES: tuple[str, ...] = (
     "raw",
@@ -35,6 +46,7 @@ PREPROCESS_RECIPES: tuple[str, ...] = (
     "bilateral_unsharp",
     "sauvola_soft",
     "local_sauvola",
+    "watermark_suppress",
 )
 
 # Default fast candidate set tried during automatic fragment OCR best-pass selection.
@@ -284,6 +296,149 @@ def detect_text_axis_orientation(bgr: np.ndarray) -> dict[str, Any]:
     }
 
 
+def detect_vertical_table_rules(
+    bgr: np.ndarray,
+    *,
+    min_rule_height_frac: float = 0.22,
+    min_coverage_frac: float = 0.25,
+    border_margin_frac: float = 0.06,
+) -> list[float]:
+    """Detect strong vertical ruled ink lines (column dividers in ledgers/rosters/tables).
+
+    Returns sorted normalized X positions in `(border_margin_frac, 1 - border_margin_frac)`.
+    Returns an empty list on normal prose pages without vertical ruled column dividers.
+    """
+    h, w = bgr.shape[:2]
+    if h < 120 or w < 120:
+        return []
+    sw = min(w, 460)
+    sh = max(80, int(round(sw * h / float(w))))
+    small = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA)
+    norm_r = _background_division(small[:, :, 2])
+    dark = (norm_r < 185).astype(np.uint8) * 255
+
+    v_len = max(45, int(round(sh * float(min_rule_height_frac))))
+    v_k = cv2.getStructuringElement(cv2.MORPH_RECT, (1, v_len))
+    v_map = cv2.morphologyEx(dark, cv2.MORPH_OPEN, v_k)
+
+    my = max(4, int(round(sh * 0.06)))
+    col_hits = (v_map[my : sh - my, :] > 0).sum(axis=0)
+    min_hits = max(40, int(round((sh - 2 * my) * float(min_coverage_frac))))
+
+    xs = np.where(col_hits >= min_hits)[0]
+    if len(xs) == 0:
+        return []
+
+    rules: list[float] = []
+    cluster = [int(xs[0])]
+    for x in xs[1:]:
+        if int(x) - cluster[-1] <= 8:
+            cluster.append(int(x))
+        else:
+            cx = float(np.mean(cluster)) / float(sw)
+            if border_margin_frac <= cx <= (1.0 - border_margin_frac):
+                rules.append(round(cx, 4))
+            cluster = [int(x)]
+    cx = float(np.mean(cluster)) / float(sw)
+    if border_margin_frac <= cx <= (1.0 - border_margin_frac):
+        rules.append(round(cx, 4))
+    return rules
+
+
+def detect_line_strikethrough(
+    bgr: np.ndarray,
+    bbox: list[int] | tuple[int, int, int, int] | None,
+    *,
+    min_bar_frac: float = 0.26,
+    min_row_coverage: float = 0.42,
+) -> dict[str, Any]:
+    """Detect whether a transcribed text line has a horizontal pen strikethrough (crossout).
+
+    Uses horizontal morphological opening (`(1, k_bar)`) restricted strictly to the **middle
+    vertical band** (`26%..68%` of line height) so that:
+      - normal cursive letter strokes (short horizontal width, broken by inter-letter spaces)
+        vanish cleanly to ~0, AND
+      - underlines sitting in the bottom band (`72%..100%`, very common under dates and names
+        in 18th-c. chronicles/necrologies) are NOT misclassified as strikethroughs.
+
+    Returns `{"is_strikethrough": bool, "max_run_frac": float, "max_row_coverage": float}`.
+    """
+    if not bbox or len(bbox) != 4:
+        return {"is_strikethrough": False, "max_run_frac": 0.0, "max_row_coverage": 0.0}
+    h_img, w_img = bgr.shape[:2]
+    x0 = max(0, min(w_img - 1, int(bbox[0])))
+    y0 = max(0, min(h_img - 1, int(bbox[1])))
+    x1 = max(x0 + 1, min(w_img, int(bbox[2])))
+    y1 = max(y0 + 1, min(h_img, int(bbox[3])))
+    lw, lh = x1 - x0, y1 - y0
+    if lw < 65 or lh < 14:
+        return {"is_strikethrough": False, "max_run_frac": 0.0, "max_row_coverage": 0.0}
+
+    crop = bgr[y0:y1, x0:x1]
+    gray = crop[:, :, 2] if crop.ndim == 3 else crop
+    paper_ref = float(np.percentile(gray, 85.0))
+    thresh = max(40.0, min(190.0, paper_ref - max(24.0, 0.16 * paper_ref)))
+    ink = (gray < thresh).astype(np.uint8)
+
+    # Restrict strictly to core middle vertical band (28%..60% — well above baseline underlines!)
+    my0 = max(1, int(round(lh * 0.28)))
+    my1 = min(lh - 1, int(round(lh * 0.60)))
+    if my1 <= my0 + 2:
+        return {"is_strikethrough": False, "max_run_frac": 0.0, "max_row_coverage": 0.0}
+    mid = ink[my0:my1, :]
+
+    # Allow slight (~1-2 deg) pen slope across the line by checking 0, +1, -1 deg horizontal bars
+    k_bar = max(18, int(round(lw * float(min_bar_frac))))
+    se_h = np.ones((1, k_bar), dtype=np.uint8)
+    best_cov = 0.0
+    best_run = 0
+    mh, mw = mid.shape
+    for angle in (0.0, -1.5, 1.5, -3.0, 3.0):
+        if angle == 0.0:
+            rot = mid
+        else:
+            mat = cv2.getRotationMatrix2D((mw / 2.0, mh / 2.0), angle, 1.0)
+            rot = cv2.warpAffine(mid, mat, (mw, mh), flags=cv2.INTER_NEAREST, borderValue=0)
+        opened = cv2.morphologyEx(rot, cv2.MORPH_OPEN, se_h)
+        if not np.any(opened):
+            continue
+        row_covs = opened.mean(axis=1)
+        idx_max = int(np.argmax(row_covs))
+        cov = float(row_covs[idx_max])
+        if cov > best_cov:
+            best_cov = cov
+            row = opened[idx_max]
+            padded = np.concatenate(([0], row, [0]))
+            diffs = np.diff(padded.astype(np.int8))
+            starts = np.where(diffs == 1)[0]
+            ends = np.where(diffs == -1)[0]
+            if len(starts) > 0:
+                best_run = int(np.max(ends - starts))
+
+    run_frac = best_run / float(max(1, lw))
+    is_strike = (run_frac >= float(min_bar_frac)) and (best_cov >= float(min_row_coverage))
+    return {
+        "is_strikethrough": bool(is_strike),
+        "max_run_frac": round(run_frac, 3),
+        "max_row_coverage": round(best_cov, 3),
+    }
+
+
+def detect_page_strikethroughs(
+    bgr: np.ndarray,
+    lines: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Annotate each line dict in-place (copy) with `is_strikethrough` & `strikethrough_score`."""
+    out: list[dict[str, Any]] = []
+    for ln in lines:
+        d = dict(ln)
+        info = detect_line_strikethrough(bgr, d.get("bbox"))
+        d["is_strikethrough"] = info["is_strikethrough"]
+        d["strikethrough_run_frac"] = info["max_run_frac"]
+        out.append(d)
+    return out
+
+
 def _resize_max_dim(img: np.ndarray, max_dim: int = 1800) -> np.ndarray:
     h, w = img.shape[:2]
     m = max(h, w)
@@ -311,6 +466,10 @@ def render_enhanced_array(bgr: np.ndarray, recipe: str = "bg_div_red_clahe") -> 
     if recipe == "sauvola_soft":
         norm_r = _background_division(bgr[:, :, 2])
         return _sauvola_soft_gray(norm_r, window=35, k=0.22)
+    if recipe == "watermark_suppress":
+        # Strictly for transient OCR/HTR preprocessing — never use to bypass archival rights.
+        cleaned, _rep = detect_and_suppress_single_page_watermark_for_ocr(bgr)
+        return cleaned
     raise ValueError(f"Unknown preprocess recipe: {recipe!r}")
 
 
@@ -495,6 +654,9 @@ def apply_preprocess_recipe(
         from rediscover.ocr.layout import enhance_patch_variants
 
         out_img = enhance_patch_variants(cropped)["variants"]["sauvola_soft"]["image_bgr"][:, :, 0]
+    elif recipe == "watermark_suppress":
+        # Strictly for transient OCR/HTR preprocessing — never use to bypass archival rights.
+        out_img, _rep = detect_and_suppress_single_page_watermark_for_ocr(cropped)
     else:
         raise ValueError(f"Unknown preprocess recipe: {recipe!r}. Choose from {PREPROCESS_RECIPES}")
 

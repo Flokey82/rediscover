@@ -28,9 +28,11 @@ class OcrWord:
 class OcrLine:
     text: str
     confidence: float = 1.0
-    bbox: list[int] | None = None  # [x0, y0, x1, y1]
+    bbox: list[int] | None = None  # [x0, y0, x1, y1] in image pixels
     words: list[OcrWord] = field(default_factory=list)
     chars: list[OcrChar] = field(default_factory=list)
+    region_id: str = ""
+    zone_role: str = ""
 
 
 @dataclass
@@ -98,6 +100,8 @@ class OcrDocument:
                         for c in ln.get("chars", [])
                         if c.get("char") or c.get("c")
                     ],
+                    region_id=str(ln.get("region_id") or ""),
+                    zone_role=str(ln.get("zone_role") or ""),
                 )
                 for ln in p.get("lines", [])
             ]
