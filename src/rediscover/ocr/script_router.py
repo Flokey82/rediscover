@@ -2372,24 +2372,46 @@ def _default_multilingual_probe_scorer(
     import tempfile
 
     from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
-    from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS
+    from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS, KRAKEN_SEG_MODELS
 
     mcfg = KRAKEN_MODELS.get("ppocrv6_multilingual")
     if not mcfg:
         return {"ok": False, "error": "ppocrv6_multilingual preset not registered"}
+    scfg = KRAKEN_SEG_MODELS.get("blla_wave7_commercial") or KRAKEN_SEG_MODELS.get("blla_default")
+    seg_path = str(scfg["path"]) if scfg else None
 
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
         tmp_path = Path(tf.name)
     try:
-        cv2.imwrite(str(tmp_path), probe_bgr)
+        # Pad compact 2-strip probe sheets onto a realistic parchment canvas (>= 720x900)
+        # so BLLA neural baseline segmentation reliably detects the probe lines!
+        ph, pw = probe_bgr.shape[:2]
+        if ph < 720 or pw < 900:
+            th, tw = max(720, ph + 160), max(900, pw + 160)
+            if probe_bgr.ndim == 2:
+                med = int(np.median(probe_bgr))
+                bg = (med, med, med)
+                src_im = cv2.cvtColor(probe_bgr, cv2.COLOR_GRAY2BGR)
+            else:
+                bg = tuple(int(np.median(probe_bgr[:, :, c])) for c in range(3))
+                src_im = probe_bgr
+            padded = np.empty((th, tw, 3), dtype=np.uint8)
+            padded[:, :] = bg
+            y0 = (th - ph) // 2
+            x0 = (tw - pw) // 2
+            padded[y0 : y0 + ph, x0 : x0 + pw] = src_im
+            cv2.imwrite(str(tmp_path), padded)
+        else:
+            cv2.imwrite(str(tmp_path), probe_bgr)
         page = transcribe_page_kraken_warm(
             tmp_path,
             model_path=str(mcfg["path"]),
+            seg_model_path=seg_path,
             seg_device="cpu",
             rec_device="cpu",
             script="latin",
             rtl=False,
-            legacy_segment=True,
+            legacy_segment=seg_path is None,
             decode_mode="greedy",
             data_root=data_root,
             threads=threads,
