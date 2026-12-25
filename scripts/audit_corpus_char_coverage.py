@@ -1,13 +1,8 @@
-"""Audit character, letter, diacritic, and within-style variation coverage across local HTR training corpora.
+"""Audit full-alphabet, case-separated, digit, symbol, language-distribution, illuminated-initial,
+and within-style sub-style variation coverage across all local HTR training corpora.
 
 Strictly READ-ONLY against `data/corpora_htr/` (never touches active `data/ft_*` training workspaces).
-Checks BOTH:
-  1. Missing (`0`), critically rare (`1-19`), and low-coverage (`20-99`) letters per script style
-     across Core Alphabet, Uppercase/Finals, Script-Specific Diacritics/Ligatures, and Digits.
-  2. Within-style variation / hand diversity: distinct corpora (`n_corpora`), distinct documents/pages
-     (`n_docs`), and single-corpus dominance (`>= 90%` concentrated in a single corpus when >=2 exist).
-  3. Normalization & cross-script contamination alerts (NFC vs NFD drift, Arabic/Persian `ك/ک` & `ي/ی`
-     splits, out-of-script characters).
+Uses the canonical definitions in `rediscover.ocr.datasets.char_balancer`.
 """
 from __future__ import annotations
 
@@ -15,6 +10,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
@@ -22,11 +18,17 @@ from pathlib import Path
 from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
-CORPORA_ROOT = ROOT / "data" / "corpora_htr"
+sys.path.insert(0, str(ROOT / "src"))
 
-# ---------------------------------------------------------------------------
-# Style -> Local Corpus Mapping (strictly `data/corpora_htr/` only)
-# ---------------------------------------------------------------------------
+from rediscover.ocr.datasets.char_balancer import (
+    CORPUS_TO_SUBSTYLE,
+    SCRIPT_ALPHABETS,
+    STYLE_TO_PRIOR,
+    audit_substyle_balance,
+    compute_distribution_fit,
+)
+
+CORPORA_ROOT = ROOT / "data" / "corpora_htr"
 
 STYLE_CORPORA: dict[str, list[str]] = {
     "german_kurrent": [
@@ -119,117 +121,11 @@ STYLE_CORPORA: dict[str, list[str]] = {
     ],
 }
 
-# ---------------------------------------------------------------------------
-# Canonical Expected Character Sets per Script Style (NFC)
-# ---------------------------------------------------------------------------
-
-LATIN_LOWER = "abcdefghijklmnopqrstuvwxyz"
-LATIN_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-DIGITS = "0123456789"
-
-EXPECTED_CHARS: dict[str, dict[str, str]] = {
-    "german_kurrent": {
-        "core_lower": LATIN_LOWER,
-        "core_upper": LATIN_UPPER,
-        "special": "äöüÄÖÜßſ",
-        "digits": DIGITS,
-    },
-    "german_kanzlei": {
-        "core_lower": LATIN_LOWER,
-        "core_upper": LATIN_UPPER,
-        "special": "äöüÄÖÜßſʒ",
-        "digits": DIGITS,
-    },
-    "latin_medieval": {
-        "core_lower": "abcdefghiklmnopqrstuvxyzjw",
-        "core_upper": LATIN_UPPER,
-        "special": "ſ⁊ꝑꝓꝵæœ",
-        "digits": DIGITS,
-    },
-    "western_humanist_16c": {
-        "core_lower": LATIN_LOWER,
-        "core_upper": LATIN_UPPER,
-        "special": "äöüßſæœ⁊",
-        "digits": DIGITS,
-    },
-    "european_early_modern": {
-        "core_lower": LATIN_LOWER,
-        "core_upper": LATIN_UPPER,
-        "special": "àâçéèêëîïôùûüſñ",
-        "digits": DIGITS,
-    },
-    "greek_byzantine": {
-        "core_lower": "αβγδεζηθικλμνξοπρσςτυφχψω",
-        "core_upper": "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ",
-        "special": "άέήίόύώἀἁἐἑἠἡἰἱὀὁὐὑὠὡᾶῆῖῦῶᾳῃῳ",
-        "digits": "",
-    },
-    "greek_papyrus": {
-        "core_lower": "αβγδεζηθικλμνξοπρσςτυφχψω",
-        "core_upper": "",
-        "special": "",
-        "digits": "",
-    },
-    "hebrew_manuscript": {
-        "core_lower": "אבגדהוזחטיכלמנסעפצקרשת",
-        "finals": "ךםןףץ",
-        "special": "\"'",
-        "digits": "",
-    },
-    "arabic_manuscript": {
-        "core_lower": "ابتثجحخدذرزسشصضطظعغفقكلمنهوي",
-        "special": "أإآؤئةىلا",
-        "digits": "٠١٢٣٤٥٦٧٨٩",
-    },
-    "ottoman_riqah": {
-        "core_lower": "ابتثجحخدذرزسشصضطظعغفقكلمنهوي",
-        "special": "پچژگڭکىةأإآؤئ",
-        "digits": "٠١٢٣٤٥٦٧٨٩",
-    },
-    "persian_nastaliq": {
-        "core_lower": "ابتثجحخدذرزسشصضطظعغفقلمنهو",
-        "special": "پچژگکیأإآؤئة",
-        "digits": "۰۱۲۳۴۵۶۷۸۹",
-    },
-    "syriac_codex": {
-        "core_lower": "ܐܒܓܕܗܘܙܚܛܝܟܠܡܢܣܥܦܨܩܪܫܬ",
-        "special": "̣̈̇",
-        "digits": "",
-    },
-    "coptic_codex": {
-        "core_lower": "ⲁⲃⲅⲇⲉⲍⲏⲑⲓⲕⲗⲙⲛⲝⲟⲡⲣⲥⲧⲩⲫⲭⲯⲱ",
-        "special": "ϣϥϧϩϫϭϯⳉ",
-        "digits": "",
-    },
-    "armenian_bolorgir": {
-        "core_lower": "աբգդեզէըթժիլխծկհձղճմյնշոչպջռսվտրցւփքօֆ",
-        "core_upper": "ԱԲԳԴԵԶԷԸԹԺԻԼԽԾԿՀՁՂՃՄՅՆՇՈՉՊՋՌՍՎՏՐՑՒՓՔՕՖ",
-        "special": "և",
-        "digits": "",
-    },
-    "ethiopic_geez": {
-        "core_lower": "ሀለሐመሠረሰቀበተኀነአከወዐዘየደገጠጰጸፀፈፐ",
-        "special": "፡።፣፤",
-        "digits": "፩፪፫፬፭፮፯፰፱፲",
-    },
-    "sanskrit_devanagari": {
-        "core_lower": "अआइईउऊऋएऐओऔकखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह",
-        "special": "ािीुूृेैोौंः्।॥",
-        "digits": "०१२३४५६७८९",
-    },
-    "tibetan_uchen": {
-        "core_lower": "ཀཁགངཅཆཇཉཏཐདནཔཕབམཙཚཛཝཞཟའཡརལཤསཧཨ",
-        "special": "ིེོུ་།",
-        "digits": "༠༡༢༣༤༥༦༧༨༩",
-    },
-}
+# Illuminated / rubricated / drop-capital region/line tag detector in PAGE/ALTO XML
+_ILLUM_RE = re.compile(r"(?:drop[_-]?cap|initial|illuminat|rubric|ornament|decorat|kadell)", re.I)
 
 
-# ---------------------------------------------------------------------------
-# Format-Agnostic Ground-Truth Line Readers (PageXML, ALTO, Parquet, JSONL, TXT)
-# ---------------------------------------------------------------------------
-
-def _iter_xml_lines(xml_path: Path) -> Iterable[str]:
+def _iter_xml_lines(xml_path: Path) -> Iterable[tuple[str, bool]]:
     try:
         tree = ET.parse(xml_path)
         root = tree.getroot()
@@ -239,6 +135,7 @@ def _iter_xml_lines(xml_path: Path) -> Iterable[str]:
     if "alto" in tag:
         for tl in root.iter():
             if tl.tag.endswith("TextLine"):
+                is_illum = bool(_ILLUM_RE.search(str(tl.attrib.get("TAGREFS", "")) + " " + str(tl.attrib.get("ID", ""))))
                 parts = []
                 for el in tl:
                     if el.tag.endswith("String"):
@@ -249,18 +146,19 @@ def _iter_xml_lines(xml_path: Path) -> Iterable[str]:
                         parts.append(" ")
                 line = "".join(parts).strip()
                 if line:
-                    yield line
+                    yield line, is_illum
     else:
-        # PageXML: TextLine/TextEquiv/Unicode (skip region-level TextEquiv to avoid double-counting!)
         for tl in root.iter():
             if tl.tag.endswith("TextLine"):
+                custom = str(tl.attrib.get("custom", "")) + " " + str(tl.attrib.get("id", ""))
+                is_illum = bool(_ILLUM_RE.search(custom))
                 for child in tl:
                     if child.tag.endswith("TextEquiv"):
                         for u in child:
                             if u.tag.endswith("Unicode") and u.text:
                                 s = u.text.strip()
                                 if s:
-                                    yield s
+                                    yield s, is_illum
                                 break
                         break
 
@@ -273,11 +171,10 @@ def _iter_parquet_lines(pq_path: Path) -> Iterable[tuple[str, str]]:
     try:
         pf = pq.ParquetFile(pq_path)
         schema_names = pf.schema_arrow.names
-        text_col = None
-        for cand in ("text", "transcription", "label", "gt", "ground_truth", "line_text", "sentence"):
-            if cand in schema_names:
-                text_col = cand
-                break
+        text_col = next(
+            (c for c in ("text", "transcription", "label", "gt", "ground_truth", "line_text", "sentence") if c in schema_names),
+            None,
+        )
         if not text_col:
             return
         doc_col = next((c for c in ("doc_id", "manuscript", "book", "page", "file_name", "image_id", "id") if c in schema_names), None)
@@ -293,8 +190,8 @@ def _iter_parquet_lines(pq_path: Path) -> Iterable[tuple[str, str]]:
         return
 
 
-def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str]]:
-    """Yield `(line_text, doc_id)` pairs from all GT files in a corpus directory using a single fast `os.walk`."""
+def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str, bool]]:
+    """Yield `(line_text, doc_id, has_illuminated_tag)` using a single fast `os.walk`."""
     if not corpus_dir.exists():
         return
 
@@ -325,13 +222,13 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str]]:
     n_xml_lines = 0
     for xp in xml_files:
         doc_id = f"{xp.parent.name}/{xp.stem}"
-        for line in _iter_xml_lines(xp):
+        for line, is_illum in _iter_xml_lines(xp):
             n_xml_lines += 1
-            yield line, doc_id
+            yield line, doc_id, is_illum
 
     for pp in pq_files:
         for line, doc_id in _iter_parquet_lines(pp):
-            yield line, f"{pp.stem}/{doc_id}"
+            yield line, f"{pp.stem}/{doc_id}", False
 
     if not pq_files:
         for jp in jsonl_files:
@@ -343,7 +240,7 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str]]:
                     txt = row.get("text") or row.get("transcription") or row.get("label") or ""
                     if isinstance(txt, str) and txt.strip():
                         doc_id = str(row.get("doc_id") or row.get("page") or jp.stem)[:60]
-                        yield txt.strip(), doc_id
+                        yield txt.strip(), doc_id, bool(row.get("has_illuminated_initial"))
             except Exception:
                 pass
 
@@ -359,9 +256,8 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str]]:
             for ln in raw.splitlines():
                 s = ln.strip()
                 if s:
-                    yield s, doc_id
+                    yield s, doc_id, False
 
-    # 5. Fallback for HomerComp / ICDAR2023 Greek Papyri JSON
     if n_xml_lines == 0 and not pq_files and not paired_txts:
         for jp in corpus_dir.rglob("*.json"):
             if "archives" in jp.parts or jp.name.lower() in ("catalog.json", "manifest.json", "metadata.json"):
@@ -378,12 +274,8 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str]]:
                     if ch:
                         by_img[ann.get("image_id", "0")].append(ch)
                 for iid, chars in by_img.items():
-                    yield "".join(chars), f"{jp.stem}/{iid}"
+                    yield "".join(chars), f"{jp.stem}/{iid}", False
 
-
-# ---------------------------------------------------------------------------
-# Main Audit Logic
-# ---------------------------------------------------------------------------
 
 def audit_all_styles() -> dict[str, Any]:
     report: dict[str, Any] = {"styles": {}}
@@ -392,11 +284,13 @@ def audit_all_styles() -> dict[str, Any]:
         total_lines = 0
         total_chars = 0
         raw_non_nfc_lines = 0
+        illum_tagged_lines = 0
         char_counts: Counter[str] = Counter()
         char_corpora: dict[str, Counter[str]] = defaultdict(Counter)
         char_docs: dict[str, set[str]] = defaultdict(set)
         corpus_line_counts: dict[str, int] = {}
         corpus_doc_counts: dict[str, int] = {}
+        substyle_line_counts: Counter[str] = Counter()
 
         for rel in corpus_rel_paths:
             cdir = CORPORA_ROOT / rel
@@ -404,9 +298,12 @@ def audit_all_styles() -> dict[str, Any]:
                 continue
             c_lines = 0
             c_docs: set[str] = set()
-            for raw_line, doc_id in _iter_corpus_lines(cdir):
+            ss_tag = CORPUS_TO_SUBSTYLE.get(rel, rel)
+            for raw_line, doc_id, is_illum in _iter_corpus_lines(cdir):
                 c_lines += 1
                 total_lines += 1
+                if is_illum:
+                    illum_tagged_lines += 1
                 c_docs.add(doc_id)
                 nfc_line = unicodedata.normalize("NFC", raw_line)
                 if nfc_line != raw_line:
@@ -421,16 +318,17 @@ def audit_all_styles() -> dict[str, Any]:
             if c_lines > 0:
                 corpus_line_counts[rel] = c_lines
                 corpus_doc_counts[rel] = len(c_docs)
+                substyle_line_counts[ss_tag] += c_lines
 
         n_active_corpora = len(corpus_line_counts)
         total_docs = sum(corpus_doc_counts.values())
 
-        exp_groups = EXPECTED_CHARS.get(style, {})
+        exp_groups = SCRIPT_ALPHABETS.get(style, {})
         group_summary: dict[str, Any] = {}
-        all_missing: list[str] = []
-        all_critical_rare: list[dict[str, Any]] = []
-        all_low: list[dict[str, Any]] = []
-        all_low_variation: list[dict[str, Any]] = []
+        alpha_missing = 0
+        alpha_rare = 0
+        sym_missing = 0
+        narrow_var_total = 0
 
         for gname, charset in exp_groups.items():
             if not charset:
@@ -449,35 +347,23 @@ def audit_all_styles() -> dict[str, Any]:
                     if cnt > 0 and char_corpora[ch]
                     else 0.0
                 )
-                per_char[ch] = {
-                    "count": cnt,
-                    "n_corpora": ncorp,
-                    "n_docs": ndoc,
-                    "top_corpus_share": top_share,
-                }
+                per_char[ch] = {"count": cnt, "n_corpora": ncorp, "n_docs": ndoc, "top_corpus_share": top_share}
                 if cnt == 0:
                     missing.append(ch)
-                    all_missing.append(f"{ch} ({gname})")
+                    if gname == "symbols":
+                        sym_missing += 1
+                    else:
+                        alpha_missing += 1
                 elif cnt < 20:
-                    item = {"char": ch, "group": gname, "count": cnt, "n_corpora": ncorp, "n_docs": ndoc}
-                    crit_rare.append(item)
-                    all_critical_rare.append(item)
+                    crit_rare.append({"char": ch, "group": gname, "count": cnt, "n_corpora": ncorp, "n_docs": ndoc})
+                    if gname != "symbols":
+                        alpha_rare += 1
                 elif cnt < 100:
-                    item = {"char": ch, "group": gname, "count": cnt, "n_corpora": ncorp, "n_docs": ndoc}
-                    low.append(item)
-                    all_low.append(item)
-                # Within-style variation risk even if total count >= 20
+                    low.append({"char": ch, "group": gname, "count": cnt, "n_corpora": ncorp, "n_docs": ndoc})
                 if cnt >= 20 and ((n_active_corpora >= 2 and ncorp == 1) or (total_docs >= 10 and ndoc < 5)):
-                    vitem = {
-                        "char": ch,
-                        "group": gname,
-                        "count": cnt,
-                        "n_corpora": ncorp,
-                        "n_docs": ndoc,
-                        "top_corpus_share": top_share,
-                    }
-                    low_var.append(vitem)
-                    all_low_variation.append(vitem)
+                    low_var.append({"char": ch, "group": gname, "count": cnt, "n_corpora": ncorp, "n_docs": ndoc, "top_corpus_share": top_share})
+                    if gname != "symbols":
+                        narrow_var_total += 1
 
             group_summary[gname] = {
                 "expected_n": len(charset),
@@ -488,14 +374,15 @@ def audit_all_styles() -> dict[str, Any]:
                 "per_char": per_char,
             }
 
-        # Check top unexpected / potentially contaminating non-whitespace characters
-        expected_all = set("".join(exp_groups.values()))
-        # Also detect combining marks left over after NFC (sign of uncomposed diacritics or medieval abbreviations)
+        prior_name = STYLE_TO_PRIOR.get(style)
+        dist_fit = compute_distribution_fit(char_counts, prior_name) if prior_name else {"available": False}
+        substyle_bal = audit_substyle_balance(dict(substyle_line_counts), style=style)
+
         combining_top = [
             {"char": ch, "code": f"U+{ord(ch):04X}", "name": unicodedata.name(ch, "?"), "count": cnt}
             for ch, cnt in char_counts.most_common()
             if unicodedata.category(ch).startswith("M")
-        ][:10]
+        ][:8]
 
         report["styles"][style] = {
             "total_lines": total_lines,
@@ -503,19 +390,24 @@ def audit_all_styles() -> dict[str, Any]:
             "unique_chars": len(char_counts),
             "non_nfc_lines": raw_non_nfc_lines,
             "non_nfc_pct": round(100.0 * raw_non_nfc_lines / max(1, total_lines), 2),
+            "illuminated_tagged_lines": illum_tagged_lines,
             "n_active_corpora": n_active_corpora,
             "total_docs": total_docs,
             "corpus_lines": corpus_line_counts,
             "corpus_docs": corpus_doc_counts,
             "groups": group_summary,
-            "missing_count": len(all_missing),
-            "critical_rare_count": len(all_critical_rare),
-            "low_count": len(all_low),
-            "low_variation_count": len(all_low_variation),
+            "alpha_digit_missing": alpha_missing,
+            "alpha_digit_rare_lt20": alpha_rare,
+            "symbol_missing": sym_missing,
+            "narrow_variation_count": narrow_var_total,
+            "distribution_fit": dist_fit,
+            "substyle_balance": substyle_bal,
             "combining_marks_top": combining_top,
         }
+        fit_s = f"{dist_fit['fit_score']:.3f}" if dist_fit.get("available") else "n/a  "
         print(
-            f"  [audit] {style:22s}: {total_lines:7d}L | {total_docs:5d}d | {n_active_corpora:2d}c | miss={len(all_missing):2d} rare<20={len(all_critical_rare):2d} narrow={len(all_low_variation):2d}",
+            f"  [audit] {style:22s}: {total_lines:7d}L | miss(L/D)={alpha_missing:2d} rare={alpha_rare:2d} symMiss={sym_missing:2d} "
+            f"| langFit={fit_s} | ssEnt={substyle_bal['balance_entropy']:.2f} missSS={len(substyle_bal['missing_substyles'])} | illum={illum_tagged_lines}",
             flush=True,
         )
 
@@ -524,36 +416,61 @@ def audit_all_styles() -> dict[str, Any]:
 
 def render_markdown(report: dict[str, Any]) -> str:
     lines: list[str] = [
-        "# HTR Training Corpus Character & Within-Style Variation Coverage Audit (`2026-12-25`)",
+        "# HTR Training Corpus Full-Alphabet, Case, Digit, Symbol, Distribution & Sub-Style Coverage Audit (`2026-12-25`)",
         "",
-        "> **Scope:** Read-only audit across all local ground-truth corpora in `data/corpora_htr/` (PageXML, ALTO XML, Parquet, JSONL, `.gt.txt`) normalized to NFC.",
-        "> **Goals:** (1) Catch **missing (`0`)**, **critically rare (`1–19`)**, and **low-coverage (`20–99`)** letters per script style; (2) Catch **within-style hand/corpus concentration risks** (letters that only appear in 1 corpus when >=2 exist, or in `< 5` distinct documents); (3) Catch **NFC vs NFD normalization drift**.",
+        "> **Scope:** Read-only audit across all local ground-truth corpora in `data/corpora_htr/` (PageXML, ALTO XML, Parquet, JSONL, `.gt.txt`, COCO JSON) normalized to NFC.",
+        "> **Policy (`docs/FINETUNING_RECIPE.md` §1.7):** Lowercase and uppercase letters are counted **strictly separately**, alongside positional finals, diacritics, **numbers/digits**, **archival symbols**, **natural-language letter distribution fit (`1 - JSD`)**, **within-script sub-style balance entropy**, and **illuminated/decorated initial** annotations.",
         "",
         "---",
         "",
-        "## 1. Master Scorecard Across All Script Styles",
+        "## 1. Master Scorecard Across All 17 Script Styles",
         "",
-        "| Script Style | Active Corpora | Docs/Pages | GT Lines | Unique Chars | Missing (`0`) | Crit Rare (`<20`) | Low (`20–99`) | Narrow-Variety (`1 corpus` or `<5 docs`) | Non-NFC Lines |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Script Style | Corpora | Lines | Missing (Letters/Digits) | Rare `<20` (L/D) | Missing Symbols | Lang Dist Fit (`1-JSD`) | Sub-Style Entropy | Missing Sub-Styles | Illum Initials | Non-NFC |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for style, st in report["styles"].items():
+        df = st["distribution_fit"]
+        fit_str = f"**{df['fit_score']:.3f}**" if df.get("available") else "—"
+        ss = st["substyle_balance"]
+        ent_str = f"{ss['balance_entropy']:.2f}" if ss["expected_substyles"] else "—"
+        miss_ss = str(len(ss["missing_substyles"])) if ss["expected_substyles"] else "—"
         lines.append(
-            f"| **`{style}`** | {st['n_active_corpora']} | {st['total_docs']:,} | {st['total_lines']:,} | {st['unique_chars']} "
-            f"| **{st['missing_count']}** | {st['critical_rare_count']} | {st['low_count']} | {st['low_variation_count']} | {st['non_nfc_pct']:.1f}% |"
+            f"| **`{style}`** | {st['n_active_corpora']} | {st['total_lines']:,} "
+            f"| **{st['alpha_digit_missing']}** | {st['alpha_digit_rare_lt20']} | {st['symbol_missing']} "
+            f"| {fit_str} | {ent_str} | {miss_ss} | {st['illuminated_tagged_lines']} | {st['non_nfc_pct']:.1f}% |"
         )
 
-    lines.extend(["", "---", "", "## 2. Per-Style Detailed Gap & Variation Findings", ""])
+    lines.extend(["", "---", "", "## 2. Per-Style Detailed Breakdown (Lowercase, Uppercase, Digits, Symbols, Distribution & Sub-Styles)", ""])
 
     for style, st in report["styles"].items():
         if st["total_lines"] == 0:
-            lines.append(f"### `{style}` — *(No local GT lines found in `data/corpora_htr/`)*")
-            lines.append("")
+            lines.append(f"### `{style}` — *(No local GT lines found in `data/corpora_htr/`)*\n")
             continue
         corp_str = ", ".join(f"`{k}` ({v:,}L / {st['corpus_docs'][k]}d)" for k, v in st["corpus_lines"].items())
         lines.append(f"### `{style}` ({st['total_lines']:,} lines, {st['total_docs']:,} docs, {st['n_active_corpora']} corpora)")
         lines.append(f"- **Corpora:** {corp_str}")
+
+        # Sub-style spread
+        ss = st["substyle_balance"]
+        if ss["expected_substyles"]:
+            pres = ", ".join(f"`{k}`:{v:,}L" for k, v in sorted(ss["present_counts"].items(), key=lambda kv: -kv[1]))
+            miss_s = ", ".join(f"`{m}`" for m in ss["missing_substyles"]) if ss["missing_substyles"] else "None"
+            lines.append(
+                f"- **Sub-Style Balance:** entropy=`{ss['balance_entropy']:.2f}`, max_share=`{ss['max_share']*100:.1f}%` ({pres}) | **Missing sub-styles:** {miss_s}"
+            )
+
+        # Language distribution fit
+        df = st["distribution_fit"]
+        if df.get("available"):
+            under = df.get("underrepresented", [])
+            under_s = ", ".join(f"`{u['char']}`({u['actual_pct']:.2f}% vs {u['expected_pct']:.2f}%)" for u in under[:8]) if under else "None"
+            lines.append(f"- **Language Distribution Fit (`{df['prior']}` prior):** `1-JSD = {df['fit_score']:.3f}` | **Under-represented (`<0.35×`):** {under_s}")
+
+        # Illuminated initials & NFC drift
+        illum_note = f"`{st['illuminated_tagged_lines']}` tagged lines" if st["illuminated_tagged_lines"] > 0 else "**`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)"
+        lines.append(f"- **Illuminated / Decorated Initials:** {illum_note}")
         if st["non_nfc_pct"] >= 1.0:
-            lines.append(f"- **NFC/NFD Drift Alert:** `{st['non_nfc_lines']:,}` lines (`{st['non_nfc_pct']:.1f}%`) contain non-NFC decomposed sequences — always normalize GT to NFC before codec pruning!")
+            lines.append(f"- **NFC/NFD Drift Alert:** `{st['non_nfc_lines']:,}` lines (`{st['non_nfc_pct']:.1f}%`) non-NFC — normalize before codec pruning!")
 
         for gname, g in st["groups"].items():
             miss = g["missing"]
@@ -567,21 +484,22 @@ def render_markdown(report: dict[str, Any]) -> str:
             if miss:
                 parts.append(f"**MISSING (`0`):** `{' '.join(miss)}`")
             if crit:
-                s = ", ".join(f"`{x['char']}`({x['count']}×/{x['n_docs']}d)" for x in crit)
+                s = ", ".join(f"`{x['char']}`({x['count']}×/{x['n_docs']}d)" for x in crit[:14])
+                if len(crit) > 14:
+                    s += f" … (+{len(crit)-14})"
                 parts.append(f"**Crit Rare (`<20`):** {s}")
             if low:
-                s = ", ".join(f"`{x['char']}`({x['count']}×/{x['n_docs']}d)" for x in low[:12])
-                if len(low) > 12:
-                    s += f" … (+{len(low) - 12} more)"
+                s = ", ".join(f"`{x['char']}`({x['count']}×/{x['n_docs']}d)" for x in low[:10])
+                if len(low) > 10:
+                    s += f" … (+{len(low)-10})"
                 parts.append(f"**Low (`20–99`):** {s}")
             if lvar:
-                s = ", ".join(f"`{x['char']}`({x['count']}×, {x['n_corpora']}c/{x['n_docs']}d)" for x in lvar[:10])
-                if len(lvar) > 10:
-                    s += f" … (+{len(lvar) - 10} more)"
+                s = ", ".join(f"`{x['char']}`({x['count']}×, {x['n_corpora']}c/{x['n_docs']}d)" for x in lvar[:8])
+                if len(lvar) > 8:
+                    s += f" … (+{len(lvar)-8})"
                 parts.append(f"**Narrow Variety:** {s}")
             lines.append(f"- **`{gname}`:** " + " | ".join(parts))
 
-        # Highlight top combining marks if notable (e.g., medieval abbreviations, Arabic/Hebrew/Syriac diacritics)
         if st["combining_marks_top"]:
             top_cm = ", ".join(f"`{x['code']}` ({x['name'].lower()}: {x['count']:,}×)" for x in st["combining_marks_top"][:4])
             lines.append(f"- **Top Combining Marks (post-NFC):** {top_cm}")
@@ -591,7 +509,7 @@ def render_markdown(report: dict[str, Any]) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Audit letter & within-style variation coverage across data/corpora_htr/.")
+    ap = argparse.ArgumentParser(description="Audit full-alphabet, case, digit, symbol, distribution & sub-style coverage.")
     ap.add_argument("--out-md", default="data/eval/corpus_char_coverage_audit_20261225.md")
     ap.add_argument("--out-json", default="data/eval/corpus_char_coverage_audit_20261225.json")
     args = ap.parse_args()
@@ -601,13 +519,7 @@ def main() -> int:
     out_md = ROOT / args.out_md
     out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     out_md.write_text(render_markdown(report), encoding="utf-8")
-
-    print(f"Wrote audit report -> {out_md} and {out_json}\n")
-    for style, st in report["styles"].items():
-        print(
-            f"  {style:24s} | corp={st['n_active_corpora']:2d} | docs={st['total_docs']:5d} | lines={st['total_lines']:6d} "
-            f"| miss={st['missing_count']:2d} | rare<20={st['critical_rare_count']:2d} | low<100={st['low_count']:2d} | narrow={st['low_variation_count']:2d} | nonNFC={st['non_nfc_pct']:5.1f}%"
-        )
+    print(f"\nWrote upgraded audit report -> {out_md} and {out_json}", flush=True)
     return 0
 
 

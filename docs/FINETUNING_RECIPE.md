@@ -18,7 +18,7 @@ This document is **not** a one-off write-up — it must stay in sync with every 
 
 ---
 
-## 1. The 6 Non-Negotiable Training Invariants
+## 1. The 7 Non-Negotiable Training Invariants
 
 1. **Fresh-From-Original-Base (Zero Chaining):** Always train clean specialist checkpoints **fresh from the original foundation base** (`BiblIA`, `Muharaf`, `Sophro Mhiro`, `CATMuS 1.6`, `McCATMuS V1`, PTA `greek_minuscule_s9-12_NFC`, `pp-ocrv6-medium.safetensors`, `pp-ocrv6-ethiopic.safetensors`) on the **full combined clean dataset (`existing_clean + new_clean`)** in a single run. Never chain `clean_v1 → clean_v2 → clean_v3` or `synth_v1 → synth_v2` (prevents catastrophic forgetting, old-data overweighting, and drift).
 2. **Strict Clean vs. Synthetic Separation:** Keep pure human-GT models (`<domain>_ft`, `synthetic_augmented: False`) strictly separate from synthetic-hardened models (`<domain>_ft_synth_vN`, `synthetic_augmented: True`). Train promoted synthetic variants **fresh from the same original foundation base** on **`~75%` full clean GT + `~25%` curriculum synthetic** in one joint run so clean-vs-synth A/B comparisons remain controlled on identical epoch budgets.
@@ -32,6 +32,11 @@ This document is **not** a one-off write-up — it must stay in sync with every 
    - Commercial-safe bases + corpora (`CC0-1.0`, `Apache-2.0`, `MIT`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `CC-BY-2.0`) → **`frohrweck/rediscover-models`**.
    - Non-commercial bases or corpora (`CC-BY-NC-4.0`, `CC-BY-NC-SA-4.0`, or institutional state-library image restrictions) → **`frohrweck/rediscover-models-nc`** or **`frohrweck/rediscover-hebrew-genizah-nc`**.
    - Never bundle restricted library scans in Git or Hugging Face; publish weights, configs, scorecards, and reproducible fetch manifests only.
+7. **Full-Alphabet, Case/Digit/Symbol, Language-Distribution, Illuminated-Initial & Sub-Style Coverage:** Before training any specialist, audit the training split against the **entire known canonical alphabet** of the script (`scripts/audit_corpus_char_coverage.py` + `src/rediscover/ocr/datasets/char_balancer.py`):
+   - **Count lowercase and uppercase strictly separately** (never fold `Ä/ä`, `Ö/ö`, `Ü/ü`, `Q/q`, `Ω/ω`, `Ա/ա`), alongside positional finals (`ך ם ן ף ץ`), script-specific letters/diacritics (`ß ſ ϧ گ ڭ`), **numbers/digits** (`0–9`, `٠–٩`, `۰–۹`, `፩–፲`, `०–९`, `༠–༩`), and **archival symbols/punctuation** (`§ ¶ † ⁊ ꝑ ꝓ ꝵ ½ …`).
+   - **Match natural-language letter distributions (`1 - JSD`):** Flag letters `< 0.35×` expected prose frequency so narrow ledger/formulaic corpora do not starve rare letters.
+   - **Cover within-script sub-styles evenly:** Balance slanted vs. straight/upright, formal charter vs. flowing cursive, and regional variants (e.g., Sahidic vs. Bohairic, Caroline vs. Gothic vs. Cursiva) via train-split-only capped sampling (`balance_training_lines(..., max_repeat=4)`) plus extensive multi-archive data so natural variation emerges organically.
+   - **Include illuminated / decorated / sweeping calligraphic initials** (`has_illuminated_initial`, e.g. *Kadelle* loops, zoomorphic/rubricated display caps) in both BLLA layout and HTR recognition training, and explicitly fill any `0×` missing-character gaps via targeted corpus pulls or Synth Lab rather than silently pruning them away.
 
 ---
 
@@ -73,6 +78,13 @@ Run **every** new or combined corpus through these gates before launching `ketos
    - Unicode normalization consistency (`NFC` for legacy `.mlmodel`, `NFD` for `PP-OCRv6`)
 4. **Sort, Quarantine & Disjoint Split:** Run `scripts/section13_sort_and_quarantine.py` (Wave B ONNX visual router + Stage 2 `TextLanguageSorter` + global eval quarantine + `scribe_embed` hand-cluster disjoint splits so the same scribe/codex never lands in both train and val/test).
 5. **Check Line-to-GT Alignment & Annotation Conventions:** Audit for split mismatches (e.g., editorial word-spacing mismatch between train vs. test in SCAM-A, or Recto+Verso GT matched to single-side scans).
+6. **Full-Alphabet, Case/Digit/Symbol, Distribution & Sub-Style Coverage Gate (Invariant #7):**
+   ```powershell
+   .venv\Scripts\python.exe scripts/audit_corpus_char_coverage.py
+   ```
+   - Inspect missing (`0×`), critically rare (`< 20×`), and narrow-variety characters across **lowercase and uppercase separately**, positional finals, diacritics, **digits**, **archival symbols**, and **illuminated/decorated initials**.
+   - Check **Language Distribution Fit (`1 - JSD`)** and **within-script sub-style balance entropy** (slanted vs. straight/upright, formal charter vs. cursive, regional variants).
+   - Apply train-split-only capped balancing (`balance_training_lines()` in `src/rediscover/ocr/datasets/char_balancer.py`, `max_repeat=4`) and feed the emitted `gap_manifest` directly into corpus pulls or Synth Lab (`0×` gaps and illuminated initials).
 
 ---
 
@@ -248,6 +260,7 @@ Run **every** new or combined corpus through these gates before launching `ketos
 
 ## Changelog
 
+- **`2026-12-25` (v1.6):** Added Invariant #7 & §3 Step 6 — **Full-Alphabet, Case-Separated, Digit, Symbol, Language-Distribution (`1-JSD`), Illuminated-Initial & Sub-Style Coverage Gate** (`scripts/audit_corpus_char_coverage.py` + `src/rediscover/ocr/datasets/char_balancer.py`), synced with `AGENTS.md` and `.agents/skills/rediscover-ocr-training/SKILL.md`.
 - **`2026-12-25` (v1.5):** Added Empirical Lessons #15–16 (Kraken 7 `.arrow` nested `lines.text` codec-pruning fix, confirmed 10-ep cold-head Devanagari negative result, and verified Living-Font OOV cross-codex generalization gain `+0.0090` `tri_f1` / `+137` GT hits) and updated Recipe E to `script_router_cnn_v2.onnx` (24 routes / 12 scripts).
 - **`2026-12-24` (v1.4):** Added Empirical Lesson #14 documenting `blla_wave7_commercial` (`CC-BY-4.0`) — GroupNorm Model Soup (`0.55 × Wave 6 + 0.45 × Wave 7 water_stain_bridge`) shattering the complex-layout vs. water-damaged-prose Pareto frontier, plus pre-rec stitching findings and Kraken 7 `save_model` `model_type` list serialization fix.
 - **`2026-12-23` (v1.3):** Added Empirical Lesson #13 documenting `blla_wave6_commercial` (`CC-BY-4.0`) promotion, Cand 1 vs. Cand 2 `cBAD 2017 Complex` ablation proof, and the `DIVA-HisDB` e-codices `CC-BY-NC-4.0` dual-layer license catch.
