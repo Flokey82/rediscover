@@ -446,6 +446,8 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
 
     assert ROUTER_ROUTES["german_fraktur_print"]["kraken_preset"] == "ppocrv6_multilingual"
     assert ROUTER_ROUTES["greek_uncial"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["german_kurrent"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["german_kanzlei"]["kraken_preset"] == "ppocrv6_multilingual"
 
     # All 5 newly added exotic / Slavonic routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (
