@@ -40,6 +40,7 @@ from rediscover.ocr.synthetic.operators_structural import (
 from rediscover.ocr.synthetic.operators_strike import apply_strikethroughs
 from rediscover.ocr.synthetic.operators_tears import apply_structural_tears, build_tear_lines
 from rediscover.ocr.synthetic.operators_substrate import (
+    NOTEBOOK_PAPER_STYLES,
     apply_foxing,
     apply_substrate_browning_and_cast,
     apply_substrate_fiber_texture,
@@ -279,7 +280,7 @@ def degrade_page(
             )
             ops_trace.append(m)
 
-    is_notebook_ruling = pr.fiber_style in {"lined_notebook", "grid_notebook"}
+    is_notebook_ruling = pr.fiber_style in NOTEBOOK_PAPER_STYLES
     if (is_notebook_ruling and rng.random() < _scale_prob(pr.fiber_prob, s)) or _bucket_on("fiber", _scale_prob(pr.fiber_prob, s)):
         tile = None
         if asset_bank is not None and not is_notebook_ruling:
@@ -354,13 +355,16 @@ def degrade_page(
         if donor_bgr is not None:
             donor_ink = decompose_document(donor_bgr).ink_density
         op_lo = pr.bleedthrough_opacity[0] * s
-        op_hi = min(0.36, pr.bleedthrough_opacity[1] * s)
+        op_hi = min(0.68, pr.bleedthrough_opacity[1] * s)
         layers, m = apply_verso_bleedthrough(
             layers,
             rng,
             donor_ink_density=donor_ink,
             opacity_range=(op_lo, max(op_lo + 0.03, op_hi)),
             tint=pr.bleedthrough_tint,
+            sharp_core_weight=pr.bleedthrough_sharp_core,
+            verso_density_multiplier=pr.bleedthrough_density_mult,
+            cross_writing_prob=pr.bleedthrough_cross_writing_prob,
         )
         ops_trace.append(m)
 

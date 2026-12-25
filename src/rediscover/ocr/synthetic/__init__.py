@@ -1,6 +1,15 @@
 """Phase 5.3d Synthetic Physical-Damage & Ink-Degradation Engine for existing historical manuscripts."""
 
 from rediscover.ocr.synthetic.asset_bank import AssetBank, build_asset_bank, collect_eval_quarantine_stems
+from rediscover.ocr.synthetic.bleedthrough_dense import (
+    DenseBleedthroughPage,
+    PackedLineGT,
+    extract_clean_ink_density,
+    generate_dense_bleedthrough_dataset,
+    snap_y_to_paper_lines,
+    synthesize_high_density_page,
+)
+from rediscover.ocr.synthetic.operators_substrate import NOTEBOOK_PAPER_STYLES
 from rediscover.ocr.synthetic.decompose import DocumentLayers, compose_document, decompose_document
 from rediscover.ocr.synthetic.glyph_masks import GLYPH_MASK_FAMILIES, sample_glyph_tear_mask
 from rediscover.ocr.synthetic.gt_trimmer import (

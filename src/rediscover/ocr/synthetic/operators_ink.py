@@ -321,11 +321,22 @@ def apply_verso_bleedthrough(
     opacity_range: tuple[float, float] = (0.10, 0.28),
     diffusion_iters: tuple[int, int] = (4, 10),
     tint: str | None = None,
+    sharp_core_weight: float = 0.0,
+    verso_density_multiplier: float = 1.0,
+    cross_writing_prob: float = 0.0,
+    ink_pooling_gamma: float = 1.0,
 ) -> tuple[DocumentLayers, dict]:
     """Composite anisotropically diffused verso ink behind foreground strokes.
 
-    Matches both warm iron-gall bleed-through (`wellcome_gr_354`, `29_01079`) and
-    cool blue-grey parchment show-through (`syriac_onb_syr1/0258`).
+    Matches warm iron-gall bleed-through (`wellcome_gr_354`, `29_01079`), cool blue-grey
+    parchment show-through (`syriac_onb_syr1/0258`), and heavy thin-rag-paper Biedermeier /
+    notebook bleed-through (`wbr_biedermeier_3965511`, `wellcome_eng_recipes_b19287355`):
+      - `sharp_core_weight` (> 0): dual-component iron-gall bleed with sharp dark quill-pool
+        stroke cores plus wider oxidized fiber-diffused halo.
+      - `verso_density_multiplier` (> 1.0): composites offset/interleaved verso passes so even
+        sparse recto letters receive realistic dense reverse-side writing in interline gaps.
+      - `cross_writing_prob`: optional 90-deg cross-written verso pass (classic 19c Kreuzbrief).
+      - `ink_pooling_gamma` (> 1.0): concentrates soak-through in heavier downstroke pools.
     """
     h, w = layers.ink_density.shape[:2]
 
@@ -345,6 +356,38 @@ def apply_verso_bleedthrough(
     mat = np.float32([[1.0, 0.0, dx], [0.0, 1.0, dy]])
     verso = cv2.warpAffine(verso, mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
 
+    # Higher-density verso synthesis: interleave shifted/scaled passes so sparse pages get dense verso lines
+    density_mult = max(1.0, float(verso_density_multiplier))
+    extra_passes = 0
+    if density_mult > 1.05:
+        n_extra = int(round(density_mult)) - 1
+        if density_mult - int(density_mult) > 0.15 and rng.random() < (density_mult - int(density_mult)):
+            n_extra = max(1, n_extra + 1)
+        n_extra = min(3, max(1, n_extra))
+        base_v = verso.copy()
+        for pi in range(n_extra):
+            # Shift vertically by ~3-11% of page height (interleaves between recto/verso baselines)
+            s_dy = int(rng.choice([-1, 1]) * rng.uniform(0.035, 0.115) * h)
+            s_dx = int(rng.integers(-max(8, w // 14), max(9, w // 14)))
+            cand = cv2.flip(base_v, 0) if (pi % 2 == 1 and rng.random() < 0.5) else base_v
+            m_sh = np.float32([[1.0, 0.0, s_dx], [0.0, 1.0, s_dy]])
+            shifted = cv2.warpAffine(cand, m_sh, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+            # Attenuate slightly so stacked passes look natural rather than clipping
+            verso = np.maximum(verso, shifted * float(rng.uniform(0.78, 0.98)))
+            extra_passes += 1
+
+    # Optional 90-degree cross-writing ("Kreuzbrief") verso pass common in 19c correspondence
+    did_cross_write = False
+    if cross_writing_prob > 0.0 and rng.random() < float(cross_writing_prob):
+        rot_k = 1 if rng.random() < 0.5 else 3
+        rot_v = cv2.resize(np.rot90(src, rot_k), (w, h), interpolation=cv2.INTER_LINEAR)
+        verso = np.maximum(verso, rot_v * float(rng.uniform(0.55, 0.85)))
+        did_cross_write = True
+
+    if ink_pooling_gamma > 1.01:
+        vmax = max(1e-4, float(np.percentile(verso, 99.5)))
+        verso = np.power(np.clip(verso / vmax, 0.0, 1.5), float(ink_pooling_gamma)) * vmax
+
     iters = int(rng.integers(diffusion_iters[0], diffusion_iters[1] + 1))
     horiz_bias = float(rng.uniform(1.1, 1.7)) if rng.random() < 0.7 else float(rng.uniform(0.65, 0.95))
     # Run diffusion at <= 960px for fast execution (~10 ms) then upsample smoothly
@@ -358,15 +401,27 @@ def apply_verso_bleedthrough(
 
     # Extra optical fiber-scattering blur so donor ink reads as true translucent show-through
     soft_sigma = float(rng.uniform(1.1, 2.2)) * (min(h, w) / 900.0)
-    verso_diff = cv2.GaussianBlur(verso_diff, (0, 0), sigmaX=max(0.8, soft_sigma))
+    verso_halo = cv2.GaussianBlur(verso_diff, (0, 0), sigmaX=max(0.8, soft_sigma))
+
+    # Dual-component physics: blend crisp iron-gall soak-through stroke core + wider halo
+    core_w = float(np.clip(sharp_core_weight, 0.0, 0.85))
+    if core_w > 0.01:
+        core_sigma = max(0.4, 0.55 * (min(h, w) / 900.0))
+        verso_core = cv2.GaussianBlur(verso, (0, 0), sigmaX=core_sigma)
+        # Emphasize denser quill-pool strokes in the sharp core
+        c_max = max(1e-4, float(np.percentile(verso_core, 99.5)))
+        verso_core = np.power(np.clip(verso_core / c_max, 0.0, 1.3), 1.18) * c_max
+        verso_combined = (1.0 - core_w) * verso_halo + core_w * verso_core
+    else:
+        verso_combined = verso_halo
 
     # Spatially vary bleed intensity & keep strictly inside the document leaf (never on museum mats!)
-    porosity = 0.50 + 0.65 * fbm2d(h, w, rng, base_grid=3, octaves=3)
+    porosity = 0.55 + 0.65 * fbm2d(h, w, rng, base_grid=3, octaves=3)
     opacity = float(rng.uniform(*opacity_range))
     ek = max(5, int(min(h, w) * 0.012) | 1)
     inner_doc = cv2.erode(layers.parchment_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ek, ek)))
     doc_gate = cv2.GaussianBlur((inner_doc > 0).astype(np.float32), (9, 9), sigmaX=2.5)
-    verso_map = verso_diff * porosity * opacity * doc_gate
+    verso_map = verso_combined * porosity * opacity * doc_gate
 
     tint_name = tint or str(rng.choice(["warm_brown", "blue_grey", "neutral_grey"], p=[0.55, 0.25, 0.20]))
     if tint_name == "blue_grey":
@@ -383,5 +438,9 @@ def apply_verso_bleedthrough(
         "opacity": round(opacity, 3),
         "diffusion_iters": iters,
         "tint": tint_name,
+        "sharp_core_weight": round(core_w, 3),
+        "verso_density_multiplier": round(density_mult, 2),
+        "extra_verso_passes": extra_passes,
+        "cross_written": did_cross_write,
         "used_external_donor": donor_ink_density is not None,
     }
