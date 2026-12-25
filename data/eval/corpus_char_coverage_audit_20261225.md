@@ -9,18 +9,18 @@
 
 | Script Style | Corpora | Lines | Missing (Letters/Digits) | Rare `<20` (L/D) | Missing Symbols | Lang Dist Fit (`1-JSD`) | Sub-Style Entropy | Missing Sub-Styles | Illum Initials | Non-NFC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`german_kurrent`** | 2 | 3,585 | **0** | 6 | 7 | **0.996** | 0.21 | 3 | 0 | 0.0% |
-| **`german_kanzlei`** | 5 | 31,981 | **2** | 2 | 10 | **0.986** | 0.34 | 1 | 0 | 0.0% |
-| **`latin_medieval`** | 10 | 14,747 | **0** | 7 | 1 | **0.991** | 0.79 | 0 | 0 | 14.2% |
-| **`western_humanist_16c`** | 1 | 8,074 | **15** | 14 | 7 | **0.998** | — | — | 0 | 0.9% |
+| **`german_kurrent`** | 6 | 161,434 | **0** | 2 | 1 | **0.996** | 0.50 | 1 | 0 | 0.1% |
+| **`german_kanzlei`** | 5 | 23,610 | **2** | 3 | 10 | **0.986** | 0.42 | 1 | 0 | 0.0% |
+| **`latin_medieval`** | 10 | 12,109 | **0** | 9 | 1 | **0.987** | 0.77 | 0 | 0 | 17.3% |
+| **`western_humanist_16c`** | 1 | 4,037 | **15** | 15 | 7 | **0.998** | — | — | 0 | 0.9% |
 | **`european_early_modern`** | 5 | 29,289 | **0** | 3 | 2 | **0.994** | 0.76 | 0 | 0 | 20.0% |
-| **`greek_byzantine`** | 9 | 23,902 | **1** | 9 | 3 | **0.984** | 0.83 | 0 | 0 | 8.2% |
+| **`greek_byzantine`** | 10 | 25,747 | **1** | 7 | 1 | **0.984** | 0.88 | 0 | 0 | 11.5% |
 | **`greek_papyrus`** | 1 | 189 | **3** | 1 | 3 | **0.950** | — | — | 0 | 0.0% |
 | **`hebrew_manuscript`** | 2 | 41,051 | **0** | 0 | 0 | **0.998** | 0.56 | 1 | 0 | 3.7% |
 | **`arabic_manuscript`** | 3 | 19,921 | **8** | 2 | 1 | **0.988** | 0.39 | 0 | 0 | 2.5% |
 | **`ottoman_riqah`** | 2 | 11,690 | **0** | 13 | 1 | **0.951** | 0.00 | 1 | 0 | 10.3% |
-| **`persian_nastaliq`** | 1 | 3,662 | **16** | 0 | 7 | **0.981** | — | — | 0 | 0.0% |
-| **`syriac_codex`** | 3 | 38,969 | **0** | 0 | 1 | — | 0.29 | 0 | 0 | 0.3% |
+| **`persian_nastaliq`** | 2 | 14,267 | **1** | 8 | 0 | **0.971** | — | — | 0 | 2.2% |
+| **`syriac_codex`** | 3 | 21,133 | **0** | 0 | 1 | — | 0.45 | 0 | 0 | 0.3% |
 | **`coptic_codex`** | 1 | 1,445 | **26** | 2 | 2 | — | 0.00 | 1 | 0 | 0.0% |
 | **`armenian_bolorgir`** | 1 | 3,408 | **21** | 14 | 1 | — | — | — | 0 | 0.0% |
 | **`ethiopic_geez`** | 1 | 4,000 | **0** | 4 | 1 | — | — | — | 0 | 0.0% |
@@ -31,51 +31,52 @@
 
 ## 2. Per-Style Detailed Breakdown (Lowercase, Uppercase, Digits, Symbols, Distribution & Sub-Styles)
 
-### `german_kurrent` (3,585 lines, 3,222 docs, 2 corpora)
-- **Corpora:** `s13_german_dresden_kurrent` (383L / 20d), `s13_german_kurrent_19c_swiss` (3,202L / 3202d)
-- **Sub-Style Balance:** entropy=`0.21`, max_share=`89.3%` (`formal_straight_ledger`:3,202L, `early_17c_18c_kurrent`:383L) | **Missing sub-styles:** `slanted_personal_correspondence`, `late_suetterlin_20c`, `mixed_antiqua_letterhead`
-- **Language Distribution Fit (`german` prior):** `1-JSD = 0.996` | **Under-represented (`<0.35×`):** None
-- **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
-- **`core_lower`:** **Low (`20–99`):** `j`(81×/80d), `q`(31×/31d), `x`(45×/43d)
-- **`core_upper`:** **Crit Rare (`<20`):** `Q`(9×/9d), `X`(8×/6d), `Y`(1×/1d) | **Narrow Variety:** `I`(150×, 1c/133d)
-- **`special`:** **Crit Rare (`<20`):** `Ä`(4×/4d), `Ö`(2×/2d), `Ü`(12×/12d) | **Narrow Variety:** `ſ`(216×, 1c/19d)
-- **`digits` (10/10):** Full coverage & good cross-doc variety!
-- **`symbols`:** **MISSING (`0`):** `! ¶ † + ¼ ½ ¾` | **Crit Rare (`<20`):** `?`(2×/2d), `–`(10×/9d), `„`(3×/3d), `“`(1×/1d), `'`(5×/5d), `§`(4×/4d), `%`(9×/9d) | **Low (`20–99`):** `;`(62×/55d), `(`(97×/94d), `/`(88×/64d), `"`(34×/26d) | **Narrow Variety:** `"`(34×, 1c/26d)
-
-### `german_kanzlei` (31,981 lines, 1,203 docs, 5 corpora)
-- **Corpora:** `german_stabs_ratsbuch_16c` (16,742L / 390d), `s13_german_bbaw_kanzlei` (2,177L / 50d), `s13_german_bbaw_waterdamaged` (2,258L / 53d), `s13_german_icfhr2016_kanzlei` (10,544L / 450d), `em_bullinger_lat_deu_16c` (260L / 260d)
-- **Sub-Style Balance:** entropy=`0.34`, max_share=`85.3%` (`civic_council_protocol`:27,286L, `water_damaged_archival`:2,258L, `formal_charter_kanzlei`:2,177L, `mixed_latin_german`:260L) | **Missing sub-styles:** `flowing_cursive_codex`
-- **Language Distribution Fit (`german` prior):** `1-JSD = 0.986` | **Under-represented (`<0.35×`):** `ä`(0.05% vs 0.59%), `ß`(0.02% vs 0.30%)
+### `german_kurrent` (161,434 lines, 6,256 docs, 6 corpora)
+- **Corpora:** `s13_german_dresden_kurrent` (383L / 20d), `german_dresden_hofdiarium_1665` (218L / 10d), `german_dresden_hofdiarium_1653` (314L / 12d), `s13_german_kurrent_19c_swiss` (3,202L / 3202d), `german_semper_manuscripts_19c` (85,572L / 2023d), `german_semper_proofs_19c` (71,745L / 989d)
+- **Sub-Style Balance:** entropy=`0.50`, max_share=`53.0%` (`slanted_personal_correspondence`:85,572L, `mixed_antiqua_letterhead`:71,745L, `formal_straight_ledger`:3,202L, `early_17c_18c_kurrent`:915L) | **Missing sub-styles:** `late_suetterlin_20c`
+- **Language Distribution Fit (`german` prior):** `1-JSD = 0.996` | **Under-represented (`<0.35×`):** `ß`(0.01% vs 0.30%)
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
 - **`core_lower` (26/26):** Full coverage & good cross-doc variety!
-- **`core_upper`:** **MISSING (`0`):** `X` | **Crit Rare (`<20`):** `Y`(7×/7d) | **Low (`20–99`):** `Q`(30×/27d)
-- **`special`:** **MISSING (`0`):** `Ä` | **Crit Rare (`<20`):** `Ö`(12×/12d) | **Low (`20–99`):** `Ü`(36×/34d) | **Narrow Variety:** `Ü`(36×, 1c/34d)
+- **`core_upper`:** **Low (`20–99`):** `Y`(48×/33d)
+- **`special`:** **Crit Rare (`<20`):** `Ä`(18×/16d), `Ö`(5×/5d) | **Low (`20–99`):** `Ü`(20×/20d)
 - **`digits` (10/10):** Full coverage & good cross-doc variety!
-- **`symbols`:** **MISSING (`0`):** `? – „ “ § ¶ † % ¼ ½` | **Crit Rare (`<20`):** `!`(3×/3d), `"`(13×/7d), `+`(2×/1d), `¾`(1×/1d) | **Low (`20–99`):** `;`(30×/29d), `(`(88×/81d), `)`(88×/81d) | **Narrow Variety:** `;`(30×, 1c/29d)
+- **`symbols`:** **MISSING (`0`):** `¶` | **Crit Rare (`<20`):** `%`(10×/10d), `¼`(5×/5d), `¾`(5×/4d) | **Low (`20–99`):** `†`(75×/57d), `½`(33×/24d)
+- **Top Combining Marks (post-NFC):** `U+0313` (combining comma above: 7×)
+
+### `german_kanzlei` (23,610 lines, 1,008 docs, 5 corpora)
+- **Corpora:** `german_stabs_ratsbuch_16c` (8,371L / 195d), `s13_german_bbaw_kanzlei` (2,177L / 50d), `s13_german_bbaw_waterdamaged` (2,258L / 53d), `s13_german_icfhr2016_kanzlei` (10,544L / 450d), `em_bullinger_lat_deu_16c` (260L / 260d)
+- **Sub-Style Balance:** entropy=`0.42`, max_share=`80.1%` (`civic_council_protocol`:18,915L, `water_damaged_archival`:2,258L, `formal_charter_kanzlei`:2,177L, `mixed_latin_german`:260L) | **Missing sub-styles:** `flowing_cursive_codex`
+- **Language Distribution Fit (`german` prior):** `1-JSD = 0.986` | **Under-represented (`<0.35×`):** `ä`(0.05% vs 0.59%), `ß`(0.03% vs 0.30%)
+- **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
+- **`core_lower` (26/26):** Full coverage & good cross-doc variety!
+- **`core_upper`:** **MISSING (`0`):** `X` | **Crit Rare (`<20`):** `Y`(4×/4d) | **Low (`20–99`):** `Q`(30×/27d)
+- **`special`:** **MISSING (`0`):** `Ä` | **Crit Rare (`<20`):** `Ö`(8×/8d), `Ü`(18×/17d)
+- **`digits` (10/10):** Full coverage & good cross-doc variety!
+- **`symbols`:** **MISSING (`0`):** `? – „ “ § ¶ † % ¼ ½` | **Crit Rare (`<20`):** `!`(3×/3d), `"`(13×/7d), `+`(2×/1d), `¾`(1×/1d) | **Low (`20–99`):** `;`(30×/29d), `(`(63×/58d), `)`(63×/58d) | **Narrow Variety:** `;`(30×, 1c/29d)
 - **Top Combining Marks (post-NFC):** `U+0305` (combining overline: 3,478×), `U+0308` (combining diaeresis: 61×), `U+0304` (combining macron: 56×), `U+0366` (combining latin small letter o: 8×)
 
-### `latin_medieval` (14,747 lines, 1,232 docs, 10 corpora)
-- **Corpora:** `latin_catmus_caroline` (200L / 200d), `latin_catmus_cursiva` (200L / 200d), `latin_catmus_humanistica` (200L / 200d), `latin_catmus_hybrida` (200L / 200d), `latin_catmus_textualis` (200L / 200d), `latin_onb_2160_9c_carol` (3,568L / 57d), `latin_onb_3891_13c` (2,018L / 28d), `latin_paris_bible_gothic` (1,700L / 19d), `latin_transcriboquest_2025` (549L / 6d), `italian_htromance_med` (5,912L / 122d)
-- **Sub-Style Balance:** entropy=`0.79`, max_share=`41.4%` (`gothic_cursiva`:6,112L, `gothic_textualis`:3,918L, `caroline_precaroline`:3,768L, `hybrida_bastarda`:749L, `humanistica`:200L) | **Missing sub-styles:** None
-- **Language Distribution Fit (`latin` prior):** `1-JSD = 0.991` | **Under-represented (`<0.35×`):** None
+### `latin_medieval` (12,109 lines, 1,192 docs, 10 corpora)
+- **Corpora:** `latin_catmus_caroline` (200L / 200d), `latin_catmus_cursiva` (200L / 200d), `latin_catmus_humanistica` (200L / 200d), `latin_catmus_hybrida` (200L / 200d), `latin_catmus_textualis` (200L / 200d), `latin_onb_2160_9c_carol` (1,939L / 31d), `latin_onb_3891_13c` (1,009L / 14d), `latin_paris_bible_gothic` (1,700L / 19d), `latin_transcriboquest_2025` (549L / 6d), `italian_htromance_med` (5,912L / 122d)
+- **Sub-Style Balance:** entropy=`0.77`, max_share=`50.5%` (`gothic_cursiva`:6,112L, `gothic_textualis`:2,909L, `caroline_precaroline`:2,139L, `hybrida_bastarda`:749L, `humanistica`:200L) | **Missing sub-styles:** None
+- **Language Distribution Fit (`latin` prior):** `1-JSD = 0.987` | **Under-represented (`<0.35×`):** `v`(0.33% vs 1.00%)
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
-- **NFC/NFD Drift Alert:** `2,094` lines (`14.2%`) non-NFC — normalize before codec pruning!
-- **`core_lower`:** **Crit Rare (`<20`):** `w`(6×/6d) | **Low (`20–99`):** `k`(32×/24d)
-- **`core_upper`:** **Crit Rare (`<20`):** `W`(2×/2d), `Y`(8×/8d), `Z`(13×/5d) | **Low (`20–99`):** `G`(72×/55d), `H`(84×/50d), `J`(46×/14d) | **Narrow Variety:** `J`(46×, 1c/14d)
+- **NFC/NFD Drift Alert:** `2,093` lines (`17.3%`) non-NFC — normalize before codec pruning!
+- **`core_lower`:** **Crit Rare (`<20`):** `w`(3×/3d) | **Low (`20–99`):** `k`(27×/19d)
+- **`core_upper`:** **Crit Rare (`<20`):** `W`(1×/1d), `Y`(6×/6d), `Z`(13×/5d) | **Low (`20–99`):** `G`(67×/50d), `H`(72×/41d), `J`(46×/14d) | **Narrow Variety:** `J`(46×, 1c/14d)
 - **`special`:** **Crit Rare (`<20`):** `æ`(5×/3d), `œ`(13×/5d)
-- **`digits`:** **Crit Rare (`<20`):** `0`(16×/12d) | **Low (`20–99`):** `1`(72×/43d), `3`(57×/41d), `4`(60×/48d), `5`(29×/23d), `6`(22×/22d), `7`(28×/22d), `8`(20×/20d), `9`(46×/38d)
+- **`digits`:** **Crit Rare (`<20`):** `0`(13×/10d), `6`(17×/17d), `8`(18×/18d) | **Low (`20–99`):** `1`(51×/35d), `2`(77×/53d), `3`(39×/31d), `4`(42×/35d), `5`(25×/20d), `7`(22×/17d), `9`(37×/30d)
 - **`symbols`:** **MISSING (`0`):** `†` | **Crit Rare (`<20`):** `!`(4×/2d), `?`(6×/6d), `(`(2×/2d), `)`(2×/2d) | **Low (`20–99`):** `¶`(54×/30d), `ꝵ`(21×/6d)
 - **Top Combining Marks (post-NFC):** `U+0304` (combining macron: 767×), `U+033E` (combining vertical tilde: 460×), `U+0303` (combining tilde: 425×), `U+0365` (combining latin small letter i: 293×)
 
-### `western_humanist_16c` (8,074 lines, 284 docs, 1 corpora)
-- **Corpora:** `em_gwalther_16c_humanist` (8,074L / 284d)
+### `western_humanist_16c` (4,037 lines, 142 docs, 1 corpora)
+- **Corpora:** `em_gwalther_16c_humanist` (4,037L / 142d)
 - **Language Distribution Fit (`latin` prior):** `1-JSD = 0.998` | **Under-represented (`<0.35×`):** None
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
-- **`core_lower`:** **MISSING (`0`):** `j k w` | **Crit Rare (`<20`):** `z`(6×/6d)
-- **`core_upper`:** **MISSING (`0`):** `J K W` | **Crit Rare (`<20`):** `X`(4×/4d), `Y`(4×/4d), `Z`(2×/2d) | **Low (`20–99`):** `B`(90×/66d), `G`(92×/72d)
-- **`special`:** **MISSING (`0`):** `ä ö Ä Ö Ü ß ſ æ œ` | **Crit Rare (`<20`):** `ü`(4×/4d)
-- **`digits`:** **Crit Rare (`<20`):** `0`(6×/6d), `2`(12×/12d), `3`(2×/2d), `4`(8×/8d), `5`(4×/2d), `6`(2×/2d), `7`(4×/4d), `8`(2×/2d), `9`(2×/2d) | **Low (`20–99`):** `1`(26×/16d)
-- **`symbols`:** **MISSING (`0`):** `/ ¶ † ⁊ ꝑ ꝓ ꝵ` | **Crit Rare (`<20`):** `;`(2×/2d), `!`(12×/10d), `-`(2×/2d) | **Low (`20–99`):** `:`(32×/26d)
+- **`core_lower`:** **MISSING (`0`):** `j k w` | **Crit Rare (`<20`):** `z`(3×/3d)
+- **`core_upper`:** **MISSING (`0`):** `J K W` | **Crit Rare (`<20`):** `X`(2×/2d), `Y`(2×/2d), `Z`(1×/1d) | **Low (`20–99`):** `B`(45×/33d), `G`(46×/36d), `L`(60×/49d), `R`(92×/67d)
+- **`special`:** **MISSING (`0`):** `ä ö Ä Ö Ü ß ſ æ œ` | **Crit Rare (`<20`):** `ü`(2×/2d)
+- **`digits`:** **Crit Rare (`<20`):** `0`(3×/3d), `1`(13×/8d), `2`(6×/6d), `3`(1×/1d), `4`(4×/4d), `5`(2×/1d), `6`(1×/1d), `7`(2×/2d), `8`(1×/1d), `9`(1×/1d)
+- **`symbols`:** **MISSING (`0`):** `/ ¶ † ⁊ ꝑ ꝓ ꝵ` | **Crit Rare (`<20`):** `;`(1×/1d), `:`(16×/13d), `!`(6×/5d), `-`(1×/1d) | **Low (`20–99`):** `(`(82×/59d), `)`(83×/59d)
 
 ### `european_early_modern` (29,289 lines, 467 docs, 5 corpora)
 - **Corpora:** `em_english_sloane_17c` (7,070L / 195d), `em_italian_episearch_18c` (296L / 17d), `em_catmus_modern_multilang` (15,775L / 24d), `s13_french_cremma17` (2,129L / 107d), `s13_french_cremma18` (4,019L / 124d)
@@ -90,16 +91,16 @@
 - **`symbols`:** **MISSING (`0`):** `§ ¶` | **Crit Rare (`<20`):** `!`(17×/7d) | **Narrow Variety:** `"`(541×, 1c/13d)
 - **Top Combining Marks (post-NFC):** `U+0303` (combining tilde: 214×), `U+0304` (combining macron: 3×), `U+0363` (combining latin small letter a: 1×), `U+0336` (combining long stroke overlay: 1×)
 
-### `greek_byzantine` (23,902 lines, 761 docs, 9 corpora)
-- **Corpora:** `greek_eparchos_16c` (2,272L / 120d), `greek_hpgtr_barocci` (1,698L / 70d), `greek_palatine_anthology_10c` (3,374L / 70d), `greek_stavronikita_14c` (1,038L / 54d), `greek_stavronikita_15c` (1,006L / 44d), `greek_stavronikita_79_16c` (803L / 40d), `greek_vat2228_phil130` (10,905L / 265d), `s13_greek_bnf1360` (612L / 11d), `s13_greek_helldate` (2,194L / 87d)
-- **Sub-Style Balance:** entropy=`0.83`, max_share=`62.7%` (`renaissance_cursive_15c_16c`:14,986L, `early_byzantine_10c_12c`:5,072L, `late_byzantine_13c_14c`:3,844L) | **Missing sub-styles:** None
+### `greek_byzantine` (25,747 lines, 851 docs, 10 corpora)
+- **Corpora:** `greek_eparchos_16c` (2,272L / 120d), `greek_hpgtr_barocci` (1,698L / 70d), `greek_palatine_anthology_10c` (3,374L / 70d), `greek_stavronikita_14c` (1,038L / 54d), `greek_stavronikita_15c` (1,006L / 44d), `greek_stavronikita_79_16c` (803L / 40d), `greek_vat2228_phil130` (10,905L / 265d), `greek_dresden_a151` (1,845L / 90d), `s13_greek_bnf1360` (612L / 11d), `s13_greek_helldate` (2,194L / 87d)
+- **Sub-Style Balance:** entropy=`0.88`, max_share=`58.2%` (`renaissance_cursive_15c_16c`:14,986L, `late_byzantine_13c_14c`:5,689L, `early_byzantine_10c_12c`:5,072L) | **Missing sub-styles:** None
 - **Language Distribution Fit (`greek` prior):** `1-JSD = 0.984` | **Under-represented (`<0.35×`):** None
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
-- **NFC/NFD Drift Alert:** `1,965` lines (`8.2%`) non-NFC — normalize before codec pruning!
+- **NFC/NFD Drift Alert:** `2,951` lines (`11.5%`) non-NFC — normalize before codec pruning!
 - **`core_lower` (25/25):** Full coverage & good cross-doc variety!
-- **`core_upper`:** **MISSING (`0`):** `Ω` | **Crit Rare (`<20`):** `Ζ`(5×/4d), `Η`(3×/2d), `Ι`(4×/3d), `Ν`(18×/18d), `Ξ`(4×/2d), `Ρ`(2×/2d), `Υ`(1×/1d), `Χ`(11×/10d), `Ψ`(3×/3d) | **Low (`20–99`):** `Α`(25×/24d), `Β`(20×/13d), `Γ`(38×/32d), `Ε`(53×/40d), `Θ`(61×/31d), `Κ`(96×/66d), `Λ`(35×/22d), `Μ`(45×/39d), `Ο`(67×/55d), `Σ`(62×/46d) … (+1)
+- **`core_upper`:** **MISSING (`0`):** `Ω` | **Crit Rare (`<20`):** `Ζ`(8×/7d), `Η`(3×/2d), `Ι`(5×/4d), `Ξ`(4×/2d), `Ρ`(2×/2d), `Υ`(10×/8d), `Ψ`(3×/3d) | **Low (`20–99`):** `Α`(25×/24d), `Β`(20×/13d), `Γ`(42×/36d), `Ε`(71×/54d), `Λ`(36×/23d), `Μ`(59×/53d), `Ν`(22×/22d), `Ο`(67×/55d), `Σ`(86×/66d), `Φ`(30×/23d) … (+1)
 - **`special` (29/29):** Full coverage & good cross-doc variety!
-- **`symbols`:** **MISSING (`0`):** `† ( )`
+- **`symbols`:** **MISSING (`0`):** `†` | **Crit Rare (`<20`):** `(`(3×/3d), `)`(3×/3d)
 - **Top Combining Marks (post-NFC):** `U+0308` (combining diaeresis: 1×)
 
 ### `greek_papyrus` (189 lines, 189 docs, 1 corpora)
@@ -145,23 +146,25 @@
 - **`symbols`:** **MISSING (`0`):** `؛` | **Crit Rare (`<20`):** `؟`(14×/2d), `/`(8×/1d) | **Low (`20–99`):** `،`(66×/3d) | **Narrow Variety:** `،`(66×, 1c/3d)
 - **Top Combining Marks (post-NFC):** `U+064E` (arabic fatha: 863×), `U+0651` (arabic shadda: 605×), `U+0652` (arabic sukun: 438×), `U+0650` (arabic kasra: 405×)
 
-### `persian_nastaliq` (3,662 lines, 223 docs, 1 corpora)
-- **Corpora:** `persian_hpmd_nc` (3,662L / 223d)
-- **Language Distribution Fit (`persian` prior):** `1-JSD = 0.981` | **Under-represented (`<0.35×`):** `گ`(0.00% vs 1.79%)
+### `persian_nastaliq` (14,267 lines, 10,828 docs, 2 corpora)
+- **Corpora:** `persian_hpmd_nc` (3,662L / 223d), `nastaliq_nust_uhwr` (10,605L / 10605d)
+- **Language Distribution Fit (`persian` prior):** `1-JSD = 0.971` | **Under-represented (`<0.35×`):** `ه`(1.53% vs 5.95%)
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
+- **NFC/NFD Drift Alert:** `318` lines (`2.2%`) non-NFC — normalize before codec pruning!
 - **`core_lower` (26/26):** Full coverage & good cross-doc variety!
-- **`special`:** **MISSING (`0`):** `گ أ إ ؤ ئ ة` | **Low (`20–99`):** `ژ`(23×/23d)
-- **`digits`:** **MISSING (`0`):** `۰ ۱ ۲ ۳ ۴ ۵ ۶ ۷ ۸ ۹`
-- **`symbols`:** **MISSING (`0`):** `، ؛ ؟ . ( ) -`
+- **`special`:** **MISSING (`0`):** `إ` | **Crit Rare (`<20`):** `أ`(5×/5d) | **Low (`20–99`):** `ژ`(45×/45d), `ة`(22×/20d) | **Narrow Variety:** `گ`(5236×, 1c/4088d), `ؤ`(180×, 1c/173d), `ئ`(5028×, 1c/3871d), `ة`(22×, 1c/20d)
+- **`digits`:** **Crit Rare (`<20`):** `۰`(9×/8d), `۲`(19×/15d), `۵`(15×/15d), `۶`(7×/7d), `۷`(1×/1d), `۸`(2×/2d), `۹`(6×/5d) | **Low (`20–99`):** `۱`(20×/18d), `۳`(21×/15d), `۴`(24×/18d) | **Narrow Variety:** `۱`(20×, 1c/18d), `۳`(21×, 1c/15d), `۴`(24×, 1c/18d)
+- **`symbols`:** **Crit Rare (`<20`):** `؛`(15×/15d) | **Low (`20–99`):** `-`(81×/67d) | **Narrow Variety:** `،`(1576×, 1c/1169d), `؟`(166×, 1c/153d), `.`(417×, 1c/156d), `(`(401×, 1c/335d), `)`(353×, 1c/293d), `-`(81×, 1c/67d)
+- **Top Combining Marks (post-NFC):** `U+0650` (arabic kasra: 95×), `U+064B` (arabic fathatan: 93×), `U+064F` (arabic damma: 76×), `U+0670` (arabic letter superscript alef: 60×)
 
-### `syriac_codex` (38,969 lines, 421 docs, 3 corpora)
-- **Corpora:** `syriac_onb_syr1` (2,868L / 140d), `syriac_stmarks_36_12c` (35,672L / 266d), `s13_syriac_alqosh65` (429L / 15d)
-- **Sub-Style Balance:** entropy=`0.29`, max_share=`91.5%` (`estrangelo`:35,672L, `serto_west_syriac`:2,868L, `east_syriac_alqosh`:429L) | **Missing sub-styles:** None
+### `syriac_codex` (21,133 lines, 288 docs, 3 corpora)
+- **Corpora:** `syriac_onb_syr1` (2,868L / 140d), `syriac_stmarks_36_12c` (17,836L / 133d), `s13_syriac_alqosh65` (429L / 15d)
+- **Sub-Style Balance:** entropy=`0.45`, max_share=`84.4%` (`estrangelo`:17,836L, `serto_west_syriac`:2,868L, `east_syriac_alqosh`:429L) | **Missing sub-styles:** None
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
 - **`core_lower` (22/22):** Full coverage & good cross-doc variety!
 - **`special` (3/3):** Full coverage & good cross-doc variety!
-- **`symbols`:** **MISSING (`0`):** `׃` | **Crit Rare (`<20`):** `܄`(10×/10d) | **Low (`20–99`):** `܂`(84×/32d) | **Narrow Variety:** `܂`(84×, 1c/32d)
-- **Top Combining Marks (post-NFC):** `U+0308` (combining diaeresis: 10,784×), `U+0307` (combining dot above: 8,542×), `U+0323` (combining dot below: 7,394×), `U+073C` (syriac hbasa-esasa dotted: 2,620×)
+- **`symbols`:** **MISSING (`0`):** `׃` | **Crit Rare (`<20`):** `܄`(5×/5d) | **Low (`20–99`):** `܂`(42×/16d) | **Narrow Variety:** `܂`(42×, 1c/16d)
+- **Top Combining Marks (post-NFC):** `U+0308` (combining diaeresis: 6,452×), `U+0307` (combining dot above: 5,035×), `U+0323` (combining dot below: 4,503×), `U+073C` (syriac hbasa-esasa dotted: 2,108×)
 
 ### `coptic_codex` (1,445 lines, 24 docs, 1 corpora)
 - **Corpora:** `exotic_htr_gt/coptic_scam` (1,445L / 24d)

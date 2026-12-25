@@ -33,7 +33,11 @@ CORPORA_ROOT = ROOT / "data" / "corpora_htr"
 STYLE_CORPORA: dict[str, list[str]] = {
     "german_kurrent": [
         "s13_german_dresden_kurrent",
+        "german_dresden_hofdiarium_1665",
+        "german_dresden_hofdiarium_1653",
         "s13_german_kurrent_19c_swiss",
+        "german_semper_manuscripts_19c",
+        "german_semper_proofs_19c",
     ],
     "german_kanzlei": [
         "german_stabs_ratsbuch_16c",
@@ -72,6 +76,7 @@ STYLE_CORPORA: dict[str, list[str]] = {
         "greek_stavronikita_15c",
         "greek_stavronikita_79_16c",
         "greek_vat2228_phil130",
+        "greek_dresden_a151",
         "s13_greek_bnf1360",
         "s13_greek_helldate",
     ],
@@ -93,6 +98,7 @@ STYLE_CORPORA: dict[str, list[str]] = {
     ],
     "persian_nastaliq": [
         "persian_hpmd_nc",
+        "nastaliq_nust_uhwr",
     ],
     "syriac_codex": [
         "syriac_onb_syr1",
@@ -199,12 +205,19 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str, bool]]:
     pq_files: list[Path] = []
     jsonl_files: list[Path] = []
     paired_txts: list[Path] = []
-    skip_txts = {"readme.txt", "license.txt", "licence.txt", "credits.txt", "requirements.txt", "manifest.txt"}
+    tsv_splits: list[Path] = []
+    skip_txts = {"readme.txt", "license.txt", "licence.txt", "credits.txt", "requirements.txt", "manifest.txt", "chars.txt", "freq.txt", "old_chars.txt"}
     skip_xmls = {"mets.xml", "metadata.xml", "manifest.xml"}
     img_exts = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
     for dirpath, dirnames, filenames in os.walk(corpus_dir):
-        dirnames[:] = [d for d in dirnames if d.lower() != "archives"]
+        low_dirs = {d.lower() for d in dirnames}
+        # Avoid double-counting when both `page/` and `alto/` exist side by side (e.g. Semper, Dresden Hofdiarium)
+        has_page_sibling = "page" in low_dirs
+        dirnames[:] = [
+            d for d in dirnames
+            if d.lower() != "archives" and not (has_page_sibling and d.lower() == "alto")
+        ]
         dp = Path(dirpath)
         img_stems = {os.path.splitext(fn)[0] for fn in filenames if os.path.splitext(fn)[1].lower() in img_exts}
         for fn in filenames:
@@ -215,6 +228,8 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str, bool]]:
                 pq_files.append(dp / fn)
             elif low.endswith(".jsonl"):
                 jsonl_files.append(dp / fn)
+            elif low in ("train.txt", "val.txt", "test.txt"):
+                tsv_splits.append(dp / fn)
             elif low.endswith(".txt") and low not in skip_txts:
                 if low.endswith(".gt.txt") or os.path.splitext(fn)[0] in img_stems:
                     paired_txts.append(dp / fn)
@@ -244,7 +259,21 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str, bool]]:
             except Exception:
                 pass
 
-    if paired_txts and n_xml_lines == 0 and not pq_files:
+    if tsv_splits and n_xml_lines == 0 and not pq_files:
+        for tp in tsv_splits:
+            try:
+                for row_s in tp.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if "\t" not in row_s:
+                        continue
+                    img_ref, txt = row_s.split("\t", 1)
+                    s = txt.strip()
+                    if s:
+                        doc_id = Path(img_ref.strip()).stem[:48]
+                        yield s, f"{tp.stem}/{doc_id}", False
+            except Exception:
+                pass
+
+    if paired_txts and n_xml_lines == 0 and not pq_files and not tsv_splits:
         for tp in paired_txts:
             try:
                 raw = tp.read_text(encoding="utf-8", errors="replace")

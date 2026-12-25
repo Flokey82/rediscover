@@ -282,7 +282,11 @@ EXPECTED_SUBSTYLES: dict[str, list[str]] = {
 # Mapping local corpus folder names -> canonical within-script sub-style tag
 CORPUS_TO_SUBSTYLE: dict[str, str] = {
     "s13_german_dresden_kurrent": "early_17c_18c_kurrent",
+    "german_dresden_hofdiarium_1665": "early_17c_18c_kurrent",
+    "german_dresden_hofdiarium_1653": "early_17c_18c_kurrent",
     "s13_german_kurrent_19c_swiss": "formal_straight_ledger",
+    "german_semper_manuscripts_19c": "slanted_personal_correspondence",
+    "german_semper_proofs_19c": "mixed_antiqua_letterhead",
     "german_stabs_ratsbuch_16c": "civic_council_protocol",
     "s13_german_bbaw_kanzlei": "formal_charter_kanzlei",
     "s13_german_bbaw_waterdamaged": "water_damaged_archival",
@@ -306,6 +310,7 @@ CORPUS_TO_SUBSTYLE: dict[str, str] = {
     "greek_palatine_anthology_10c": "early_byzantine_10c_12c",
     "greek_hpgtr_barocci": "early_byzantine_10c_12c",
     "greek_stavronikita_14c": "late_byzantine_13c_14c",
+    "greek_dresden_a151": "late_byzantine_13c_14c",
     "s13_greek_bnf1360": "late_byzantine_13c_14c",
     "s13_greek_helldate": "late_byzantine_13c_14c",
     "greek_eparchos_16c": "renaissance_cursive_15c_16c",
@@ -319,6 +324,8 @@ CORPUS_TO_SUBSTYLE: dict[str, str] = {
     "s13_arabic_haam": "documentary_cursive",
     "ottoman_makhzan_nc": "chancery_riqah",
     "ottoman_akis_apache": "chancery_riqah",
+    "persian_hpmd_nc": "classical_persian_nastaliq",
+    "nastaliq_nust_uhwr": "unconstrained_handwritten_nastaliq",
     "exotic_htr_gt/coptic_scam": "sahidic_uncial",
     "syriac_stmarks_36_12c": "estrangelo",
     "syriac_onb_syr1": "serto_west_syriac",
