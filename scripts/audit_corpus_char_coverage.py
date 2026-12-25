@@ -13,6 +13,7 @@ import re
 import sys
 import unicodedata
 import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -53,6 +54,7 @@ STYLE_CORPORA: dict[str, list[str]] = {
         "latin_catmus_hybrida",
         "latin_catmus_textualis",
         "latin_onb_2160_9c_carol",
+        "latin_onb_473_1239_carol",
         "latin_onb_3891_13c",
         "latin_paris_bible_gothic",
         "latin_transcriboquest_2025",
@@ -60,6 +62,8 @@ STYLE_CORPORA: dict[str, list[str]] = {
     ],
     "western_humanist_16c": [
         "em_gwalther_16c_humanist",
+        "latin_onb_3445_piccolomini_15c",
+        "em_bullinger_lat_deu_16c",
     ],
     "european_early_modern": [
         "em_english_sloane_17c",
@@ -83,9 +87,10 @@ STYLE_CORPORA: dict[str, list[str]] = {
         "greek_dresden_a151",
         "greek_patrologia_graeca_ccby",
         "s13_greek_bnf1360",
-        "s13_greek_helldate",
     ],
     "greek_papyrus": [
+        "greek_zenon_papyri_ccby",
+        "s13_greek_helldate",
         "w5_greek_icdar2023_papyri",
     ],
     "hebrew_manuscript": [
@@ -117,9 +122,10 @@ STYLE_CORPORA: dict[str, list[str]] = {
     ],
     "armenian_bolorgir": [
         "exotic_htr_gt/armenian_nomikos",
+        "armenian_dulaurier_calfa",
     ],
     "ethiopic_geez": [
-        "exotic_htr_gt/ethiopic_hhd",
+        "ethiopic_hhd_full_train_ccby",
     ],
     "sanskrit_devanagari": [
         "htru_sanskrit_heidelberg_deva",
@@ -201,10 +207,43 @@ def _iter_parquet_lines(pq_path: Path) -> Iterable[tuple[str, str]]:
         return
 
 
-def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str, bool]]:
+def _iter_corpus_lines(corpus_dir: Path, *, style: str = "") -> Iterable[tuple[str, str, bool]]:
     """Yield `(line_text, doc_id, has_illuminated_tag)` using a single fast `os.walk`."""
     if not corpus_dir.exists():
         return
+
+    # Fast single-file reader for HHD-Ethiopic full train (`train_gt.txt`, 57,374 lines, avoids 57k file opens!)
+    hhd_gt = corpus_dir / "extracted" / "train_raw" / "train_gt.txt"
+    if hhd_gt.exists():
+        for idx, row_s in enumerate(hhd_gt.read_text(encoding="utf-8", errors="replace").splitlines()):
+            s = row_s.strip()
+            if s:
+                yield s, f"hhd_train/{idx // 25}", False
+        return
+
+    # Fast in-zip reader for Bullinger 16c Latin/German correspondence (`*-out.zip` split into `/la/` & `/de/`)
+    if corpus_dir.name == "em_bullinger_lat_deu_16c":
+        want_seg = "/la/" if style == "western_humanist_16c" else ("/de/" if style == "german_kanzlei" else "/")
+        seen_z: set[str] = set()
+        n_zip_lines = 0
+        for zp in sorted(corpus_dir.rglob("*-out.zip")):
+            if zp.name in seen_z:
+                continue
+            seen_z.add(zp.name)
+            try:
+                with zipfile.ZipFile(zp) as zf:
+                    for name in zf.namelist():
+                        if not name.endswith(".txt") or want_seg not in name:
+                            continue
+                        raw = zf.read(name).decode("utf-8", errors="replace").strip()
+                        if raw:
+                            n_zip_lines += 1
+                            doc_id = Path(name).stem.split("_")[0]
+                            yield raw, f"bullinger/{doc_id}", False
+            except Exception:
+                continue
+        if n_zip_lines > 0:
+            return
 
     xml_files: list[Path] = []
     pq_files: list[Path] = []
@@ -218,10 +257,13 @@ def _iter_corpus_lines(corpus_dir: Path) -> Iterable[tuple[str, str, bool]]:
     for dirpath, dirnames, filenames in os.walk(corpus_dir):
         low_dirs = {d.lower() for d in dirnames}
         # Avoid double-counting when both `page/` and `alto/` exist side by side (e.g. Semper, Dresden Hofdiarium)
+        # or duplicate `Under Review - ...` folders (e.g. HTR Winter School 2025)
         has_page_sibling = "page" in low_dirs
         dirnames[:] = [
             d for d in dirnames
-            if d.lower() != "archives" and not (has_page_sibling and d.lower() == "alto")
+            if d.lower() != "archives"
+            and not d.lower().startswith("under review")
+            and not (has_page_sibling and d.lower() == "alto")
         ]
         dp = Path(dirpath)
         img_stems = {os.path.splitext(fn)[0] for fn in filenames if os.path.splitext(fn)[1].lower() in img_exts}
@@ -333,7 +375,7 @@ def audit_all_styles() -> dict[str, Any]:
             c_lines = 0
             c_docs: set[str] = set()
             ss_tag = CORPUS_TO_SUBSTYLE.get(rel, rel)
-            for raw_line, doc_id, is_illum in _iter_corpus_lines(cdir):
+            for raw_line, doc_id, is_illum in _iter_corpus_lines(cdir, style=style):
                 c_lines += 1
                 total_lines += 1
                 if is_illum:
