@@ -141,7 +141,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "script": "greek",
         "region": "eastern_med_byz",
         "default_century": 6.5,
-        "kraken_preset": "greek_minuscule",
+        "kraken_preset": "ppocrv6_multilingual",
         "kraken_fallback": "greek_minuscule",
         "vlm_rescue": "Gemma-4-26B",
         "rtl": False,
@@ -325,6 +325,18 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "default_century": 14.5,
         "kraken_preset": "slavonic_glagolitic",
         "kraken_fallback": "slavonic_cyrillic",
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": True,
+    },
+    # Wave 8 / Router v3 expansion (25 routes total!)
+    "german_fraktur_print": {
+        "label": "Early Modern & 18th-20th c. German Fraktur / Schwabacher Print & Playbills",
+        "script": "latin",
+        "region": "german_swiss",
+        "default_century": 18.5,
+        "kraken_preset": "ppocrv6_multilingual",
+        "kraken_fallback": "latin_gothic_mufi_ppocrv6_ft",
         "vlm_rescue": None,
         "rtl": False,
         "ocr_supported": True,
@@ -963,21 +975,52 @@ def extract_page_line_strips(
     bg = cv2.GaussianBlur(gray, (0, 0), sigmaX=19.0)
     diff = np.clip(bg.astype(np.float32) - gray.astype(np.float32), 0.0, 255.0)
 
-    # Check for 2-column gutter in central [35%..65%] horizontal band (handles parallel bilingual codices too!)
+    # Check for 3-column layout first (e.g. Codex Vaticanus, early Syriac Estrangelo, 3-col Bibles),
+    # then 2-column layout (e.g. parallel bilingual codices & standard 2-column manuscripts).
     col_energy = diff.mean(axis=0)
+    k_col = max(5, (rw // 180) | 1)
+    col_smooth = np.convolve(col_energy, np.ones(k_col, dtype=np.float32) / float(k_col), mode="same")
+
+    has_three_cols = False
+    g1_x = g2_x = 0
+    if rw >= 680:
+        c1_mean = float(col_smooth[int(rw * 0.06) : int(rw * 0.28)].mean())
+        c2_mean = float(col_smooth[int(rw * 0.39) : int(rw * 0.61)].mean())
+        c3_mean = float(col_smooth[int(rw * 0.72) : int(rw * 0.94)].mean())
+        g1_off = int(rw * 0.25)
+        g2_off = int(rw * 0.58)
+        g1_slice = col_smooth[g1_off : int(rw * 0.42)]
+        g2_slice = col_smooth[g2_off : int(rw * 0.75)]
+        g1_min = float(np.percentile(g1_slice, 10)) if len(g1_slice) else 999.0
+        g2_min = float(np.percentile(g2_slice, 10)) if len(g2_slice) else 999.0
+        min_col = min(c1_mean, c2_mean, c3_mean)
+        if min_col > 3.2 and g1_min < 0.58 * min_col and g2_min < 0.58 * min_col:
+            cand_g1 = g1_off + int(np.argmin(g1_slice))
+            cand_g2 = g2_off + int(np.argmin(g2_slice))
+            if (cand_g2 - cand_g1) >= int(rw * 0.22):
+                has_three_cols = True
+                g1_x, g2_x = cand_g1, cand_g2
+
     left_mean = float(col_energy[int(rw * 0.10) : int(rw * 0.38)].mean())
     right_mean = float(col_energy[int(rw * 0.62) : int(rw * 0.90)].mean())
     mid_slice = col_energy[int(rw * 0.36) : int(rw * 0.64)]
     mid_min = float(np.percentile(mid_slice, 15)) if len(mid_slice) else 999.0
     has_two_cols = (
-        rw >= 520
+        (not has_three_cols)
+        and rw >= 520
         and left_mean > 3.5
         and right_mean > 3.5
         and mid_min < 0.62 * min(left_mean, right_mean)
     )
 
     col_ranges: list[tuple[int, int, int]] = []
-    if has_two_cols:
+    if has_three_cols:
+        col_ranges = [
+            (0, 0, max(64, g1_x - 3)),
+            (1, min(rw - 128, g1_x + 3), max(g1_x + 64, g2_x - 3)),
+            (2, min(rw - 64, g2_x + 3), rw),
+        ]
+    elif has_two_cols:
         gutter_x = int(rw * 0.36) + int(np.argmin(mid_slice))
         col_ranges = [(0, 0, max(64, gutter_x - 4)), (1, min(rw - 64, gutter_x + 4), rw)]
     else:
@@ -1064,7 +1107,7 @@ def extract_page_line_strips(
 
     # Left-vs-right probe strips for wide non-split pages (catches narrow-gutter parallel bilingual codices!)
     lr_probe_strips: list[dict[str, Any]] = []
-    if not has_two_cols and rw >= 700 and len(strips) >= 4:
+    if (not has_two_cols) and (not has_three_cols) and rw >= 700 and len(strips) >= 4:
         mid_x = rw // 2
         for st in strips[:4]:
             im = st["image"]
@@ -1076,6 +1119,8 @@ def extract_page_line_strips(
     return strips, {
         "is_single_line": False,
         "has_two_columns": bool(has_two_cols),
+        "has_three_columns": bool(has_three_cols),
+        "n_columns": len(col_ranges),
         "n_strips": len(strips),
         "lr_probe_strips": lr_probe_strips,
     }
@@ -1987,6 +2032,13 @@ class PaleographicCnnRouter:
         if bgr is None or bgr.size == 0:
             raise ValueError(f"Could not read image for CNN routing: {image_or_path}")
 
+        # Strip synthetic institutional copyright/URL footer banners (e.g. Heidelberg UB,
+        # DigiVatLib) before slicing strips so printed Latin URLs never contaminate routing.
+        if bgr.shape[0] >= 400 and bgr.shape[1] >= 400:
+            from rediscover.ocr.layout import strip_institutional_footer_bar
+
+            bgr, _footer_info = strip_institutional_footer_bar(bgr)
+
         strips, layout_meta = extract_page_line_strips(bgr, max_strips=max_strips)
         lr_probes = layout_meta.pop("lr_probe_strips", [])
 
@@ -2262,6 +2314,101 @@ def _default_kraken_probe_scorer(
             pass
 
 
+_MULTILINGUAL_SCRIPT_FALLBACK_ROUTE: dict[str, str] = {
+    "greek": "greek_byzantine",
+    "hebrew": "hebrew_genizah",
+    "arabic": "arabic_naskh",
+    "latin": "european_early_modern",
+    "cyrillic": "slavonic_cyrillic",
+    "syriac": "syriac_codex",
+    "coptic": "coptic_codex",
+    "ethiopic": "ethiopic_geez",
+    "armenian": "armenian_bolorgir",
+    "devanagari": "sanskrit_devanagari",
+    "tibetan": "tibetan_uchen",
+    "glagolitic": "glagolitic",
+}
+
+_EXTENDED_UNICODE_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
+    "hebrew": ((0x0590, 0x05FF),),
+    "arabic": ((0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF)),
+    "syriac": ((0x0700, 0x074F),),
+    "greek": ((0x0370, 0x03FF), (0x1F00, 0x1FFF)),
+    "latin": ((0x0041, 0x007A), (0x00C0, 0x024F), (0x1E00, 0x1EFF), (0xA720, 0xA7FF)),
+    "cyrillic": ((0x0400, 0x04FF), (0x0500, 0x052F), (0x2DE0, 0x2DFF), (0xA640, 0xA69F)),
+    "armenian": ((0x0530, 0x058F),),
+    "ethiopic": ((0x1200, 0x137F),),
+    "devanagari": ((0x0900, 0x097F),),
+    "coptic": ((0x2C80, 0x2CFF),),
+    "tibetan": ((0x0F00, 0x0FFF),),
+    "glagolitic": ((0x2C00, 0x2C5F),),
+}
+
+
+def detect_dominant_unicode_script(text: str) -> tuple[str | None, float, int]:
+    """Identify the dominant Unicode script family in a transcribed probe snippet."""
+    counts: Counter[str] = Counter()
+    total = 0
+    for ch in text:
+        cp = ord(ch)
+        for sname, ranges in _EXTENDED_UNICODE_RANGES.items():
+            if any(lo <= cp <= hi for lo, hi in ranges):
+                counts[sname] += 1
+                total += 1
+                break
+    if total == 0:
+        return None, 0.0, 0
+    dom, cnt = counts.most_common(1)[0]
+    return dom, float(cnt) / float(total), total
+
+
+def _default_multilingual_probe_scorer(
+    probe_bgr: np.ndarray,
+    *,
+    data_root: Path | None = None,
+    threads: int = 4,
+) -> dict[str, Any]:
+    """Run a single 2-strip CPU probe through `ppocrv6_multilingual` to disambiguate script family."""
+    import tempfile
+
+    from rediscover.ocr.adapters.kraken_daemon import transcribe_page_kraken_warm
+    from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS
+
+    mcfg = KRAKEN_MODELS.get("ppocrv6_multilingual")
+    if not mcfg:
+        return {"ok": False, "error": "ppocrv6_multilingual preset not registered"}
+
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+        tmp_path = Path(tf.name)
+    try:
+        cv2.imwrite(str(tmp_path), probe_bgr)
+        page = transcribe_page_kraken_warm(
+            tmp_path,
+            model_path=str(mcfg["path"]),
+            seg_device="cpu",
+            rec_device="cpu",
+            script="latin",
+            rtl=False,
+            legacy_segment=True,
+            decode_mode="greedy",
+            data_root=data_root,
+            threads=threads,
+        )
+        return {
+            "ok": True,
+            "preset": "ppocrv6_multilingual",
+            "text": page.text or "",
+            "confidence": float(page.confidence or 0.0),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    finally:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def tiebreak_route_with_kraken(
     route_result: dict[str, Any],
     strips: list[dict[str, Any]],
@@ -2271,13 +2418,19 @@ def tiebreak_route_with_kraken(
     max_probe_strips: int = 2,
     line_scorer: Any = None,
     data_root: Path | None = None,
+    multilingual_probe_threshold: float = 0.45,
+    multilingual_scorer: Any = None,
+    enable_multilingual_rescue: bool = True,
 ) -> dict[str, Any]:
-    """Wave C Top-2 Warm Kraken 2-Line Tie-Breaker for ambiguous router predictions (`conf < 0.78`).
+    """Wave C Top-2 Warm Kraken 2-Line Tie-Breaker + Wave 8 Low-Confidence Multilingual Script Rescue.
 
-    Takes only the top-2 candidate routes when visual confidence is below `conf_threshold`,
-    runs 2 cropped strips through their Kraken presets (or an injected `line_scorer` callback),
-    scores each by `0.50 * CTC_conf + 0.50 * lex3_ratio + 0.15 * visual_prior`, and flips to
-    Top-2 when it decisively outperforms Top-1. Gracefully preserves the visual prediction on error.
+    1. When `conf < multilingual_probe_threshold` (default `0.45`, e.g., 3-column stained/watermarked
+       leaves or faint pencil), runs a single 2-strip `ppocrv6_multilingual` probe to inspect the actual
+       Unicode script family. If it decisively disagrees with Top-1's script family (purity >= 0.75,
+       conf >= 0.62, >= 6 letters), promotes the best route for the detected script family directly
+       (even if it was outside the visual Top-2!).
+    2. Otherwise, for ambiguous predictions (`conf < conf_threshold`), scores Top-1 vs Top-2 by
+       `0.50 * CTC_conf + 0.50 * lex3_ratio + 0.15 * visual_prior` and flips when Top-2 wins decisively.
     """
     import time
 
@@ -2300,25 +2453,97 @@ def tiebreak_route_with_kraken(
         route_result["tiebreaker"] = {"triggered": False, "reason": "identical_candidates", "flipped": False}
         return route_result
 
-    # Skip if both routes use the exact same Kraken preset AND same lexicon script (nothing to distinguish!)
+    probe_bgr = _build_probe_strip_sheet(strips, max_probe_strips=max_probe_strips)
+    if probe_bgr is None:
+        route_result["tiebreaker"] = {"triggered": False, "reason": "no_probe_strips", "flipped": False}
+        return route_result
+
+    t0 = time.perf_counter()
     c1_cfg = ROUTER_ROUTES.get(r1) or {}
+    c1_script = str(c1_cfg.get("script") or "")
+
+    # Stage 2a: Low-confidence (< 0.45) multilingual Unicode-script rescue
+    ml_probe_meta: dict[str, Any] | None = None
+    if (
+        enable_multilingual_rescue
+        and conf < multilingual_probe_threshold
+        and (multilingual_scorer is not None or line_scorer is None)
+    ):
+        ml_fn = multilingual_scorer or (lambda im: _default_multilingual_probe_scorer(im, data_root=data_root))
+        try:
+            ml_res = ml_fn(probe_bgr)
+        except Exception as exc:
+            ml_res = {"ok": False, "error": str(exc)}
+        if ml_res and ml_res.get("ok"):
+            ml_txt = str(ml_res.get("text") or "").strip()
+            ml_conf = float(ml_res.get("confidence", 0.0))
+            dom_script, purity, n_letters = detect_dominant_unicode_script(ml_txt)
+            ml_probe_meta = {
+                "triggered": True,
+                "detected_script": dom_script,
+                "purity": round(purity, 3),
+                "n_letters": n_letters,
+                "confidence": round(ml_conf, 4),
+                "text_snippet": ml_txt[:60],
+            }
+            if dom_script and dom_script != c1_script and n_letters >= 6 and purity >= 0.60:
+                # Pick highest-probability visual route matching the detected Unicode script, or canonical fallback
+                matched_route = None
+                matched_prob = 0.0
+                for tr in top_routes:
+                    tr_name = str(tr["route"])
+                    if (ROUTER_ROUTES.get(tr_name) or {}).get("script") == dom_script:
+                        matched_route = tr_name
+                        matched_prob = float(tr.get("prob", 0.0))
+                        break
+                if matched_route is None:
+                    matched_route = _MULTILINGUAL_SCRIPT_FALLBACK_ROUTE.get(dom_script)
+                if matched_route and matched_route in ROUTER_ROUTES:
+                    if ml_conf >= 0.62 and purity >= 0.75:
+                        wcfg = ROUTER_ROUTES[matched_route]
+                        route_result["recommended_route"] = matched_route
+                        route_result["route_label"] = wcfg.get("label", matched_route)
+                        route_result["kraken_preset"] = wcfg.get("kraken_preset")
+                        route_result["kraken_ensemble"] = wcfg.get("kraken_ensemble")
+                        route_result["vlm_rescue"] = wcfg.get("vlm_rescue")
+                        route_result["rtl"] = bool(wcfg.get("rtl", False))
+                        route_result["primary_script"] = dom_script
+                        route_result["confidence"] = round(min(0.92, max(matched_prob, ml_conf * 0.85)), 4)
+                        rest = [tr for tr in top_routes if tr.get("route") != matched_route]
+                        route_result["top_routes"] = [
+                            {"route": matched_route, "prob": round(max(matched_prob, ml_conf * 0.85), 4)}
+                        ] + rest
+                        route_result["tiebreaker"] = {
+                            "triggered": True,
+                            "flipped": True,
+                            "reason": "multilingual_unicode_script_rescue",
+                            "before": r1,
+                            "after": matched_route,
+                            "multilingual_probe": ml_probe_meta,
+                            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                        }
+                        return route_result
+                    # Moderate signal: promote into Top-2 slot for head-to-head comparison below
+                    r2 = matched_route
+                    p2 = max(p2, matched_prob)
+
+    # Skip if both routes use the exact same Kraken preset AND same lexicon script (nothing to distinguish!)
     c2_cfg = ROUTER_ROUTES.get(r2) or {}
     if (
         line_scorer is None
         and c1_cfg.get("kraken_preset") == c2_cfg.get("kraken_preset")
         and _route_to_lexicon_script(r1) == _route_to_lexicon_script(r2)
     ):
-        route_result["tiebreaker"] = {"triggered": False, "reason": "same_preset_and_lexicon", "flipped": False}
-        return route_result
-
-    probe_bgr = _build_probe_strip_sheet(strips, max_probe_strips=max_probe_strips)
-    if probe_bgr is None:
-        route_result["tiebreaker"] = {"triggered": False, "reason": "no_probe_strips", "flipped": False}
+        route_result["tiebreaker"] = {
+            "triggered": False,
+            "reason": "same_preset_and_lexicon",
+            "flipped": False,
+            **({"multilingual_probe": ml_probe_meta} if ml_probe_meta else {}),
+        }
         return route_result
 
     from rediscover.ocr.lexicon import lexicon_hits
 
-    t0 = time.perf_counter()
     scorer = line_scorer or (lambda im, rn: _default_kraken_probe_scorer(im, rn, data_root=data_root))
     scored: list[dict[str, Any]] = []
     for rname, prior in ((r1, p1), (r2, p2)):
@@ -2370,7 +2595,8 @@ def tiebreak_route_with_kraken(
         route_result["rtl"] = bool(wcfg.get("rtl", False))
         route_result["confidence"] = round(min(0.95, max(p2, scored[1]["combined_score"])), 4)
         # Keep top_routes ordered with new winner first
-        route_result["top_routes"] = [top_routes[1], top_routes[0]] + top_routes[2:]
+        rest = [tr for tr in top_routes if tr.get("route") != winner]
+        route_result["top_routes"] = [{"route": winner, "prob": round(max(p2, scored[1]["combined_score"]), 4)}] + rest
 
     route_result["tiebreaker"] = {
         "triggered": True,
@@ -2378,6 +2604,7 @@ def tiebreak_route_with_kraken(
         "before": r1,
         "after": winner,
         "candidates": scored,
+        **({"multilingual_probe": ml_probe_meta} if ml_probe_meta else {}),
         "elapsed_ms": elapsed_ms,
     }
     return route_result
@@ -2388,10 +2615,10 @@ def load_best_router(
     *,
     prefer_cnn: bool = True,
 ) -> PaleographicCnnRouter | PaleographicRouterModel:
-    """Load the best available local router (MobileNetV3-Small ONNX v2 -> v1 if installed, else NumPy MLP)."""
+    """Load the best available local router (MobileNetV3-Small ONNX v3 -> v2 -> v1 if installed, else NumPy MLP)."""
     mdir = model_dir if model_dir is not None else default_router_model_dir()
     if prefer_cnn:
-        for cname in ("script_router_cnn_v2", "script_router_cnn_v1"):
+        for cname in ("script_router_cnn_v3", "script_router_cnn_v2", "script_router_cnn_v1"):
             if (mdir / f"{cname}.onnx").exists() and (mdir / f"{cname}.json").exists():
                 try:
                     return PaleographicCnnRouter.load(mdir, cname)

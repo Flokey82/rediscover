@@ -208,7 +208,21 @@ def recommend_synth_mode_from_probe(
     nb_drop = float(cp.get("max_neighbor_drop", 0.0) or 0.0)
     bg_std = float(cp.get("bg_std", 15.0) or 0.0)
     is_faint = bool(cp.get("is_globally_faint", False))
+    is_likely_blank = bool(cp.get("is_likely_blank", False))
     needs_rescue = bool(cp.get("needs_contrast_rescue", False))
+
+    if is_likely_blank:
+        return {
+            "damage_score": 0,
+            "damage_level": "blank",
+            "is_likely_blank": True,
+            "recommended_variant": "clean",
+            "recommended_synthetic_augmented": False,
+            "recommend_wave4_blla": False,
+            "recommended_seg_model": "stock_blla",
+            "reasons": ["blank or near-empty leaf (no substantive ink tiles detected)"],
+            "summary": "Stage-0 detected a blank/flyleaf or verso-only scan (0/100 damage) — skip or verify manually before OCR.",
+        }
 
     score = 0.0
     reasons: list[str] = []
@@ -282,10 +296,12 @@ def recommend_synth_mode_from_probe(
     return {
         "damage_score": damage_score,
         "damage_level": damage_level,
+        "is_likely_blank": False,
         "recommended_variant": rec_variant,
         "recommended_synthetic_augmented": rec_variant == "synth",
         "recommend_wave4_blla": rec_wave4_blla,
         "recommended_seg_model": "blla_wave4_archival" if rec_wave4_blla else "stock_blla",
+        "recommended_commercial_seg_model": "blla_wave7_commercial" if rec_wave4_blla else "stock_blla",
         "reasons": reasons,
         "summary": summary,
     }

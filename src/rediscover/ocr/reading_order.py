@@ -943,3 +943,146 @@ def build_ruled_table_from_lines(
         "rows": rows,
         "markdown": "\n".join(md_lines),
     }
+
+
+def merge_collinear_single_column_lines(
+    lines: list[dict[str, Any]],
+    *,
+    page_w: int,
+    layout_mode: str = "single_column",
+    rtl: bool = False,
+    y_tol_ratio: float = 0.45,
+    max_gap_h_mult: float = 4.2,
+    max_gap_w_frac: float = 0.24,
+) -> dict[str, Any]:
+    """Merge shattered same-row line fragments on wide-spaced single-column personal letters.
+
+    Strictly gated on `layout_mode == "single_column"` so multi-column codices, frame catenae,
+    and ruled tables are never accidentally spliced across column gutters. Fixes BLLA line
+    shattering observed on wide-spaced 19th-c. Austrian personal letters (e.g. Johann Strauss II
+    1855: 15 lines -> 27 word shards; Rosa Papier-Paumgartner 1889: 10 lines -> 18 shards).
+    """
+    if not lines or layout_mode != "single_column" or page_w <= 0:
+        return {
+            "lines": list(lines),
+            "merged_count": 0,
+            "original_count": len(lines),
+            "final_count": len(lines),
+        }
+
+    indexed: list[dict[str, Any]] = []
+    no_bbox: list[dict[str, Any]] = []
+    heights: list[float] = []
+    for idx, ln in enumerate(lines):
+        m = _bbox_metrics(ln.get("bbox"))
+        if m is None:
+            no_bbox.append(dict(ln))
+            continue
+        heights.append(m[5])
+        item = dict(ln)
+        item["_m"] = m
+        item["_idx"] = idx
+        indexed.append(item)
+
+    if len(indexed) < 2:
+        return {
+            "lines": list(lines),
+            "merged_count": 0,
+            "original_count": len(lines),
+            "final_count": len(lines),
+        }
+
+    med_h = float(statistics.median(heights)) if heights else 32.0
+    y_tol = max(14.0, y_tol_ratio * med_h)
+    max_gap = max(max_gap_h_mult * med_h, max_gap_w_frac * float(page_w))
+    min_gap = -0.35 * med_h
+
+    # Cluster into horizontal rows by Y center proximity / vertical overlap
+    indexed.sort(key=lambda d: d["_m"][7])
+    rows: list[list[dict[str, Any]]] = []
+    for item in indexed:
+        _, y0, _, y1, _, h, _, cy = item["_m"]
+        placed = False
+        for row in reversed(rows):
+            ref_cy = float(statistics.mean(r["_m"][7] for r in row))
+            if abs(cy - ref_cy) <= y_tol:
+                row.append(item)
+                placed = True
+                break
+            # Also check direct vertical overlap with any sibling already in this row
+            best_ov = 0.0
+            for r in row:
+                _, ry0, _, ry1, _, rh, _, _ = r["_m"]
+                ov = max(0.0, min(y1, ry1) - max(y0, ry0))
+                best_ov = max(best_ov, ov / max(1.0, min(h, rh)))
+            if best_ov >= 0.48:
+                row.append(item)
+                placed = True
+                break
+        if not placed:
+            rows.append([item])
+
+    merged_out: list[dict[str, Any]] = []
+    merged_count = 0
+
+    for row in rows:
+        # Sort fragments left-to-right physically to compute gaps cleanly
+        row.sort(key=lambda d: d["_m"][0])
+        runs: list[list[dict[str, Any]]] = [[row[0]]]
+        for frag in row[1:]:
+            prev = runs[-1][-1]
+            gap = frag["_m"][0] - prev["_m"][2]
+            if min_gap <= gap <= max_gap:
+                runs[-1].append(frag)
+                merged_count += 1
+            else:
+                runs.append([frag])
+
+        # Emit each merged run (in reading direction: LTR left-to-right, RTL right-to-left)
+        ordered_runs = list(reversed(runs)) if rtl else runs
+        for run in ordered_runs:
+            if len(run) == 1:
+                merged_out.append({k: v for k, v in run[0].items() if not k.startswith("_")})
+                continue
+            read_frags = list(reversed(run)) if rtl else run
+            texts = [str(f.get("text") or "").strip() for f in read_frags if str(f.get("text") or "").strip()]
+            joined_text = " ".join(texts)
+            x0 = int(min(f["_m"][0] for f in run))
+            y0 = int(min(f["_m"][1] for f in run))
+            x1 = int(max(f["_m"][2] for f in run))
+            y1 = int(max(f["_m"][3] for f in run))
+
+            # Word-weighted confidence
+            w_sum = 0.0
+            c_sum = 0.0
+            all_words: list[Any] = []
+            all_bl: list[Any] = []
+            for f in read_frags:
+                ftxt = str(f.get("text") or "").strip()
+                wt = float(max(1, len(ftxt)))
+                c_sum += float(f.get("confidence", 0.0) or 0.0) * wt
+                w_sum += wt
+                if isinstance(f.get("words"), list):
+                    all_words.extend(f["words"])
+            for f in run:
+                if isinstance(f.get("baseline"), list):
+                    all_bl.extend(f["baseline"])
+
+            base = {k: v for k, v in read_frags[0].items() if not k.startswith("_")}
+            base["text"] = joined_text
+            base["bbox"] = [x0, y0, x1, y1]
+            base["confidence"] = round(c_sum / max(1.0, w_sum), 4)
+            if all_words:
+                base["words"] = all_words
+            if all_bl:
+                base["baseline"] = all_bl
+            base["merged_fragments"] = len(run)
+            merged_out.append(base)
+
+    merged_out.extend(no_bbox)
+    return {
+        "lines": merged_out,
+        "merged_count": merged_count,
+        "original_count": len(lines),
+        "final_count": len(merged_out),
+    }

@@ -429,7 +429,7 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS, default_kraken_preset_for_script
     from rediscover.ocr.script_router import REGION_CLASSES, ROUTER_ROUTES
 
-    assert len(ROUTE_NAMES) == 24
+    assert len(ROUTE_NAMES) == 25
     assert len(SCRIPT_FAMILIES) == 12
     assert len(REGION_CLASSES) == 9
 
@@ -440,8 +440,12 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
         "modern_cursive_19_20c",
         "tibetan_uchen",
         "glagolitic",
+        "german_fraktur_print",
     ):
         assert new_route in ROUTER_ROUTES
+
+    assert ROUTER_ROUTES["german_fraktur_print"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["greek_uncial"]["kraken_preset"] == "ppocrv6_multilingual"
 
     # All 5 newly added exotic / Slavonic routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (
@@ -457,6 +461,60 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
         assert ROUTER_ROUTES[route_id]["kraken_preset"] == expected_preset
         assert expected_preset in KRAKEN_MODELS
         assert default_kraken_preset_for_script(expected_script) == expected_preset
+
+
+def test_three_column_slicer_and_low_conf_multilingual_script_rescue() -> None:
+    """Verify 3-column manuscript strip splitting and <0.45 multilingual Unicode-script rescue."""
+    from rediscover.ocr.script_router import detect_dominant_unicode_script, tiebreak_route_with_kraken
+
+    # 1. Synthetic 3-column codex page (e.g. Codex Vaticanus / 6c Syriac Estrangelo)
+    page = np.full((900, 1200, 3), 235, dtype=np.uint8)
+    for col_x0, col_x1 in ((70, 340), (460, 740), (860, 1130)):
+        for y in range(80, 820, 42):
+            for x in range(col_x0, col_x1 - 12, 16):
+                cv2.line(page, (x, y), (x + 7, y + 16), (35, 35, 40), 2)
+    strips, lmeta = extract_page_line_strips(page, max_strips=12)
+    assert lmeta["has_three_columns"] is True
+    assert lmeta["n_columns"] == 3
+    assert lmeta["has_two_columns"] is False
+    assert {st["col_idx"] for st in strips} == {0, 1, 2}
+
+    # 2. Dominant Unicode script detector covers Greek, Hebrew, Arabic, Cyrillic, Latin
+    sc, pur, n = detect_dominant_unicode_script("ἔτη ἐν οἷς οὐκ ἔσται ἀροτρίασις οὐδὲ ἀμητός")
+    assert sc == "greek" and pur > 0.95 and n >= 20
+
+    # 3. Low-confidence (< 0.45) rescue overrides even when true script is NOT in visual Top-2!
+    low_conf = {
+        "valid": True,
+        "recommended_route": "hebrew_genizah",
+        "kraken_preset": "hebrew_genizah_ft",
+        "confidence": 0.25,
+        "top_routes": [
+            {"route": "hebrew_genizah", "prob": 0.25},
+            {"route": "german_kanzlei", "prob": 0.21},
+            {"route": "greek_byzantine", "prob": 0.14},
+        ],
+    }
+
+    def _mock_multilingual(_img: np.ndarray) -> dict:
+        return {
+            "ok": True,
+            "confidence": 0.83,
+            "text": "ἔτη ἐν οἷς οὐκ ἔσται ἀροτρίασις οὐδὲ ἀμητός ἀπέστειλε",
+        }
+
+    rescued = tiebreak_route_with_kraken(
+        dict(low_conf),
+        strips[:2],
+        multilingual_probe_threshold=0.45,
+        multilingual_scorer=_mock_multilingual,
+    )
+    assert rescued["recommended_route"] == "greek_byzantine"
+    assert rescued["kraken_preset"] == "greek_byz_ren_ft"
+    assert rescued["tiebreaker"]["flipped"] is True
+    assert rescued["tiebreaker"]["reason"] == "multilingual_unicode_script_rescue"
+    assert rescued["tiebreaker"]["multilingual_probe"]["detected_script"] == "greek"
+
 
 
 

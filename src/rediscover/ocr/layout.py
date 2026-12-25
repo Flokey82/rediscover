@@ -292,6 +292,14 @@ def detect_bifolium_gutter(parch: np.ndarray, mask: np.ndarray) -> dict[str, Any
     if aspect < 1.15 or aspect > 3.15 or W < 480 or H < 260:
         return {"is_bifolium": False, "reason": f"aspect={aspect:.2f}", "aspect": round(aspect, 2)}
 
+    if mask is None:
+        mask = np.full((H, W), 255, dtype=np.uint8)
+    else:
+        if mask.ndim == 3:
+            mask = cv2.cvtColor(mask, cv2.COLOR_BGR2GRAY)
+        if mask.shape[:2] != (H, W):
+            mask = cv2.resize(mask, (W, H), interpolation=cv2.INTER_NEAREST)
+
     ink = compute_ink_darkness(parch, mask)
     m_bool = mask > 0
     if int(m_bool.sum()) < 2000:
@@ -1528,6 +1536,9 @@ def probe_contrast_uniformity(
     c_grid = np.full((rows, cols), np.nan, dtype=np.float32)
     bg_grid = np.full((rows, cols), np.nan, dtype=np.float32)
     hists: dict[tuple[int, int], np.ndarray] = {}
+    n_parchment_tiles = 0
+    n_ink_tiles = 0
+    max_ink_frac_08 = 0.0
 
     for r in range(rows):
         for c in range(cols):
@@ -1540,12 +1551,57 @@ def probe_contrast_uniformity(
             gvals = gray[y0:y1, x0:x1][sub_m]
             if vals.size < 64:
                 continue
-            c_grid[r, c] = float(np.percentile(vals, 96) - np.percentile(vals, 50))
+            n_parchment_tiles += 1
             bg_grid[r, c] = float(np.median(gvals))
+            p50 = float(np.percentile(vals, 50))
+            p96 = float(np.percentile(vals, 96))
+            p99 = float(np.percentile(vals, 99))
+            c96 = p96 - p50
+            c99 = p99 - p50
+            ink_frac_05 = float((vals > 0.05).mean())
+            ink_frac_08 = float((vals > 0.08).mean())
+            if ink_frac_08 > max_ink_frac_08:
+                max_ink_frac_08 = ink_frac_08
+            # Exclude truly empty stationery / wide-margin tiles (no ink strokes present) so short
+            # letters and half-blank folded cards are not misclassified as faded/patchy washout.
+            if c99 < 0.065 and ink_frac_05 < 0.015:
+                continue
+            n_ink_tiles += 1
+            # On sparse-margin tiles where crisp dark ink covers only 1-5% of pixels, p96 lands on
+            # blank paper while p99 reflects the true stroke darkness.
+            if c96 < 0.22 and c99 >= 0.30 and ink_frac_08 < 0.06:
+                c_eff = max(c96, c99 * 0.82)
+            else:
+                c_eff = c96
+            c_grid[r, c] = float(c_eff)
             hist, _ = np.histogram(vals, bins=16, range=(0.0, 0.8), density=True)
             hists[(r, c)] = np.cumsum(hist) / max(1e-6, float(hist.sum()))
 
     valid = c_grid[~np.isnan(c_grid)]
+    ink_tile_frac = round(n_ink_tiles / float(max(1, n_parchment_tiles)), 3)
+    if n_parchment_tiles > 0 and (
+        n_ink_tiles == 0
+        or (n_ink_tiles <= 1 and n_parchment_tiles >= 6 and max_ink_frac_08 < 0.06)
+    ):
+        bg_std_blank = float(np.nanstd(bg_grid)) if np.any(~np.isnan(bg_grid)) else 0.0
+        return {
+            "status": "blank",
+            "global_contrast": 0.0,
+            "min_contrast": 0.0,
+            "max_contrast": 0.0,
+            "low_contrast_frac": 0.0,
+            "contrast_cv": 0.0,
+            "max_neighbor_drop": 0.0,
+            "max_neighbor_emd": 0.0,
+            "bg_std": round(bg_std_blank, 2),
+            "needs_contrast_rescue": False,
+            "is_globally_faint": False,
+            "is_likely_blank": True,
+            "ink_tile_frac": ink_tile_frac,
+            "n_ink_tiles": n_ink_tiles,
+            "n_parchment_tiles": n_parchment_tiles,
+        }
+
     if valid.size == 0:
         return {
             "status": "globally_faint",
@@ -1559,6 +1615,10 @@ def probe_contrast_uniformity(
             "bg_std": 0.0,
             "needs_contrast_rescue": True,
             "is_globally_faint": True,
+            "is_likely_blank": False,
+            "ink_tile_frac": 0.0,
+            "n_ink_tiles": 0,
+            "n_parchment_tiles": n_parchment_tiles,
         }
 
     glob_c = float(np.median(valid))
@@ -1602,6 +1662,10 @@ def probe_contrast_uniformity(
         "bg_std": round(bg_std, 2),
         "needs_contrast_rescue": bool(is_globally_faint or is_patchy),
         "is_globally_faint": is_globally_faint,
+        "is_likely_blank": False,
+        "ink_tile_frac": ink_tile_frac,
+        "n_ink_tiles": n_ink_tiles,
+        "n_parchment_tiles": n_parchment_tiles,
     }
 
 
@@ -2346,4 +2410,161 @@ def ocr_orientation_layers_kraken(
         "layers": results,
         "combined_text": "\n\n".join(f"=== {r['family']} ({r['angle_deg']:+.0f}deg{', flipped' if r['flipped_180'] else ''}) ===\n{r['text'].strip()}" for r in results if r["text"].strip()),
         "total_words": sum(r["word_count"] for r in results),
+    }
+
+
+def strip_institutional_footer_bar(
+    bgr: np.ndarray,
+    *,
+    max_footer_frac: float = 0.11,
+    min_footer_frac: float = 0.014,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Detect and crop synthetic digital-library bottom footer banners (e.g. Heidelberg UB, DigiVatLib).
+
+    Real archival paper and scanner borders have organic texture/grain (`bg_std >= 11`) or dark
+    backgrounds (`p75 < 80`), whereas injected institutional copyright/URL banners have a flat,
+    near-achromatic synthetic gray/white background (`bg_std <= 5.5`, `bg_med >= 140`, channel
+    spread `<= 16`) bounded above by a sharp contrast/texture transition.
+    """
+    H, W = bgr.shape[:2]
+    if H < 200 or W < 200:
+        return bgr, {"stripped": False, "cut_y": H, "removed_px": 0, "removed_frac": 0.0}
+
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    x0, x1 = int(W * 0.05), int(W * 0.95)
+    anchor_h = max(14, int(H * 0.020))
+    anchor_bgr = bgr[H - anchor_h : H - 2, x0:x1]
+    anchor_g = gray[H - anchor_h : H - 2, x0:x1]
+    if anchor_g.size < 200:
+        return bgr, {"stripped": False, "cut_y": H, "removed_px": 0, "removed_frac": 0.0}
+
+    p40 = float(np.percentile(anchor_g, 40))
+    bg_mask = anchor_g >= p40
+    bg_vals = anchor_g[bg_mask]
+    bg_med = float(np.median(bg_vals))
+    bg_std = float(np.std(bg_vals))
+    bg_bgr = anchor_bgr[bg_mask]
+    ch_meds = np.median(bg_bgr.astype(np.float32), axis=0)
+    ch_spread = float(ch_meds.max() - ch_meds.min())
+
+    if not (bg_med >= 140.0 and bg_std <= 5.5 and ch_spread <= 16.0):
+        return bgr, {
+            "stripped": False,
+            "cut_y": H,
+            "removed_px": 0,
+            "removed_frac": 0.0,
+            "anchor_bg_med": round(bg_med, 1),
+            "anchor_bg_std": round(bg_std, 2),
+        }
+
+    # Walk upward from anchor_top to find the exact top seam of the synthetic footer banner
+    y_min = max(0, int(H * (1.0 - max_footer_frac)))
+    cut_y = H - anchor_h
+    for y in range(H - anchor_h, y_min - 1, -1):
+        row = gray[y, x0:x1]
+        r_bg = row[row >= float(np.percentile(row, 55))]
+        r_med = float(np.median(r_bg))
+        r_std = float(np.std(r_bg))
+        if abs(r_med - bg_med) <= 10.0 and r_std <= 6.5:
+            cut_y = y
+        else:
+            break
+
+    removed_px = H - cut_y
+    removed_frac = removed_px / float(H)
+    if removed_frac < min_footer_frac or removed_frac > max_footer_frac:
+        return bgr, {"stripped": False, "cut_y": H, "removed_px": 0, "removed_frac": 0.0}
+
+    # Verify the band immediately above cut_y is genuinely distinct (not flat white modern paper!)
+    above_g = gray[max(0, cut_y - 18) : max(1, cut_y - 2), x0:x1]
+    above_bg = above_g[above_g >= float(np.percentile(above_g, 35))]
+    above_med = float(np.median(above_bg)) if above_bg.size else bg_med
+    above_std = float(np.std(above_bg)) if above_bg.size else 0.0
+    if abs(above_med - bg_med) < 14.0 and above_std < 7.5 and above_med >= 90.0:
+        return bgr, {
+            "stripped": False,
+            "cut_y": H,
+            "removed_px": 0,
+            "removed_frac": 0.0,
+            "reason": "no_seam_above_footer",
+        }
+
+    # Trim 2 extra px above the seam to avoid leaving a hairline divider border
+    final_cut = max(16, cut_y - 2)
+    return bgr[:final_cut].copy(), {
+        "stripped": True,
+        "cut_y": int(final_cut),
+        "removed_px": int(H - final_cut),
+        "removed_frac": round((H - final_cut) / float(H), 4),
+        "footer_bg_gray": round(bg_med, 1),
+        "footer_bg_std": round(bg_std, 2),
+        "above_bg_gray": round(above_med, 1),
+    }
+
+
+def rotate_image_90k(bgr: np.ndarray, deg: int) -> np.ndarray:
+    """Losslessly rotate an image clockwise by 0, 90, 180, or 270 degrees."""
+    d = int(deg) % 360
+    if d == 90:
+        return cv2.rotate(bgr, cv2.ROTATE_90_CLOCKWISE)
+    if d == 180:
+        return cv2.rotate(bgr, cv2.ROTATE_180)
+    if d == 270:
+        return cv2.rotate(bgr, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    return bgr
+
+
+def detect_sparse_docket_rotation(bgr: np.ndarray) -> dict[str, Any]:
+    """Detect 90-degree rotated folded-letter archival dockets & sparse address leaves (< 150ms CPU).
+
+    Compares vertical vs. horizontal ink projection-profile variance inside the ink bounding box.
+    Empirically verified on ÖNB Fuggerzeitungen Cod. 8952:
+      - Normal upright pages: `v_h_var_ratio` ~ 0.09 - 0.25
+      - 90-deg vertical dockets (`c0015`, `c0037`, `c0049`): `v_h_var_ratio` ~ 1.60 - 6.94
+      - Sparse upside-down 180-deg address panels (`c0041`): `area_frac` <= 0.42
+    """
+    H, W = bgr.shape[:2]
+    crop = bgr[int(H * 0.06) : int(H * 0.94), int(W * 0.08) : int(W * 0.92)]
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    bg = cv2.GaussianBlur(gray, (51, 51), 0)
+    ink = np.clip(bg - gray, 0.0, 255.0)
+    bw = (ink > 22.0).astype(np.uint8)
+    ys, xs = np.where(bw > 0)
+    if ys.size < 80:
+        return {
+            "is_empty": True,
+            "is_rotated_90": False,
+            "is_sparse_docket": False,
+            "area_frac": 0.0,
+            "v_h_var_ratio": 0.0,
+            "candidate_rotations": [0],
+        }
+
+    y0 = max(0, int(np.percentile(ys, 2)) - 10)
+    y1 = min(bw.shape[0], int(np.percentile(ys, 98)) + 10)
+    x0 = max(0, int(np.percentile(xs, 2)) - 10)
+    x1 = min(bw.shape[1], int(np.percentile(xs, 98)) + 10)
+    sub = bw[y0:y1, x0:x1]
+    area_frac = float(sub.shape[0] * sub.shape[1]) / float(max(1, bw.shape[0] * bw.shape[1]))
+    h_var = float(np.var(sub.mean(axis=1)))
+    v_var = float(np.var(sub.mean(axis=0)))
+    ratio = v_var / max(1e-8, h_var)
+
+    is_rotated_90 = bool(ratio >= 1.50 and area_frac <= 0.65)
+    is_sparse_docket = bool(area_frac <= 0.42)
+    if is_rotated_90:
+        cands = [90, 270]
+    elif is_sparse_docket:
+        cands = [0, 180]
+    else:
+        cands = [0]
+
+    return {
+        "is_empty": False,
+        "is_rotated_90": is_rotated_90,
+        "is_sparse_docket": is_sparse_docket,
+        "area_frac": round(area_frac, 3),
+        "v_h_var_ratio": round(ratio, 3),
+        "ink_box": [int(x0), int(y0), int(x1), int(y1)],
+        "candidate_rotations": cands,
     }
