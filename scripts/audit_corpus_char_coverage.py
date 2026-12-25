@@ -68,6 +68,10 @@ STYLE_CORPORA: dict[str, list[str]] = {
         "s13_french_cremma17",
         "s13_french_cremma18",
     ],
+    "modern_cursive_19_20c": [
+        "german_scads_handwriting_ccby",
+        "em_catmus_modern_multilang",
+    ],
     "greek_byzantine": [
         "greek_eparchos_16c",
         "greek_hpgtr_barocci",
@@ -77,6 +81,7 @@ STYLE_CORPORA: dict[str, list[str]] = {
         "greek_stavronikita_79_16c",
         "greek_vat2228_phil130",
         "greek_dresden_a151",
+        "greek_patrologia_graeca_ccby",
         "s13_greek_bnf1360",
         "s13_greek_helldate",
     ],

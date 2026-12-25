@@ -70,6 +70,13 @@ SCRIPT_ALPHABETS: dict[str, dict[str, str]] = {
         "digits": WESTERN_DIGITS,
         "symbols": COMMON_LATIN_SYMBOLS,
     },
+    "modern_cursive_19_20c": {
+        "core_lower": LATIN_LOWER,
+        "core_upper": LATIN_UPPER,
+        "special": "äöüÄÖÜßéèàçñ",
+        "digits": WESTERN_DIGITS,
+        "symbols": HISTORICAL_GERMAN_SYMBOLS,
+    },
     "greek_byzantine": {
         "core_lower": "αβγδεζηθικλμνξοπρσςτυφχψω",
         "core_upper": "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ",
@@ -209,6 +216,7 @@ STYLE_TO_PRIOR: dict[str, str] = {
     "latin_medieval": "latin",
     "western_humanist_16c": "latin",
     "european_early_modern": "english_french",
+    "modern_cursive_19_20c": "german",
     "greek_byzantine": "greek",
     "greek_papyrus": "greek",
     "hebrew_manuscript": "hebrew",

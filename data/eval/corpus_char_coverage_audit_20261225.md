@@ -14,7 +14,8 @@
 | **`latin_medieval`** | 10 | 12,109 | **0** | 9 | 1 | **0.987** | 0.77 | 0 | 0 | 17.3% |
 | **`western_humanist_16c`** | 1 | 4,037 | **15** | 15 | 7 | **0.998** | — | — | 0 | 0.9% |
 | **`european_early_modern`** | 5 | 29,289 | **0** | 3 | 2 | **0.994** | 0.76 | 0 | 0 | 20.0% |
-| **`greek_byzantine`** | 10 | 25,747 | **1** | 7 | 1 | **0.984** | 0.88 | 0 | 0 | 11.5% |
+| **`modern_cursive_19_20c`** | 2 | 27,594 | **1** | 0 | 8 | **0.988** | — | — | 0 | 20.8% |
+| **`greek_byzantine`** | 11 | 36,805 | **1** | 1 | 1 | **0.984** | 1.00 | 0 | 0 | 37.1% |
 | **`greek_papyrus`** | 1 | 189 | **3** | 1 | 3 | **0.950** | — | — | 0 | 0.0% |
 | **`hebrew_manuscript`** | 2 | 41,051 | **0** | 0 | 0 | **0.998** | 0.56 | 1 | 0 | 3.7% |
 | **`arabic_manuscript`** | 3 | 19,921 | **8** | 2 | 1 | **0.988** | 0.39 | 0 | 0 | 2.5% |
@@ -91,16 +92,28 @@
 - **`symbols`:** **MISSING (`0`):** `§ ¶` | **Crit Rare (`<20`):** `!`(17×/7d) | **Narrow Variety:** `"`(541×, 1c/13d)
 - **Top Combining Marks (post-NFC):** `U+0303` (combining tilde: 214×), `U+0304` (combining macron: 3×), `U+0363` (combining latin small letter a: 1×), `U+0336` (combining long stroke overlay: 1×)
 
-### `greek_byzantine` (25,747 lines, 851 docs, 10 corpora)
-- **Corpora:** `greek_eparchos_16c` (2,272L / 120d), `greek_hpgtr_barocci` (1,698L / 70d), `greek_palatine_anthology_10c` (3,374L / 70d), `greek_stavronikita_14c` (1,038L / 54d), `greek_stavronikita_15c` (1,006L / 44d), `greek_stavronikita_79_16c` (803L / 40d), `greek_vat2228_phil130` (10,905L / 265d), `greek_dresden_a151` (1,845L / 90d), `s13_greek_bnf1360` (612L / 11d), `s13_greek_helldate` (2,194L / 87d)
-- **Sub-Style Balance:** entropy=`0.88`, max_share=`58.2%` (`renaissance_cursive_15c_16c`:14,986L, `late_byzantine_13c_14c`:5,689L, `early_byzantine_10c_12c`:5,072L) | **Missing sub-styles:** None
+### `modern_cursive_19_20c` (27,594 lines, 11,843 docs, 2 corpora)
+- **Corpora:** `german_scads_handwriting_ccby` (11,819L / 11819d), `em_catmus_modern_multilang` (15,775L / 24d)
+- **Language Distribution Fit (`german` prior):** `1-JSD = 0.988` | **Under-represented (`<0.35×`):** `ß`(0.09% vs 0.30%)
+- **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
+- **NFC/NFD Drift Alert:** `5,727` lines (`20.8%`) non-NFC — normalize before codec pruning!
+- **`core_lower` (26/26):** Full coverage & good cross-doc variety!
+- **`core_upper` (26/26):** Full coverage & good cross-doc variety!
+- **`special`:** **MISSING (`0`):** `ñ` | **Low (`20–99`):** `Ä`(44×/44d), `Ö`(80×/80d), `Ü`(81×/81d) | **Narrow Variety:** `ä`(2675×, 1c/2374d), `Ä`(44×, 1c/44d), `Ö`(80×, 1c/80d), `ß`(721×, 1c/680d), `è`(1824×, 1c/12d), `à`(2440×, 1c/14d), `ç`(187×, 1c/12d)
+- **`digits` (10/10):** Full coverage & good cross-doc variety!
+- **`symbols`:** **MISSING (`0`):** `„ “ § ¶ † ¼ ½ ¾` | **Crit Rare (`<20`):** `!`(15×/7d), `–`(2×/2d) | **Low (`20–99`):** `?`(84×/8d), `%`(66×/29d), `+`(84×/14d)
+- **Top Combining Marks (post-NFC):** `U+0303` (combining tilde: 16×)
+
+### `greek_byzantine` (36,805 lines, 1,117 docs, 11 corpora)
+- **Corpora:** `greek_eparchos_16c` (2,272L / 120d), `greek_hpgtr_barocci` (1,698L / 70d), `greek_palatine_anthology_10c` (3,374L / 70d), `greek_stavronikita_14c` (1,038L / 54d), `greek_stavronikita_15c` (1,006L / 44d), `greek_stavronikita_79_16c` (803L / 40d), `greek_vat2228_phil130` (10,905L / 265d), `greek_dresden_a151` (1,845L / 90d), `greek_patrologia_graeca_ccby` (11,058L / 266d), `s13_greek_bnf1360` (612L / 11d), `s13_greek_helldate` (2,194L / 87d)
+- **Sub-Style Balance:** entropy=`1.00`, max_share=`40.7%` (`renaissance_cursive_15c_16c`:14,986L, `greek_patrologia_graeca_ccby`:11,058L, `late_byzantine_13c_14c`:5,689L, `early_byzantine_10c_12c`:5,072L) | **Missing sub-styles:** None
 - **Language Distribution Fit (`greek` prior):** `1-JSD = 0.984` | **Under-represented (`<0.35×`):** None
 - **Illuminated / Decorated Initials:** **`0` explicitly tagged illuminated/drop-cap initial lines** (needs BLLA + HTR display-initial GT or Synth Lab!)
-- **NFC/NFD Drift Alert:** `2,951` lines (`11.5%`) non-NFC — normalize before codec pruning!
+- **NFC/NFD Drift Alert:** `13,651` lines (`37.1%`) non-NFC — normalize before codec pruning!
 - **`core_lower` (25/25):** Full coverage & good cross-doc variety!
-- **`core_upper`:** **MISSING (`0`):** `Ω` | **Crit Rare (`<20`):** `Ζ`(8×/7d), `Η`(3×/2d), `Ι`(5×/4d), `Ξ`(4×/2d), `Ρ`(2×/2d), `Υ`(10×/8d), `Ψ`(3×/3d) | **Low (`20–99`):** `Α`(25×/24d), `Β`(20×/13d), `Γ`(42×/36d), `Ε`(71×/54d), `Λ`(36×/23d), `Μ`(59×/53d), `Ν`(22×/22d), `Ο`(67×/55d), `Σ`(86×/66d), `Φ`(30×/23d) … (+1)
+- **`core_upper`:** **MISSING (`0`):** `Ω` | **Crit Rare (`<20`):** `Ψ`(4×/4d) | **Low (`20–99`):** `Ζ`(66×/60d), `Η`(44×/43d), `Ι`(75×/45d), `Ν`(92×/68d), `Ξ`(36×/19d), `Ρ`(79×/41d), `Υ`(30×/22d), `Φ`(74×/58d)
 - **`special` (29/29):** Full coverage & good cross-doc variety!
-- **`symbols`:** **MISSING (`0`):** `†` | **Crit Rare (`<20`):** `(`(3×/3d), `)`(3×/3d)
+- **`symbols`:** **MISSING (`0`):** `†` | **Low (`20–99`):** `(`(55×/49d), `)`(55×/49d)
 - **Top Combining Marks (post-NFC):** `U+0308` (combining diaeresis: 1×)
 
 ### `greek_papyrus` (189 lines, 189 docs, 1 corpora)
