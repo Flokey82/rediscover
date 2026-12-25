@@ -1,0 +1,143 @@
+{
+  "promoted_model": "/home/frohrweck/kraken-models/blla_wave6_commercial.mlmodel",
+  "promoted_candidate": "cand1",
+  "effective_license": "CC-BY-4.0",
+  "target_hf_repo": "frohrweck/rediscover-models",
+  "training": {
+    "train_pages": 220,
+    "train_real": 154,
+    "train_synth": 66,
+    "val_pages": 34,
+    "epochs": 4,
+    "duration_min": 38.6,
+    "val_bl_f1": 0.934,
+    "val_mean_iu": 0.492
+  },
+  "packs": {
+    "gold20_arabic_regional": {
+      "n": 20,
+      "stock": {
+        "tri_f1": 0.4672,
+        "skel_cer": 0.5287,
+        "gt_hits": 848
+      },
+      "wave5_comm": {
+        "tri_f1": 0.4883,
+        "skel_cer": 0.4935,
+        "gt_hits": 875
+      },
+      "wave6_comm": {
+        "tri_f1": 0.4928,
+        "gt_hits": 871
+      },
+      "delta_vs_stock": 0.0256,
+      "delta_vs_w5": 0.0044,
+      "wlt_vs_stock": "8W/3L/9T",
+      "wlt_vs_w5": "9W/4L/7T"
+    },
+    "gold20_genizah_hebrew": {
+      "n": 20,
+      "stock": {
+        "tri_f1": 0.4246,
+        "skel_cer": 0.5722,
+        "gt_hits": 1008
+      },
+      "wave5_comm": {
+        "tri_f1": 0.4293,
+        "skel_cer": 0.5659,
+        "gt_hits": 1042
+      },
+      "wave6_comm": {
+        "tri_f1": 0.4309,
+        "gt_hits": 1054
+      },
+      "delta_vs_stock": 0.0063,
+      "delta_vs_w5": 0.0016,
+      "wlt_vs_stock": "8W/6L/6T",
+      "wlt_vs_w5": "6W/6L/8T"
+    },
+    "s13_eval_german_bbaw_waterdamaged": {
+      "n": 6,
+      "stock": {
+        "tri_f1": 0.8753,
+        "skel_cer": 0.1959,
+        "gt_hits": 819
+      },
+      "wave5_comm": {
+        "tri_f1": 0.9078,
+        "skel_cer": 0.1461,
+        "gt_hits": 857
+      },
+      "wave6_comm": {
+        "tri_f1": 0.8866,
+        "gt_hits": 835
+      },
+      "delta_vs_stock": 0.0113,
+      "delta_vs_w5": -0.0213,
+      "wlt_vs_stock": "5W/1L/0T",
+      "wlt_vs_w5": "0W/6L/0T"
+    }
+  },
+  "stress": {
+    "dent_grk_ubb_AN_III_11_p040": {
+      "stock_blla": {"n_lines": 58, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 56, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 60, "major_regions": 1, "ruler_lines_bot15": 0}
+    },
+    "dent_grk_ubb_AN_III_11_p140": {
+      "stock_blla": {"n_lines": 58, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 52, "major_regions": 1, "ruler_lines_bot15": 1},
+      "blla_wave6_commercial": {"n_lines": 53, "major_regions": 1, "ruler_lines_bot15": 1}
+    },
+    "dent_grk_ubb_AN_III_11_p280": {
+      "stock_blla": {"n_lines": 47, "major_regions": 2, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 48, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 49, "major_regions": 2, "ruler_lines_bot15": 0}
+    },
+    "dent_grk_ubb_AN_III_11_p440": {
+      "stock_blla": {"n_lines": 49, "major_regions": 2, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 48, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 49, "major_regions": 2, "ruler_lines_bot15": 0}
+    },
+    "dent_grk_ubb_AN_III_11_p620": {
+      "stock_blla": {"n_lines": 47, "major_regions": 2, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 47, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 47, "major_regions": 1, "ruler_lines_bot15": 0}
+    },
+    "syriac_vatsir111_f20": {
+      "stock_blla": {"n_lines": 199, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 167, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 168, "major_regions": 2, "ruler_lines_bot15": 0}
+    },
+    "csg_751_p040": {
+      "stock_blla": {"n_lines": 55, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 60, "major_regions": 2, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 77, "major_regions": 2, "ruler_lines_bot15": 0}
+    },
+    "csg_752_p080": {
+      "stock_blla": {"n_lines": 44, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 32, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 50, "major_regions": 1, "ruler_lines_bot15": 0}
+    },
+    "T-S_NS_J404_ruler": {
+      "stock_blla": {"n_lines": 23, "major_regions": 3, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 11, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 23, "major_regions": 1, "ruler_lines_bot15": 0}
+    },
+    "MS_Heb_d66_47_goblet": {
+      "stock_blla": {"n_lines": 32, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave5_commercial": {"n_lines": 32, "major_regions": 1, "ruler_lines_bot15": 0},
+      "blla_wave6_commercial": {"n_lines": 32, "major_regions": 1, "ruler_lines_bot15": 0}
+    }
+  },
+  "ablation_rejected_cand2": {
+    "notes": "Cut cbad17_complex 27->13 pp with median baseline span >= 0.16*W filter and boosted german_kanzlei 14->25 pp. Higher val_bl_f1 (0.965) but regressed on all 3 held-out packs.",
+    "val_bl_f1": 0.965,
+    "val_mean_iu": 0.5327,
+    "packs": {
+      "gold20_arabic_regional": {"tri_f1": 0.4832, "skel_cer": 0.4945, "gt_hits": 832, "wlt_vs_stock": "9W/6L/5T", "wlt_vs_w5": "6W/11L/3T"},
+      "gold20_genizah_hebrew": {"tri_f1": 0.4279, "skel_cer": 0.5624, "gt_hits": 1027, "wlt_vs_stock": "8W/8L/4T", "wlt_vs_w5": "6W/7L/7T"},
+      "s13_eval_german_bbaw_waterdamaged": {"tri_f1": 0.8724, "skel_cer": 0.1989, "gt_hits": 814, "wlt_vs_stock": "1W/3L/2T", "wlt_vs_w5": "0W/6L/0T"}
+    }
+  }
+}

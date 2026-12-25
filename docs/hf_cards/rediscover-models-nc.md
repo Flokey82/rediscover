@@ -33,6 +33,8 @@ Non-commercial research HTR/OCR models for **[Rediscover](https://github.com/Flo
 | `coptic_codex_ft.mlmodel` | 1D-BiLSTM | PTA `greek_minuscule` (`CC-BY-SA-4.0`) | `blowing-up-groundhogs/scam` SCAM-A (`CC-BY-4.0` annotations, **DigiVatLib NC images**) | **`CC-BY-NC-SA-4.0`** |
 | `armenian_codex_ft.mlmodel` | 1D-BiLSTM | `CATMuS-Medieval 1.6` (`CC-BY-4.0`) | `nomikos-project/armenian-manuscript-htr` (`CC-BY-4.0` XML, **BnF Gallica / UCLA NC images**) | **`CC-BY-NC-4.0`** |
 | `armenian_codex_ppocrv6_ft.safetensors` | Kraken 7 `PP-OCRv6` | `pp-ocrv6-medium` (`Apache-2.0`) | Same Nomikos Armenian corpus (`7.77%` CER, `0` Georgian leak) | **`CC-BY-NC-4.0`** |
+| `persian_nastaliq_ppocrv6_ft.safetensors` | Kraken 7 `PP-OCRv6` | `pp-ocrv6-medium` (`Apache-2.0`) | HPMD Persian *Nastaʿlīq* manuscripts (`2,576` train / `350` val / `734` test, `CC-BY-NC-4.0`; official test `23.45%` CER vs `34.76%` 0-shot & `55.93%` Muharaf!) | **`CC-BY-NC-4.0`** |
+| `ottoman_riqah_ppocrv6_ft.safetensors` | Kraken 7 `PP-OCRv6` | `pp-ocrv6-medium` (`Apache-2.0`) | OpenITI MAKHZAN Ottoman Turkish diplomatic Arabic-script lines (Zenodo `19861912`, `CC-BY-NC-SA-4.0`; `3,145` train / `142` official test: **`8.68%` CER** / `18.3%` exact vs `16.35%` 0-shot & `32.42%` Muharaf!) | **`CC-BY-NC-SA-4.0`** |
 | `sanskrit_devanagari_ft.mlmodel` (+ `_synth_v2`) | 1D-BiLSTM | `CATMuS-Medieval 1.6` (`CC-BY-4.0`) | `AtharvBhujade/midf-egangotri-sanskrit` (`11,001` pothī lines; kept NC conservatively) | **`CC-BY-NC-4.0`** |
 
 Full URLs, attributions, and zero-leakage scorecards: [`docs/CORPUS_AND_LICENSE_ATLAS.md`](https://github.com/Flokey82/rediscover/blob/main/docs/CORPUS_AND_LICENSE_ATLAS.md). Raw manuscript images are never redistributed.

@@ -59,12 +59,17 @@ OUT_DIR = Path("data/ft_blla_wave5_commercial")
 
 # Strictly commercial-safe real sources with consistent bottom-of-body baselines (0.60 - 0.77)
 COMMERCIAL_REAL_SOURCES: list[tuple[str, Path, int, str, tuple[str, ...], tuple[str, ...], str]] = [
-    ("arabic_agapet", Path("data/ft_arabic_doc_v6_clean"), 80, "s13_arabic_agapet", ("agapet",), ("pgp", "muharaf"), "arabic"),
-    ("greek_comm", Path("data/ft_greek_byz_ren_v1"), 55, "greek_eparchos_16c", (), ("bnf", "nomikos", "hpgtr"), "greek"),
-    ("syriac_comm", Path("data/ft_syriac_codex_v2"), 50, "syriac_onb_syr1", (), ("alqosh", "nomikos"), "syriac"),
-    ("french_cremma", Path("data/ft_western_em_v2"), 45, "s13_french_cremma17", ("cremma",), ("episearch",), "french"),
-    ("german_kanzlei", Path("data/ft_german_kanzlei_v2"), 50, "s13_german_bbaw_waterdamaged", (), ("stabs",), "german"),
-    ("german_kurrent", Path("data/ft_german_kurrent_v2"), 30, "s13_german_dresden_kurrent", (), ("stabs",), "german"),
+    ("arabic_agapet", Path("data/ft_arabic_doc_v6_clean"), 70, "s13_arabic_agapet", ("agapet",), ("pgp", "muharaf"), "arabic"),
+    ("greek_comm", Path("data/ft_greek_byz_ren_v1"), 50, "greek_eparchos_16c", (), ("bnf", "nomikos", "hpgtr"), "greek"),
+    ("syriac_comm", Path("data/ft_syriac_codex_v2"), 45, "syriac_onb_syr1", (), ("alqosh", "nomikos"), "syriac"),
+    ("french_cremma", Path("data/ft_western_em_v2"), 40, "s13_french_cremma17", ("cremma",), ("episearch",), "french"),
+    ("german_kanzlei", Path("data/ft_german_kanzlei_v2"), 45, "s13_german_bbaw_waterdamaged", (), ("stabs",), "german"),
+    ("german_kurrent", Path("data/ft_german_kurrent_v2"), 25, "s13_german_dresden_kurrent", (), ("stabs",), "german"),
+    # Real multi-column, rubricated & miniature-wrap CC-BY-4.0 medieval codices (0.627 - 0.699 baselines!)
+    ("latin_paris_bible", Path("data/corpora_htr/latin_paris_bible_gothic"), 19, "latin_paris_bible_gothic", (), (), "latin"),
+    ("latin_onb_2160", Path("data/corpora_htr/latin_onb_2160_9c_carol"), 30, "latin_onb_2160_9c_carol", (), (), "latin"),
+    ("latin_onb_3891", Path("data/corpora_htr/latin_onb_3891_13c"), 14, "latin_onb_3891_13c", (), (), "latin"),
+    ("italian_htromance", Path("data/corpora_htr/italian_htromance_med"), 35, "italian_htromance_med", (), (), "latin"),
 ]
 
 
@@ -230,10 +235,26 @@ def main() -> int:
             f"(script pool={len(line_pools_by_script[script_fam])})"
         )
 
-    # Load empirically calibrated Wave 4 layout weights
+    # Load empirically calibrated Wave 4 layout weights + guarantee all new real-world flow shapes
+    # (kept disciplined inside the ~30% synthetic share with 0.78 bottom baselines per Lesson #11)
     weights_doc = json.loads(WEIGHTS_JSON.read_text(encoding="utf-8"))
-    layout_mix: dict[str, float] = weights_doc["recommended_layout_synth_mix"]
-    total_synth = 120
+    layout_mix: dict[str, float] = dict(weights_doc["recommended_layout_synth_mix"])
+    new_flow_weights = {
+        "frame_catena_inset": 0.12,
+        "three_column_codex_and_list": 0.10,
+        "synoptic_mixed_orient_table": 0.06,
+        "tapered_colophon_and_goblet": 0.06,
+        "diagram_and_cartouche_wrap": 0.06,
+        "asymmetric_bifolium_and_strip_ruler": 0.08,
+        "diagonal_hashiya_margins": 0.06,
+    }
+    missing_new = {k: v for k, v in new_flow_weights.items() if k not in layout_mix}
+    if missing_new:
+        add_total = sum(missing_new.values())
+        scale_down = max(0.20, 1.0 - add_total)
+        layout_mix = {k: round(v * scale_down, 4) for k, v in layout_mix.items()}
+        layout_mix.update(missing_new)
+    total_synth = 140
     tmpl_schedule: list[str] = []
     for tmpl, w in layout_mix.items():
         tmpl_schedule.extend([tmpl] * max(1, int(round(w * total_synth))))

@@ -47,9 +47,11 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("german_kanzlei_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft.mlmodel"),
     ("german_kurrent_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft.mlmodel"),
     ("german_kurrent_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ppocrv6_ft.safetensors"),
+    ("latin_gothic_mufi_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/latin_gothic_mufi_ppocrv6_ft.safetensors"),
     ("greek_papyrus_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_ft.mlmodel"),
     ("western_early_modern_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft.mlmodel"),
     ("slavonic_cyrillic.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/slavonic_cyrillic.mlmodel"),
+    ("glago01_best.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/glago01_best.mlmodel"),
     ("ethiopic_geez_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft.mlmodel"),
     ("sanskrit_devanagari_apache_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_apache_ft.mlmodel"),
     ("sanskrit_devanagari_ccby_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_ccby_ft.mlmodel"),
@@ -62,9 +64,12 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
 )
 
 KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
+    ("blla_wave7_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave7_commercial.mlmodel"),
+    ("blla_wave6_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave6_commercial.mlmodel"),
     ("blla_wave5_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave5_commercial.mlmodel"),
     ("german_kanzlei_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft_synth_v2.mlmodel"),
     ("german_kurrent_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft_synth_v2.mlmodel"),
+    ("latin_gothic_mufi_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/latin_gothic_mufi_ppocrv6_ft_synth_v1.safetensors"),
     ("western_early_modern_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft_synth_v2.mlmodel"),
     ("ethiopic_geez_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ft_synth_v2.mlmodel"),
     ("sanskrit_devanagari_apache_ft_synth_v1.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/sanskrit_devanagari_apache_ft_synth_v1.mlmodel"),
@@ -80,6 +85,8 @@ KRAKEN_NC_MODELS: tuple[tuple[str, str], ...] = (
     ("coptic_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/coptic_codex_ft.mlmodel"),
     ("armenian_codex_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ft.mlmodel"),
     ("armenian_codex_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/armenian_codex_ppocrv6_ft.safetensors"),
+    ("persian_nastaliq_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/persian_nastaliq_ppocrv6_ft.safetensors"),
+    ("ottoman_riqah_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/ottoman_riqah_ppocrv6_ft.safetensors"),
     ("sanskrit_devanagari_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/sanskrit_devanagari_ft.mlmodel"),
     ("greek_papyrus_ft_v3_nc.mlmodel", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ft_v3_nc.mlmodel"),
     ("greek_papyrus_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_NC_REPO}/resolve/main/kraken/greek_papyrus_ppocrv6_ft.safetensors"),

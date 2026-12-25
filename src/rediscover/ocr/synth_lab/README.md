@@ -34,6 +34,13 @@ Composes ground-truthed **PAGE-XML 2019 + JPEG + QC contact sheets** from clean 
 - `ledger_table` — Ruled multi-column ledger / account / festival-budget / astronomical tables (`TableCell`)
 - `cudl_blue_mat_scrap` — Irregular torn parchment scrap on a CUDL bright-blue mat with white stitching threads & color bar
 - `jts_graph_grid_card` — Parchment fragment over JTS/ENA millimeter graph paper + black shelfmark header bar
+- `frame_catena_inset` — Byzantine frame catena / Talmud / *Mikraot Gedolot* / *Glossa Ordinaria* wrapping layouts (C-wrap LTR & RTL, L/Γ-wrap, and Π-wrap small commentary framing a larger inset lemma across an explicit whitespace moat, with hanging vermilion *ekthetic* initials, tiny non-baseline supralinear callout marks, and tight non-convex region polygons via `compute_tight_region_polygon`)
+- `three_column_codex_and_list` — Tight 3-column codex (`Vat. sir. 111`), unruled 3-column apothecary/price inventory with divider dashes (`Or. 1080 J272`, `T-S Ar.39.450`), and prose-above-3-column glossary hybrid (`CSG 751`)
+- `synoptic_mixed_orient_table` — Ruled medical/astronomical synoptic (*Taqwīm*) table mixing multi-line horizontal prose cells, 90° vertical narrow columns, red headers, and empty cells
+- `tapered_colophon_and_goblet` — Inverted-pyramid tapering triangular colophons (`MS Arabic 426`) and funnel/goblet letters narrowing to 1-word tips + non-text Bodleian cm scale ruler
+- `diagram_and_cartouche_wrap` — Circular *Sphere of Apuleius* prognostic diagram wrap + tall side lookup key (`CSG 752`), or inline boxed magic squares / talismanic cartouches (`T-S K1.91`)
+- `asymmetric_bifolium_and_strip_ruler` — 2–3× scale-mismatch facing bifolia on CUDL blue mats (`T-S Ar.21.109`) and ultra-wide horizontal parchment strips over printed museum cm rulers (`T-S NS J404`)
+- `diagonal_hashiya_margins` — Horizontal ruled body block surrounded on 2–3 outer edges by fanning diagonal (`±28°–48°`) *ḥāshiya* / Genizah postscript gloss clusters with exact rotated `0.78` baselines
 
 ```powershell
 rediscover synth-layout path\to\clean_lines path\to\layout_synth_out --count 24 --templates all

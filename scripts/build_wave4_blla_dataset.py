@@ -86,16 +86,24 @@ def _is_quarantined(img_path: Path, xml_path: Path, qidx: dict[str, set[str]]) -
     return False
 
 
-def _resolve_image_for_xml(xml_path: Path, page_el: ET.Element) -> Path | None:
-    img_name = (page_el.attrib.get("imageFilename") or "").strip()
-    if img_name:
-        cand = xml_path.parent / Path(img_name).name
-        if cand.exists():
-            return cand
+def _resolve_image_for_xml(xml_path: Path, page_el: ET.Element | None = None) -> Path | None:
+    if page_el is not None:
+        img_name = (page_el.attrib.get("imageFilename") or "").strip()
+        if img_name:
+            cand = xml_path.parent / Path(img_name).name
+            if cand.exists():
+                return cand
+    # Also support ALTO `<fileName>` inside `<sourceImageInformation>`
     for ext in IMG_EXTS:
         cand = xml_path.parent / f"{xml_path.stem}{ext}"
         if cand.exists():
             return cand
+        # Some ALTO archives put images in sibling `images/` or parent folder
+        for alt_dir in (xml_path.parent.parent, xml_path.parent.parent / "images", xml_path.parent / "images"):
+            if alt_dir.exists():
+                cand2 = alt_dir / f"{xml_path.stem}{ext}"
+                if cand2.exists():
+                    return cand2
     return None
 
 
@@ -162,6 +170,17 @@ def _write_blla_normalized_xml(
     return total_lines
 
 
+def _parse_alto_points(s: str) -> list[tuple[int, int]]:
+    toks = (s or "").replace(",", " ").split()
+    pts: list[tuple[int, int]] = []
+    for i in range(0, len(toks) - 1, 2):
+        try:
+            pts.append((int(round(float(toks[i]))), int(round(float(toks[i + 1])))))
+        except ValueError:
+            continue
+    return pts
+
+
 def _extract_real_regions(xml_path: Path, width: int, height: int) -> list[dict[str, Any]]:
     try:
         root = ET.parse(xml_path).getroot()
@@ -200,11 +219,84 @@ def _extract_real_regions(xml_path: Path, width: int, height: int) -> list[dict[
                 if len(l_bl) >= 2 and len(l_poly) >= 3:
                     rlines.append({"polygon": l_poly, "baseline": l_bl, "text": l_txt})
         if rlines:
-            if len(r_poly) < 3:
-                xs = [p[0] for ln in rlines for p in ln["polygon"]]
-                ys = [p[1] for ln in rlines for p in ln["polygon"]]
-                r_poly = [(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]
             regions.append({"polygon": r_poly, "lines": rlines})
+
+    # ALTO-XML fallback (`<TextBlock>` + `<TextLine BASELINE=...>`) for HTR-United / eScriptorium corpora
+    if not regions:
+        for blk in (el for el in root.iter() if el.tag.endswith("TextBlock")):
+            r_poly = []
+            rlines = []
+            for ch in blk:
+                if ch.tag.endswith("Shape"):
+                    for shp in ch:
+                        if shp.tag.endswith("Polygon") and shp.attrib.get("POINTS"):
+                            r_poly = [
+                                (max(0, min(width - 1, x)), max(0, min(height - 1, y)))
+                                for x, y in _parse_alto_points(shp.attrib["POINTS"])
+                            ]
+                elif ch.tag.endswith("TextLine"):
+                    bl_str = ch.attrib.get("BASELINE") or ""
+                    l_bl = [
+                        (max(0, min(width - 1, x)), max(0, min(height - 1, y)))
+                        for x, y in _parse_alto_points(bl_str)
+                    ]
+                    l_poly = []
+                    words_txt: list[str] = []
+                    for lch in ch:
+                        if lch.tag.endswith("Shape"):
+                            for shp in lch:
+                                if shp.tag.endswith("Polygon") and shp.attrib.get("POINTS"):
+                                    l_poly = [
+                                        (max(0, min(width - 1, x)), max(0, min(height - 1, y)))
+                                        for x, y in _parse_alto_points(shp.attrib["POINTS"])
+                                    ]
+                        elif lch.tag.endswith("String") and lch.attrib.get("CONTENT"):
+                            words_txt.append(lch.attrib["CONTENT"])
+                    if len(l_poly) < 3 and all(k in ch.attrib for k in ("HPOS", "VPOS", "WIDTH", "HEIGHT")):
+                        try:
+                            x0 = max(0, min(width - 1, int(round(float(ch.attrib["HPOS"])))))
+                            y0 = max(0, min(height - 1, int(round(float(ch.attrib["VPOS"])))))
+                            x1 = max(x0 + 1, min(width - 1, int(round(float(ch.attrib["HPOS"]) + float(ch.attrib["WIDTH"])))))
+                            y1 = max(y0 + 1, min(height - 1, int(round(float(ch.attrib["VPOS"]) + float(ch.attrib["HEIGHT"])))))
+                            l_poly = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+                        except ValueError:
+                            pass
+                    if len(l_bl) >= 2 and len(l_poly) >= 3:
+                        rlines.append({"polygon": l_poly, "baseline": l_bl, "text": " ".join(words_txt).strip()})
+            if rlines:
+                regions.append({"polygon": r_poly, "lines": rlines})
+
+    # Tighten loose 4-corner rectangular region boxes (or missing polygons) around actual lines
+    # while carving out neighboring regions so BLLA never learns to flood across whitespace moats.
+    if regions:
+        from rediscover.ocr.synth_lab.layout_synth import compute_tight_region_polygon
+
+        for idx, reg in enumerate(regions):
+            r_poly = reg["polygon"]
+            rlines = reg["lines"]
+            other_lines = [ln for j, r in enumerate(regions) if j != idx for ln in r["lines"]]
+            needs_tighten = len(r_poly) < 3
+            if not needs_tighten and len(r_poly) <= 5 and len(rlines) >= 2:
+                # Compare coarse 4-point bbox area against sum of line areas
+                pts_arr = np.asarray(r_poly, dtype=np.float32)
+                reg_area = float(abs(cv2.contourArea(pts_arr))) if len(pts_arr) >= 3 else 0.0
+                line_area = 0.0
+                for ln in rlines:
+                    lp = np.asarray(ln["polygon"], dtype=np.float32)
+                    if len(lp) >= 3:
+                        line_area += float(abs(cv2.contourArea(lp)))
+                if reg_area > max(1.0, line_area * 1.85):
+                    needs_tighten = True
+            if needs_tighten:
+                reg["polygon"] = compute_tight_region_polygon(
+                    rlines,
+                    width,
+                    height,
+                    pad_x=10,
+                    pad_y=10,
+                    exclude_lines=other_lines or None,
+                    exclude_pad_px=12,
+                )
     return regions
 
 

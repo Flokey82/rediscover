@@ -1106,8 +1106,13 @@ def _strip_detached_adjacent_line_ink(
 _ABBREV_COMBINING_RE = re.compile(r"[\u0303\u0304\u0305\u033e\u1dc0-\u1dff]")
 
 
-def _parse_gt_tokens(text: str) -> list[dict[str, Any]] | None:
-    """Parse GT line text into visual tokens; return None if line has editorial markup."""
+def _parse_gt_tokens(text: str, *, preserve_diacritics: bool = False) -> list[dict[str, Any]] | None:
+    """Parse GT line text into visual tokens; return None if line has editorial markup.
+
+    When `preserve_diacritics=True`, preserves NFC-precomposed accented base letters (e.g.
+    `ā`, `é`, `ά`, `ῆ`, `ἀ`) so `_harvest_diacritic_bank()` can extract 100% real scribe-drawn
+    accents and breathings before falling back to quill-nib stroke synthesis.
+    """
     if not text or _EDITORIAL_NOISE_RE.search(text):
         return None
     raw_tokens = text.strip().split()
@@ -1117,19 +1122,26 @@ def _parse_gt_tokens(text: str) -> list[dict[str, Any]] | None:
     parsed: list[dict[str, Any]] = []
     for tok in raw_tokens:
         has_abbrev_mark = bool(_ABBREV_COMBINING_RE.search(unicodedata.normalize("NFD", tok)))
-        stripped = strip_combining_marks(tok)
-        letters = [ch for ch in stripped if _is_base_letter(ch)]
+        if preserve_diacritics:
+            nfc_tok = unicodedata.normalize("NFC", tok)
+            letters = [ch for ch in nfc_tok if unicodedata.category(ch).startswith("L")]
+            has_punct = has_abbrev_mark or (len(letters) != len(nfc_tok))
+        else:
+            stripped = strip_combining_marks(tok)
+            letters = [ch for ch in stripped if _is_base_letter(ch)]
+            has_punct = has_abbrev_mark or (len(letters) != len(stripped))
         if not letters:
             # Standalone punctuation token like ':' or '·' makes word-count mapping ambiguous
             return None
-        has_punct = has_abbrev_mark or (len(letters) != len(stripped))
         clean_letters = "".join(letters)
         parsed.append(
             {
                 "raw": tok,
                 "letters": clean_letters,
                 "has_punct": has_punct,
-                "width_prior": sum(char_width_prior(c) for c in clean_letters),
+                "width_prior": sum(
+                    char_width_prior(strip_combining_marks(c)[:1] or c) for c in clean_letters
+                ),
             }
         )
     return parsed
@@ -2715,6 +2727,7 @@ def harvest_allograph_bank(
     outlier_prune_frac: float = 0.18,
     target_body_height_px: float | None = None,
     template_guided: bool = True,
+    preserve_diacritics: bool = False,
     catalog_path: Path | None = DEFAULT_CORPUS_CATALOG_PATH,
     license_override: str | None = None,
     seed: int = 42,
@@ -2803,7 +2816,7 @@ def harvest_allograph_bank(
             if line_sc and line_sc != "unknown" and line_sc != eff_script:
                 skipped_markup += 1
                 continue
-        tokens = _parse_gt_tokens(ln.text)
+        tokens = _parse_gt_tokens(ln.text, preserve_diacritics=preserve_diacritics)
         if not tokens:
             skipped_markup += 1
             continue

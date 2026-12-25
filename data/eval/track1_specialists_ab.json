@@ -1,0 +1,250 @@
+{
+  "persian_nastaliq": {
+    "license": "CC-BY-NC-4.0",
+    "train": {
+      "tag": "track1_persian_nastaliq",
+      "device": "rocm_fp16",
+      "elapsed_min": 122.96,
+      "epochs": 8,
+      "batch_size": 16,
+      "acc_grad": 1,
+      "max_width": 1024,
+      "lr": 0.0002,
+      "prune_info": {
+        "rows_scanned": 0,
+        "old_classes": 1622,
+        "new_classes": 1,
+        "kept_pretrained": 1,
+        "added_fresh": 0,
+        "deleted_other_scripts": 1621,
+        "out_path": "/dev/shm/w6_track1_persian_nastaliq/base_pruned.safetensors"
+      },
+      "selected_ckpt": "/dev/shm/w6_track1_persian_nastaliq/model/best_0.8183.safetensors",
+      "out_model": "~/kraken-models/persian_nastaliq_ppocrv6_ft_cand.safetensors",
+      "best_val_acc": 0.818,
+      "val_accs": [
+        0.65,
+        0.778,
+        0.803,
+        0.812,
+        0.808,
+        0.816,
+        0.811,
+        0.818
+      ]
+    },
+    "eval_muharaf": {
+      "model": "~/kraken-models/muharaf_rec_best.mlmodel",
+      "n_lines": 350,
+      "cer_pct": 55.93,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 15.97,
+      "lines_per_sec": 21.91
+    },
+    "eval_0shot": {
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "n_lines": 350,
+      "cer_pct": 34.76,
+      "exact": 1,
+      "exact_pct": 0.3,
+      "georgian_leak_chars": 0,
+      "sec_total": 52.44,
+      "lines_per_sec": 6.67
+    },
+    "eval_cand": {
+      "model": "~/kraken-models/persian_nastaliq_ppocrv6_ft_cand.safetensors",
+      "n_lines": 350,
+      "cer_pct": 23.45,
+      "exact": 3,
+      "exact_pct": 0.9,
+      "georgian_leak_chars": 0,
+      "sec_total": 41.34,
+      "lines_per_sec": 8.47
+    }
+  },
+  "ottoman_riqah": {
+    "license": "CC-BY-NC-SA-4.0",
+    "train": {
+      "tag": "track1_ottoman_riqah",
+      "device": "rocm_fp16",
+      "elapsed_min": 184.19,
+      "epochs": 8,
+      "batch_size": 16,
+      "acc_grad": 1,
+      "max_width": 1024,
+      "lr": 0.0002,
+      "prune_info": {
+        "rows_scanned": 0,
+        "old_classes": 1622,
+        "new_classes": 1,
+        "kept_pretrained": 1,
+        "added_fresh": 0,
+        "deleted_other_scripts": 1621,
+        "out_path": "/dev/shm/w6_track1_ottoman_riqah/base_pruned.safetensors"
+      },
+      "selected_ckpt": "/dev/shm/w6_track1_ottoman_riqah/model/best_0.9169.safetensors",
+      "out_model": "~/kraken-models/ottoman_riqah_ppocrv6_ft_cand.safetensors",
+      "best_val_acc": 0.917,
+      "val_accs": [
+        0.876,
+        0.903,
+        0.912,
+        0.915,
+        0.914,
+        0.917,
+        0.917,
+        0.917
+      ]
+    },
+    "eval_muharaf": {
+      "model": "~/kraken-models/muharaf_rec_best.mlmodel",
+      "n_lines": 142,
+      "cer_pct": 32.42,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 8.95,
+      "lines_per_sec": 15.86
+    },
+    "eval_0shot": {
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "n_lines": 142,
+      "cer_pct": 16.35,
+      "exact": 7,
+      "exact_pct": 4.9,
+      "georgian_leak_chars": 0,
+      "sec_total": 38.96,
+      "lines_per_sec": 3.64
+    },
+    "eval_cand": {
+      "model": "~/kraken-models/ottoman_riqah_ppocrv6_ft_cand.safetensors",
+      "n_lines": 142,
+      "cer_pct": 8.68,
+      "exact": 26,
+      "exact_pct": 18.3,
+      "georgian_leak_chars": 0,
+      "sec_total": 27.84,
+      "lines_per_sec": 5.1
+    }
+  },
+  "latin_gothic_mufi": {
+    "license": "CC-BY-4.0",
+    "train": {
+      "tag": "track1_latin_gothic_mufi",
+      "device": "rocm_fp16",
+      "elapsed_min": 154.93,
+      "epochs": 8,
+      "batch_size": 16,
+      "acc_grad": 1,
+      "max_width": 1024,
+      "lr": 0.0002,
+      "prune_info": {
+        "rows_scanned": 3267,
+        "old_classes": 1622,
+        "new_classes": 115,
+        "kept_pretrained": 112,
+        "added_fresh": 3,
+        "deleted_other_scripts": 1510,
+        "out_path": "/dev/shm/w6_track1_latin_gothic_mufi/base_pruned.safetensors"
+      },
+      "selected_ckpt": "/dev/shm/w6_track1_latin_gothic_mufi/model/best_0.8948.safetensors",
+      "out_model": "~/kraken-models/latin_gothic_mufi_ppocrv6_ft_cand.safetensors",
+      "best_val_acc": 0.895,
+      "val_accs": [
+        0.886,
+        0.887,
+        0.893,
+        0.892,
+        0.891,
+        0.895,
+        0.894,
+        0.894
+      ]
+    },
+    "eval_catmus": {
+      "model": "~/kraken-models/catmus-medieval-1.6.0.mlmodel",
+      "n_lines": 350,
+      "cer_pct": 28.6,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 22.52,
+      "lines_per_sec": 15.54
+    },
+    "eval_0shot": {
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "n_lines": 350,
+      "cer_pct": 17.33,
+      "exact": 5,
+      "exact_pct": 1.4,
+      "georgian_leak_chars": 0,
+      "sec_total": 72.9,
+      "lines_per_sec": 4.8
+    },
+    "eval_cand": {
+      "model": "~/kraken-models/latin_gothic_mufi_ppocrv6_ft_cand.safetensors",
+      "n_lines": 350,
+      "cer_pct": 11.31,
+      "exact": 30,
+      "exact_pct": 8.6,
+      "georgian_leak_chars": 0,
+      "sec_total": 67.74,
+      "lines_per_sec": 5.17
+    },
+    "gold20_catmus": {
+      "pack": "gold20_medieval_latin",
+      "subset_filter": null,
+      "model": "~/kraken-models/catmus-medieval-1.6.0.mlmodel",
+      "decode_mode": "greedy",
+      "n_pages": 20,
+      "sec_per_page": 13.19,
+      "tri_f1": 0.8342,
+      "cer": 0.2009,
+      "skel_cer": 0.2009,
+      "word_prec": 0.6893,
+      "word_rec": 0.7258,
+      "gt_word_hits": 4492
+    },
+    "gold20_cand": {
+      "pack": "gold20_medieval_latin",
+      "subset_filter": null,
+      "model": "~/kraken-models/latin_gothic_mufi_ppocrv6_ft_cand.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 20,
+      "sec_per_page": 26.18,
+      "tri_f1": 0.7206,
+      "cer": 0.2699,
+      "skel_cer": 0.2699,
+      "word_prec": 0.4709,
+      "word_rec": 0.5058,
+      "gt_word_hits": 3062
+    }
+  },
+  "sanskrit_devanagari_ppocrv6": {
+    "license": "CC-BY-4.0",
+    "train": {
+      "tag": "track1_sanskrit_ppocrv6_16ep",
+      "device": "rocm_fp16",
+      "epochs_completed": 10,
+      "stopped_early_reason": "Plateaued at Ep 7 (0.7585 -> Ep 8 0.7515 -> Ep 9 0.7448; ~24.15% val CER vs 7.01% val CER for sanskrit_devanagari_ccby_ft.mlmodel BiLSTM). Devanagari is absent from pp-ocrv6-medium's 44-language base codec, so cold-head PP-OCRv6 cannot close the gap against the CC-BY-4.0 BiLSTM specialist.",
+      "best_val_acc": 0.7585,
+      "val_accs": [
+        0.6486,
+        0.7091,
+        0.7169,
+        0.7382,
+        0.7406,
+        0.7425,
+        0.7445,
+        0.7585,
+        0.7515,
+        0.7448
+      ]
+    },
+    "eval_bilstm_val_cer_pct": 7.01,
+    "eval_cand_best_val_cer_pct": 24.15,
+    "promoted": false
+  }
+}

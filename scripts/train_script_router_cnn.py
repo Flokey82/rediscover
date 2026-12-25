@@ -88,7 +88,7 @@ def prepare_cnn_dataset(
                 "path": str(path),
                 "route_idx": route_to_idx[route],
                 "script_idx": script_to_idx[cfg["script"]],
-                "region_idx": region_to_idx[region or cfg["region"]],
+                "region_idx": region_to_idx.get(region or cfg["region"], region_to_idx[cfg["region"]]),
                 "century": float(century if century is not None else cfg["default_century"]),
                 "hand_id": hand_id,
                 "label": label,
@@ -200,6 +200,8 @@ def prepare_cnn_dataset(
             cid = str(cinfo.get("id") or "")
             route = str(cinfo.get("route_bucket") or "")
             raw_dir = Path(str(cinfo.get("extracted_dir") or ""))
+            if cid in {"persian_hpmd_nc", "ottoman_makhzan_nc", "ottoman_akis_apache", "tibetan_bdrc_open", "glagolitic_open"}:
+                continue  # Handled with strict official train/test splits in train_script_router_cnn_v2.py
             if route not in ROUTER_ROUTES or not raw_dir.exists():
                 continue
             c_imgs = sorted(p for ext in ("*.jpg", "*.jpeg", "*.png", "*.tif", "*.tiff") for p in raw_dir.rglob(ext) if p.stem.lower() not in excl_stems)

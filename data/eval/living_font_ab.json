@@ -1,0 +1,576 @@
+{
+  "prep": {
+    "bank_id": "latin_gothic_ccby_filled",
+    "license": "CC-BY-4.0",
+    "commercial_safe": true,
+    "eval_overlap_count": 0,
+    "n_synth_lines": 1089,
+    "realism_score": 76.6,
+    "realism_verdict": "WELL_CALIBRATED",
+    "realism_metrics": {
+      "lum_p50": {
+        "real_mean": 203.5125,
+        "real_std": 27.2006,
+        "synth_mean": 210.4875,
+        "synth_std": 14.4983,
+        "z_shift": 0.32,
+        "wasserstein_1d": 8.2,
+        "norm_wasserstein": 0.376,
+        "status": "aligned"
+      },
+      "lum_range": {
+        "real_mean": 141.3375,
+        "real_std": 38.7338,
+        "synth_mean": 107.22,
+        "synth_std": 12.2527,
+        "z_shift": -1.188,
+        "wasserstein_1d": 34.1175,
+        "norm_wasserstein": 1.188,
+        "status": "moderate_drift"
+      },
+      "ink_bg_contrast": {
+        "real_mean": 0.4415,
+        "real_std": 0.1021,
+        "synth_mean": 0.4097,
+        "synth_std": 0.0404,
+        "z_shift": -0.41,
+        "wasserstein_1d": 0.0385,
+        "norm_wasserstein": 0.496,
+        "status": "aligned"
+      },
+      "local_contrast_cv": {
+        "real_mean": 0.2545,
+        "real_std": 0.2747,
+        "synth_mean": 0.6102,
+        "synth_std": 0.3535,
+        "z_shift": 1.124,
+        "wasserstein_1d": 0.3557,
+        "norm_wasserstein": 1.124,
+        "status": "moderate_drift"
+      },
+      "bg_lab_a": {
+        "real_mean": 1.7063,
+        "real_std": 1.9929,
+        "synth_mean": 1.2877,
+        "synth_std": 1.0751,
+        "z_shift": -0.12,
+        "wasserstein_1d": 0.863,
+        "norm_wasserstein": 0.247,
+        "status": "aligned"
+      },
+      "bg_lab_b": {
+        "real_mean": 8.6336,
+        "real_std": 4.7127,
+        "synth_mean": 9.0315,
+        "synth_std": 1.7379,
+        "z_shift": 0.112,
+        "wasserstein_1d": 2.1919,
+        "norm_wasserstein": 0.617,
+        "status": "aligned"
+      },
+      "log_laplacian_var": {
+        "real_mean": 6.6982,
+        "real_std": 1.2291,
+        "synth_mean": 5.7689,
+        "synth_std": 0.5667,
+        "z_shift": -0.971,
+        "wasserstein_1d": 0.9777,
+        "norm_wasserstein": 1.022,
+        "status": "moderate_drift"
+      },
+      "stroke_radius_px": {
+        "real_mean": 2.2046,
+        "real_std": 0.6571,
+        "synth_mean": 2.2052,
+        "synth_std": 0.3417,
+        "z_shift": 0.001,
+        "wasserstein_1d": 0.2455,
+        "norm_wasserstein": 0.469,
+        "status": "aligned"
+      },
+      "bg_texture_std": {
+        "real_mean": 44.6433,
+        "real_std": 17.541,
+        "synth_mean": 33.7974,
+        "synth_std": 5.7532,
+        "z_shift": -0.831,
+        "wasserstein_1d": 12.7096,
+        "norm_wasserstein": 0.974,
+        "status": "moderate_drift"
+      }
+    },
+    "qc_sheet": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_latin_gothic_mufi_v1\\qc_livingfont_gothic.jpg",
+    "arrow": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_latin_gothic_mufi_v1\\gothic_livingfont_synth.arrow"
+  },
+  "train": {
+    "tag": "track3_gothic_livingfont_ab",
+    "device": "rocm_fp16",
+    "elapsed_min": 207.19,
+    "epochs": 8,
+    "batch_size": 16,
+    "acc_grad": 1,
+    "max_width": 1024,
+    "lr": 0.0002,
+    "prune_info": {
+      "rows_scanned": 4356,
+      "old_classes": 1622,
+      "new_classes": 116,
+      "kept_pretrained": 113,
+      "added_fresh": 3,
+      "deleted_other_scripts": 1509,
+      "out_path": "/dev/shm/w6_track3_gothic_livingfont_ab/base_pruned.safetensors"
+    },
+    "selected_ckpt": "/dev/shm/w6_track3_gothic_livingfont_ab/model/best_0.8954.safetensors",
+    "out_model": "~/kraken-models/latin_gothic_mufi_livingfont_ppocrv6_cand.safetensors",
+    "best_val_acc": 0.895,
+    "val_accs": [
+      0.888,
+      0.889,
+      0.895,
+      0.894,
+      0.888,
+      0.894,
+      0.893,
+      0.894
+    ]
+  },
+  "n_oov_test_lines": 503,
+  "full_test": {
+    "clean": {
+      "model": "~/kraken-models/latin_gothic_mufi_ppocrv6_ft_cand.safetensors",
+      "n_lines": 560,
+      "cer_pct": 10.87,
+      "exact": 51,
+      "exact_pct": 9.1,
+      "georgian_leak_chars": 0,
+      "sec_total": 109.98,
+      "lines_per_sec": 5.09
+    },
+    "living_font_joint": {
+      "model": "~/kraken-models/latin_gothic_mufi_livingfont_ppocrv6_cand.safetensors",
+      "n_lines": 560,
+      "cer_pct": 10.98,
+      "exact": 49,
+      "exact_pct": 8.8,
+      "georgian_leak_chars": 0,
+      "sec_total": 109.98,
+      "lines_per_sec": 5.09
+    }
+  },
+  "oov_test": {
+    "clean": {
+      "model": "~/kraken-models/latin_gothic_mufi_ppocrv6_ft_cand.safetensors",
+      "n_lines": 503,
+      "cer_pct": 11.14,
+      "exact": 43,
+      "exact_pct": 8.5,
+      "georgian_leak_chars": 0,
+      "sec_total": 102.36,
+      "lines_per_sec": 4.91
+    },
+    "living_font_joint": {
+      "model": "~/kraken-models/latin_gothic_mufi_livingfont_ppocrv6_cand.safetensors",
+      "n_lines": 503,
+      "cer_pct": 11.31,
+      "exact": 41,
+      "exact_pct": 8.2,
+      "georgian_leak_chars": 0,
+      "sec_total": 99.85,
+      "lines_per_sec": 5.04
+    }
+  },
+  "gold20_medieval_latin": {
+    "clean": {
+      "pack": "gold20_medieval_latin",
+      "subset_filter": null,
+      "model": "~/kraken-models/latin_gothic_mufi_ppocrv6_ft_cand.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 20,
+      "sec_per_page": 26.96,
+      "tri_f1": 0.7206,
+      "cer": 0.2699,
+      "skel_cer": 0.2699,
+      "word_prec": 0.4709,
+      "word_rec": 0.5058,
+      "gt_word_hits": 3062,
+      "per_item": [
+        {
+          "id": "BGO-511/SBB_PK_Mgo511_025r",
+          "tri_f1": 0.5595,
+          "cer": 0.2941,
+          "skel_cer": 0.2941,
+          "word_prec": 0.3333,
+          "word_rec": 0.2667,
+          "gt_word_hits": 4
+        },
+        {
+          "id": "H318/10r",
+          "tri_f1": 0.7486,
+          "cer": 0.1417,
+          "skel_cer": 0.1417,
+          "word_prec": 0.4665,
+          "word_rec": 0.4665,
+          "gt_word_hits": 265
+        },
+        {
+          "id": "BIS-193/BIS_00_00615_0445",
+          "tri_f1": 0.2688,
+          "cer": 2.0,
+          "skel_cer": 2.0,
+          "word_prec": 0.0966,
+          "word_rec": 0.5109,
+          "gt_word_hits": 70
+        },
+        {
+          "id": "Latin8236/f142",
+          "tri_f1": 0.8148,
+          "cer": 0.1009,
+          "skel_cer": 0.1009,
+          "word_prec": 0.5649,
+          "word_rec": 0.5921,
+          "gt_word_hits": 135
+        },
+        {
+          "id": "CLM13027/38r",
+          "tri_f1": 0.717,
+          "cer": 0.2083,
+          "skel_cer": 0.2083,
+          "word_prec": 0.3969,
+          "word_rec": 0.3708,
+          "gt_word_hits": 254
+        },
+        {
+          "id": "CCCC-MSS-236/3v",
+          "tri_f1": 0.8465,
+          "cer": 0.1286,
+          "skel_cer": 0.1286,
+          "word_prec": 0.7517,
+          "word_rec": 0.7517,
+          "gt_word_hits": 109
+        },
+        {
+          "id": "LaurentianusPluteus33.31/40r",
+          "tri_f1": 0.7314,
+          "cer": 0.1695,
+          "skel_cer": 0.1695,
+          "word_prec": 0.5337,
+          "word_rec": 0.5613,
+          "gt_word_hits": 87
+        },
+        {
+          "id": "Egerton821/54v",
+          "tri_f1": 0.7103,
+          "cer": 0.1712,
+          "skel_cer": 0.1712,
+          "word_prec": 0.4863,
+          "word_rec": 0.5266,
+          "gt_word_hits": 89
+        },
+        {
+          "id": "LaurentianusPluteus39.34/1r",
+          "tri_f1": 0.9004,
+          "cer": 0.0466,
+          "skel_cer": 0.0466,
+          "word_prec": 0.7652,
+          "word_rec": 0.7857,
+          "gt_word_hits": 88
+        },
+        {
+          "id": "Latin16195/23v-24r",
+          "tri_f1": 0.7645,
+          "cer": 0.2753,
+          "skel_cer": 0.2753,
+          "word_prec": 0.4436,
+          "word_rec": 0.4485,
+          "gt_word_hits": 366
+        },
+        {
+          "id": "CCCC-MSS-165/29",
+          "tri_f1": 0.6284,
+          "cer": 0.2004,
+          "skel_cer": 0.2004,
+          "word_prec": 0.2427,
+          "word_rec": 0.3623,
+          "gt_word_hits": 50
+        },
+        {
+          "id": "LaurentianusPluteus53.08/Plut._53.08_101v",
+          "tri_f1": 0.8391,
+          "cer": 0.1107,
+          "skel_cer": 0.1107,
+          "word_prec": 0.6036,
+          "word_rec": 0.6452,
+          "gt_word_hits": 300
+        },
+        {
+          "id": "SBB_PK_Hdschr25/SBB_PK_Hdschr25_021r",
+          "tri_f1": 0.6236,
+          "cer": 0.2387,
+          "skel_cer": 0.2387,
+          "word_prec": 0.4,
+          "word_rec": 0.3846,
+          "gt_word_hits": 10
+        },
+        {
+          "id": "LaurentianusPluteus53.09/Plut._53.09_0394",
+          "tri_f1": 0.8176,
+          "cer": 0.0743,
+          "skel_cer": 0.0743,
+          "word_prec": 0.6058,
+          "word_rec": 0.586,
+          "gt_word_hits": 126
+        },
+        {
+          "id": "PalLat373/Biblioteca Apostolica Vaticana, ms. Cod. pal. lat. 373 - 2r",
+          "tri_f1": 0.5923,
+          "cer": 0.5041,
+          "skel_cer": 0.5041,
+          "word_prec": 0.2012,
+          "word_rec": 0.2952,
+          "gt_word_hits": 67
+        },
+        {
+          "id": "Latin6395/286v-287r",
+          "tri_f1": 0.8435,
+          "cer": 0.1359,
+          "skel_cer": 0.1359,
+          "word_prec": 0.6112,
+          "word_rec": 0.6119,
+          "gt_word_hits": 503
+        },
+        {
+          "id": "BGO-511/SBB_PK_Mgo511_025v",
+          "tri_f1": 0.7045,
+          "cer": 0.1503,
+          "skel_cer": 0.1503,
+          "word_prec": 0.45,
+          "word_rec": 0.3913,
+          "gt_word_hits": 9
+        },
+        {
+          "id": "Arras-861/056V",
+          "tri_f1": 0.7575,
+          "cer": 0.1255,
+          "skel_cer": 0.1255,
+          "word_prec": 0.5668,
+          "word_rec": 0.5233,
+          "gt_word_hits": 157
+        },
+        {
+          "id": "UBL758/UBL_Ms758_024r",
+          "tri_f1": 0.8318,
+          "cer": 0.0967,
+          "skel_cer": 0.0967,
+          "word_prec": 0.5657,
+          "word_rec": 0.6455,
+          "gt_word_hits": 142
+        },
+        {
+          "id": "BIS-193/BIS_00_00615_0446",
+          "tri_f1": 0.7114,
+          "cer": 0.2249,
+          "skel_cer": 0.2249,
+          "word_prec": 0.3319,
+          "word_rec": 0.3895,
+          "gt_word_hits": 231
+        }
+      ]
+    },
+    "living_font_joint": {
+      "pack": "gold20_medieval_latin",
+      "subset_filter": null,
+      "model": "~/kraken-models/latin_gothic_mufi_livingfont_ppocrv6_cand.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 20,
+      "sec_per_page": 26.84,
+      "tri_f1": 0.7296,
+      "cer": 0.2618,
+      "skel_cer": 0.2618,
+      "word_prec": 0.5043,
+      "word_rec": 0.5442,
+      "gt_word_hits": 3199,
+      "per_item": [
+        {
+          "id": "BGO-511/SBB_PK_Mgo511_025r",
+          "tri_f1": 0.5202,
+          "cer": 0.2857,
+          "skel_cer": 0.2857,
+          "word_prec": 0.3846,
+          "word_rec": 0.3333,
+          "gt_word_hits": 5
+        },
+        {
+          "id": "H318/10r",
+          "tri_f1": 0.7701,
+          "cer": 0.1332,
+          "skel_cer": 0.1332,
+          "word_prec": 0.4886,
+          "word_rec": 0.4912,
+          "gt_word_hits": 279
+        },
+        {
+          "id": "BIS-193/BIS_00_00615_0445",
+          "tri_f1": 0.2578,
+          "cer": 2.0,
+          "skel_cer": 2.0,
+          "word_prec": 0.0821,
+          "word_rec": 0.4526,
+          "gt_word_hits": 62
+        },
+        {
+          "id": "Latin8236/f142",
+          "tri_f1": 0.7974,
+          "cer": 0.102,
+          "skel_cer": 0.102,
+          "word_prec": 0.5872,
+          "word_rec": 0.6053,
+          "gt_word_hits": 138
+        },
+        {
+          "id": "CLM13027/38r",
+          "tri_f1": 0.7409,
+          "cer": 0.1963,
+          "skel_cer": 0.1963,
+          "word_prec": 0.4251,
+          "word_rec": 0.4058,
+          "gt_word_hits": 278
+        },
+        {
+          "id": "CCCC-MSS-236/3v",
+          "tri_f1": 0.8658,
+          "cer": 0.1106,
+          "skel_cer": 0.1106,
+          "word_prec": 0.7568,
+          "word_rec": 0.7724,
+          "gt_word_hits": 112
+        },
+        {
+          "id": "LaurentianusPluteus33.31/40r",
+          "tri_f1": 0.7084,
+          "cer": 0.1786,
+          "skel_cer": 0.1786,
+          "word_prec": 0.488,
+          "word_rec": 0.5226,
+          "gt_word_hits": 81
+        },
+        {
+          "id": "Egerton821/54v",
+          "tri_f1": 0.7525,
+          "cer": 0.151,
+          "skel_cer": 0.151,
+          "word_prec": 0.5419,
+          "word_rec": 0.574,
+          "gt_word_hits": 97
+        },
+        {
+          "id": "LaurentianusPluteus39.34/1r",
+          "tri_f1": 0.907,
+          "cer": 0.0477,
+          "skel_cer": 0.0477,
+          "word_prec": 0.7652,
+          "word_rec": 0.7857,
+          "gt_word_hits": 88
+        },
+        {
+          "id": "Latin16195/23v-24r",
+          "tri_f1": 0.7599,
+          "cer": 0.281,
+          "skel_cer": 0.281,
+          "word_prec": 0.4294,
+          "word_rec": 0.44,
+          "gt_word_hits": 359
+        },
+        {
+          "id": "CCCC-MSS-165/29",
+          "tri_f1": 0.6685,
+          "cer": 0.1608,
+          "skel_cer": 0.1608,
+          "word_prec": 0.33,
+          "word_rec": 0.4783,
+          "gt_word_hits": 66
+        },
+        {
+          "id": "LaurentianusPluteus53.08/Plut._53.08_101v",
+          "tri_f1": 0.8321,
+          "cer": 0.1148,
+          "skel_cer": 0.1148,
+          "word_prec": 0.5853,
+          "word_rec": 0.6495,
+          "gt_word_hits": 302
+        },
+        {
+          "id": "SBB_PK_Hdschr25/SBB_PK_Hdschr25_021r",
+          "tri_f1": 0.6629,
+          "cer": 0.214,
+          "skel_cer": 0.214,
+          "word_prec": 0.5769,
+          "word_rec": 0.5769,
+          "gt_word_hits": 15
+        },
+        {
+          "id": "LaurentianusPluteus53.09/Plut._53.09_0394",
+          "tri_f1": 0.8823,
+          "cer": 0.0502,
+          "skel_cer": 0.0502,
+          "word_prec": 0.7393,
+          "word_rec": 0.7256,
+          "gt_word_hits": 156
+        },
+        {
+          "id": "PalLat373/Biblioteca Apostolica Vaticana, ms. Cod. pal. lat. 373 - 2r",
+          "tri_f1": 0.5867,
+          "cer": 0.5158,
+          "skel_cer": 0.5158,
+          "word_prec": 0.2062,
+          "word_rec": 0.2952,
+          "gt_word_hits": 67
+        },
+        {
+          "id": "Latin6395/286v-287r",
+          "tri_f1": 0.8546,
+          "cer": 0.1305,
+          "skel_cer": 0.1305,
+          "word_prec": 0.6383,
+          "word_rec": 0.6399,
+          "gt_word_hits": 526
+        },
+        {
+          "id": "BGO-511/SBB_PK_Mgo511_025v",
+          "tri_f1": 0.6767,
+          "cer": 0.1445,
+          "skel_cer": 0.1445,
+          "word_prec": 0.5238,
+          "word_rec": 0.4783,
+          "gt_word_hits": 11
+        },
+        {
+          "id": "Arras-861/056V",
+          "tri_f1": 0.7987,
+          "cer": 0.104,
+          "skel_cer": 0.104,
+          "word_prec": 0.6414,
+          "word_rec": 0.62,
+          "gt_word_hits": 186
+        },
+        {
+          "id": "UBL758/UBL_Ms758_024r",
+          "tri_f1": 0.8415,
+          "cer": 0.0929,
+          "skel_cer": 0.0929,
+          "word_prec": 0.5806,
+          "word_rec": 0.6545,
+          "gt_word_hits": 144
+        },
+        {
+          "id": "BIS-193/BIS_00_00615_0446",
+          "tri_f1": 0.7085,
+          "cer": 0.2227,
+          "skel_cer": 0.2227,
+          "word_prec": 0.3153,
+          "word_rec": 0.3828,
+          "gt_word_hits": 227
+        }
+      ]
+    }
+  }
+}

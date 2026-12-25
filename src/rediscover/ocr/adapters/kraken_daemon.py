@@ -253,8 +253,26 @@ def transcribe_page_kraken_warm(
     daemon = get_warm_kraken_daemon(threads=threads, seg_device=eff_seg_device, rec_device=eff_rec_device)
     resp = daemon.request(payload)
 
+    from rediscover.ocr.reading_order import repair_page_reading_order
+
+    raw_lines = list(resp.get("lines") or [])
+    raw_regions = list(resp.get("regions") or [])
+    raw_page_size = resp.get("page_size")
+    page_size_tuple = (
+        (int(raw_page_size[0]), int(raw_page_size[1]))
+        if isinstance(raw_page_size, (list, tuple)) and len(raw_page_size) == 2
+        else None
+    )
+    ro = repair_page_reading_order(
+        raw_lines,
+        regions=raw_regions,
+        page_size=page_size_tuple,
+        rtl=bool(rtl),
+    )
+    ordered_lines_raw = ro["lines"]
+
     lines: list[OcrLine] = []
-    for ln in resp.get("lines") or []:
+    for ln in ordered_lines_raw:
         txt = (ln.get("text") or "").strip()
         if not txt:
             continue
@@ -282,7 +300,24 @@ def transcribe_page_kraken_warm(
             for c in (ln.get("chars") or [])
             if (c.get("c") or c.get("char")) and c.get("bbox")
         ]
-        lines.append(OcrLine(text=txt, confidence=conf, bbox=bbox, words=words, chars=chars))
+        lines.append(
+            OcrLine(
+                text=txt,
+                confidence=conf,
+                bbox=bbox,
+                words=words,
+                chars=chars,
+                region_id=str(ln.get("region_id") or ""),
+                zone_role=str(ln.get("zone_role") or ""),
+            )
+        )
+
+    repaired_text = "\n".join(ln.text for ln in lines) if lines else str(resp.get("text") or "")
+    repaired_greedy = (
+        "\n".join(str(ln.get("greedy") or ln.get("text") or "").strip() for ln in ordered_lines_raw if (ln.get("greedy") or ln.get("text") or "").strip())
+        if ordered_lines_raw
+        else str(resp.get("greedy_text") or "")
+    )
 
     model_label = Path(model_path).stem
     if ensemble_model_path:
@@ -332,20 +367,27 @@ def transcribe_page_kraken_warm(
     return OcrPage(
         page_num=page_num,
         image_path=str(img_p),
-        text=str(resp.get("text") or ""),
+        text=repaired_text,
         lines=lines,
         confidence=float(resp.get("mean_conf", 0.0)),
         engine="kraken_warm_daemon",
         model_used=model_label,
         metadata={
             "decode_mode": decode_mode,
-            "greedy_text": resp.get("greedy_text", ""),
+            "greedy_text": repaired_greedy,
             "changed_lines": resp.get("changed_lines", 0),
             "total_uncertain_chars": resp.get("total_uncertain_chars", 0),
             "ctc_entropy": float(resp.get("mean_ctc_entropy") or 0.0),
             "ctc_norm_entropy": float(resp.get("mean_ctc_norm_entropy") or 0.0),
             "model_provenance": model_provenance,
             "sec": resp.get("sec", 0.0),
-            "lines_detail": resp.get("lines") or [],
+            "layout_mode": ro["layout_mode"],
+            "reading_order_repaired": ro["reordered"],
+            "marginal_reattached": ro["marginal_reattached"],
+            "supralinear_filtered": ro["supralinear_filtered"],
+            "streams": ro["streams"],
+            "apparatus_marks": ro["apparatus_marks"],
+            "regions": raw_regions,
+            "lines_detail": ordered_lines_raw,
         },
     )

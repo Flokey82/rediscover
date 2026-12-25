@@ -244,12 +244,19 @@ def optimize_preset_weights(
 
     # Recommended Multi-Zone Layout Synthesis mix weights for segmentation (`blla`) hardening
     layout_weights = {
-        "marginal_glosses": round(0.18 + 0.25 * rates["rotated_chaotic_layout"], 3),
-        "bilingual_two_column": 0.14,
-        "interlinear_gloss": round(0.14 + 0.22 * rates["macro_scale_or_crowding"], 3),
-        "ledger_table": 0.12,
-        "cudl_blue_mat_scrap": round(0.16 + 0.25 * rates["heavy_background_clutter_mats"], 3),
-        "jts_graph_grid_card": round(0.14 + 0.20 * rates["heavy_background_clutter_mats"], 3),
+        "marginal_glosses": round(0.11 + 0.14 * rates["rotated_chaotic_layout"], 3),
+        "frame_catena_inset": round(0.11 + 0.12 * rates["macro_scale_or_crowding"], 3),
+        "three_column_codex_and_list": round(0.10 + 0.10 * rates["macro_scale_or_crowding"], 3),
+        "synoptic_mixed_orient_table": 0.07,
+        "tapered_colophon_and_goblet": 0.06,
+        "diagram_and_cartouche_wrap": 0.07,
+        "asymmetric_bifolium_and_strip_ruler": round(0.08 + 0.12 * rates["heavy_background_clutter_mats"], 3),
+        "diagonal_hashiya_margins": round(0.06 + 0.10 * rates["rotated_chaotic_layout"], 3),
+        "bilingual_two_column": 0.07,
+        "interlinear_gloss": round(0.07 + 0.10 * rates["macro_scale_or_crowding"], 3),
+        "ledger_table": 0.05,
+        "cudl_blue_mat_scrap": round(0.08 + 0.12 * rates["heavy_background_clutter_mats"], 3),
+        "jts_graph_grid_card": round(0.07 + 0.10 * rates["heavy_background_clutter_mats"], 3),
     }
     lw_sum = sum(layout_weights.values()) or 1.0
     layout_mix = {k: round(v / lw_sum, 3) for k, v in layout_weights.items()}

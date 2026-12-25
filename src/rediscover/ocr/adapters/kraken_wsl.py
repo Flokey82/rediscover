@@ -106,6 +106,7 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "syriac_codex_ft": "s13_v3_clean",
     "syriac_codex_ft_synth_v2": "wave3_synth_v2",
     "slavonic_cyrillic": "cyr02full_base",
+    "slavonic_glagolitic": "glago01_base",
     "coptic_codex_ft": "scam_a_v1_clean",
     "coptic_codex_ft_synth_v2": "w5_synth_v2",
     "armenian_codex_ft": "v1_clean",
@@ -124,6 +125,10 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "arabic_documentary_ppocrv6_ft": "w6_v1_clean",
     "german_kurrent_ppocrv6_ft": "w6_v1_clean",
     "armenian_codex_ppocrv6_ft": "w6_v1_clean",
+    "persian_nastaliq_ppocrv6_ft": "track1_v1_clean",
+    "ottoman_riqah_ppocrv6_ft": "track1_v1_clean",
+    "latin_gothic_mufi_ppocrv6_ft": "track1_v1_clean",
+    "latin_gothic_mufi_ppocrv6_ft_synth_v1": "track3_livingfont_v1",
     "european_vernacular_em_commercial_ft": "comm_v1_clean",
     "syriac_codex_commercial_ft": "comm_v1_clean",
     "greek_byz_ren_commercial_ft": "comm_v2_palatine_clean",
@@ -135,6 +140,8 @@ KRAKEN_SEG_MODEL_VERSIONS: dict[str, str] = {
     "stock_blla": "stock_blla_default",
     "blla_wave4_archival": "wave4_archival_v1",
     "blla_wave5_commercial": "wave5_commercial_v2",
+    "blla_wave6_commercial": "wave6_commercial_v1",
+    "blla_wave7_commercial": "wave7_commercial_soup_v1",
 }
 
 
@@ -500,6 +507,15 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "rtl": False,
         "description": "Generic Old Cyrillic uncial & semi-uncial HTR model (Cyr02full_best, Zenodo 7755483, CC-BY-2.0).",
     },
+    "slavonic_glagolitic": {
+        "id": "slavonic_glagolitic",
+        "label": "Old Church Slavonic / Croatian Glagolitic (Glago01, CC-BY-2.0)",
+        "path": _mpath("glago01_best.mlmodel"),
+        "script": "glagolitic",
+        "rtl": False,
+        "license": "CC-BY-2.0",
+        "description": "Glagolitic HTR model (Glago01_best, Zenodo 7755504, CC-BY-2.0) covering Old Church Slavonic & Croatian angular Glagolitic manuscripts.",
+    },
     "coptic_codex_ft": {
         "id": "coptic_codex_ft",
         "label": "Coptic Manuscripts (Sahidic SCAM-A Fine-Tuned, CC-BY-SA-4.0)",
@@ -675,6 +691,47 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "license": "CC-BY-NC-4.0",
         "description": "Kraken 7 PP-OCRv6 (Georgian-pruned Armenian-only codec) on Nomikos BnF Arm. 172 + UCLA MS 72 (7.77% raw CER, 122/313 exact, 0 leaked Georgian chars vs 1,298 0-shot).",
     },
+    "persian_nastaliq_ppocrv6_ft": {
+        "id": "persian_nastaliq_ppocrv6_ft",
+        "label": "Classical Persian Nasta'liq — 2D-Attention (PP-OCRv6 Track 1 Clean, CC-BY-NC-4.0)",
+        "path": _mpath("persian_nastaliq_ppocrv6_ft.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": False,
+        "license": "CC-BY-NC-4.0",
+        "description": "Kraken 7 PP-OCRv6 fine-tuned on HPMD Persian Nasta'liq manuscripts (2,576 train / 350 val / 734 test, CC-BY-NC-4.0). Held-out HPMD test: 23.45% CER vs 34.76% 0-shot (-11.31 pp) and 55.93% Muharaf (-32.48 pp).",
+    },
+    "ottoman_riqah_ppocrv6_ft": {
+        "id": "ottoman_riqah_ppocrv6_ft",
+        "label": "Ottoman Turkish Diplomatic — 2D-Attention (PP-OCRv6 Track 1 Clean, CC-BY-NC-SA-4.0)",
+        "path": _mpath("ottoman_riqah_ppocrv6_ft.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": False,
+        "license": "CC-BY-NC-SA-4.0",
+        "description": "Kraken 7 PP-OCRv6 fine-tuned on OpenITI MAKHZAN diplomatic Arabic-script Ottoman Turkish lines (3,145 train / 348 val / 142 test, Zenodo 19861912 CC-BY-NC-SA-4.0). Held-out test: 8.68% CER (18.3% exact) vs 16.35% 0-shot (-7.67 pp) and 32.42% Muharaf (-23.74 pp).",
+    },
+    "latin_gothic_mufi_ppocrv6_ft": {
+        "id": "latin_gothic_mufi_ppocrv6_ft",
+        "label": "Abbreviated Gothic Latin & MUFI — 2D-Attention (PP-OCRv6 Track 1 Clean, CC-BY-4.0)",
+        "path": _mpath("latin_gothic_mufi_ppocrv6_ft.safetensors"),
+        "script": "latin",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "license": "CC-BY-4.0",
+        "description": "100% commercial-safe CC-BY-4.0 Kraken 7 PP-OCRv6 specialist on 3,267 abbreviated Gothic Latin + MUFI lines across 37 manuscript groups (Paris Bible + ÖNB 3891 + CATMuS Gothic). Held-out test: 10.87% full / 11.31% CER vs 17.33% 0-shot (-6.02 pp) and 28.60% CATMuS 1.6 (-17.29 pp).",
+    },
+    "latin_gothic_mufi_ppocrv6_ft_synth_v1": {
+        "id": "latin_gothic_mufi_ppocrv6_ft_synth_v1",
+        "label": "Abbreviated Gothic Latin & MUFI — Living-Font OOV Hardened (PP-OCRv6 Synth V1, CC-BY-4.0)",
+        "path": _mpath("latin_gothic_mufi_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "latin",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "latin_gothic_mufi_ppocrv6_ft",
+        "license": "CC-BY-4.0",
+        "description": "100% commercial-safe CC-BY-4.0 variant trained fresh from pp-ocrv6-medium on 75% clean Gothic+MUFI + 25% Living-Font OOV medieval Latin lines (latin_gothic_ccby bank, 76.6/100 realism). Boosts OOD gold20_medieval_latin by +0.0090 tri_f1 (0.7296 vs 0.7206) and +137 GT word hits (3,199 vs 3,062).",
+    },
     "arabic_commercial_ft": {
         "id": "arabic_commercial_ft",
         "label": "Arabic Bookhand / Maghrebi & Christian Arabic (Commercial-Safe CC-BY-4.0)",
@@ -728,7 +785,7 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
 }
 
 
-# Pre-installed WSL2 Kraken BLLA layout segmentation models (stock + Wave 4 archival winner)
+# Pre-installed WSL2 Kraken BLLA layout segmentation models (stock + Wave 4/5/6/7 archival winners)
 KRAKEN_SEG_MODELS: dict[str, dict[str, Any]] = {
     "stock_blla": {
         "id": "stock_blla",
@@ -736,6 +793,40 @@ KRAKEN_SEG_MODELS: dict[str, dict[str, Any]] = {
         "path": "",
         "synthetic_augmented": False,
         "description": "Untouched stock Kraken blla.mlmodel baseline & region segmenter.",
+    },
+    "blla_wave7_commercial": {
+        "id": "blla_wave7_commercial",
+        "label": "Wave 7 Commercial Flagship BLLA (CC-BY-4.0, 55/45 GroupNorm Model Soup)",
+        "path": _mpath("blla_wave7_commercial.mlmodel"),
+        "license": "CC-BY-4.0",
+        "synthetic_augmented": True,
+        "base_clean_model": "stock_blla",
+        "description": (
+            "100% commercial-safe (CC-BY-4.0) 4-channel (--resize fail) GroupNorm Model Soup "
+            "(0.55 * Wave 6 complex-layout + 0.45 * Wave 7 water_stain_bridge, zero BatchNorm stats). "
+            "Shatters the complex-layout vs. water-damaged-prose Pareto frontier in one checkpoint: "
+            "NEW ALL-TIME RECORDS on gold20_arabic_regional (0.4929, +0.0257 vs stock) & zero-shot "
+            "gold20_genizah_hebrew (0.4311 / 1,057 hits), matches Wave 5 on water-damaged German "
+            "(0.9069 / 857 hits, +0.0203 over W6, +0.0316 over stock), and preserves 2r/2r Byzantine "
+            "C-frame catena separation (p280/p440), 2r 3-col Syriac, and 3r Sphere of Apuleius."
+        ),
+    },
+    "blla_wave6_commercial": {
+        "id": "blla_wave6_commercial",
+        "label": "Wave 6 Commercial Complex-Layout BLLA (CC-BY-4.0, cBAD + 13 Tight Flows)",
+        "path": _mpath("blla_wave6_commercial.mlmodel"),
+        "license": "CC-BY-4.0",
+        "synthetic_augmented": True,
+        "base_clean_model": "stock_blla",
+        "description": (
+            "100% commercial-safe (CC-BY-4.0) 4-channel (--resize fail) complex-layout BLLA trained on "
+            "11 CC-BY-4.0 corpora (incl. ICDAR 2017 cBAD Complex + 4 medieval multi-column codices) & "
+            "13 tight non-convex synthetic flow templates (0.78 baselines). New all-time records on "
+            "gold20_arabic_regional (0.4928, +0.0256 vs stock / +0.0044 vs W5) & zero-shot "
+            "gold20_genizah_hebrew (0.4309 / 1,054 hits), 3/3 sweep over stock blla, restores C-frame "
+            "catena region separation & hanging red initials. Keep blla_wave5_commercial for peak "
+            "water-damaged German Kanzlei (0.9078)."
+        ),
     },
     "blla_wave5_commercial": {
         "id": "blla_wave5_commercial",

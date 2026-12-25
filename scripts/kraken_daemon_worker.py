@@ -599,9 +599,33 @@ class WarmKrakenServer:
                 seg = blla.segment(im, text_direction=seg_dir, device=eff_seg_dev)
             rec_im = im
 
+        # Extract BLLA region polygons for downstream multi-stream / catena layout awareness
+        regions_out: list[dict[str, Any]] = []
+        raw_regions = getattr(seg, "regions", None) or {}
+        if isinstance(raw_regions, dict):
+            for rtype, rlist in raw_regions.items():
+                for reg_obj in (rlist or []):
+                    bpts = getattr(reg_obj, "boundary", None) or []
+                    if bpts and len(bpts) >= 3:
+                        xs_r = [int(p[0]) for p in bpts]
+                        ys_r = [int(p[1]) for p in bpts]
+                        regions_out.append({
+                            "id": str(getattr(reg_obj, "id", "") or ""),
+                            "type": str(rtype),
+                            "bbox": [min(xs_r), min(ys_r), max(xs_r), max(ys_r)],
+                            "boundary": [[int(p[0]), int(p[1])] for p in bpts],
+                        })
+
+        def _line_region_id(rec: Any) -> str:
+            line_obj = getattr(rec, "line", None)
+            regs = getattr(line_obj, "regions", None) if line_obj is not None else None
+            if regs and isinstance(regs, (list, tuple)):
+                return str(regs[0] or "")
+            return ""
+
         # Run primary recognizer and collect raw CTC lattices + exact per-char/word boxes (Phase 5.3c / Wave 6)
         img_w, img_h = im.size
-        prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None, list[dict[str, Any]], list[dict[str, Any]]]] = []
+        prim_records: list[tuple[str, float, list[int] | None, np.ndarray | None, list[dict[str, Any]], list[dict[str, Any]], str]] = []
         if is_v7:
             if hasattr(rec_model, "_inf_config") and rec_model._inf_config is not None:
                 rec_model._inf_config.bidi_reordering = bdir
@@ -613,7 +637,7 @@ class WarmKrakenServer:
                 c_boxes, w_boxes = _extract_char_and_word_boxes(rec, bbox, img_w, img_h)
                 raw_logits = getattr(rec, "logits", None)
                 mat = _logits_to_probs(raw_logits, id_to_char) if (raw_logits is not None and id_to_char) else None
-                prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes))
+                prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes, _line_region_id(rec)))
         else:
             for rec in rpred.rpred(rec_model, rec_im, seg, bidi_reordering=bdir):
                 k_pred = str(rec.prediction or "").strip()
@@ -622,7 +646,7 @@ class WarmKrakenServer:
                 c_boxes, w_boxes = _extract_char_and_word_boxes(rec, bbox, img_w, img_h)
                 raw_out = getattr(rec_model, "outputs", None)
                 mat = _logits_to_probs(raw_out, id_to_char) if raw_out is not None else None
-                prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes))
+                prim_records.append((k_pred, k_conf, bbox, mat, c_boxes, w_boxes, _line_region_id(rec)))
 
         # Optional 2nd-model CTC log-probability ensembling on the exact same segmentation lines!
         ens_mats: list[np.ndarray | None] = [None] * len(prim_records)
@@ -655,7 +679,7 @@ class WarmKrakenServer:
         entropies: list[float] = []
         norm_entropies: list[float] = []
 
-        for idx, (k_pred, k_conf, bbox, mat, c_boxes, w_boxes) in enumerate(prim_records):
+        for idx, (k_pred, k_conf, bbox, mat, c_boxes, w_boxes, reg_id) in enumerate(prim_records):
             if mat is None or (decode_mode != "beam" and ens_mats[idx] is None):
                 if mat is not None:
                     e_cur = _ctc_mod.compute_ctc_entropy(mat)
@@ -671,6 +695,7 @@ class WarmKrakenServer:
                         "greedy": k_pred,
                         "conf": round(k_conf, 4),
                         "bbox": bbox,
+                        "region_id": reg_id,
                         "words": w_boxes,
                         "chars": c_boxes,
                         "changed": False,
@@ -751,6 +776,7 @@ class WarmKrakenServer:
                     "ctc_entropy": float(dec.get("ctc_entropy") or 0.0),
                     "ctc_norm_entropy": float(dec.get("ctc_norm_entropy") or 0.0),
                     "bbox": bbox,
+                    "region_id": reg_id,
                     "words": out_words,
                     "chars": c_boxes,
                     "changed": b_txt != g_txt,
@@ -789,6 +815,8 @@ class WarmKrakenServer:
             "total_uncertain_chars": total_uncertain,
             "rtl_reverse": rtl_rev,
             "sec": round(time.perf_counter() - t0, 3),
+            "page_size": [img_w, img_h],
+            "regions": regions_out,
             "lines": lines_out,
             "provenance": provenance,
         }

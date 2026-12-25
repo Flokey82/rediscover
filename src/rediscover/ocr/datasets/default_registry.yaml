@@ -428,3 +428,111 @@ datasets:
     unicode_norm: NFC
     max_line_width: 1800
     notes: "PAGE-XML annotations are CC-BY-4.0; images are fetched via per-library URL mappings (BSB, Vatican, etc.) — filter to CC0/PDM libraries only for commercial BLLA."
+
+  - id: layout_cbad2017_complex
+    title: "ICDAR 2017 cBAD Baseline Detection — Complex Documents Train (270 Archival Pages)"
+    source_kind: zenodo
+    zenodo_record_id: 257972
+    format: page_xml
+    script: european
+    route_bucket: layout_segmentation
+    language: "Multi-European Archival (German, French, Latin, Dutch, English)"
+    region: europe
+    century: 18.0
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "ICDAR 2017 cBAD Complex Track Train (tables, multi-column ledgers, marginalia, bifolia across 9 European archives; CC-BY-4.0; bottom baselines 0.857). Single full-page TextRegion boxes are auto-split into tight per-column polygons for BLLA."
+
+  - id: persian_hpmd_nc
+    title: "HPMD — Historical Persian Manuscripts Dataset (223 Nasta'liq Pages, 3,660 Lines, PAGE-XML)"
+    source_kind: url
+    urls: ["https://github.com/saeed5959/persian_handwritten_dataset/archive/refs/heads/main.zip"]
+    format: page_xml
+    script: arabic
+    route_bucket: persian_nastaliq
+    language: "Classical Persian (Nasta'liq)"
+    region: south_asia_iran
+    century: 17.0
+    license: "CC-BY-NC-4.0"
+    annotation_license: "CC-BY-NC-4.0"
+    image_license: "CC-BY-NC-4.0"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1400
+    notes: "Official train (179 pp.) / test (44 pp.) split with PAGE-XML line polygons & diplomatic Persian text. Non-commercial (CC-BY-NC-4.0) -> models MUST publish only to frohrweck/rediscover-models-nc."
+
+  - id: ottoman_makhzan_nc
+    title: "OpenITI MAKHZAN — Ottoman Turkish Diplomatic Handwritten Lines (3,654 Arabic-Script Lines)"
+    source_kind: zenodo
+    zenodo_record_id: 19861912
+    format: parquet
+    script: arabic
+    route_bucket: ottoman_riqah
+    language: "Ottoman Turkish (Arabic script)"
+    region: eastern_med_byz
+    century: 18.5
+    license: "CC-BY-NC-SA-4.0"
+    annotation_license: "CC-BY-NC-SA-4.0"
+    image_license: "CC-BY-NC-SA-4.0"
+    commercial_safe: false
+    unicode_norm: NFC
+    max_line_width: 1400
+    notes: "Mirrored on HF OttomanNLP/OpenITI-MAKHZAN-Ottoman-Lines (3,512 train + 142 test lines). Zenodo 19861912 confirms CC-BY-NC-SA-4.0 -> models MUST publish only to frohrweck/rediscover-models-nc."
+
+  - id: ottoman_akis_apache
+    title: "OttomanNLP Akis-Ottoman-Dataset (8,036 Ottoman Handwritten Lines, Latinized Turkish Transcriptions)"
+    source_kind: url
+    urls: ["https://huggingface.co/datasets/OttomanNLP/Akis-Ottoman-Dataset"]
+    format: parquet
+    script: arabic
+    route_bucket: ottoman_riqah
+    language: "Ottoman Turkish (Arabic-script images / Latinized text)"
+    region: eastern_med_byz
+    century: 19.0
+    license: "Apache-2.0"
+    annotation_license: "Apache-2.0"
+    image_license: "Apache-2.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1400
+    notes: "Apache-2.0 Ottoman handwritten line images paired with modern Latinized Turkish transcriptions (used for commercial-safe Visual Script Router v2 ottoman_riqah visual strips, NOT diplomatic Arabic-script HTR)."
+
+  - id: tibetan_bdrc_open
+    title: "BDRC Tibetan Script Classification (MIT, 480 pp.) & OCR Diagnostic Benchmark (CC0-1.0, 604 Uchen Lines)"
+    source_kind: url
+    urls: ["https://huggingface.co/datasets/BDRC/tibetan-script-classification-benchmark", "https://huggingface.co/datasets/BDRC/tibetan-ocr-diagnostic-benchmark"]
+    format: parquet
+    script: tibetan
+    route_bucket: tibetan_uchen
+    language: "Classical Tibetan (Uchen & Cursive)"
+    region: south_asia_iran
+    century: 16.0
+    license: "MIT"
+    annotation_license: "MIT"
+    image_license: "CC0-1.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "BDRC open Tibetan datasets (script classification MIT + Uchen OCR diagnostic CC0-1.0 + ERC-TibSchol Zenodo 10450635 CC0-1.0). 100% commercial-safe; used for Visual Script Router v2 tibetan_uchen route."
+
+  - id: glagolitic_open
+    title: "Croatian Angular Glagolitic (DigiVatLib Borg.ill.4 IIIF Folios + Glago01 CC-BY-2.0 Reference Model)"
+    source_kind: zenodo
+    zenodo_record_id: 7755504
+    format: images
+    script: glagolitic
+    route_bucket: glagolitic
+    language: "Old Church Slavonic / Croatian Glagolitic"
+    region: slavic_balkans
+    century: 14.0
+    license: "CC-BY-2.0"
+    annotation_license: "CC-BY-2.0"
+    image_license: "Public-Domain"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1600
+    notes: "Glago01_best.mlmodel (Zenodo 7755504, CC-BY-2.0) + 20 DigiVatLib Borg.ill.4 Croatian angular Glagolitic folios (15 train / 5 held-out eval for Visual Script Router v2 glagolitic route)."

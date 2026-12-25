@@ -1,0 +1,62 @@
+{
+  "promoted_model": "/home/frohrweck/kraken-models/blla_wave7_commercial.mlmodel",
+  "recipe": "model_soup_55_wave6_45_wave7_water_bridge",
+  "bn_running_stats": 0,
+  "effective_license": "CC-BY-4.0",
+  "target_hf_repo": "frohrweck/rediscover-models",
+  "packs": {
+    "gold20_arabic_regional": {
+      "n": 20,
+      "stock": {"tri_f1": 0.4672, "skel_cer": 0.5287, "gt_hits": 848},
+      "wave5_comm": {"tri_f1": 0.4883, "skel_cer": 0.4935, "gt_hits": 875},
+      "wave6_comm": {"tri_f1": 0.4928, "skel_cer": 0.4874, "gt_hits": 871},
+      "wave7_raw_water_bridge": {"tri_f1": 0.4795, "skel_cer": 0.5, "gt_hits": 841},
+      "wave7_comm_soup55": {"tri_f1": 0.4929, "skel_cer": 0.493, "gt_hits": 853},
+      "delta_vs_stock": 0.0257,
+      "delta_vs_w5": 0.0046,
+      "delta_vs_w6": 0.0001
+    },
+    "gold20_genizah_hebrew": {
+      "n": 20,
+      "stock": {"tri_f1": 0.4246, "skel_cer": 0.5722, "gt_hits": 1008},
+      "wave5_comm": {"tri_f1": 0.4293, "skel_cer": 0.5659, "gt_hits": 1042},
+      "wave6_comm": {"tri_f1": 0.4309, "skel_cer": 0.5608, "gt_hits": 1054},
+      "wave7_raw_water_bridge": {"tri_f1": 0.4261, "skel_cer": 0.5686, "gt_hits": 1018},
+      "wave7_comm_soup55": {"tri_f1": 0.4311, "skel_cer": 0.5623, "gt_hits": 1057},
+      "delta_vs_stock": 0.0065,
+      "delta_vs_w5": 0.0018,
+      "delta_vs_w6": 0.0002
+    },
+    "s13_eval_german_bbaw_waterdamaged": {
+      "n": 6,
+      "stock": {"tri_f1": 0.8753, "skel_cer": 0.1959, "gt_hits": 819},
+      "wave5_comm": {"tri_f1": 0.9078, "skel_cer": 0.1461, "gt_hits": 857},
+      "wave6_comm": {"tri_f1": 0.8866, "skel_cer": 0.1855, "gt_hits": 835},
+      "wave7_raw_water_bridge": {"tri_f1": 0.9228, "skel_cer": 0.0949, "gt_hits": 880},
+      "wave7_comm_soup55": {"tri_f1": 0.9069, "skel_cer": 0.1486, "gt_hits": 857},
+      "delta_vs_stock": 0.0316,
+      "delta_vs_w5": -0.0009,
+      "delta_vs_w6": 0.0203
+    }
+  },
+  "stress_soup55": {
+    "dent_grk_ubb_AN_III_11_p040": {"major_regions": 1, "n_lines": 60, "ruler_lines_bot15": 0},
+    "dent_grk_ubb_AN_III_11_p140": {"major_regions": 1, "n_lines": 53, "ruler_lines_bot15": 1},
+    "dent_grk_ubb_AN_III_11_p280": {"major_regions": 2, "n_lines": 48, "ruler_lines_bot15": 0},
+    "dent_grk_ubb_AN_III_11_p440": {"major_regions": 2, "n_lines": 48, "ruler_lines_bot15": 0},
+    "dent_grk_ubb_AN_III_11_p620": {"major_regions": 1, "n_lines": 47, "ruler_lines_bot15": 0},
+    "syriac_vatsir111_f20": {"major_regions": 2, "n_lines": 168, "ruler_lines_bot15": 0},
+    "csg_751_p040": {"major_regions": 1, "n_lines": 73, "ruler_lines_bot15": 0},
+    "csg_752_p080": {"major_regions": 3, "n_lines": 51, "ruler_lines_bot15": 0},
+    "T-S_NS_J404_ruler": {"major_regions": 1, "n_lines": 22, "ruler_lines_bot15": 0},
+    "MS_Heb_d66_47_goblet": {"major_regions": 1, "n_lines": 32, "ruler_lines_bot15": 0}
+  },
+  "ablations": {
+    "prerec_collinear_stitcher_on_w6": {"german_tri_f1": 0.8787, "german_skel_cer": 0.1452, "german_gt_hits": 813, "verdict": "reverted"},
+    "soup_40w6": {"arabic": 0.4882, "hebrew": 0.4275, "german": 0.9104, "catena_p280_p440": "2r/1r"},
+    "soup_50w6_50w7": {"arabic": 0.4896, "hebrew": 0.4288, "german": 0.9059, "catena_p280_p440": "2r/2r"},
+    "soup_70w6": {"arabic": 0.4926, "arabic_hits": 886, "hebrew": 0.4342, "german": 0.8998, "catena_p280_p440": "2r/2r"},
+    "soup_15w5_50w6_35w7": {"arabic": 0.4881, "hebrew": 0.4292, "german": 0.9054, "catena_p280_p440": "1r/1r"},
+    "soup_15w5_45w6_40w7": {"arabic": 0.4866, "hebrew": 0.4295, "german": 0.9087, "catena_p280_p440": "1r/1r"}
+  }
+}

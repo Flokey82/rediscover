@@ -1,0 +1,622 @@
+{
+  "items": [
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0004_NLAI-5-19596-0004.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0006_NLAI-5-15801-0006.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0006_NLAI-5-21417-0006.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0008_NLAI-5-19596-0008.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0009_NLAI-5-11236-0009.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0010_NLAI-5-19596-0010.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0012_NLAI-5-11236-0012.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0013_NLAI-5-11236-0013.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0014_NLAI-5-19596-0014.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0016_NLAI-5-11236-0016.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0018_NLAI-5-11187-0017.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0019_NLAI-5-19596-0019.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0022_NLAI-5-11236-0022.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0027_NLAI-5-11187-0026.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0036_NLAI-5-11187-0035.jpg",
+      "is_line": false
+    },
+    {
+      "route": "persian_nastaliq",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\persian_hpmd_nc\\extracted\\persian_handwritten_dataset-main\\dataset\\test\\0052_NLAI-5-15801-0052.jpg",
+      "is_line": false
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00000.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00001.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00002.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00003.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00004.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00005.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00006.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00007.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00008.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00009.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00010.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00011.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00012.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00013.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00014.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00015.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00016.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00017.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00018.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00019.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00020.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00021.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00022.png",
+      "is_line": true
+    },
+    {
+      "route": "ottoman_riqah",
+      "script": "arabic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\ft_ottoman_riqah_v1\\test_lines\\makhzan_test_00023.png",
+      "is_line": true
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_italian_Vat.ebr.481_0012_fa_0002v.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_italian_Vat.ebr.25_0018_fa_0005v.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_italian_Vat.ebr.9_0026_fa_0010v.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_italian_Vat.ebr.6_0008_fa_0001v.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_italian_Vat.ebr.481_0010_fa_0001v.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_sephardi_btv1b105393292.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_sephardi_btv1b105394676.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_sephardi_btv1b10539551g.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_italian_btv1b105395931.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_ashkenazy_btv1b10548411d.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_ashkenazy_btv1b10548441n.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_ashkenazy_btv1b10549397c.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_sephardi_btv1b90027574.jpg",
+      "is_line": false
+    },
+    {
+      "route": "hebrew_square_rashi_print",
+      "script": "hebrew",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\packs\\gold19_hebrew_biblia_codex\\images\\biblia_ashkenazy_btv1b90028406.jpg",
+      "is_line": false
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_000.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_001.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_002.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_003.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_004.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_005.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_006.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_007.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_008.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_009.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_010.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_011.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_012.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_013.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_014.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_015.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_016.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_017.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_018.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_019.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_020.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_021.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_022.png",
+      "is_line": true
+    },
+    {
+      "route": "modern_cursive_19_20c",
+      "script": "latin",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\mod19_ev_023.png",
+      "is_line": true
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_000.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_001.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_002.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_003.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_004.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_005.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_006.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_007.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_008.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_009.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_010.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_011.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_012.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_013.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_014.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_015.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_016.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_017.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_018.jpg",
+      "is_line": false
+    },
+    {
+      "route": "tibetan_uchen",
+      "script": "tibetan",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\eval\\router_v2_new_routes_cache\\tib_ev_019.jpg",
+      "is_line": false
+    },
+    {
+      "route": "glagolitic",
+      "script": "glagolitic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\glagolitic_open\\borg_ill_4_iiif\\borg_ill_4_c0381.jpg",
+      "is_line": false
+    },
+    {
+      "route": "glagolitic",
+      "script": "glagolitic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\glagolitic_open\\borg_ill_4_iiif\\borg_ill_4_c0406.jpg",
+      "is_line": false
+    },
+    {
+      "route": "glagolitic",
+      "script": "glagolitic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\glagolitic_open\\borg_ill_4_iiif\\borg_ill_4_c0431.jpg",
+      "is_line": false
+    },
+    {
+      "route": "glagolitic",
+      "script": "glagolitic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\glagolitic_open\\borg_ill_4_iiif\\borg_ill_4_c0456.jpg",
+      "is_line": false
+    },
+    {
+      "route": "glagolitic",
+      "script": "glagolitic",
+      "path": "C:\\Users\\Flervius\\Dev\\Rediscover\\data\\corpora_htr\\glagolitic_open\\borg_ill_4_iiif\\borg_ill_4_c0481.jpg",
+      "is_line": false
+    }
+  ]
+}

@@ -69,6 +69,7 @@ def prune_ppocrv6_to_arrows(
 import json, os, unicodedata
 from pathlib import Path
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.ipc as ipc
 from kraken.models import load_models
 from kraken.models.writers import write_safetensors
@@ -90,8 +91,16 @@ for ap in arrows:
             src.seek(0)
             reader = ipc.open_stream(src)
             tbl = reader.read_all()
+    col = None
     if "text" in tbl.column_names:
         col = tbl["text"]
+    elif "lines" in tbl.column_names:
+        try:
+            # Kraken 7 binary .arrow stores struct<text: string, im: binary, ...> under `lines`
+            col = pc.struct_field(tbl["lines"], "text")
+        except Exception:
+            col = None
+    if col is not None:
         n_rows += len(col)
         for v in col.to_pylist():
             if not v:
@@ -99,6 +108,14 @@ for ap in arrows:
             s = unicodedata.normalize("NFD", str(v))
             s = " ".join(s.split())
             chars.update(s)
+    elif tbl.schema.metadata and b"lines" in tbl.schema.metadata:
+        try:
+            meta = json.loads(tbl.schema.metadata[b"lines"].decode("utf-8"))
+            for ch in (meta.get("alphabet") or {{}}).keys():
+                chars.update(unicodedata.normalize("NFD", str(ch)))
+            n_rows += len(tbl)
+        except Exception:
+            pass
 chars.add(" ")
 
 m = load_models(base_path, tasks=["recognition"])[0]

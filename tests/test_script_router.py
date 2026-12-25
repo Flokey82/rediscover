@@ -429,9 +429,19 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS, default_kraken_preset_for_script
     from rediscover.ocr.script_router import REGION_CLASSES, ROUTER_ROUTES
 
-    assert len(ROUTE_NAMES) == 18
-    assert len(SCRIPT_FAMILIES) == 10
+    assert len(ROUTE_NAMES) == 24
+    assert len(SCRIPT_FAMILIES) == 12
     assert len(REGION_CLASSES) == 9
+
+    for new_route in (
+        "persian_nastaliq",
+        "ottoman_riqah",
+        "hebrew_square_rashi_print",
+        "modern_cursive_19_20c",
+        "tibetan_uchen",
+        "glagolitic",
+    ):
+        assert new_route in ROUTER_ROUTES
 
     # All 5 newly added exotic / Slavonic routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (

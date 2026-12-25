@@ -89,6 +89,61 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
     # 1. STRICTLY COMMERCIAL-SAFE REPO (`frohrweck/rediscover-models`)
     # =========================================================================
     HfModelReleaseItem(
+        filename="blla_wave7_commercial.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=(
+            "s13_arabic_agapet",
+            "greek_eparchos_16c",
+            "syriac_onb_syr1",
+            "s13_french_cremma17",
+            "s13_german_bbaw_waterdamaged",
+            "s13_german_bbaw_kanzlei",
+            "s13_german_dresden_kurrent",
+            "latin_paris_bible_gothic",
+            "latin_onb_2160_9c_carol",
+            "latin_onb_3891_13c",
+            "italian_htromance_med",
+            "layout_cbad2017_complex",
+        ),
+        extra_licenses=("CC-BY-4.0", "MIT", "Apache-2.0"),
+        wave="wave7",
+        synthetic_augmented=True,
+        notes=(
+            "100% commercial-safe 4-channel (--resize fail) GroupNorm Model Soup (0.55*Wave6 + 0.45*Wave7 water_stain_bridge). "
+            "Shatters the complex-layout vs water-damaged Pareto frontier: NEW ALL-TIME RECORDS on gold20_arabic_regional "
+            "(0.4929) & zero-shot gold20_genizah_hebrew (0.4311 / 1,057 hits), matches Wave 5 on water-damaged German "
+            "(0.9069 / 857 hits, +0.0203 over W6, +0.0316 over stock), and preserves 2r/2r C-frame catena separation."
+        ),
+    ),
+    HfModelReleaseItem(
+        filename="blla_wave6_commercial.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=(
+            "s13_arabic_agapet",
+            "greek_eparchos_16c",
+            "syriac_onb_syr1",
+            "s13_french_cremma17",
+            "s13_german_bbaw_waterdamaged",
+            "s13_german_dresden_kurrent",
+            "latin_paris_bible_gothic",
+            "latin_onb_2160_9c_carol",
+            "latin_onb_3891_13c",
+            "italian_htromance_med",
+            "layout_cbad2017_complex",
+        ),
+        extra_licenses=("CC-BY-4.0", "MIT", "Apache-2.0"),
+        wave="wave6",
+        synthetic_augmented=True,
+        notes=(
+            "100% commercial-safe 4-channel (--resize fail) complex-layout BLLA trained on 11 CC-BY-4.0 corpora "
+            "(incl. cBAD 2017 Complex + 4 multi-column codices) & 13 tight-polygon flow templates. "
+            "New all-time records on gold20_arabic_regional (0.4928) & zero-shot gold20_genizah_hebrew "
+            "(0.4309 / 1,054 hits), 3/3 sweep over stock blla, restores C-frame catena region separation & hanging red initials."
+        ),
+    ),
+    HfModelReleaseItem(
         filename="blla_wave5_commercial.mlmodel",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
@@ -146,6 +201,33 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         registry_datasets=("s13_german_dresden_kurrent", "s13_german_kurrent_19c_swiss"),
         extra_licenses=("MIT",),
         wave="wave6",
+    ),
+    HfModelReleaseItem(
+        filename="latin_gothic_mufi_ppocrv6_ft.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("latin_paris_bible_gothic", "latin_onb_3891_13c"),
+        extra_licenses=("CC-BY-4.0",),  # CATMuS/medieval Textualis/Gothic subset (CC-BY-4.0)
+        wave="wave7",
+        notes=(
+            "100% commercial-safe CC-BY-4.0 Kraken 7 PP-OCRv6 specialist for abbreviated medieval Gothic Latin + MUFI "
+            "(3,267 train / 394 val / 560 test across 37 manuscript groups). Held-out test: 11.31% CER (N=350) / 10.87% CER "
+            "(full N=560, 9.1% exact) vs 17.33% 0-shot PP-OCRv6 (-6.02 pp) and 28.60% CATMuS 1.6 (-17.29 pp)."
+        ),
+    ),
+    HfModelReleaseItem(
+        filename="latin_gothic_mufi_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("latin_paris_bible_gothic", "latin_onb_3891_13c"),
+        extra_licenses=("CC-BY-4.0",),  # CATMuS/medieval + Living Font latin_gothic_ccby bank (CC-BY-4.0)
+        wave="wave7",
+        synthetic_augmented=True,
+        notes=(
+            "Separate 100% commercial-safe CC-BY-4.0 Living-Font synthetic-hardened variant trained fresh from pp-ocrv6-medium "
+            "on 75% clean Gothic+MUFI + 25% Living-Font OOV medieval Latin lines (latin_gothic_ccby bank, 76.6/100 realism). "
+            "Boosts out-of-distribution gold20_medieval_latin by +0.0090 tri_f1 (0.7296 vs 0.7206), -0.81 pp CER, and +137 GT word hits (3,199 vs 3,062)."
+        ),
     ),
     HfModelReleaseItem(
         filename="western_early_modern_ft.mlmodel",
@@ -243,6 +325,13 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="CC-BY-2.0",
         wave="stock",
+    ),
+    HfModelReleaseItem(
+        filename="glago01_best.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="CC-BY-2.0",
+        wave="stock",
+        notes="Glagolitic HTR model (Glago01_best, Zenodo 7755504, CC-BY-2.0) covering Old Church Slavonic & Croatian angular Glagolitic.",
     ),
     HfModelReleaseItem(
         filename="pp-ocrv6-medium.safetensors",
@@ -377,6 +466,22 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         base_license="Apache-2.0",
         extra_licenses=("CC-BY-4.0", "Gallica-BnF-Institutional-NC"),
         wave="wave6",
+    ),
+    HfModelReleaseItem(
+        filename="persian_nastaliq_ppocrv6_ft.safetensors",
+        target_repo=NC_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("persian_hpmd_nc",),
+        wave="wave7",
+        notes="Classical Persian Nasta'liq 2D-Attention PP-OCRv6 specialist trained fresh from pp-ocrv6-medium on HPMD (2,576 train / 350 val / 734 test, CC-BY-NC-4.0). Official HPMD test (N=350): 23.45% CER vs 34.76% 0-shot (-11.31 pp) and 55.93% Muharaf (-32.48 pp).",
+    ),
+    HfModelReleaseItem(
+        filename="ottoman_riqah_ppocrv6_ft.safetensors",
+        target_repo=NC_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("ottoman_makhzan_nc",),
+        wave="wave7",
+        notes="Ottoman Turkish diplomatic Arabic-script 2D-Attention PP-OCRv6 specialist trained fresh from pp-ocrv6-medium on OpenITI MAKHZAN (3,145 train / 348 val / 142 test, Zenodo 19861912 CC-BY-NC-SA-4.0). Official MAKHZAN test (N=142): 8.68% CER (18.3% exact) vs 16.35% 0-shot (-7.67 pp) and 32.42% Muharaf (-23.74 pp).",
     ),
     HfModelReleaseItem(
         filename="greek_papyrus_ft_v3_nc.mlmodel",

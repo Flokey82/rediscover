@@ -58,6 +58,8 @@ SCRIPT_FAMILIES: tuple[str, ...] = (
     "armenian",
     "cyrillic",
     "devanagari",
+    "tibetan",
+    "glagolitic",
 )
 
 REGION_CLASSES: tuple[str, ...] = (
@@ -256,6 +258,73 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "default_century": 14.5,
         "kraken_preset": "sanskrit_devanagari_ft",
         "kraken_fallback": "sanskrit_devanagari_ft",
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": True,
+    },
+    # Wave 7 / Router v2 expansion (+6 paleographic & frontier routes -> 24 total!)
+    "persian_nastaliq": {
+        "label": "Classical Persian Nasta'liq Manuscripts (Poetry, Medicine & Chronicles)",
+        "script": "arabic",
+        "region": "south_asia_iran",
+        "default_century": 16.0,
+        "kraken_preset": "persian_nastaliq_ppocrv6_ft",
+        "kraken_fallback": "arabic_muharaf",
+        "vlm_rescue": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "rtl": True,
+        "ocr_supported": True,
+    },
+    "ottoman_riqah": {
+        "label": "Ottoman Turkish Riq'a, Chancery & Medical Manuscripts (16th-20th c.)",
+        "script": "arabic",
+        "region": "eastern_med_byz",
+        "default_century": 18.5,
+        "kraken_preset": "ottoman_riqah_ppocrv6_ft",
+        "kraken_fallback": "arabic_muharaf",
+        "vlm_rescue": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "rtl": True,
+        "ocr_supported": True,
+    },
+    "hebrew_square_rashi_print": {
+        "label": "Medieval Hebrew Square Codices, Rashi Script & Early Print",
+        "script": "hebrew",
+        "region": "western_europe",
+        "default_century": 15.0,
+        "kraken_preset": "hebrew_codex_biblia_ft",
+        "kraken_fallback": "ppocrv6_multilingual",
+        "vlm_rescue": None,
+        "rtl": True,
+        "ocr_supported": True,
+    },
+    "modern_cursive_19_20c": {
+        "label": "Modern European Cursive Correspondence & Notebooks (19th-20th c.)",
+        "script": "latin",
+        "region": "western_europe",
+        "default_century": 19.5,
+        "kraken_preset": "european_mccatmus",
+        "kraken_fallback": "european_vernacular_em_commercial_ft",
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": True,
+    },
+    "tibetan_uchen": {
+        "label": "Classical Tibetan Pechas & Manuscripts (Uchen / Ume / Sowa Rigpa)",
+        "script": "tibetan",
+        "region": "south_asia_iran",
+        "default_century": 17.0,
+        "kraken_preset": "ppocrv6_multilingual",
+        "kraken_fallback": "ppocrv6_multilingual",
+        "vlm_rescue": "Gemma-4-26B-A4B-it-MTP-GGUF",
+        "rtl": False,
+        "ocr_supported": False,
+    },
+    "glagolitic": {
+        "label": "Medieval & Early Printed Croatian Glagolitic (14th-16th c.)",
+        "script": "glagolitic",
+        "region": "slavic_balkans",
+        "default_century": 14.5,
+        "kraken_preset": "slavonic_glagolitic",
+        "kraken_fallback": "slavonic_cyrillic",
         "vlm_rescue": None,
         "rtl": False,
         "ocr_supported": True,
@@ -2319,13 +2388,15 @@ def load_best_router(
     *,
     prefer_cnn: bool = True,
 ) -> PaleographicCnnRouter | PaleographicRouterModel:
-    """Load the best available local router (MobileNetV3-Small ONNX if installed, else NumPy MLP ensemble)."""
+    """Load the best available local router (MobileNetV3-Small ONNX v2 -> v1 if installed, else NumPy MLP)."""
     mdir = model_dir if model_dir is not None else default_router_model_dir()
-    if prefer_cnn and (mdir / "script_router_cnn_v1.onnx").exists() and (mdir / "script_router_cnn_v1.json").exists():
-        try:
-            return PaleographicCnnRouter.load(mdir, "script_router_cnn_v1")
-        except Exception:
-            pass
+    if prefer_cnn:
+        for cname in ("script_router_cnn_v2", "script_router_cnn_v1"):
+            if (mdir / f"{cname}.onnx").exists() and (mdir / f"{cname}.json").exists():
+                try:
+                    return PaleographicCnnRouter.load(mdir, cname)
+                except Exception:
+                    continue
     return PaleographicRouterModel.load(mdir, "script_router_v1")
 
 
@@ -2342,6 +2413,8 @@ _SCRIPT_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
     "latin": ((0x0041, 0x007A), (0x00C0, 0x024F), (0x1E00, 0x1EFF), (0xA720, 0xA7FF)),
     "devanagari": ((0x0900, 0x097F),),
     "coptic": ((0x2C80, 0x2CFF),),
+    "tibetan": ((0x0F00, 0x0FFF),),
+    "glagolitic": ((0x2C00, 0x2C5F),),
 }
 
 # Judaeo-Arabic diagnostic particles/words in Hebrew script (Arabic language written in Hebrew letters!)
