@@ -17,6 +17,7 @@ Outputs exact SegmOnto-compatible `DropCapitalZone` + `MainZone` polygons and an
 from __future__ import annotations
 
 import math
+import random
 from pathlib import Path
 from typing import Any, Sequence
 from xml.sax.saxutils import escape
@@ -34,6 +35,14 @@ INITIAL_STYLES: tuple[str, ...] = (
 
 _GLYPHFLOW_DIR = Path("data/synth_glyphflow_fonts")
 _WIN_FONTS_DIR = Path("C:/Windows/Fonts")
+_DEFAULT_SUBSTRATE_LIB = Path("data/synth_substrate_library")
+
+_STYLE_PREFERRED_MATERIALS: dict[str, tuple[str, ...]] = {
+    "kadelle_kanzlei": ("water_stained_rag", "folded_genizah_rag", "foxed_parchment", "smooth_vellum"),
+    "rubric_lombardic": ("foxed_parchment", "smooth_vellum", "folded_genizah_rag"),
+    "insular_zoomorphic": ("foxed_parchment", "dark_aged_parchment", "smooth_vellum"),
+    "coptic_polychrome_ekthetic": ("foxed_parchment", "papyrus_fibrous", "folded_genizah_rag"),
+}
 
 
 def _font_covers_text(font: ImageFont.FreeTypeFont, text: str) -> bool:
@@ -130,6 +139,72 @@ def _make_aged_parchment(h: int, w: int, rng: np.random.Generator, warm_tint: tu
     vig = -11.0 * np.clip((xs**2 + ys**2) - 0.55, 0.0, 1.5)[:, :, None]
     out = np.clip(base + mottle + fine + laid + vig, 120, 248).astype(np.uint8)
     return out
+
+
+def make_substrate_canvas(
+    h: int,
+    w: int,
+    *,
+    style: str = "kadelle_kanzlei",
+    seed: int = 42,
+    use_real_swatches: bool = True,
+    substrate_library_dir: Path | None = _DEFAULT_SUBSTRATE_LIB,
+    warm_tint: tuple[int, int, int] = (202, 224, 236),
+) -> tuple[np.ndarray, str]:
+    """Create a manuscript substrate using real CC-BY-4.0 Hann-quilted swatches when available.
+
+    Returns `(canvas_bgr, substrate_source)` where `substrate_source` is either
+    `"real_ccby_swatch:<material>"` or `"procedural_parchment"`.
+    """
+    np_rng = np.random.default_rng(seed)
+    if use_real_swatches and substrate_library_dir is not None and Path(substrate_library_dir).exists():
+        try:
+            from rediscover.ocr.synth_lab.multi_orient_composer import (
+                _load_substrate_library_cached,
+                _quilt_real_swatch,
+                _select_tone_matched_peer_swatches,
+                _should_preserve_grain_axis,
+            )
+
+            lib = _load_substrate_library_cached(Path(substrate_library_dir))
+            swatches = list((lib or {}).get("swatches") or [])
+            legible = [
+                s for s in swatches
+                if bool(s.get("source_commercial_safe", True))
+                and str(s.get("material") or "") != "bw_microfilm_scan"
+                and isinstance(s.get("lab_median"), (list, tuple))
+                and len(s["lab_median"]) >= 1
+                and float(s["lab_median"][0]) >= 58.0
+            ]
+            pref_mats = _STYLE_PREFERRED_MATERIALS.get(style, ())
+            preferred = [s for s in legible if str(s.get("material") or "") in pref_mats] if pref_mats else legible
+            pool = preferred or legible
+            if pool and lib is not None:
+                py_rng = random.Random(int(seed))
+                lib_dir: Path = lib["lib_dir"]
+                chosen = py_rng.choice(pool)
+                sw_p = lib_dir / chosen["rel_path"] if chosen.get("rel_path") else Path(chosen["swatch_path"])
+                sw_bgr = cv2.imread(str(sw_p)) if sw_p.exists() else None
+                if sw_bgr is not None and sw_bgr.size > 0 and float(sw_bgr.mean()) >= 125.0:
+                    same_mat = [s for s in legible if s.get("material") == chosen.get("material")]
+                    peers = _select_tone_matched_peer_swatches(chosen, same_mat or legible, py_rng, max_peers=4)
+                    extra_bgrs = []
+                    for peer in peers:
+                        pp = lib_dir / peer["rel_path"] if peer.get("rel_path") else Path(peer["swatch_path"])
+                        pb = cv2.imread(str(pp)) if pp.exists() else None
+                        if pb is not None and pb.size > 0 and float(pb.mean()) >= 120.0:
+                            extra_bgrs.append(pb)
+                    preserve = _should_preserve_grain_axis(
+                        material=str(chosen.get("material") or ""),
+                        anisotropy=chosen.get("anisotropy"),
+                    )
+                    quilted = _quilt_real_swatch(
+                        sw_bgr, w, h, py_rng, np_rng, extra_swatches=extra_bgrs, preserve_axis=preserve
+                    )
+                    return np.clip(quilted, 0, 255).astype(np.uint8), f"real_ccby_swatch:{chosen.get('material', 'parchment')}"
+        except Exception:
+            pass
+    return _make_aged_parchment(h, w, np_rng, warm_tint=warm_tint), "procedural_parchment"
 
 
 def _organic_ink_blend(
@@ -291,9 +366,14 @@ def synthesize_illuminated_block(
     cap_px: int = 92,
     seed: int = 42,
     image_filename: str = "illuminated_sample.jpg",
+    use_real_swatches: bool = True,
+    substrate_bg: np.ndarray | None = None,
+    substrate_library_dir: Path | None = _DEFAULT_SUBSTRATE_LIB,
 ) -> dict[str, Any]:
-    """Synthesize a clean-room manuscript block featuring an illuminated/decorated/Kadelle initial
+    """Synthesize a commercial-safe manuscript block featuring an illuminated/decorated/Kadelle initial
     on line 0 plus exact SegmOnto PAGE-XML and anchored full-line ground truth.
+    Uses real `CC-BY-4.0` Hann-quilted parchment/paper swatches when available (falling back cleanly
+    to procedural parchment when `use_real_swatches=False` or no swatch library is present).
     """
     if style not in INITIAL_STYLES:
         raise ValueError(f"Unknown initial style {style!r}; expected one of {INITIAL_STYLES}")
@@ -308,7 +388,22 @@ def synthesize_illuminated_block(
         "insular_zoomorphic": (184, 208, 224),
         "coptic_polychrome_ekthetic": (180, 206, 225),
     }
-    canvas = _make_aged_parchment(height, width, rng, warm_tint=tints[style])
+    if substrate_bg is not None:
+        if substrate_bg.shape[0] != height or substrate_bg.shape[1] != width:
+            canvas = cv2.resize(substrate_bg, (width, height), interpolation=cv2.INTER_AREA).copy()
+        else:
+            canvas = substrate_bg.copy()
+        substrate_source = "provided_substrate_bg"
+    else:
+        canvas, substrate_source = make_substrate_canvas(
+            height,
+            width,
+            style=style,
+            seed=seed,
+            use_real_swatches=use_real_swatches,
+            substrate_library_dir=substrate_library_dir,
+            warm_tint=tints[style],
+        )
 
     first_line = clean_lines[0]
     init_char = first_line[0]
@@ -456,7 +551,8 @@ def synthesize_illuminated_block(
         "drop_capital": drop_cap,
         "lines": body_records,
         "xml_text": xml_text,
-        "license": "Apache-2.0 (clean-room procedural synthesis)",
+        "substrate_source": substrate_source,
+        "license": "CC-BY-4.0 (real swatch substrate)" if substrate_source.startswith("real_ccby") else "Apache-2.0 (clean-room procedural synthesis)",
     }
 
 
@@ -468,12 +564,23 @@ def synthesize_rare_glyph_line(
     width: int = 920,
     font_px: int = 34,
     seed: int = 7,
+    use_real_swatches: bool = True,
+    substrate_library_dir: Path | None = _DEFAULT_SUBSTRATE_LIB,
 ) -> dict[str, Any]:
-    """Synthesize a clean-room aged archival line image targeting specific `gap_manifest` rare glyphs
+    """Synthesize a commercial-safe aged archival line image targeting specific `gap_manifest` rare glyphs
     (e.g., German `Ö Ä Ü Q X Y ¶ ¼ ½ ¾ § † ß ſ`, Bohairic Coptic `ϧ ⳉ Ⲁ..Ⲱ`, Greek polytonic capitals).
     """
     rng = np.random.default_rng(seed)
-    canvas = _make_aged_parchment(height, width, rng, warm_tint=(200, 222, 236))
+    style_hint = "coptic_polychrome_ekthetic" if script == "coptic" else ("rubric_lombardic" if script == "greek" else "kadelle_kanzlei")
+    canvas, substrate_source = make_substrate_canvas(
+        height,
+        width,
+        style=style_hint,
+        seed=seed,
+        use_real_swatches=use_real_swatches,
+        substrate_library_dir=substrate_library_dir,
+        warm_tint=(200, 222, 236),
+    )
     if script == "coptic":
         candidates = ["NotoSansCoptic-Regular.ttf", "Antinoou.ttf", "seguihis.ttf", "seguisym.ttf"]
     elif script == "greek":
@@ -504,5 +611,6 @@ def synthesize_rare_glyph_line(
         "text": text,
         "script": script,
         "bbox": [int(max(0, bb[0])), int(max(0, bb[1])), int(min(width, bb[2])), int(min(height, bb[3]))],
-        "license": "Apache-2.0 (clean-room procedural synthesis)",
+        "substrate_source": substrate_source,
+        "license": "CC-BY-4.0 (real swatch substrate)" if substrate_source.startswith("real_ccby") else "Apache-2.0 (clean-room procedural synthesis)",
     }

@@ -159,3 +159,17 @@ def test_build_illuminated_pagexml_escapes_special_chars() -> None:
     root = ET.fromstring(xml_str)
     texts = [el.text for el in root.findall(".//p:Unicode", PAGE_NS)]
     assert texts == ["Ö", "Österreich & <Kanzlei> ¶ 4"]
+
+
+def test_real_swatch_and_procedural_substrate_modes() -> None:
+    proc = synthesize_illuminated_block(["Österreich ¶ 4"], style="kadelle_kanzlei", width=720, height=280, seed=5, use_real_swatches=False)
+    assert proc["substrate_source"] == "procedural_parchment"
+    assert "Apache-2.0" in proc["license"]
+
+    real = synthesize_illuminated_block(["Österreich ¶ 4"], style="kadelle_kanzlei", width=720, height=280, seed=5, use_real_swatches=True)
+    assert real["image"].shape == (280, 720, 3)
+    assert real["substrate_source"].startswith(("real_ccby_swatch:", "procedural_parchment"))
+
+    custom_bg = np.full((280, 720, 3), (200, 215, 225), dtype=np.uint8)
+    provided = synthesize_illuminated_block(["Österreich ¶ 4"], style="kadelle_kanzlei", width=720, height=280, seed=5, substrate_bg=custom_bg)
+    assert provided["substrate_source"] == "provided_substrate_bg"
