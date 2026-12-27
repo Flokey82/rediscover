@@ -1,0 +1,717 @@
+{
+  "audit": {
+    "per_arrow": {
+      "dataset.arrow": 4502,
+      "swiss19c.arrow": 2281,
+      "dresden.arrow": 622,
+      "scads_german_train.arrow": 4499,
+      "bullinger_16c_la.arrow": 2294
+    },
+    "total_lines": 14198,
+    "stats": {
+      "n_lines": 14198,
+      "group_counts": {
+        "core_lower": {
+          "a": 29175,
+          "b": 8169,
+          "c": 13928,
+          "d": 19647,
+          "e": 67774,
+          "f": 6117,
+          "g": 11628,
+          "h": 15428,
+          "i": 39781,
+          "j": 284,
+          "k": 3225,
+          "l": 16564,
+          "m": 14281,
+          "n": 41918,
+          "o": 17184,
+          "p": 5520,
+          "q": 1416,
+          "r": 33725,
+          "s": 30800,
+          "t": 31161,
+          "u": 22857,
+          "v": 4601,
+          "w": 3468,
+          "x": 630,
+          "y": 749,
+          "z": 4270
+        },
+        "core_upper": {
+          "A": 2410,
+          "B": 2523,
+          "C": 874,
+          "D": 1781,
+          "E": 1575,
+          "F": 1110,
+          "G": 1552,
+          "H": 1574,
+          "I": 729,
+          "J": 772,
+          "K": 1145,
+          "L": 979,
+          "M": 1499,
+          "N": 808,
+          "O": 464,
+          "P": 1252,
+          "Q": 143,
+          "R": 1130,
+          "S": 3216,
+          "T": 1142,
+          "U": 587,
+          "V": 921,
+          "W": 900,
+          "X": 29,
+          "Y": 40,
+          "Z": 563
+        },
+        "special": {
+          "ä": 1767,
+          "ö": 887,
+          "ü": 1882,
+          "Ä": 48,
+          "Ö": 71,
+          "Ü": 85,
+          "ß": 1183,
+          "ſ": 340
+        },
+        "digits": {
+          "0": 1323,
+          "1": 3230,
+          "2": 1668,
+          "3": 1183,
+          "4": 1042,
+          "5": 931,
+          "6": 848,
+          "7": 725,
+          "8": 1058,
+          "9": 913
+        },
+        "symbols": {
+          ".": 8080,
+          ",": 5896,
+          ";": 324,
+          ":": 373,
+          "!": 34,
+          "?": 21,
+          "-": 853,
+          "–": 10,
+          "(": 664,
+          ")": 677,
+          "/": 229,
+          "„": 1,
+          "“": 1,
+          "\"": 318,
+          "'": 5,
+          "§": 2,
+          "¶": 0,
+          "†": 0,
+          "%": 28,
+          "+": 10,
+          "¼": 0,
+          "½": 4,
+          "¾": 0
+        }
+      },
+      "illuminated_initial_lines": 0,
+      "distribution_fit": {
+        "prior": "german",
+        "available": true,
+        "fit_score": 0.992,
+        "jsd": 0.008,
+        "underrepresented": [],
+        "overrepresented": []
+      },
+      "substyle_balance": {
+        "expected_substyles": [
+          "early_17c_18c_kurrent",
+          "formal_straight_ledger",
+          "slanted_personal_correspondence",
+          "late_suetterlin_20c",
+          "mixed_antiqua_letterhead"
+        ],
+        "present_counts": {
+          "dataset": 4502,
+          "swiss19c": 2281,
+          "dresden": 622,
+          "scads_german_train": 4499,
+          "bullinger_16c_la": 2294
+        },
+        "missing_substyles": [
+          "early_17c_18c_kurrent",
+          "formal_straight_ledger",
+          "slanted_personal_correspondence",
+          "late_suetterlin_20c",
+          "mixed_antiqua_letterhead"
+        ],
+        "balance_entropy": 0.903,
+        "max_share": 0.317,
+        "dominant_substyle": "dataset",
+        "is_skewed": true
+      }
+    }
+  },
+  "train": {
+    "tag": "gpu1_german_kurrent_ppocrv6_v2",
+    "device": "rocm_fp16",
+    "elapsed_min": 167.08,
+    "epochs": 3,
+    "batch_size": 16,
+    "acc_grad": 1,
+    "max_width": 1024,
+    "lr": 0.0002,
+    "prune_info": {
+      "rows_scanned": 13887,
+      "old_classes": 1622,
+      "new_classes": 113,
+      "kept_pretrained": 112,
+      "added_fresh": 1,
+      "deleted_other_scripts": 1510,
+      "out_path": "/dev/shm/w6_gpu1_german_kurrent_ppocrv6_v2/base_pruned.safetensors"
+    },
+    "selected_ckpt": "/dev/shm/w6_gpu1_german_kurrent_ppocrv6_v2/model/best_0.6523.safetensors",
+    "out_model": "~/kraken-models/german_kurrent_ppocrv6_ft_v2_cand.safetensors",
+    "best_val_acc": 0.652,
+    "val_accs": [
+      0.624,
+      0.652,
+      0.651
+    ]
+  },
+  "eval": {
+    "gold12_german_kurrent": {
+      "german_kurrent_ppocrv6_ft_v2_cand": {
+        "pack": "gold12_german_kurrent",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kurrent_ppocrv6_ft_v2_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 16.27,
+        "tri_f1": 0.7453,
+        "cer": 0.1928,
+        "skel_cer": 0.1928,
+        "word_prec": 0.5575,
+        "word_rec": 0.5648,
+        "gt_word_hits": 395,
+        "per_item": [
+          {
+            "id": "HGB_1_024_100 (p.2)",
+            "tri_f1": 0.8696,
+            "cer": 0.0349,
+            "skel_cer": 0.0349,
+            "word_prec": 0.7,
+            "word_rec": 0.7,
+            "gt_word_hits": 7
+          },
+          {
+            "id": "HGB_1_001_034 (p.1)",
+            "tri_f1": 0.8684,
+            "cer": 0.0798,
+            "skel_cer": 0.0798,
+            "word_prec": 0.7634,
+            "word_rec": 0.8161,
+            "gt_word_hits": 71
+          },
+          {
+            "id": "HGB_1_014_012 (p.3)",
+            "tri_f1": 0.792,
+            "cer": 0.193,
+            "skel_cer": 0.193,
+            "word_prec": 0.6,
+            "word_rec": 0.5876,
+            "gt_word_hits": 57
+          },
+          {
+            "id": "HGB_1_013_004 (p.3)",
+            "tri_f1": 0.8084,
+            "cer": 0.152,
+            "skel_cer": 0.152,
+            "word_prec": 0.5854,
+            "word_rec": 0.6,
+            "gt_word_hits": 24
+          },
+          {
+            "id": "HGB_1_024_084 (p.1)",
+            "tri_f1": 0.7237,
+            "cer": 0.1263,
+            "skel_cer": 0.1263,
+            "word_prec": 0.48,
+            "word_rec": 0.4615,
+            "gt_word_hits": 12
+          },
+          {
+            "id": "HGB_1_024_056 (p.3)",
+            "tri_f1": 0.5853,
+            "cer": 0.2806,
+            "skel_cer": 0.2806,
+            "word_prec": 0.3889,
+            "word_rec": 0.4118,
+            "gt_word_hits": 28
+          },
+          {
+            "id": "HGB_1_010_034 (p.1)",
+            "tri_f1": 0.805,
+            "cer": 0.1026,
+            "skel_cer": 0.1026,
+            "word_prec": 0.6712,
+            "word_rec": 0.6901,
+            "gt_word_hits": 49
+          },
+          {
+            "id": "HGB_1_024_114 (p.3)",
+            "tri_f1": 0.7197,
+            "cer": 0.135,
+            "skel_cer": 0.135,
+            "word_prec": 0.4051,
+            "word_rec": 0.4267,
+            "gt_word_hits": 32
+          },
+          {
+            "id": "HGB_1_010_048 (p.1)",
+            "tri_f1": 0.7994,
+            "cer": 0.3673,
+            "skel_cer": 0.3673,
+            "word_prec": 0.775,
+            "word_rec": 0.7949,
+            "gt_word_hits": 31
+          },
+          {
+            "id": "HGB_1_018_011 (p.3)",
+            "tri_f1": 0.6627,
+            "cer": 0.2559,
+            "skel_cer": 0.2559,
+            "word_prec": 0.4706,
+            "word_rec": 0.4,
+            "gt_word_hits": 24
+          },
+          {
+            "id": "HGB_1_012_004 (p.4)",
+            "tri_f1": 0.7454,
+            "cer": 0.2321,
+            "skel_cer": 0.2321,
+            "word_prec": 0.6053,
+            "word_rec": 0.6389,
+            "gt_word_hits": 46
+          },
+          {
+            "id": "HGB_1_014_043 (p.3)",
+            "tri_f1": 0.5636,
+            "cer": 0.3541,
+            "skel_cer": 0.3541,
+            "word_prec": 0.2456,
+            "word_rec": 0.25,
+            "gt_word_hits": 14
+          }
+        ]
+      },
+      "german_kurrent_ppocrv6_ft_v1": {
+        "pack": "gold12_german_kurrent",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kurrent_ppocrv6_ft.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 16.0,
+        "tri_f1": 0.7095,
+        "cer": 0.2058,
+        "skel_cer": 0.2058,
+        "word_prec": 0.5182,
+        "word_rec": 0.5215,
+        "gt_word_hits": 360,
+        "per_item": [
+          {
+            "id": "HGB_1_024_100 (p.2)",
+            "tri_f1": 0.8633,
+            "cer": 0.0465,
+            "skel_cer": 0.0465,
+            "word_prec": 0.7778,
+            "word_rec": 0.7,
+            "gt_word_hits": 7
+          },
+          {
+            "id": "HGB_1_001_034 (p.1)",
+            "tri_f1": 0.8514,
+            "cer": 0.0885,
+            "skel_cer": 0.0885,
+            "word_prec": 0.6966,
+            "word_rec": 0.7126,
+            "gt_word_hits": 62
+          },
+          {
+            "id": "HGB_1_014_012 (p.3)",
+            "tri_f1": 0.7562,
+            "cer": 0.216,
+            "skel_cer": 0.216,
+            "word_prec": 0.5408,
+            "word_rec": 0.5464,
+            "gt_word_hits": 53
+          },
+          {
+            "id": "HGB_1_013_004 (p.3)",
+            "tri_f1": 0.733,
+            "cer": 0.1838,
+            "skel_cer": 0.1838,
+            "word_prec": 0.5238,
+            "word_rec": 0.55,
+            "gt_word_hits": 22
+          },
+          {
+            "id": "HGB_1_024_084 (p.1)",
+            "tri_f1": 0.6865,
+            "cer": 0.1421,
+            "skel_cer": 0.1421,
+            "word_prec": 0.48,
+            "word_rec": 0.4615,
+            "gt_word_hits": 12
+          },
+          {
+            "id": "HGB_1_024_056 (p.3)",
+            "tri_f1": 0.5456,
+            "cer": 0.3194,
+            "skel_cer": 0.3194,
+            "word_prec": 0.3429,
+            "word_rec": 0.3529,
+            "gt_word_hits": 24
+          },
+          {
+            "id": "HGB_1_010_034 (p.1)",
+            "tri_f1": 0.7841,
+            "cer": 0.1042,
+            "skel_cer": 0.1042,
+            "word_prec": 0.6351,
+            "word_rec": 0.662,
+            "gt_word_hits": 47
+          },
+          {
+            "id": "HGB_1_024_114 (p.3)",
+            "tri_f1": 0.6466,
+            "cer": 0.173,
+            "skel_cer": 0.173,
+            "word_prec": 0.3289,
+            "word_rec": 0.3333,
+            "gt_word_hits": 25
+          },
+          {
+            "id": "HGB_1_010_048 (p.1)",
+            "tri_f1": 0.7481,
+            "cer": 0.3578,
+            "skel_cer": 0.3578,
+            "word_prec": 0.6585,
+            "word_rec": 0.6923,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "HGB_1_018_011 (p.3)",
+            "tri_f1": 0.5888,
+            "cer": 0.2559,
+            "skel_cer": 0.2559,
+            "word_prec": 0.3889,
+            "word_rec": 0.35,
+            "gt_word_hits": 21
+          },
+          {
+            "id": "HGB_1_012_004 (p.4)",
+            "tri_f1": 0.737,
+            "cer": 0.2308,
+            "skel_cer": 0.2308,
+            "word_prec": 0.5789,
+            "word_rec": 0.6111,
+            "gt_word_hits": 44
+          },
+          {
+            "id": "HGB_1_014_043 (p.3)",
+            "tri_f1": 0.5734,
+            "cer": 0.3521,
+            "skel_cer": 0.3521,
+            "word_prec": 0.2667,
+            "word_rec": 0.2857,
+            "gt_word_hits": 16
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "gold12_german_kurrent",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 15.83,
+        "tri_f1": 0.7019,
+        "cer": 0.2103,
+        "skel_cer": 0.2103,
+        "word_prec": 0.5193,
+        "word_rec": 0.5379,
+        "gt_word_hits": 373,
+        "per_item": [
+          {
+            "id": "HGB_1_024_100 (p.2)",
+            "tri_f1": 0.7826,
+            "cer": 0.0814,
+            "skel_cer": 0.0814,
+            "word_prec": 0.7,
+            "word_rec": 0.7,
+            "gt_word_hits": 7
+          },
+          {
+            "id": "HGB_1_001_034 (p.1)",
+            "tri_f1": 0.8714,
+            "cer": 0.0786,
+            "skel_cer": 0.0786,
+            "word_prec": 0.764,
+            "word_rec": 0.7816,
+            "gt_word_hits": 68
+          },
+          {
+            "id": "HGB_1_014_012 (p.3)",
+            "tri_f1": 0.7676,
+            "cer": 0.2051,
+            "skel_cer": 0.2051,
+            "word_prec": 0.5567,
+            "word_rec": 0.5567,
+            "gt_word_hits": 54
+          },
+          {
+            "id": "HGB_1_013_004 (p.3)",
+            "tri_f1": 0.7248,
+            "cer": 0.2034,
+            "skel_cer": 0.2034,
+            "word_prec": 0.5349,
+            "word_rec": 0.575,
+            "gt_word_hits": 23
+          },
+          {
+            "id": "HGB_1_024_084 (p.1)",
+            "tri_f1": 0.6174,
+            "cer": 0.1737,
+            "skel_cer": 0.1737,
+            "word_prec": 0.48,
+            "word_rec": 0.4615,
+            "gt_word_hits": 12
+          },
+          {
+            "id": "HGB_1_024_056 (p.3)",
+            "tri_f1": 0.4907,
+            "cer": 0.3448,
+            "skel_cer": 0.3448,
+            "word_prec": 0.2597,
+            "word_rec": 0.2941,
+            "gt_word_hits": 20
+          },
+          {
+            "id": "HGB_1_010_034 (p.1)",
+            "tri_f1": 0.7434,
+            "cer": 0.1458,
+            "skel_cer": 0.1458,
+            "word_prec": 0.5797,
+            "word_rec": 0.5634,
+            "gt_word_hits": 40
+          },
+          {
+            "id": "HGB_1_024_114 (p.3)",
+            "tri_f1": 0.6893,
+            "cer": 0.1491,
+            "skel_cer": 0.1491,
+            "word_prec": 0.3704,
+            "word_rec": 0.4,
+            "gt_word_hits": 30
+          },
+          {
+            "id": "HGB_1_010_048 (p.1)",
+            "tri_f1": 0.7466,
+            "cer": 0.3649,
+            "skel_cer": 0.3649,
+            "word_prec": 0.6364,
+            "word_rec": 0.7179,
+            "gt_word_hits": 28
+          },
+          {
+            "id": "HGB_1_018_011 (p.3)",
+            "tri_f1": 0.706,
+            "cer": 0.1874,
+            "skel_cer": 0.1874,
+            "word_prec": 0.5246,
+            "word_rec": 0.5333,
+            "gt_word_hits": 32
+          },
+          {
+            "id": "HGB_1_012_004 (p.4)",
+            "tri_f1": 0.7493,
+            "cer": 0.2256,
+            "skel_cer": 0.2256,
+            "word_prec": 0.6053,
+            "word_rec": 0.6389,
+            "gt_word_hits": 46
+          },
+          {
+            "id": "HGB_1_014_043 (p.3)",
+            "tri_f1": 0.5335,
+            "cer": 0.3638,
+            "skel_cer": 0.3638,
+            "word_prec": 0.2203,
+            "word_rec": 0.2321,
+            "gt_word_hits": 13
+          }
+        ]
+      }
+    },
+    "s13_eval_german_dresden_kurrent": {
+      "german_kurrent_ppocrv6_ft_v2_cand": {
+        "pack": "s13_eval_german_dresden_kurrent",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kurrent_ppocrv6_ft_v2_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 4,
+        "sec_per_page": 8.1,
+        "tri_f1": 0.9002,
+        "cer": 0.0488,
+        "skel_cer": 0.0488,
+        "word_prec": 0.7627,
+        "word_rec": 0.7615,
+        "gt_word_hits": 187,
+        "per_item": [
+          {
+            "id": "s13_german_dresden_kurrent / 0105_00000111.tif.original",
+            "tri_f1": 0.8932,
+            "cer": 0.0541,
+            "skel_cer": 0.0541,
+            "word_prec": 0.7375,
+            "word_rec": 0.7763,
+            "gt_word_hits": 59
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0104_00000110.tif.original",
+            "tri_f1": 0.9011,
+            "cer": 0.0515,
+            "skel_cer": 0.0515,
+            "word_prec": 0.7941,
+            "word_rec": 0.7941,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0103_00000109.tif.original",
+            "tri_f1": 0.886,
+            "cer": 0.0524,
+            "skel_cer": 0.0524,
+            "word_prec": 0.7349,
+            "word_rec": 0.7349,
+            "gt_word_hits": 61
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0102_00000108.tif.original",
+            "tri_f1": 0.9206,
+            "cer": 0.0372,
+            "skel_cer": 0.0372,
+            "word_prec": 0.7843,
+            "word_rec": 0.7407,
+            "gt_word_hits": 40
+          }
+        ]
+      },
+      "german_kurrent_ppocrv6_ft_v1": {
+        "pack": "s13_eval_german_dresden_kurrent",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kurrent_ppocrv6_ft.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 4,
+        "sec_per_page": 8.07,
+        "tri_f1": 0.8773,
+        "cer": 0.0553,
+        "skel_cer": 0.0553,
+        "word_prec": 0.7409,
+        "word_rec": 0.7487,
+        "gt_word_hits": 185,
+        "per_item": [
+          {
+            "id": "s13_german_dresden_kurrent / 0105_00000111.tif.original",
+            "tri_f1": 0.8818,
+            "cer": 0.0526,
+            "skel_cer": 0.0526,
+            "word_prec": 0.7792,
+            "word_rec": 0.7895,
+            "gt_word_hits": 60
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0104_00000110.tif.original",
+            "tri_f1": 0.865,
+            "cer": 0.0699,
+            "skel_cer": 0.0699,
+            "word_prec": 0.6944,
+            "word_rec": 0.7353,
+            "gt_word_hits": 25
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0103_00000109.tif.original",
+            "tri_f1": 0.8506,
+            "cer": 0.0637,
+            "skel_cer": 0.0637,
+            "word_prec": 0.686,
+            "word_rec": 0.7108,
+            "gt_word_hits": 59
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0102_00000108.tif.original",
+            "tri_f1": 0.9117,
+            "cer": 0.0349,
+            "skel_cer": 0.0349,
+            "word_prec": 0.8039,
+            "word_rec": 0.7593,
+            "gt_word_hits": 41
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "s13_eval_german_dresden_kurrent",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 4,
+        "sec_per_page": 8.11,
+        "tri_f1": 0.8458,
+        "cer": 0.0674,
+        "skel_cer": 0.0674,
+        "word_prec": 0.6609,
+        "word_rec": 0.6818,
+        "gt_word_hits": 169,
+        "per_item": [
+          {
+            "id": "s13_german_dresden_kurrent / 0105_00000111.tif.original",
+            "tri_f1": 0.8913,
+            "cer": 0.0571,
+            "skel_cer": 0.0571,
+            "word_prec": 0.7037,
+            "word_rec": 0.75,
+            "gt_word_hits": 57
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0104_00000110.tif.original",
+            "tri_f1": 0.8091,
+            "cer": 0.0882,
+            "skel_cer": 0.0882,
+            "word_prec": 0.6111,
+            "word_rec": 0.6471,
+            "gt_word_hits": 22
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0103_00000109.tif.original",
+            "tri_f1": 0.8285,
+            "cer": 0.0708,
+            "skel_cer": 0.0708,
+            "word_prec": 0.6118,
+            "word_rec": 0.6265,
+            "gt_word_hits": 52
+          },
+          {
+            "id": "s13_german_dresden_kurrent / 0102_00000108.tif.original",
+            "tri_f1": 0.8543,
+            "cer": 0.0535,
+            "skel_cer": 0.0535,
+            "word_prec": 0.717,
+            "word_rec": 0.7037,
+            "gt_word_hits": 38
+          }
+        ]
+      }
+    }
+  }
+}

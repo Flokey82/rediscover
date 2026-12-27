@@ -1,0 +1,107 @@
+{
+  "ingested": [
+    {
+      "id": "german_dresden_hofdiarium_1665",
+      "zenodo_id": "14356190",
+      "route": "german_kurrent",
+      "substyle": "early_17c_18c_kurrent",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "PDM-1.0",
+      "title": "Ground Truth Set for Handwritten Text Recognition (HTR/OCR): Dresdner Hofdiarium 1665 (Mscr.Dresd.K.80) - 17th century Kurrent manuscript",
+      "mb": 12.9,
+      "ext_counts": {
+        ".xml": 22,
+        ".jpg": 10,
+        ".txt": 2
+      }
+    },
+    {
+      "id": "german_dresden_hofdiarium_1653",
+      "zenodo_id": "15303398",
+      "route": "german_kurrent",
+      "substyle": "early_17c_18c_kurrent",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "PDM-1.0",
+      "title": "Ground Truth Set for Handwritten Text Recognition (HTR/OCR): Dresdner Hofdiarium 1653-56 (Mscr.Dresd.K.113) - 17th century Kurrent manuscript",
+      "mb": 71.8,
+      "ext_counts": {
+        ".xml": 13,
+        ".jpg": 12,
+        ".txt": 1
+      }
+    },
+    {
+      "id": "german_semper_proofs_19c",
+      "zenodo_id": "21168640",
+      "route": "german_kurrent",
+      "substyle": "mixed_antiqua_letterhead",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "ETH-gta-IIIF-verify",
+      "title": "Print Proofs Gottfried Semper HTR Dataset",
+      "mb": 30.0,
+      "ext_counts": {
+        ".xml": 2792,
+        ".txt": 2,
+        ".rtf": 1
+      }
+    },
+    {
+      "id": "german_semper_manuscripts_19c",
+      "zenodo_id": "21257417",
+      "route": "german_kurrent",
+      "substyle": "slanted_personal_correspondence",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "ETH-gta-IIIF-verify",
+      "title": "Manuscripts Gottfried Semper HTR Dataset",
+      "mb": 63.3,
+      "ext_counts": {
+        ".xml": 4958,
+        ".rtf": 1
+      }
+    },
+    {
+      "id": "greek_dresden_a151",
+      "zenodo_id": "17909605",
+      "route": "greek_byzantine",
+      "substyle": "late_byzantine_13c_14c",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "PDM-1.0",
+      "title": "Cod. Dresden A.151 Ground Truth, Part I",
+      "mb": 2.1,
+      "ext_counts": {
+        ".xml": 92,
+        ".cff": 1,
+        ".docx": 1,
+        ".txt": 1
+      }
+    },
+    {
+      "id": "nastaliq_nust_uhwr",
+      "zenodo_id": "21674269",
+      "route": "persian_nastaliq",
+      "substyle": "nastaliq_unconstrained",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "CC-BY-4.0",
+      "title": "NUST-UHWR: An Unconstrained Offline Urdu Handwriting Recognition Dataset with Line Images and Ground Truth Transcriptions",
+      "mb": 151.6,
+      "ext_counts": {
+        ".jpg": 10606,
+        ".txt": 6
+      }
+    },
+    {
+      "id": "arabic_vml_moc",
+      "zenodo_id": "3559038",
+      "route": "arabic_manuscript",
+      "substyle": "documentary_cursive",
+      "ann_lic": "CC-BY-4.0",
+      "img_lic": "CC-BY-4.0",
+      "title": "Multiply oriented and curved handwritten text line dataset (VML-MOC)",
+      "mb": 25.9,
+      "ext_counts": {
+        ".png": 150,
+        ".xml": 30
+      }
+    }
+  ]
+}

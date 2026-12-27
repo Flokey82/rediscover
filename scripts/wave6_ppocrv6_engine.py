@@ -33,6 +33,9 @@ ROCM_INF_ENV = (
 )
 ROCM_PY = "~/kraken-rocm-venv/bin/python"
 ROCM_KETOS = "~/kraken-rocm-venv/bin/ketos"
+CUDA_ENV = "export TORCH_COMPILE_DISABLE=1"
+CUDA_PY = "~/kraken-cuda-venv/bin/python"
+CUDA_KETOS = "~/kraken-cuda-venv/bin/ketos"
 
 
 def win_to_wsl(p: Path | str) -> str:
@@ -156,7 +159,7 @@ def train_ppocrv6(
     eval_arrow: Path | None,
     out_safetensors_wsl: str,
     base_dir: str = "L",
-    device: str = "rocm_fp16",  # "rocm_fp16" | "rocm_bf16" | "cpu_bf16"
+    device: str = "rocm_fp16",  # "cuda_bf16" | "cuda_fp16" | "rocm_fp16" | "rocm_bf16" | "cpu_bf16"
     max_width: int = 1280,
     batch_size: int = 16,
     acc_grad: int = 1,
@@ -164,12 +167,14 @@ def train_ppocrv6(
     lr: float = 2.0e-4,
     warmup: int = 100,
     prune_codec: bool = True,
+    extra_chars: str = "",
     augment: bool = False,
     log_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Train a Wave 6 PP-OCRv6 specialist in `/dev/shm` with guaranteed cleanup and copy-back."""
     t0 = time.perf_counter()
-    shm_dir = f"/dev/shm/w6_{tag}"
+    shm_prefix = "cuda" if device.startswith("cuda") else ("rocm" if device.startswith("rocm") else "cpu")
+    shm_dir = f"/dev/shm/{shm_prefix}_{tag}"
     pruned_wsl = f"{shm_dir}/base_pruned.safetensors"
 
     # Stage arrows cleanly in /dev/shm (deduplicating copies when an arrow is upsampled e.g. x2)
@@ -203,6 +208,7 @@ def train_ppocrv6(
             base_model_wsl=base_model_wsl,
             train_arrows=list({str(a): a for a in train_arrows}.values()),
             out_pruned_wsl=pruned_wsl,
+            extra_chars=extra_chars,
         )
         init_model = pruned_wsl
         resize_flag = "--resize union"
@@ -210,15 +216,31 @@ def train_ppocrv6(
         init_model = base_model_wsl
         resize_flag = "--resize union"
 
-    if device == "rocm_fp16":
-        dev_flags = "-d cuda:0 --precision 16-mixed --workers 2 --threads 4"
-        env_prefix = ROCM_ENV
-    elif device == "rocm_bf16":
+    if device == "cuda_bf16":
         dev_flags = "-d cuda:0 --precision bf16-mixed --workers 2 --threads 4"
+        env_prefix = CUDA_ENV
+        ketos_bin = CUDA_KETOS
+        py_bin = CUDA_PY
+    elif device == "cuda_fp16":
+        dev_flags = "-d cuda:0 --precision 16-mixed --workers 2 --threads 4"
+        env_prefix = CUDA_ENV
+        ketos_bin = CUDA_KETOS
+        py_bin = CUDA_PY
+    elif device == "rocm_fp16":
+        dev_flags = "-d cuda:0 --precision 16-mixed --workers 2 --threads 3"
         env_prefix = ROCM_ENV
+        ketos_bin = ROCM_KETOS
+        py_bin = ROCM_PY
+    elif device == "rocm_bf16":
+        dev_flags = "-d cuda:0 --precision bf16-mixed --workers 2 --threads 3"
+        env_prefix = ROCM_ENV
+        ketos_bin = ROCM_KETOS
+        py_bin = ROCM_PY
     elif device == "cpu_bf16":
         dev_flags = "-d cpu --precision bf16-mixed --workers 2 --threads 8"
         env_prefix = "export TORCH_COMPILE_DISABLE=1 OMP_PROC_BIND=close OMP_PLACES=cores"
+        ketos_bin = ROCM_KETOS
+        py_bin = ROCM_PY
     else:
         raise ValueError(f"Unknown device mode: {device}")
 
@@ -235,7 +257,7 @@ def train_ppocrv6(
         manifest_text.rstrip("\n"),
         "EOF",
         (
-            f"{ROCM_KETOS} {dev_flags} train --arch ppocrv6 "
+            f"{ketos_bin} {dev_flags} train --arch ppocrv6 "
             f"-i {init_model} {resize_flag} -u NFD -n "
             f"--base-dir {base_dir} --max-width {max_width} "
             f"-B {batch_size} --accumulate-grad-batches {acc_grad} "
@@ -244,7 +266,7 @@ def train_ppocrv6(
             f"-f binary -t {shm_dir}/train.txt {eval_flag} "
             f"-o {shm_dir}/model"
         ),
-        f"{ROCM_PY} - <<'PY'",
+        f"{py_bin} - <<'PY'",
         "from pathlib import Path",
         "import os, re, shutil",
         "from kraken.models.convert import convert_models",
@@ -334,6 +356,7 @@ def eval_pack_ppocrv6_rocm(
     lexicon_path: Path | None = None,
     bigrams_path: Path | None = None,
     subset_filter: str | None = None,  # e.g. "pgp_only" for gold20_arabic_regional
+    backend: str = "rocm",  # "rocm" | "cuda"
 ) -> dict[str, Any]:
     """Zero-leakage page-level A/B evaluator on Radeon 890M ROCm GPU (or CPU for .mlmodel)."""
     pack_dir = ROOT / "data/eval/packs" / pack_name
@@ -480,8 +503,10 @@ for it in items:
 dt = time.perf_counter() - t0
 print("EVAL_PREDS_JSON=" + json.dumps({{"dt": dt, "preds": preds_out}}, ensure_ascii=False))
 """
+    inf_env = CUDA_ENV if backend == "cuda" else ROCM_INF_ENV
+    inf_py = CUDA_PY if backend == "cuda" else ROCM_PY
     try:
-        rc, out = run_wsl(f"{ROCM_INF_ENV} && {ROCM_PY} - <<'PY'\n{eval_py}\nPY", timeout=1800)
+        rc, out = run_wsl(f"{inf_env} && {inf_py} - <<'PY'\n{eval_py}\nPY", timeout=1800)
     finally:
         tmp_in.unlink(missing_ok=True)
     if rc != 0:
@@ -540,6 +565,7 @@ def eval_lines_ppocrv6_rocm(
     max_lines: int = 300,
     use_gpu_rec: bool = True,
     check_georgian_leak: bool = False,
+    backend: str = "rocm",  # "rocm" | "cuda"
 ) -> dict[str, Any]:
     """Zero-leakage line-level CER evaluator (supports `.safetensors` on ROCm GPU & `.mlmodel` on CPU)."""
     is_st = model_wsl.lower().endswith(".safetensors")
@@ -653,7 +679,9 @@ print("EVAL_LINES_JSON=" + json.dumps({{
     "lines_per_sec": round(len(pairs) / max(1e-6, dt), 2),
 }}))
 """
-    rc, out = run_wsl(f"{ROCM_INF_ENV} && {ROCM_PY} - <<'PY'\n{eval_py}\nPY", timeout=1200)
+    inf_env = CUDA_ENV if backend == "cuda" else ROCM_INF_ENV
+    inf_py = CUDA_PY if backend == "cuda" else ROCM_PY
+    rc, out = run_wsl(f"{inf_env} && {inf_py} - <<'PY'\n{eval_py}\nPY", timeout=1200)
     if rc != 0:
         raise RuntimeError(f"Eval lines {lines_dir} failed (rc={rc}):\n{out[-1500:]}")
     for ln in reversed(out.splitlines()):

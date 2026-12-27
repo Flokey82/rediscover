@@ -536,3 +536,65 @@ datasets:
     unicode_norm: NFC
     max_line_width: 1600
     notes: "Glago01_best.mlmodel (Zenodo 7755504, CC-BY-2.0) + 20 DigiVatLib Borg.ill.4 Croatian angular Glagolitic folios (15 train / 5 held-out eval for Visual Script Router v2 glagolitic route)."
+
+  - id: tibetan_openpecha_odcby
+    title: "OpenPecha Pan-Tibetan Pecha Corpora (Lhasa Kanjur Uchen + Betsug/Ume + Drutsa, ODC-By / CC0-1.0)"
+    source_kind: url
+    urls:
+      - "https://huggingface.co/datasets/openpecha/OCR-Lhasakanjur"
+      - "https://huggingface.co/datasets/openpecha/OCR-Betsug"
+      - "https://huggingface.co/datasets/openpecha/OCR-Drutsa"
+    format: parquet
+    script: tibetan
+    route_bucket: tibetan_uchen
+    language: "Classical Tibetan (Uchen, Betsug/Ume, Drutsa)"
+    region: south_asia_iran
+    century: 17.0
+    license: "CC-BY-4.0"
+    annotation_license: "ODC-By-1.0"
+    image_license: "CC0-1.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1280
+    notes: "100% commercial-safe Pan-Tibetan pecha corpus (12,000 balanced train lines: 4,500 Uchen + 3,750 Betsug + 3,750 Drutsa; 900 val; held-out Betsug 250 + Drutsa 250 + BDRC CC0 diagnostic benchmark). Effective model license with CATMuS 1.6 base: CC-BY-4.0."
+
+  - id: hebrew_heocr_historical_cc0
+    title: "HeOCR Commercial-Safe Historical Hebrew & Real Handwriting Bundle (CC0-1.0, 8,298 Train Lines)"
+    source_kind: url
+    urls:
+      - "https://huggingface.co/datasets/HeOCR/hebrew-line-pairs-cc0"
+      - "https://huggingface.co/datasets/HeOCR/hebrew-ocr-vlm-train-v1"
+      - "https://huggingface.co/datasets/HeOCR/hebrew-handwriting-lines-v1"
+    format: parquet
+    script: hebrew
+    route_bucket: hebrew_square_rashi_print
+    language: "Hebrew (Vilna Rashi/Square, Vocalized Tanakh, Early 20c Print & Real Handwriting)"
+    region: western_europe
+    century: 19.0
+    license: "CC0-1.0"
+    annotation_license: "CC0-1.0"
+    image_license: "CC0-1.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1024
+    notes: "100% CC0-1.0 historical Hebrew corpus (3,200 Vilna Talmud Rashi/Square + 1,400 vocalized Tanakh photos + 1,200 Bialik photos + 650 HeOCR real lines + 1,848 3x real CC0 Hebrew handwriting; writer-disjoint test splits). Effective PP-OCRv6 model license: Apache-2.0."
+
+  - id: coptic_bl_or6801_pdm
+    title: "British Library Or. 6801 Sahidic Coptic (Martyrdom of St. Mercurius, PDM 1.0 x CopticScriptorium CC-BY-SA-4.0)"
+    source_kind: iiif
+    urls:
+      - "https://bl.digirati.io/iiif/ark:/81055/vdc_100171516337.0x000001"
+      - "https://github.com/CopticScriptorium/corpora/tree/master/mercurius"
+    format: iiif_aligned
+    script: coptic
+    route_bucket: coptic_codex
+    language: "Sahidic Coptic (10th c. Parchment Codex)"
+    region: egypt_levant
+    century: 10.0
+    license: "CC-BY-SA-4.0"
+    annotation_license: "CC-BY-SA-4.0"
+    image_license: "Public-Domain"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1200
+    notes: "42 Public Domain Mark 1.0 folios (BL Or. 6801 ff. 1r-21v) monotonically aligned against verbatim human-GT CopticScriptorium martyrdom.mercurius.tt (mean_align_sim=0.929; folio-disjoint split: 696 train ff. 1-17 / 39 val f. 18 / 138 test ff. 19-21). Zero DigiVatLib/Napoli NC scans."

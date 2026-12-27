@@ -34,6 +34,8 @@ _COMMERCIAL_SAFE_EXACT = {
     "apache 2.0",
     "etalab-2.0",
     "etalab-ol-2.0",
+    "odc-by",
+    "odc-by-1.0",
     "cc-by",
     "cc-by-2.0",
     "cc-by-3.0",
@@ -127,7 +129,7 @@ def combine_licenses(*licenses: str | None) -> str:
             else:
                 has_unknown = True
             continue
-        if t.startswith(("cc-by", "etalab")):
+        if t.startswith(("cc-by", "etalab", "odc-by")):
             has_by = True
         elif t.startswith("apache"):
             has_apache = True

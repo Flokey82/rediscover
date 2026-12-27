@@ -1,0 +1,72 @@
+{
+  "horae_lsv2": {
+    "total_pages": 555,
+    "commercial_safe_pages": 53,
+    "hosts": {
+      "iiif.irht.cnrs.fr": 288,
+      "iiif.library.ubc.ca": 1,
+      "stacks.stanford.edu": 9,
+      "ids.lib.harvard.edu": 43,
+      "gallica.bnf.fr": 214
+    },
+    "commercial_illuminated_counts": {
+      "miniature": 0,
+      "ornamented_initial": 0,
+      "historiated_initial": 0,
+      "simple_initial": 0,
+      "rubrication": 0,
+      "text_line": 0
+    }
+  },
+  "catmus_medieval_segmentation": {
+    "total_pages_train_dev": 1527,
+    "commercial_safe_pages": 488,
+    "commercial_safe_manuscripts": 40,
+    "drop_capital_zone_total": 1669,
+    "drop_capital_zone_commercial": 203,
+    "drop_capital_line_total": 1280,
+    "drop_capital_line_commercial": 3,
+    "commercial_ms_list": [
+      "bamberg-staatsbibliothek-ms-class-30",
+      "berlin-staatsbibliothek-germ-oct-511",
+      "berlin-staatsbibliothek-hdschr-25",
+      "bruxelles-kbr-ms-9232",
+      "leiden-bibliotheek-der-rijksuniversiteit-voss-lat-o-41",
+      "leipzig-universitats-bibliothek-leipzig-ms-758",
+      "london-british-library-egerton-821",
+      "london-british-library-egerton-ms-3031",
+      "london-british-library-nero-e-vi",
+      "madrid-bne-inc-901",
+      "madrid-bne-mss-6406",
+      "munich-bayerische-staatsbibliothek-clm-12104",
+      "munich-bayerische-staatsbibliothek-clm-13027",
+      "munich-bayerische-staatsbibliothek-clm-14370",
+      "munich-bayerische-staatsbibliothek-clm-14404",
+      "munich-bayerische-staatsbibliothek-clm-14510",
+      "munich-bayerische-staatsbibliothek-clm-14515",
+      "munich-bayerische-staatsbibliothek-clm-14517",
+      "munich-bayerische-staatsbibliothek-clm-17059",
+      "munich-bayerische-staatsbibliothek-clm-210",
+      "munich-bayerische-staatsbibliothek-clm-23251",
+      "munich-bayerische-staatsbibliothek-clm-23343",
+      "munich-bayerische-staatsbibliothek-clm-29302",
+      "munich-bayerische-staatsbibliothek-clm-29404",
+      "munich-bayerische-staatsbibliothek-clm-6375",
+      "munich-bayerische-staatsbibliothek-clm-6412",
+      "munich-bayerische-staatsbibliothek-clm-6417",
+      "munich-bayerische-staatsbibliothek-clm-6431",
+      "munich-bayerische-staatsbibliothek-clm-6434",
+      "philadelphia-college-of-physicians-10a-135",
+      "philadelphia-rosenbach-foundation-ms-482-2",
+      "philadelphia-university-of-pennsylvania-codex-909",
+      "philadelphia-university-of-pennsylvania-ms-codex-660",
+      "salamanca-biblioteca-historica-usal-2011",
+      "salamanca-biblioteca-historica-usal-2097",
+      "salamanca-biblioteca-historica-usal-2654",
+      "salamanca-biblioteca-historica-usal-2709",
+      "sevilla-biblioteca-universitaria-ms-332-131",
+      "toronto-fisher-library-ms-01053",
+      "valladolid-biblioteca-de-santa-cruz-ms-251"
+    ]
+  }
+}

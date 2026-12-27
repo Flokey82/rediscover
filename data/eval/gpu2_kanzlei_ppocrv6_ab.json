@@ -1,0 +1,1384 @@
+{
+  "audit": {
+    "per_arrow": {
+      "s13_kanzlei.arrow": 8405,
+      "stabs_dresden_train.arrow": 4129,
+      "bullinger_16c_la.arrow": 2294
+    },
+    "total_lines": 14828,
+    "stats": {
+      "n_lines": 14828,
+      "group_counts": {
+        "core_lower": {
+          "a": 30328,
+          "b": 10650,
+          "c": 16396,
+          "d": 24432,
+          "e": 67743,
+          "f": 8285,
+          "g": 15070,
+          "h": 18892,
+          "i": 35567,
+          "j": 517,
+          "k": 2874,
+          "l": 19828,
+          "m": 15362,
+          "n": 54803,
+          "o": 18055,
+          "p": 4240,
+          "q": 1247,
+          "r": 29568,
+          "s": 27098,
+          "t": 30436,
+          "u": 17978,
+          "v": 8645,
+          "w": 7320,
+          "x": 647,
+          "y": 3247,
+          "z": 2088
+        },
+        "core_upper": {
+          "A": 1476,
+          "B": 908,
+          "C": 674,
+          "D": 623,
+          "E": 949,
+          "F": 290,
+          "G": 812,
+          "H": 1000,
+          "I": 2143,
+          "J": 472,
+          "K": 245,
+          "L": 443,
+          "M": 968,
+          "N": 386,
+          "O": 242,
+          "P": 893,
+          "Q": 69,
+          "R": 1063,
+          "S": 1691,
+          "T": 517,
+          "U": 67,
+          "V": 232,
+          "W": 498,
+          "X": 1,
+          "Y": 0,
+          "Z": 663
+        },
+        "special": {
+          "ä": 188,
+          "ö": 351,
+          "ü": 1341,
+          "Ä": 0,
+          "Ö": 3,
+          "Ü": 10,
+          "ß": 164,
+          "ſ": 6581,
+          "ʒ": 1859
+        },
+        "digits": {
+          "0": 297,
+          "1": 481,
+          "2": 318,
+          "3": 166,
+          "4": 161,
+          "5": 312,
+          "6": 414,
+          "7": 112,
+          "8": 115,
+          "9": 81
+        },
+        "symbols": {
+          ".": 3869,
+          ",": 6481,
+          ";": 212,
+          ":": 416,
+          "!": 27,
+          "?": 15,
+          "-": 147,
+          "–": 0,
+          "(": 77,
+          ")": 79,
+          "/": 1297,
+          "„": 0,
+          "“": 0,
+          "\"": 37,
+          "'": 301,
+          "§": 0,
+          "¶": 0,
+          "†": 0,
+          "%": 0,
+          "+": 2,
+          "¼": 0,
+          "½": 0,
+          "¾": 1
+        }
+      },
+      "illuminated_initial_lines": 0,
+      "distribution_fit": {
+        "prior": "german",
+        "available": true,
+        "fit_score": 0.9848,
+        "jsd": 0.0152,
+        "underrepresented": [
+          {
+            "char": "ä",
+            "ratio": 0.064,
+            "expected_pct": 0.59,
+            "actual_pct": 0.04,
+            "count": 188
+          },
+          {
+            "char": "ö",
+            "ratio": 0.243,
+            "expected_pct": 0.3,
+            "actual_pct": 0.07,
+            "count": 354
+          },
+          {
+            "char": "ß",
+            "ratio": 0.112,
+            "expected_pct": 0.3,
+            "actual_pct": 0.03,
+            "count": 164
+          }
+        ],
+        "overrepresented": [
+          {
+            "char": "v",
+            "ratio": 2.61,
+            "expected_pct": 0.69,
+            "actual_pct": 1.81,
+            "count": 8877
+          }
+        ]
+      },
+      "substyle_balance": {
+        "expected_substyles": [
+          "formal_charter_kanzlei",
+          "civic_council_protocol",
+          "flowing_cursive_codex",
+          "water_damaged_archival",
+          "mixed_latin_german"
+        ],
+        "present_counts": {
+          "bbaw_icfhr_kanzlei": 8405,
+          "ratsbuch_dresden_16_17c": 4129,
+          "humanist_16c": 2294
+        },
+        "missing_substyles": [
+          "formal_charter_kanzlei",
+          "civic_council_protocol",
+          "flowing_cursive_codex",
+          "water_damaged_archival",
+          "mixed_latin_german"
+        ],
+        "balance_entropy": 0.601,
+        "max_share": 0.567,
+        "dominant_substyle": "bbaw_icfhr_kanzlei",
+        "is_skewed": true
+      }
+    }
+  },
+  "train": {
+    "tag": "gpu2_german_kanzlei_ppocrv6_v1",
+    "device": "rocm_fp16",
+    "elapsed_min": 257.53,
+    "epochs": 3,
+    "batch_size": 16,
+    "acc_grad": 1,
+    "max_width": 1024,
+    "lr": 0.0002,
+    "prune_info": {
+      "rows_scanned": 14828,
+      "old_classes": 1622,
+      "new_classes": 113,
+      "kept_pretrained": 113,
+      "added_fresh": 0,
+      "deleted_other_scripts": 1509,
+      "out_path": "/dev/shm/w6_gpu2_german_kanzlei_ppocrv6_v1/base_pruned.safetensors"
+    },
+    "selected_ckpt": "/dev/shm/w6_gpu2_german_kanzlei_ppocrv6_v1/model/best_0.9589.safetensors",
+    "out_model": "~/kraken-models/german_kanzlei_ppocrv6_ft_cand.safetensors",
+    "best_val_acc": 0.959,
+    "val_accs": [
+      0.954,
+      0.955,
+      0.959
+    ]
+  },
+  "eval": {
+    "gold12_german_kanzlei": {
+      "german_kanzlei_ppocrv6_ft_cand": {
+        "pack": "gold12_german_kanzlei",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ppocrv6_ft_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 24.48,
+        "tri_f1": 0.6608,
+        "cer": 0.2469,
+        "skel_cer": 0.2469,
+        "word_prec": 0.4459,
+        "word_rec": 0.4684,
+        "gt_word_hits": 1413,
+        "per_item": [
+          {
+            "id": "u-17_0686 (p.1)",
+            "tri_f1": 0.0847,
+            "cer": 0.8897,
+            "skel_cer": 0.8897,
+            "word_prec": 0.3333,
+            "word_rec": 0.0588,
+            "gt_word_hits": 1
+          },
+          {
+            "id": "u-17_0423 (p.1)",
+            "tri_f1": 0.0563,
+            "cer": 0.9325,
+            "skel_cer": 0.9325,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_word_hits": 0
+          },
+          {
+            "id": "u-17_0795 (p.1)",
+            "tri_f1": 0.6956,
+            "cer": 0.1876,
+            "skel_cer": 0.1876,
+            "word_prec": 0.3851,
+            "word_rec": 0.4268,
+            "gt_word_hits": 67
+          },
+          {
+            "id": "u-17_0821 (p.1)",
+            "tri_f1": 0.8522,
+            "cer": 0.0685,
+            "skel_cer": 0.0685,
+            "word_prec": 0.6117,
+            "word_rec": 0.6775,
+            "gt_word_hits": 271
+          },
+          {
+            "id": "u-17_0399 (p.1)",
+            "tri_f1": 0.6597,
+            "cer": 0.1346,
+            "skel_cer": 0.1346,
+            "word_prec": 0.4344,
+            "word_rec": 0.453,
+            "gt_word_hits": 53
+          },
+          {
+            "id": "u-17_0020 (p.1)",
+            "tri_f1": 0.8245,
+            "cer": 0.1547,
+            "skel_cer": 0.1547,
+            "word_prec": 0.5012,
+            "word_rec": 0.6235,
+            "gt_word_hits": 202
+          },
+          {
+            "id": "u-17_0663 (p.1)",
+            "tri_f1": 0.7698,
+            "cer": 0.1071,
+            "skel_cer": 0.1071,
+            "word_prec": 0.4419,
+            "word_rec": 0.4902,
+            "gt_word_hits": 175
+          },
+          {
+            "id": "u-17_0275 (p.1)",
+            "tri_f1": 0.799,
+            "cer": 0.0911,
+            "skel_cer": 0.0911,
+            "word_prec": 0.5446,
+            "word_rec": 0.6044,
+            "gt_word_hits": 110
+          },
+          {
+            "id": "u-17_0437 (p.1)",
+            "tri_f1": 0.7338,
+            "cer": 0.1253,
+            "skel_cer": 0.1253,
+            "word_prec": 0.4667,
+            "word_rec": 0.5109,
+            "gt_word_hits": 70
+          },
+          {
+            "id": "u-17_0113 (p.1)",
+            "tri_f1": 0.8752,
+            "cer": 0.0557,
+            "skel_cer": 0.0557,
+            "word_prec": 0.6853,
+            "word_rec": 0.7259,
+            "gt_word_hits": 98
+          },
+          {
+            "id": "u-17_0713 (p.1)",
+            "tri_f1": 0.7647,
+            "cer": 0.1297,
+            "skel_cer": 0.1297,
+            "word_prec": 0.4424,
+            "word_rec": 0.5,
+            "gt_word_hits": 238
+          },
+          {
+            "id": "u-17_0332 (p.1)",
+            "tri_f1": 0.814,
+            "cer": 0.0866,
+            "skel_cer": 0.0866,
+            "word_prec": 0.5039,
+            "word_rec": 0.5494,
+            "gt_word_hits": 128
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "gold12_german_kanzlei",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 23.31,
+        "tri_f1": 0.7706,
+        "cer": 0.1999,
+        "skel_cer": 0.1999,
+        "word_prec": 0.6444,
+        "word_rec": 0.6565,
+        "gt_word_hits": 1989,
+        "per_item": [
+          {
+            "id": "u-17_0686 (p.1)",
+            "tri_f1": 0.1176,
+            "cer": 0.8824,
+            "skel_cer": 0.8824,
+            "word_prec": 0.3333,
+            "word_rec": 0.0588,
+            "gt_word_hits": 1
+          },
+          {
+            "id": "u-17_0423 (p.1)",
+            "tri_f1": 0.0142,
+            "cer": 0.9509,
+            "skel_cer": 0.9509,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_word_hits": 0
+          },
+          {
+            "id": "u-17_0795 (p.1)",
+            "tri_f1": 0.7973,
+            "cer": 0.1448,
+            "skel_cer": 0.1448,
+            "word_prec": 0.5636,
+            "word_rec": 0.5924,
+            "gt_word_hits": 93
+          },
+          {
+            "id": "u-17_0821 (p.1)",
+            "tri_f1": 0.9454,
+            "cer": 0.0329,
+            "skel_cer": 0.0329,
+            "word_prec": 0.7838,
+            "word_rec": 0.7975,
+            "gt_word_hits": 319
+          },
+          {
+            "id": "u-17_0399 (p.1)",
+            "tri_f1": 0.8869,
+            "cer": 0.0479,
+            "skel_cer": 0.0479,
+            "word_prec": 0.6917,
+            "word_rec": 0.7094,
+            "gt_word_hits": 83
+          },
+          {
+            "id": "u-17_0020 (p.1)",
+            "tri_f1": 0.9041,
+            "cer": 0.1126,
+            "skel_cer": 0.1126,
+            "word_prec": 0.7391,
+            "word_rec": 0.787,
+            "gt_word_hits": 255
+          },
+          {
+            "id": "u-17_0663 (p.1)",
+            "tri_f1": 0.9054,
+            "cer": 0.0423,
+            "skel_cer": 0.0423,
+            "word_prec": 0.7172,
+            "word_rec": 0.7815,
+            "gt_word_hits": 279
+          },
+          {
+            "id": "u-17_0275 (p.1)",
+            "tri_f1": 0.9491,
+            "cer": 0.0272,
+            "skel_cer": 0.0272,
+            "word_prec": 0.802,
+            "word_rec": 0.8681,
+            "gt_word_hits": 158
+          },
+          {
+            "id": "u-17_0437 (p.1)",
+            "tri_f1": 0.9379,
+            "cer": 0.0376,
+            "skel_cer": 0.0376,
+            "word_prec": 0.8207,
+            "word_rec": 0.8686,
+            "gt_word_hits": 119
+          },
+          {
+            "id": "u-17_0113 (p.1)",
+            "tri_f1": 0.9385,
+            "cer": 0.0275,
+            "skel_cer": 0.0275,
+            "word_prec": 0.8261,
+            "word_rec": 0.8444,
+            "gt_word_hits": 114
+          },
+          {
+            "id": "u-17_0713 (p.1)",
+            "tri_f1": 0.9329,
+            "cer": 0.0534,
+            "skel_cer": 0.0534,
+            "word_prec": 0.7361,
+            "word_rec": 0.8319,
+            "gt_word_hits": 396
+          },
+          {
+            "id": "u-17_0332 (p.1)",
+            "tri_f1": 0.9179,
+            "cer": 0.0393,
+            "skel_cer": 0.0393,
+            "word_prec": 0.7197,
+            "word_rec": 0.7382,
+            "gt_word_hits": 172
+          }
+        ]
+      },
+      "german_kanzlei_ft_bilstm": {
+        "pack": "gold12_german_kanzlei",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ft.mlmodel",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 11.9,
+        "tri_f1": 0.71,
+        "cer": 0.2345,
+        "skel_cer": 0.2345,
+        "word_prec": 0.5007,
+        "word_rec": 0.5322,
+        "gt_word_hits": 1614,
+        "per_item": [
+          {
+            "id": "u-17_0686 (p.1)",
+            "tri_f1": 0.0855,
+            "cer": 0.9118,
+            "skel_cer": 0.9118,
+            "word_prec": 0.3333,
+            "word_rec": 0.0588,
+            "gt_word_hits": 1
+          },
+          {
+            "id": "u-17_0423 (p.1)",
+            "tri_f1": 0.0143,
+            "cer": 0.9509,
+            "skel_cer": 0.9509,
+            "word_prec": 0.0,
+            "word_rec": 0.0,
+            "gt_word_hits": 0
+          },
+          {
+            "id": "u-17_0795 (p.1)",
+            "tri_f1": 0.6381,
+            "cer": 0.2339,
+            "skel_cer": 0.2339,
+            "word_prec": 0.3314,
+            "word_rec": 0.3694,
+            "gt_word_hits": 58
+          },
+          {
+            "id": "u-17_0821 (p.1)",
+            "tri_f1": 0.8665,
+            "cer": 0.0782,
+            "skel_cer": 0.0782,
+            "word_prec": 0.5868,
+            "word_rec": 0.6425,
+            "gt_word_hits": 257
+          },
+          {
+            "id": "u-17_0399 (p.1)",
+            "tri_f1": 0.8283,
+            "cer": 0.0765,
+            "skel_cer": 0.0765,
+            "word_prec": 0.582,
+            "word_rec": 0.6068,
+            "gt_word_hits": 71
+          },
+          {
+            "id": "u-17_0020 (p.1)",
+            "tri_f1": 0.7851,
+            "cer": 0.1811,
+            "skel_cer": 0.1811,
+            "word_prec": 0.4128,
+            "word_rec": 0.5556,
+            "gt_word_hits": 180
+          },
+          {
+            "id": "u-17_0663 (p.1)",
+            "tri_f1": 0.8964,
+            "cer": 0.0582,
+            "skel_cer": 0.0582,
+            "word_prec": 0.5918,
+            "word_rec": 0.6863,
+            "gt_word_hits": 245
+          },
+          {
+            "id": "u-17_0275 (p.1)",
+            "tri_f1": 0.8848,
+            "cer": 0.0539,
+            "skel_cer": 0.0539,
+            "word_prec": 0.6552,
+            "word_rec": 0.7308,
+            "gt_word_hits": 133
+          },
+          {
+            "id": "u-17_0437 (p.1)",
+            "tri_f1": 0.8882,
+            "cer": 0.071,
+            "skel_cer": 0.071,
+            "word_prec": 0.6184,
+            "word_rec": 0.6861,
+            "gt_word_hits": 94
+          },
+          {
+            "id": "u-17_0113 (p.1)",
+            "tri_f1": 0.8993,
+            "cer": 0.0466,
+            "skel_cer": 0.0466,
+            "word_prec": 0.741,
+            "word_rec": 0.763,
+            "gt_word_hits": 103
+          },
+          {
+            "id": "u-17_0713 (p.1)",
+            "tri_f1": 0.8967,
+            "cer": 0.0758,
+            "skel_cer": 0.0758,
+            "word_prec": 0.6094,
+            "word_rec": 0.708,
+            "gt_word_hits": 337
+          },
+          {
+            "id": "u-17_0332 (p.1)",
+            "tri_f1": 0.8371,
+            "cer": 0.0764,
+            "skel_cer": 0.0764,
+            "word_prec": 0.5466,
+            "word_rec": 0.5794,
+            "gt_word_hits": 135
+          }
+        ]
+      }
+    },
+    "s13_eval_german_bbaw_kanzlei": {
+      "german_kanzlei_ppocrv6_ft_cand": {
+        "pack": "s13_eval_german_bbaw_kanzlei",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ppocrv6_ft_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 6,
+        "sec_per_page": 22.14,
+        "tri_f1": 0.9214,
+        "cer": 0.0813,
+        "skel_cer": 0.0813,
+        "word_prec": 0.8281,
+        "word_rec": 0.8661,
+        "gt_word_hits": 917,
+        "per_item": [
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_355v",
+            "tri_f1": 0.9116,
+            "cer": 0.0978,
+            "skel_cer": 0.0978,
+            "word_prec": 0.803,
+            "word_rec": 0.8457,
+            "gt_word_hits": 159
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_356r",
+            "tri_f1": 0.9246,
+            "cer": 0.1108,
+            "skel_cer": 0.1108,
+            "word_prec": 0.84,
+            "word_rec": 0.9018,
+            "gt_word_hits": 147
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_363v",
+            "tri_f1": 0.9292,
+            "cer": 0.0437,
+            "skel_cer": 0.0437,
+            "word_prec": 0.8516,
+            "word_rec": 0.8708,
+            "gt_word_hits": 155
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364r",
+            "tri_f1": 0.9464,
+            "cer": 0.0641,
+            "skel_cer": 0.0641,
+            "word_prec": 0.8765,
+            "word_rec": 0.9198,
+            "gt_word_hits": 149
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364v",
+            "tri_f1": 0.9,
+            "cer": 0.0792,
+            "skel_cer": 0.0792,
+            "word_prec": 0.7814,
+            "word_rec": 0.8218,
+            "gt_word_hits": 143
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_365r",
+            "tri_f1": 0.9166,
+            "cer": 0.092,
+            "skel_cer": 0.092,
+            "word_prec": 0.8159,
+            "word_rec": 0.8367,
+            "gt_word_hits": 164
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "s13_eval_german_bbaw_kanzlei",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 6,
+        "sec_per_page": 21.93,
+        "tri_f1": 0.7288,
+        "cer": 0.1572,
+        "skel_cer": 0.1572,
+        "word_prec": 0.4587,
+        "word_rec": 0.5186,
+        "gt_word_hits": 550,
+        "per_item": [
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_355v",
+            "tri_f1": 0.7107,
+            "cer": 0.1817,
+            "skel_cer": 0.1817,
+            "word_prec": 0.4706,
+            "word_rec": 0.5106,
+            "gt_word_hits": 96
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_356r",
+            "tri_f1": 0.7022,
+            "cer": 0.1966,
+            "skel_cer": 0.1966,
+            "word_prec": 0.4409,
+            "word_rec": 0.5031,
+            "gt_word_hits": 82
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_363v",
+            "tri_f1": 0.7198,
+            "cer": 0.1271,
+            "skel_cer": 0.1271,
+            "word_prec": 0.4627,
+            "word_rec": 0.5225,
+            "gt_word_hits": 93
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364r",
+            "tri_f1": 0.7206,
+            "cer": 0.1519,
+            "skel_cer": 0.1519,
+            "word_prec": 0.4505,
+            "word_rec": 0.5062,
+            "gt_word_hits": 82
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364v",
+            "tri_f1": 0.7616,
+            "cer": 0.134,
+            "skel_cer": 0.134,
+            "word_prec": 0.4783,
+            "word_rec": 0.569,
+            "gt_word_hits": 99
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_365r",
+            "tri_f1": 0.7576,
+            "cer": 0.1518,
+            "skel_cer": 0.1518,
+            "word_prec": 0.4495,
+            "word_rec": 0.5,
+            "gt_word_hits": 98
+          }
+        ]
+      },
+      "german_kanzlei_ft_bilstm": {
+        "pack": "s13_eval_german_bbaw_kanzlei",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ft.mlmodel",
+        "decode_mode": "greedy",
+        "n_pages": 6,
+        "sec_per_page": 12.28,
+        "tri_f1": 0.9553,
+        "cer": 0.0679,
+        "skel_cer": 0.0679,
+        "word_prec": 0.9051,
+        "word_rec": 0.9316,
+        "gt_word_hits": 988,
+        "per_item": [
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_355v",
+            "tri_f1": 0.9618,
+            "cer": 0.0807,
+            "skel_cer": 0.0807,
+            "word_prec": 0.8969,
+            "word_rec": 0.9255,
+            "gt_word_hits": 174
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_356r",
+            "tri_f1": 0.9607,
+            "cer": 0.0961,
+            "skel_cer": 0.0961,
+            "word_prec": 0.9064,
+            "word_rec": 0.9509,
+            "gt_word_hits": 155
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_363v",
+            "tri_f1": 0.9578,
+            "cer": 0.0325,
+            "skel_cer": 0.0325,
+            "word_prec": 0.9483,
+            "word_rec": 0.927,
+            "gt_word_hits": 165
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364r",
+            "tri_f1": 0.953,
+            "cer": 0.0605,
+            "skel_cer": 0.0605,
+            "word_prec": 0.8994,
+            "word_rec": 0.9383,
+            "gt_word_hits": 152
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_364v",
+            "tri_f1": 0.9497,
+            "cer": 0.0609,
+            "skel_cer": 0.0609,
+            "word_prec": 0.8696,
+            "word_rec": 0.9195,
+            "gt_word_hits": 160
+          },
+          {
+            "id": "s13_german_bbaw_kanzlei / BayHStA_AS_Lit_Oe_463_365r",
+            "tri_f1": 0.9486,
+            "cer": 0.0764,
+            "skel_cer": 0.0764,
+            "word_prec": 0.91,
+            "word_rec": 0.9286,
+            "gt_word_hits": 182
+          }
+        ]
+      }
+    },
+    "s13_eval_german_bbaw_waterdamaged": {
+      "german_kanzlei_ppocrv6_ft_cand": {
+        "pack": "s13_eval_german_bbaw_waterdamaged",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ppocrv6_ft_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 6,
+        "sec_per_page": 21.4,
+        "tri_f1": 0.8795,
+        "cer": 0.1601,
+        "skel_cer": 0.1601,
+        "word_prec": 0.7853,
+        "word_rec": 0.8082,
+        "gt_word_hits": 810,
+        "per_item": [
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_208v",
+            "tri_f1": 0.8861,
+            "cer": 0.2492,
+            "skel_cer": 0.2492,
+            "word_prec": 0.8063,
+            "word_rec": 0.8508,
+            "gt_word_hits": 154
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209r",
+            "tri_f1": 0.9079,
+            "cer": 0.0525,
+            "skel_cer": 0.0525,
+            "word_prec": 0.7929,
+            "word_rec": 0.8645,
+            "gt_word_hits": 134
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209v",
+            "tri_f1": 0.8676,
+            "cer": 0.1326,
+            "skel_cer": 0.1326,
+            "word_prec": 0.7841,
+            "word_rec": 0.7977,
+            "gt_word_hits": 138
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210r",
+            "tri_f1": 0.9116,
+            "cer": 0.1503,
+            "skel_cer": 0.1503,
+            "word_prec": 0.8125,
+            "word_rec": 0.8553,
+            "gt_word_hits": 130
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210v",
+            "tri_f1": 0.8537,
+            "cer": 0.1546,
+            "skel_cer": 0.1546,
+            "word_prec": 0.7857,
+            "word_rec": 0.7458,
+            "gt_word_hits": 132
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_211r",
+            "tri_f1": 0.8499,
+            "cer": 0.2216,
+            "skel_cer": 0.2216,
+            "word_prec": 0.7305,
+            "word_rec": 0.7349,
+            "gt_word_hits": 122
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "s13_eval_german_bbaw_waterdamaged",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 6,
+        "sec_per_page": 21.3,
+        "tri_f1": 0.7392,
+        "cer": 0.2156,
+        "skel_cer": 0.2156,
+        "word_prec": 0.5028,
+        "word_rec": 0.5453,
+        "gt_word_hits": 546,
+        "per_item": [
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_208v",
+            "tri_f1": 0.7261,
+            "cer": 0.308,
+            "skel_cer": 0.308,
+            "word_prec": 0.4623,
+            "word_rec": 0.5083,
+            "gt_word_hits": 92
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209r",
+            "tri_f1": 0.7324,
+            "cer": 0.1282,
+            "skel_cer": 0.1282,
+            "word_prec": 0.4863,
+            "word_rec": 0.5742,
+            "gt_word_hits": 89
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209v",
+            "tri_f1": 0.7097,
+            "cer": 0.1973,
+            "skel_cer": 0.1973,
+            "word_prec": 0.4737,
+            "word_rec": 0.5202,
+            "gt_word_hits": 90
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210r",
+            "tri_f1": 0.7682,
+            "cer": 0.2005,
+            "skel_cer": 0.2005,
+            "word_prec": 0.5263,
+            "word_rec": 0.5921,
+            "gt_word_hits": 90
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210v",
+            "tri_f1": 0.7573,
+            "cer": 0.1931,
+            "skel_cer": 0.1931,
+            "word_prec": 0.5682,
+            "word_rec": 0.565,
+            "gt_word_hits": 100
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_211r",
+            "tri_f1": 0.7418,
+            "cer": 0.2665,
+            "skel_cer": 0.2665,
+            "word_prec": 0.5,
+            "word_rec": 0.512,
+            "gt_word_hits": 85
+          }
+        ]
+      },
+      "german_kanzlei_ft_bilstm": {
+        "pack": "s13_eval_german_bbaw_waterdamaged",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ft.mlmodel",
+        "decode_mode": "greedy",
+        "n_pages": 6,
+        "sec_per_page": 10.92,
+        "tri_f1": 0.9069,
+        "cer": 0.1486,
+        "skel_cer": 0.1486,
+        "word_prec": 0.8519,
+        "word_rec": 0.8552,
+        "gt_word_hits": 857,
+        "per_item": [
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_208v",
+            "tri_f1": 0.9231,
+            "cer": 0.2337,
+            "skel_cer": 0.2337,
+            "word_prec": 0.8586,
+            "word_rec": 0.9061,
+            "gt_word_hits": 164
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209r",
+            "tri_f1": 0.9456,
+            "cer": 0.0376,
+            "skel_cer": 0.0376,
+            "word_prec": 0.8827,
+            "word_rec": 0.9226,
+            "gt_word_hits": 143
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_209v",
+            "tri_f1": 0.8961,
+            "cer": 0.1233,
+            "skel_cer": 0.1233,
+            "word_prec": 0.8225,
+            "word_rec": 0.8035,
+            "gt_word_hits": 139
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210r",
+            "tri_f1": 0.9304,
+            "cer": 0.1431,
+            "skel_cer": 0.1431,
+            "word_prec": 0.8671,
+            "word_rec": 0.9013,
+            "gt_word_hits": 137
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_210v",
+            "tri_f1": 0.8679,
+            "cer": 0.15,
+            "skel_cer": 0.15,
+            "word_prec": 0.8443,
+            "word_rec": 0.7966,
+            "gt_word_hits": 141
+          },
+          {
+            "id": "s13_german_bbaw_waterdamaged / BayHStA_AS_Lit_Oe_463_211r",
+            "tri_f1": 0.8785,
+            "cer": 0.204,
+            "skel_cer": 0.204,
+            "word_prec": 0.8365,
+            "word_rec": 0.8012,
+            "gt_word_hits": 133
+          }
+        ]
+      }
+    },
+    "s13_eval_german_icfhr2016": {
+      "german_kanzlei_ppocrv6_ft_cand": {
+        "pack": "s13_eval_german_icfhr2016",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ppocrv6_ft_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 8.02,
+        "tri_f1": 0.8017,
+        "cer": 0.2188,
+        "skel_cer": 0.2188,
+        "word_prec": 0.641,
+        "word_rec": 0.6404,
+        "gt_word_hits": 406,
+        "per_item": [
+          {
+            "id": "s13_german_icfhr2016_test / Seite0443",
+            "tri_f1": 0.8894,
+            "cer": 0.0473,
+            "skel_cer": 0.0473,
+            "word_prec": 0.7164,
+            "word_rec": 0.6957,
+            "gt_word_hits": 48
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0444",
+            "tri_f1": 0.7988,
+            "cer": 0.3447,
+            "skel_cer": 0.3447,
+            "word_prec": 0.6939,
+            "word_rec": 0.6296,
+            "gt_word_hits": 34
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0445",
+            "tri_f1": 0.8518,
+            "cer": 0.1731,
+            "skel_cer": 0.1731,
+            "word_prec": 0.7451,
+            "word_rec": 0.717,
+            "gt_word_hits": 38
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0446",
+            "tri_f1": 0.7575,
+            "cer": 0.2906,
+            "skel_cer": 0.2906,
+            "word_prec": 0.5536,
+            "word_rec": 0.5167,
+            "gt_word_hits": 31
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0447",
+            "tri_f1": 0.8215,
+            "cer": 0.2335,
+            "skel_cer": 0.2335,
+            "word_prec": 0.74,
+            "word_rec": 0.74,
+            "gt_word_hits": 37
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0448",
+            "tri_f1": 0.8409,
+            "cer": 0.0651,
+            "skel_cer": 0.0651,
+            "word_prec": 0.6863,
+            "word_rec": 0.7143,
+            "gt_word_hits": 35
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0449",
+            "tri_f1": 0.7468,
+            "cer": 0.1824,
+            "skel_cer": 0.1824,
+            "word_prec": 0.4545,
+            "word_rec": 0.4808,
+            "gt_word_hits": 25
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0450",
+            "tri_f1": 0.7684,
+            "cer": 0.228,
+            "skel_cer": 0.228,
+            "word_prec": 0.5593,
+            "word_rec": 0.569,
+            "gt_word_hits": 33
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0451",
+            "tri_f1": 0.7847,
+            "cer": 0.2194,
+            "skel_cer": 0.2194,
+            "word_prec": 0.65,
+            "word_rec": 0.6964,
+            "gt_word_hits": 39
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0452",
+            "tri_f1": 0.7727,
+            "cer": 0.2683,
+            "skel_cer": 0.2683,
+            "word_prec": 0.6304,
+            "word_rec": 0.6042,
+            "gt_word_hits": 29
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0453",
+            "tri_f1": 0.7281,
+            "cer": 0.4323,
+            "skel_cer": 0.4323,
+            "word_prec": 0.5814,
+            "word_rec": 0.625,
+            "gt_word_hits": 25
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0454",
+            "tri_f1": 0.86,
+            "cer": 0.1404,
+            "skel_cer": 0.1404,
+            "word_prec": 0.6809,
+            "word_rec": 0.6957,
+            "gt_word_hits": 32
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "s13_eval_german_icfhr2016",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 8.08,
+        "tri_f1": 0.5975,
+        "cer": 0.2975,
+        "skel_cer": 0.2975,
+        "word_prec": 0.3855,
+        "word_rec": 0.3853,
+        "gt_word_hits": 245,
+        "per_item": [
+          {
+            "id": "s13_german_icfhr2016_test / Seite0443",
+            "tri_f1": 0.6209,
+            "cer": 0.1499,
+            "skel_cer": 0.1499,
+            "word_prec": 0.3387,
+            "word_rec": 0.3043,
+            "gt_word_hits": 21
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0444",
+            "tri_f1": 0.6615,
+            "cer": 0.4078,
+            "skel_cer": 0.4078,
+            "word_prec": 0.5625,
+            "word_rec": 0.5,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0445",
+            "tri_f1": 0.6131,
+            "cer": 0.2668,
+            "skel_cer": 0.2668,
+            "word_prec": 0.4107,
+            "word_rec": 0.434,
+            "gt_word_hits": 23
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0446",
+            "tri_f1": 0.6008,
+            "cer": 0.344,
+            "skel_cer": 0.344,
+            "word_prec": 0.4426,
+            "word_rec": 0.45,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0447",
+            "tri_f1": 0.5627,
+            "cer": 0.3426,
+            "skel_cer": 0.3426,
+            "word_prec": 0.3725,
+            "word_rec": 0.38,
+            "gt_word_hits": 19
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0448",
+            "tri_f1": 0.6248,
+            "cer": 0.1667,
+            "skel_cer": 0.1667,
+            "word_prec": 0.4314,
+            "word_rec": 0.449,
+            "gt_word_hits": 22
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0449",
+            "tri_f1": 0.5659,
+            "cer": 0.2537,
+            "skel_cer": 0.2537,
+            "word_prec": 0.2545,
+            "word_rec": 0.2692,
+            "gt_word_hits": 14
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0450",
+            "tri_f1": 0.5657,
+            "cer": 0.2968,
+            "skel_cer": 0.2968,
+            "word_prec": 0.3966,
+            "word_rec": 0.3966,
+            "gt_word_hits": 23
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0451",
+            "tri_f1": 0.5943,
+            "cer": 0.2866,
+            "skel_cer": 0.2866,
+            "word_prec": 0.3333,
+            "word_rec": 0.3571,
+            "gt_word_hits": 20
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0452",
+            "tri_f1": 0.621,
+            "cer": 0.3171,
+            "skel_cer": 0.3171,
+            "word_prec": 0.4545,
+            "word_rec": 0.4167,
+            "gt_word_hits": 20
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0453",
+            "tri_f1": 0.5265,
+            "cer": 0.5104,
+            "skel_cer": 0.5104,
+            "word_prec": 0.2619,
+            "word_rec": 0.275,
+            "gt_word_hits": 11
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0454",
+            "tri_f1": 0.6125,
+            "cer": 0.2275,
+            "skel_cer": 0.2275,
+            "word_prec": 0.3673,
+            "word_rec": 0.3913,
+            "gt_word_hits": 18
+          }
+        ]
+      },
+      "german_kanzlei_ft_bilstm": {
+        "pack": "s13_eval_german_icfhr2016",
+        "subset_filter": null,
+        "model": "~/kraken-models/german_kanzlei_ft.mlmodel",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 4.71,
+        "tri_f1": 0.6272,
+        "cer": 0.2946,
+        "skel_cer": 0.2946,
+        "word_prec": 0.4241,
+        "word_rec": 0.4255,
+        "gt_word_hits": 271,
+        "per_item": [
+          {
+            "id": "s13_german_icfhr2016_test / Seite0443",
+            "tri_f1": 0.7669,
+            "cer": 0.1164,
+            "skel_cer": 0.1164,
+            "word_prec": 0.5469,
+            "word_rec": 0.5072,
+            "gt_word_hits": 35
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0444",
+            "tri_f1": 0.5612,
+            "cer": 0.4272,
+            "skel_cer": 0.4272,
+            "word_prec": 0.4118,
+            "word_rec": 0.3889,
+            "gt_word_hits": 21
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0445",
+            "tri_f1": 0.6353,
+            "cer": 0.262,
+            "skel_cer": 0.262,
+            "word_prec": 0.38,
+            "word_rec": 0.3585,
+            "gt_word_hits": 19
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0446",
+            "tri_f1": 0.6438,
+            "cer": 0.3312,
+            "skel_cer": 0.3312,
+            "word_prec": 0.45,
+            "word_rec": 0.45,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0447",
+            "tri_f1": 0.6571,
+            "cer": 0.297,
+            "skel_cer": 0.297,
+            "word_prec": 0.5192,
+            "word_rec": 0.54,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0448",
+            "tri_f1": 0.7591,
+            "cer": 0.1172,
+            "skel_cer": 0.1172,
+            "word_prec": 0.6,
+            "word_rec": 0.6122,
+            "gt_word_hits": 30
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0449",
+            "tri_f1": 0.6187,
+            "cer": 0.2558,
+            "skel_cer": 0.2558,
+            "word_prec": 0.3091,
+            "word_rec": 0.3269,
+            "gt_word_hits": 17
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0450",
+            "tri_f1": 0.5901,
+            "cer": 0.3011,
+            "skel_cer": 0.3011,
+            "word_prec": 0.4,
+            "word_rec": 0.4138,
+            "gt_word_hits": 24
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0451",
+            "tri_f1": 0.593,
+            "cer": 0.3024,
+            "skel_cer": 0.3024,
+            "word_prec": 0.2951,
+            "word_rec": 0.3214,
+            "gt_word_hits": 18
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0452",
+            "tri_f1": 0.5521,
+            "cer": 0.3585,
+            "skel_cer": 0.3585,
+            "word_prec": 0.3958,
+            "word_rec": 0.3958,
+            "gt_word_hits": 19
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0453",
+            "tri_f1": 0.5157,
+            "cer": 0.5339,
+            "skel_cer": 0.5339,
+            "word_prec": 0.381,
+            "word_rec": 0.4,
+            "gt_word_hits": 16
+          },
+          {
+            "id": "s13_german_icfhr2016_test / Seite0454",
+            "tri_f1": 0.6334,
+            "cer": 0.2331,
+            "skel_cer": 0.2331,
+            "word_prec": 0.4,
+            "word_rec": 0.3913,
+            "gt_word_hits": 18
+          }
+        ]
+      }
+    }
+  }
+}

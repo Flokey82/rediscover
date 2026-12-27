@@ -1,0 +1,108 @@
+{
+  "blla": {
+    "packs": {
+      "gold20_arabic_regional": {
+        "blla_wave7_commercial": {
+          "n_pages": 20,
+          "tri_f1": 0.4929,
+          "cer": 0.512,
+          "skel_cer": 0.493,
+          "gt_word_hits": 853
+        },
+        "blla_wave8_commercial_cand": {
+          "n_pages": 20,
+          "tri_f1": 0.4786,
+          "cer": 0.52,
+          "skel_cer": 0.5014,
+          "gt_word_hits": 832
+        },
+        "blla_wave8_soup_cand": {
+          "n_pages": 20,
+          "tri_f1": 0.4893,
+          "cer": 0.5125,
+          "skel_cer": 0.4935,
+          "gt_word_hits": 864
+        }
+      },
+      "gold20_genizah_hebrew": {
+        "blla_wave7_commercial": {
+          "n_pages": 20,
+          "tri_f1": 0.4311,
+          "cer": 0.5643,
+          "skel_cer": 0.5623,
+          "gt_word_hits": 1057
+        },
+        "blla_wave8_commercial_cand": {
+          "n_pages": 20,
+          "tri_f1": 0.4291,
+          "cer": 0.5681,
+          "skel_cer": 0.5658,
+          "gt_word_hits": 1032
+        },
+        "blla_wave8_soup_cand": {
+          "n_pages": 20,
+          "tri_f1": 0.43,
+          "cer": 0.5642,
+          "skel_cer": 0.562,
+          "gt_word_hits": 1048
+        }
+      },
+      "s13_eval_german_bbaw_waterdamaged": {
+        "blla_wave7_commercial": {
+          "n_pages": 6,
+          "tri_f1": 0.9069,
+          "cer": 0.1486,
+          "skel_cer": 0.1486,
+          "gt_word_hits": 857
+        },
+        "blla_wave8_commercial_cand": {
+          "n_pages": 6,
+          "tri_f1": 0.9174,
+          "cer": 0.1146,
+          "skel_cer": 0.1146,
+          "gt_word_hits": 866
+        },
+        "blla_wave8_soup_cand": {
+          "n_pages": 6,
+          "tri_f1": 0.903,
+          "cer": 0.1601,
+          "skel_cer": 0.1601,
+          "gt_word_hits": 854
+        }
+      }
+    },
+    "catena": {
+      "blla_wave7_commercial": {
+        "p280": {
+          "regions": 6,
+          "lines": 48
+        },
+        "p440": {
+          "regions": 6,
+          "lines": 48
+        }
+      },
+      "blla_wave8_commercial_cand": {
+        "p280": {
+          "regions": 6,
+          "lines": 48
+        },
+        "p440": {
+          "regions": 5,
+          "lines": 47
+        }
+      },
+      "blla_wave8_soup_cand": {
+        "p280": {
+          "regions": 5,
+          "lines": 48
+        },
+        "p440": {
+          "regions": 4,
+          "lines": 48
+        }
+      }
+    }
+  },
+  "wild_german": {}
+}

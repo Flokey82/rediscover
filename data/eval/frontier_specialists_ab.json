@@ -1,0 +1,348 @@
+{
+  "coptic_commercial": {
+    "license": "CC-BY-SA-4.0",
+    "train": {
+      "selected_ckpt": "/dev/shm/saved_coptic/checkpoint_08-0.7748.ckpt",
+      "val_acc": 0.7748,
+      "out_model": "~/kraken-models/coptic_commercial_ft_cand.mlmodel",
+      "bytes": 20189782
+    },
+    "bl_base": {
+      "model": "~/kraken-models/greek_minuscule_s9-12_NFC.mlmodel",
+      "n_lines": 138,
+      "cer_pct": 121.18,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 14.68,
+      "lines_per_sec": 9.4
+    },
+    "bl_nc": {
+      "model": "~/kraken-models/coptic_codex_ft.mlmodel",
+      "n_lines": 138,
+      "cer_pct": 22.45,
+      "exact": 2,
+      "exact_pct": 1.4,
+      "georgian_leak_chars": 0,
+      "sec_total": 9.69,
+      "lines_per_sec": 14.25
+    },
+    "bl_cand": {
+      "model": "~/kraken-models/coptic_commercial_ft_cand.mlmodel",
+      "n_lines": 138,
+      "cer_pct": 16.92,
+      "exact": 20,
+      "exact_pct": 14.5,
+      "georgian_leak_chars": 0,
+      "sec_total": 14.41,
+      "lines_per_sec": 9.57
+    },
+    "scam_base": {
+      "model": "~/kraken-models/greek_minuscule_s9-12_NFC.mlmodel",
+      "n_lines": 242,
+      "cer_pct": 107.11,
+      "skel_cer_pct": 100.0,
+      "exact_pct": 0.0,
+      "sec_total": 9.24
+    },
+    "scam_nc": {
+      "model": "~/kraken-models/coptic_codex_ft.mlmodel",
+      "n_lines": 242,
+      "cer_pct": 9.86,
+      "skel_cer_pct": 7.37,
+      "exact_pct": 59.1,
+      "sec_total": 9.24
+    },
+    "scam_cand": {
+      "model": "~/kraken-models/coptic_commercial_ft_cand.mlmodel",
+      "n_lines": 242,
+      "cer_pct": 68.45,
+      "skel_cer_pct": 67.41,
+      "exact_pct": 0.0,
+      "sec_total": 8.91
+    }
+  },
+  "hebrew_commercial": {
+    "license": "Apache-2.0",
+    "train": {
+      "tag": "frontier_hebrew_commercial",
+      "device": "rocm_fp16",
+      "elapsed_min": 200.81,
+      "epochs": 4,
+      "batch_size": 16,
+      "acc_grad": 1,
+      "max_width": 1024,
+      "lr": 0.0002,
+      "prune_info": {
+        "rows_scanned": 8298,
+        "old_classes": 1622,
+        "new_classes": 76,
+        "kept_pretrained": 74,
+        "added_fresh": 2,
+        "deleted_other_scripts": 1548,
+        "out_path": "/dev/shm/w6_frontier_hebrew_commercial/base_pruned.safetensors"
+      },
+      "selected_ckpt": "/dev/shm/w6_frontier_hebrew_commercial/model/best_0.8867.safetensors",
+      "out_model": "~/kraken-models/hebrew_commercial_ppocrv6_ft_cand.safetensors",
+      "best_val_acc": 0.887,
+      "val_accs": [
+        0.861,
+        0.876,
+        0.87,
+        0.887
+      ]
+    },
+    "vilna_0shot": {
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "n_lines": 250,
+      "cer_pct": 3.27,
+      "exact": 120,
+      "exact_pct": 48.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 86.99,
+      "lines_per_sec": 2.87
+    },
+    "vilna_cand": {
+      "model": "~/kraken-models/hebrew_commercial_ppocrv6_ft_cand.safetensors",
+      "n_lines": 250,
+      "cer_pct": 0.25,
+      "exact": 230,
+      "exact_pct": 92.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 77.47,
+      "lines_per_sec": 3.23
+    },
+    "hw_0shot": {
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "n_lines": 48,
+      "cer_pct": 47.13,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "georgian_leak_chars": 0,
+      "sec_total": 13.31,
+      "lines_per_sec": 3.61
+    },
+    "hw_cand": {
+      "model": "~/kraken-models/hebrew_commercial_ppocrv6_ft_cand.safetensors",
+      "n_lines": 48,
+      "cer_pct": 15.21,
+      "exact": 1,
+      "exact_pct": 2.1,
+      "georgian_leak_chars": 0,
+      "sec_total": 10.08,
+      "lines_per_sec": 4.76
+    },
+    "biblia_0shot": {
+      "pack": "gold19_hebrew_biblia_codex",
+      "subset_filter": null,
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 18,
+      "sec_per_page": 23.99,
+      "tri_f1": 0.7767,
+      "cer": 0.5818,
+      "skel_cer": 0.5795,
+      "word_prec": 0.7019,
+      "word_rec": 0.8309,
+      "gt_word_hits": 2958
+    },
+    "biblia_cand": {
+      "pack": "gold19_hebrew_biblia_codex",
+      "subset_filter": null,
+      "model": "~/kraken-models/hebrew_commercial_ppocrv6_ft_cand.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 18,
+      "sec_per_page": 28.91,
+      "tri_f1": 0.7072,
+      "cer": 0.6759,
+      "skel_cer": 0.6734,
+      "word_prec": 0.5504,
+      "word_rec": 0.7106,
+      "gt_word_hits": 2552
+    }
+  },
+  "greek_papyrus_commercial": {
+    "license": "CC-BY-SA-4.0",
+    "train": {
+      "tag": "frontier_greek_papyrus_comm",
+      "device": "rocm_fp16",
+      "elapsed_min": 205.86,
+      "epochs": 4,
+      "batch_size": 16,
+      "acc_grad": 1,
+      "max_width": 1024,
+      "lr": 0.0002,
+      "prune_info": {
+        "rows_scanned": 7657,
+        "old_classes": 1622,
+        "new_classes": 119,
+        "kept_pretrained": 118,
+        "added_fresh": 1,
+        "deleted_other_scripts": 1504,
+        "out_path": "/dev/shm/w6_frontier_greek_papyrus_comm/base_pruned.safetensors"
+      },
+      "selected_ckpt": "/dev/shm/w6_frontier_greek_papyrus_comm/model/best_0.9871.safetensors",
+      "out_model": "~/kraken-models/greek_papyrus_commercial_ppocrv6_ft_cand.safetensors",
+      "best_val_acc": 0.987,
+      "val_accs": [
+        0.949,
+        0.982,
+        0.984,
+        0.987
+      ]
+    },
+    "p2_v1": {
+      "pack": "p2_greek_papyri_byz",
+      "subset_filter": null,
+      "model": "~/kraken-models/greek_papyrus_ft.mlmodel",
+      "decode_mode": "greedy",
+      "n_pages": 4,
+      "sec_per_page": 7.46,
+      "tri_f1": 0.4849,
+      "cer": 0.4217,
+      "skel_cer": 0.4217,
+      "word_prec": 0.0173,
+      "word_rec": 0.0147,
+      "gt_word_hits": 2
+    },
+    "p2_0shot": {
+      "pack": "p2_greek_papyri_byz",
+      "subset_filter": null,
+      "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 4,
+      "sec_per_page": 13.53,
+      "tri_f1": 0.4322,
+      "cer": 0.4099,
+      "skel_cer": 0.4099,
+      "word_prec": 0.1615,
+      "word_rec": 0.158,
+      "gt_word_hits": 15
+    },
+    "p2_cand": {
+      "pack": "p2_greek_papyri_byz",
+      "subset_filter": null,
+      "model": "~/kraken-models/greek_papyrus_commercial_ppocrv6_ft_cand.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 4,
+      "sec_per_page": 12.16,
+      "tri_f1": 0.4925,
+      "cer": 0.3647,
+      "skel_cer": 0.3647,
+      "word_prec": 0.144,
+      "word_rec": 0.154,
+      "gt_word_hits": 18
+    },
+    "helldate_v1": {
+      "pack": "s13_eval_greek_papyrus_helldate",
+      "subset_filter": null,
+      "model": "~/kraken-models/greek_papyrus_ft.mlmodel",
+      "decode_mode": "greedy",
+      "n_pages": 8,
+      "sec_per_page": 15.28,
+      "tri_f1": 0.2414,
+      "cer": 0.7864,
+      "skel_cer": 0.7864,
+      "word_prec": 0.002,
+      "word_rec": 0.0021,
+      "gt_word_hits": 1
+    },
+    "helldate_cand": {
+      "pack": "s13_eval_greek_papyrus_helldate",
+      "subset_filter": null,
+      "model": "~/kraken-models/greek_papyrus_commercial_ppocrv6_ft_cand.safetensors",
+      "decode_mode": "greedy",
+      "n_pages": 8,
+      "sec_per_page": 24.49,
+      "tri_f1": 0.1746,
+      "cer": 0.7739,
+      "skel_cer": 0.7739,
+      "word_prec": 0.0017,
+      "word_rec": 0.0021,
+      "gt_word_hits": 1
+    }
+  },
+  "tibetan_pecha": {
+    "license": "CC-BY-4.0",
+    "train": {
+      "tag": "frontier_tibetan_pecha_r2",
+      "device": "cpu_bf16_t8",
+      "elapsed_min": 115.0,
+      "epochs": 5,
+      "selected_ckpt": "best_0.8459.safetensors",
+      "val_acc": 0.8459,
+      "resumed_from": "_tibetan_ep0.mlmodel (ep0 val_acc=0.7903)",
+      "out_model": "~/kraken-models/tibetan_pecha_ccby_ft_cand.mlmodel"
+    },
+    "eval_uchen_val_ep0": {
+      "model": "~/kraken-models/_tibetan_ep0.mlmodel",
+      "n_lines": 300,
+      "cer_pct": 18.82,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "sec_total": 18.27,
+      "lines_per_sec": 16.42
+    },
+    "eval_uchen_val": {
+      "model": "~/kraken-models/tibetan_pecha_ccby_ft_cand.mlmodel",
+      "n_lines": 300,
+      "cer_pct": 10.44,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "sec_total": 18.33,
+      "lines_per_sec": 16.36
+    },
+    "eval_betsug_ep0": {
+      "model": "~/kraken-models/_tibetan_ep0.mlmodel",
+      "n_lines": 250,
+      "cer_pct": 17.8,
+      "exact": 0,
+      "exact_pct": 0.0,
+      "sec_total": 18.58,
+      "lines_per_sec": 13.45
+    },
+    "eval_betsug": {
+      "model": "~/kraken-models/tibetan_pecha_ccby_ft_cand.mlmodel",
+      "n_lines": 250,
+      "cer_pct": 8.96,
+      "exact": 2,
+      "exact_pct": 0.8,
+      "sec_total": 16.58,
+      "lines_per_sec": 15.08
+    },
+    "eval_drutsa_ep0": {
+      "model": "~/kraken-models/_tibetan_ep0.mlmodel",
+      "n_lines": 250,
+      "cer_pct": 42.14,
+      "exact": 4,
+      "exact_pct": 1.6,
+      "sec_total": 16.04,
+      "lines_per_sec": 15.59
+    },
+    "eval_drutsa": {
+      "model": "~/kraken-models/tibetan_pecha_ccby_ft_cand.mlmodel",
+      "n_lines": 250,
+      "cer_pct": 37.8,
+      "exact": 11,
+      "exact_pct": 4.4,
+      "sec_total": 14.6,
+      "lines_per_sec": 17.12
+    },
+    "eval_bdrc_fullpage_ep0": {
+      "model": "~/kraken-models/_tibetan_ep0.mlmodel",
+      "n_pages": 20,
+      "total_blla_lines": 725,
+      "cer_pct": 69.96,
+      "tri_f1": 0.2306,
+      "sec_total": 174.39
+    },
+    "eval_bdrc_fullpage": {
+      "model": "~/kraken-models/tibetan_pecha_ccby_ft_cand.mlmodel",
+      "n_pages": 20,
+      "total_blla_lines": 725,
+      "cer_pct": 68.74,
+      "tri_f1": 0.2373,
+      "sec_total": 175.12
+    }
+  }
+}

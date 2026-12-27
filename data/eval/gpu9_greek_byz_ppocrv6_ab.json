@@ -1,0 +1,806 @@
+{
+  "audit": {
+    "per_arrow": {
+      "dataset.arrow": 7385,
+      "pg_rare_caps_train.arrow": 2601
+    },
+    "total_lines": 9986,
+    "stats": {
+      "n_lines": 9986,
+      "group_counts": {
+        "core_lower": {
+          "α": 23825,
+          "β": 1731,
+          "γ": 4753,
+          "δ": 6662,
+          "ε": 16384,
+          "ζ": 780,
+          "η": 4787,
+          "θ": 4785,
+          "ι": 14192,
+          "κ": 11180,
+          "λ": 9098,
+          "μ": 10064,
+          "ν": 27132,
+          "ξ": 1191,
+          "ο": 21709,
+          "π": 10250,
+          "ρ": 12423,
+          "σ": 13584,
+          "ς": 10601,
+          "τ": 24351,
+          "υ": 5944,
+          "φ": 2653,
+          "χ": 2994,
+          "ψ": 578,
+          "ω": 4543
+        },
+        "core_upper": {
+          "Α": 42,
+          "Β": 31,
+          "Γ": 51,
+          "Δ": 141,
+          "Ε": 93,
+          "Ζ": 22,
+          "Η": 15,
+          "Θ": 192,
+          "Ι": 19,
+          "Κ": 221,
+          "Λ": 28,
+          "Μ": 48,
+          "Ν": 27,
+          "Ξ": 14,
+          "Ο": 89,
+          "Π": 266,
+          "Ρ": 41,
+          "Σ": 115,
+          "Τ": 229,
+          "Υ": 11,
+          "Φ": 30,
+          "Χ": 134,
+          "Ψ": 4,
+          "Ω": 0
+        },
+        "special": {
+          "ά": 4016,
+          "έ": 4244,
+          "ή": 1517,
+          "ί": 5225,
+          "ό": 3662,
+          "ύ": 2444,
+          "ώ": 919,
+          "ἀ": 3983,
+          "ἁ": 266,
+          "ἐ": 3589,
+          "ἑ": 335,
+          "ἠ": 127,
+          "ἡ": 940,
+          "ἰ": 1576,
+          "ἱ": 622,
+          "ὀ": 301,
+          "ὁ": 1065,
+          "ὐ": 2095,
+          "ὑ": 937,
+          "ὠ": 104,
+          "ὡ": 340,
+          "ᾶ": 611,
+          "ῆ": 1934,
+          "ῖ": 2041,
+          "ῦ": 2898,
+          "ῶ": 2695,
+          "ᾳ": 93,
+          "ῃ": 136,
+          "ῳ": 229
+        },
+        "symbols": {
+          ".": 2814,
+          ",": 3912,
+          ";": 147,
+          "·": 4106,
+          ":": 1046,
+          "†": 0,
+          "(": 5,
+          ")": 6
+        }
+      },
+      "illuminated_initial_lines": 0,
+      "distribution_fit": {
+        "prior": "greek",
+        "available": true,
+        "fit_score": 0.9847,
+        "jsd": 0.0153,
+        "underrepresented": [],
+        "overrepresented": []
+      },
+      "substyle_balance": {
+        "expected_substyles": [
+          "early_byzantine_10c_12c",
+          "late_byzantine_13c_14c",
+          "renaissance_cursive_15c_16c"
+        ],
+        "present_counts": {
+          "dataset": 7385,
+          "pg_rare_caps_train": 2601
+        },
+        "missing_substyles": [
+          "early_byzantine_10c_12c",
+          "late_byzantine_13c_14c",
+          "renaissance_cursive_15c_16c"
+        ],
+        "balance_entropy": 0.522,
+        "max_share": 0.74,
+        "dominant_substyle": "dataset",
+        "is_skewed": true
+      }
+    }
+  },
+  "train": {
+    "tag": "gpu9_greek_byz_ren_ppocrv6_v1",
+    "device": "rocm_fp16",
+    "elapsed_min": 172.42,
+    "epochs": 3,
+    "batch_size": 16,
+    "acc_grad": 1,
+    "max_width": 1024,
+    "lr": 0.0002,
+    "prune_info": {
+      "rows_scanned": 9986,
+      "old_classes": 1622,
+      "new_classes": 110,
+      "kept_pretrained": 109,
+      "added_fresh": 1,
+      "deleted_other_scripts": 1513,
+      "out_path": "/dev/shm/w6_gpu9_greek_byz_ren_ppocrv6_v1/base_pruned.safetensors"
+    },
+    "selected_ckpt": "/dev/shm/w6_gpu9_greek_byz_ren_ppocrv6_v1/model/best_0.9820.safetensors",
+    "out_model": "~/kraken-models/greek_byz_ren_ppocrv6_ft_cand.safetensors",
+    "best_val_acc": 0.982,
+    "val_accs": [
+      0.972,
+      0.975,
+      0.982
+    ]
+  },
+  "eval": {
+    "gold12_greek_byz_ren": {
+      "greek_byz_ren_ppocrv6_ft_cand": {
+        "pack": "gold12_greek_byz_ren",
+        "subset_filter": null,
+        "model": "~/kraken-models/greek_byz_ren_ppocrv6_ft_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 10.58,
+        "tri_f1": 0.9204,
+        "cer": 0.0829,
+        "skel_cer": 0.0829,
+        "word_prec": 0.5724,
+        "word_rec": 0.589,
+        "gt_word_hits": 565,
+        "per_item": [
+          {
+            "id": "greek_eparchos_16c / 6791 (18)",
+            "tri_f1": 0.9201,
+            "cer": 0.059,
+            "skel_cer": 0.059,
+            "word_prec": 0.6627,
+            "word_rec": 0.7143,
+            "gt_word_hits": 55
+          },
+          {
+            "id": "greek_eparchos_16c / 6971 (109)",
+            "tri_f1": 0.9172,
+            "cer": 0.0593,
+            "skel_cer": 0.0593,
+            "word_prec": 0.701,
+            "word_rec": 0.7083,
+            "gt_word_hits": 68
+          },
+          {
+            "id": "greek_eparchos_16c / 6971 (120)",
+            "tri_f1": 0.8837,
+            "cer": 0.0853,
+            "skel_cer": 0.0853,
+            "word_prec": 0.6629,
+            "word_rec": 0.7108,
+            "gt_word_hits": 59
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0021_f_10v_res",
+            "tri_f1": 0.9237,
+            "cer": 0.083,
+            "skel_cer": 0.083,
+            "word_prec": 0.5424,
+            "word_rec": 0.5517,
+            "gt_word_hits": 32
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0051_f_25v_res",
+            "tri_f1": 0.9136,
+            "cer": 0.0806,
+            "skel_cer": 0.0806,
+            "word_prec": 0.5714,
+            "word_rec": 0.6027,
+            "gt_word_hits": 44
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0007_f_3v_res",
+            "tri_f1": 0.9147,
+            "cer": 0.0687,
+            "skel_cer": 0.0687,
+            "word_prec": 0.4286,
+            "word_rec": 0.5714,
+            "gt_word_hits": 24
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0042_f_17r_res",
+            "tri_f1": 0.903,
+            "cer": 0.108,
+            "skel_cer": 0.108,
+            "word_prec": 0.6224,
+            "word_rec": 0.6224,
+            "gt_word_hits": 61
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0017_f_4v_res",
+            "tri_f1": 0.9326,
+            "cer": 0.0756,
+            "skel_cer": 0.0756,
+            "word_prec": 0.6087,
+            "word_rec": 0.5773,
+            "gt_word_hits": 56
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0012_f_2r_res",
+            "tri_f1": 0.9356,
+            "cer": 0.074,
+            "skel_cer": 0.074,
+            "word_prec": 0.65,
+            "word_rec": 0.6566,
+            "gt_word_hits": 65
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0065_f_13v_res",
+            "tri_f1": 0.9213,
+            "cer": 0.0939,
+            "skel_cer": 0.0939,
+            "word_prec": 0.4627,
+            "word_rec": 0.4026,
+            "gt_word_hits": 31
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0062_f_12r_res",
+            "tri_f1": 0.9506,
+            "cer": 0.1003,
+            "skel_cer": 0.1003,
+            "word_prec": 0.4937,
+            "word_rec": 0.4875,
+            "gt_word_hits": 39
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0068_f_15r_res",
+            "tri_f1": 0.9282,
+            "cer": 0.1074,
+            "skel_cer": 0.1074,
+            "word_prec": 0.4627,
+            "word_rec": 0.4627,
+            "gt_word_hits": 31
+          }
+        ]
+      },
+      "greek_byz_ren_commercial_ft_bilstm": {
+        "pack": "gold12_greek_byz_ren",
+        "subset_filter": null,
+        "model": "~/kraken-models/greek_byz_ren_commercial_ft.mlmodel",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 6.6,
+        "tri_f1": 0.9088,
+        "cer": 0.0783,
+        "skel_cer": 0.0783,
+        "word_prec": 0.656,
+        "word_rec": 0.6581,
+        "gt_word_hits": 640,
+        "per_item": [
+          {
+            "id": "greek_eparchos_16c / 6791 (18)",
+            "tri_f1": 0.9524,
+            "cer": 0.039,
+            "skel_cer": 0.039,
+            "word_prec": 0.8148,
+            "word_rec": 0.8571,
+            "gt_word_hits": 66
+          },
+          {
+            "id": "greek_eparchos_16c / 6971 (109)",
+            "tri_f1": 0.9373,
+            "cer": 0.0463,
+            "skel_cer": 0.0463,
+            "word_prec": 0.8229,
+            "word_rec": 0.8229,
+            "gt_word_hits": 79
+          },
+          {
+            "id": "greek_eparchos_16c / 6971 (120)",
+            "tri_f1": 0.9243,
+            "cer": 0.0611,
+            "skel_cer": 0.0611,
+            "word_prec": 0.8395,
+            "word_rec": 0.8193,
+            "gt_word_hits": 68
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0021_f_10v_res",
+            "tri_f1": 0.8782,
+            "cer": 0.0903,
+            "skel_cer": 0.0903,
+            "word_prec": 0.5345,
+            "word_rec": 0.5345,
+            "gt_word_hits": 31
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0051_f_25v_res",
+            "tri_f1": 0.8218,
+            "cer": 0.1343,
+            "skel_cer": 0.1343,
+            "word_prec": 0.4394,
+            "word_rec": 0.3973,
+            "gt_word_hits": 29
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0007_f_3v_res",
+            "tri_f1": 0.9196,
+            "cer": 0.0787,
+            "skel_cer": 0.0787,
+            "word_prec": 0.4444,
+            "word_rec": 0.5714,
+            "gt_word_hits": 24
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0042_f_17r_res",
+            "tri_f1": 0.8958,
+            "cer": 0.1103,
+            "skel_cer": 0.1103,
+            "word_prec": 0.6832,
+            "word_rec": 0.7041,
+            "gt_word_hits": 69
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0017_f_4v_res",
+            "tri_f1": 0.9377,
+            "cer": 0.0558,
+            "skel_cer": 0.0558,
+            "word_prec": 0.7474,
+            "word_rec": 0.732,
+            "gt_word_hits": 71
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0012_f_2r_res",
+            "tri_f1": 0.9132,
+            "cer": 0.0592,
+            "skel_cer": 0.0592,
+            "word_prec": 0.7921,
+            "word_rec": 0.8081,
+            "gt_word_hits": 80
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0065_f_13v_res",
+            "tri_f1": 0.8563,
+            "cer": 0.1067,
+            "skel_cer": 0.1067,
+            "word_prec": 0.4714,
+            "word_rec": 0.4286,
+            "gt_word_hits": 33
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0062_f_12r_res",
+            "tri_f1": 0.9312,
+            "cer": 0.0802,
+            "skel_cer": 0.0802,
+            "word_prec": 0.6667,
+            "word_rec": 0.625,
+            "gt_word_hits": 50
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0068_f_15r_res",
+            "tri_f1": 0.9376,
+            "cer": 0.0774,
+            "skel_cer": 0.0774,
+            "word_prec": 0.6154,
+            "word_rec": 0.597,
+            "gt_word_hits": 40
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "gold12_greek_byz_ren",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 12,
+        "sec_per_page": 10.58,
+        "tri_f1": 0.8292,
+        "cer": 0.1229,
+        "skel_cer": 0.1229,
+        "word_prec": 0.4592,
+        "word_rec": 0.4675,
+        "gt_word_hits": 435,
+        "per_item": [
+          {
+            "id": "greek_eparchos_16c / 6791 (18)",
+            "tri_f1": 0.6488,
+            "cer": 0.1842,
+            "skel_cer": 0.1842,
+            "word_prec": 0.3483,
+            "word_rec": 0.4026,
+            "gt_word_hits": 31
+          },
+          {
+            "id": "greek_eparchos_16c / 6971 (109)",
+            "tri_f1": 0.6751,
+            "cer": 0.1573,
+            "skel_cer": 0.1573,
+            "word_prec": 0.3238,
+            "word_rec": 0.3542,
+            "gt_word_hits": 34
+          },
+          {
+            "id": "greek_eparchos_16c / 6971 (120)",
+            "tri_f1": 0.6358,
+            "cer": 0.1935,
+            "skel_cer": 0.1935,
+            "word_prec": 0.34,
+            "word_rec": 0.4096,
+            "gt_word_hits": 34
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0021_f_10v_res",
+            "tri_f1": 0.9239,
+            "cer": 0.0848,
+            "skel_cer": 0.0848,
+            "word_prec": 0.5517,
+            "word_rec": 0.5517,
+            "gt_word_hits": 32
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0051_f_25v_res",
+            "tri_f1": 0.8637,
+            "cer": 0.1134,
+            "skel_cer": 0.1134,
+            "word_prec": 0.5195,
+            "word_rec": 0.5479,
+            "gt_word_hits": 40
+          },
+          {
+            "id": "greek_stavronikita_14c / 15_01_0053_0007_f_3v_res",
+            "tri_f1": 0.8898,
+            "cer": 0.072,
+            "skel_cer": 0.072,
+            "word_prec": 0.5192,
+            "word_rec": 0.6429,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0042_f_17r_res",
+            "tri_f1": 0.8503,
+            "cer": 0.1385,
+            "skel_cer": 0.1385,
+            "word_prec": 0.4891,
+            "word_rec": 0.4592,
+            "gt_word_hits": 45
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0017_f_4v_res",
+            "tri_f1": 0.9111,
+            "cer": 0.088,
+            "skel_cer": 0.088,
+            "word_prec": 0.5158,
+            "word_rec": 0.5052,
+            "gt_word_hits": 49
+          },
+          {
+            "id": "greek_stavronikita_15c / 15_01_0114_0012_f_2r_res",
+            "tri_f1": 0.8947,
+            "cer": 0.09,
+            "skel_cer": 0.09,
+            "word_prec": 0.5714,
+            "word_rec": 0.5657,
+            "gt_word_hits": 56
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0065_f_13v_res",
+            "tri_f1": 0.8621,
+            "cer": 0.1322,
+            "skel_cer": 0.1322,
+            "word_prec": 0.4286,
+            "word_rec": 0.3506,
+            "gt_word_hits": 27
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0062_f_12r_res",
+            "tri_f1": 0.8781,
+            "cer": 0.1235,
+            "skel_cer": 0.1235,
+            "word_prec": 0.4429,
+            "word_rec": 0.3875,
+            "gt_word_hits": 31
+          },
+          {
+            "id": "greek_stavronikita_79_16c / 15_01_0079_0068_f_15r_res",
+            "tri_f1": 0.917,
+            "cer": 0.0979,
+            "skel_cer": 0.0979,
+            "word_prec": 0.4603,
+            "word_rec": 0.4328,
+            "gt_word_hits": 29
+          }
+        ]
+      }
+    },
+    "s13_eval_greek_palatine_10c": {
+      "greek_byz_ren_ppocrv6_ft_cand": {
+        "pack": "s13_eval_greek_palatine_10c",
+        "subset_filter": null,
+        "model": "~/kraken-models/greek_byz_ren_ppocrv6_ft_cand.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 8,
+        "sec_per_page": 21.95,
+        "tri_f1": 0.9114,
+        "cer": 0.3589,
+        "skel_cer": 0.3589,
+        "word_prec": 0.5882,
+        "word_rec": 0.5936,
+        "gt_word_hits": 889,
+        "per_item": [
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0236",
+            "tri_f1": 0.9157,
+            "cer": 0.3343,
+            "skel_cer": 0.3343,
+            "word_prec": 0.5859,
+            "word_rec": 0.601,
+            "gt_word_hits": 116
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0237",
+            "tri_f1": 0.921,
+            "cer": 0.2794,
+            "skel_cer": 0.2794,
+            "word_prec": 0.6092,
+            "word_rec": 0.5989,
+            "gt_word_hits": 106
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0238",
+            "tri_f1": 0.9181,
+            "cer": 0.2859,
+            "skel_cer": 0.2859,
+            "word_prec": 0.5426,
+            "word_rec": 0.5698,
+            "gt_word_hits": 102
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0239",
+            "tri_f1": 0.9067,
+            "cer": 0.424,
+            "skel_cer": 0.424,
+            "word_prec": 0.5803,
+            "word_rec": 0.5714,
+            "gt_word_hits": 112
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0240",
+            "tri_f1": 0.8821,
+            "cer": 0.43,
+            "skel_cer": 0.43,
+            "word_prec": 0.5847,
+            "word_rec": 0.5784,
+            "gt_word_hits": 107
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0241",
+            "tri_f1": 0.9127,
+            "cer": 0.3371,
+            "skel_cer": 0.3371,
+            "word_prec": 0.5685,
+            "word_rec": 0.5657,
+            "gt_word_hits": 112
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0242",
+            "tri_f1": 0.9044,
+            "cer": 0.4609,
+            "skel_cer": 0.4609,
+            "word_prec": 0.6,
+            "word_rec": 0.6181,
+            "gt_word_hits": 123
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0243",
+            "tri_f1": 0.9305,
+            "cer": 0.3192,
+            "skel_cer": 0.3192,
+            "word_prec": 0.6343,
+            "word_rec": 0.6453,
+            "gt_word_hits": 111
+          }
+        ]
+      },
+      "greek_byz_ren_commercial_ft_bilstm": {
+        "pack": "s13_eval_greek_palatine_10c",
+        "subset_filter": null,
+        "model": "~/kraken-models/greek_byz_ren_commercial_ft.mlmodel",
+        "decode_mode": "greedy",
+        "n_pages": 8,
+        "sec_per_page": 10.67,
+        "tri_f1": 0.8912,
+        "cer": 0.3422,
+        "skel_cer": 0.3422,
+        "word_prec": 0.7013,
+        "word_rec": 0.7086,
+        "gt_word_hits": 1060,
+        "per_item": [
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0236",
+            "tri_f1": 0.8654,
+            "cer": 0.3349,
+            "skel_cer": 0.3349,
+            "word_prec": 0.7202,
+            "word_rec": 0.7202,
+            "gt_word_hits": 139
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0237",
+            "tri_f1": 0.9169,
+            "cer": 0.2572,
+            "skel_cer": 0.2572,
+            "word_prec": 0.7701,
+            "word_rec": 0.7571,
+            "gt_word_hits": 134
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0238",
+            "tri_f1": 0.9096,
+            "cer": 0.2589,
+            "skel_cer": 0.2589,
+            "word_prec": 0.6963,
+            "word_rec": 0.743,
+            "gt_word_hits": 133
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0239",
+            "tri_f1": 0.8912,
+            "cer": 0.4093,
+            "skel_cer": 0.4093,
+            "word_prec": 0.6667,
+            "word_rec": 0.6735,
+            "gt_word_hits": 132
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0240",
+            "tri_f1": 0.8621,
+            "cer": 0.4152,
+            "skel_cer": 0.4152,
+            "word_prec": 0.6413,
+            "word_rec": 0.6378,
+            "gt_word_hits": 118
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0241",
+            "tri_f1": 0.8924,
+            "cer": 0.3153,
+            "skel_cer": 0.3153,
+            "word_prec": 0.6931,
+            "word_rec": 0.7071,
+            "gt_word_hits": 140
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0242",
+            "tri_f1": 0.8693,
+            "cer": 0.4386,
+            "skel_cer": 0.4386,
+            "word_prec": 0.652,
+            "word_rec": 0.6683,
+            "gt_word_hits": 133
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0243",
+            "tri_f1": 0.9228,
+            "cer": 0.3079,
+            "skel_cer": 0.3079,
+            "word_prec": 0.7706,
+            "word_rec": 0.7616,
+            "gt_word_hits": 131
+          }
+        ]
+      },
+      "ppocrv6_multilingual_0shot": {
+        "pack": "s13_eval_greek_palatine_10c",
+        "subset_filter": null,
+        "model": "~/kraken-models/pp-ocrv6-medium.safetensors",
+        "decode_mode": "greedy",
+        "n_pages": 8,
+        "sec_per_page": 22.0,
+        "tri_f1": 0.9167,
+        "cer": 0.3408,
+        "skel_cer": 0.3408,
+        "word_prec": 0.6165,
+        "word_rec": 0.5747,
+        "gt_word_hits": 862,
+        "per_item": [
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0236",
+            "tri_f1": 0.9145,
+            "cer": 0.2991,
+            "skel_cer": 0.2991,
+            "word_prec": 0.6685,
+            "word_rec": 0.6373,
+            "gt_word_hits": 123
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0237",
+            "tri_f1": 0.9288,
+            "cer": 0.2724,
+            "skel_cer": 0.2724,
+            "word_prec": 0.6062,
+            "word_rec": 0.548,
+            "gt_word_hits": 97
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0238",
+            "tri_f1": 0.944,
+            "cer": 0.2846,
+            "skel_cer": 0.2846,
+            "word_prec": 0.5556,
+            "word_rec": 0.5028,
+            "gt_word_hits": 90
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0239",
+            "tri_f1": 0.8989,
+            "cer": 0.4201,
+            "skel_cer": 0.4201,
+            "word_prec": 0.5568,
+            "word_rec": 0.5255,
+            "gt_word_hits": 103
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0240",
+            "tri_f1": 0.8895,
+            "cer": 0.3894,
+            "skel_cer": 0.3894,
+            "word_prec": 0.6118,
+            "word_rec": 0.5622,
+            "gt_word_hits": 104
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0241",
+            "tri_f1": 0.9156,
+            "cer": 0.3214,
+            "skel_cer": 0.3214,
+            "word_prec": 0.6162,
+            "word_rec": 0.5758,
+            "gt_word_hits": 114
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0242",
+            "tri_f1": 0.9118,
+            "cer": 0.4315,
+            "skel_cer": 0.4315,
+            "word_prec": 0.6543,
+            "word_rec": 0.6181,
+            "gt_word_hits": 123
+          },
+          {
+            "id": "greek_palatine_anthology_10c / cpgraec23_0243",
+            "tri_f1": 0.9306,
+            "cer": 0.3079,
+            "skel_cer": 0.3079,
+            "word_prec": 0.6626,
+            "word_rec": 0.6279,
+            "gt_word_hits": 108
+          }
+        ]
+      }
+    }
+  }
+}

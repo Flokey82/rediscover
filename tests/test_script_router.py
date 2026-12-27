@@ -446,16 +446,19 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
 
     assert ROUTER_ROUTES["german_fraktur_print"]["kraken_preset"] == "ppocrv6_multilingual"
     assert ROUTER_ROUTES["greek_uncial"]["kraken_preset"] == "ppocrv6_multilingual"
-    assert ROUTER_ROUTES["german_kurrent"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["german_kurrent"]["kraken_preset"] == "german_kurrent_ppocrv6_ft"
     assert ROUTER_ROUTES["german_kanzlei"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["arabic_naskh"]["kraken_preset"] == "arabic_naskh_ppocrv6_ft"
+    assert ROUTER_ROUTES["modern_cursive_19_20c"]["kraken_preset"] == "modern_cursive_ppocrv6_ft_synth_v1"
 
-    # All 5 newly added exotic / Slavonic routes are now OCR-ready with registered Kraken presets!
+    # All 6 exotic / Slavonic / Tibetan routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (
         ("slavonic_cyrillic", "cyrillic", "slavonic_cyrillic"),
         ("coptic_codex", "coptic", "coptic_codex_ft"),
-        ("ethiopic_geez", "ethiopic", "ethiopic_ppocrv6"),
+        ("ethiopic_geez", "ethiopic", "ethiopic_geez_ppocrv6_ft"),
         ("armenian_bolorgir", "armenian", "armenian_codex_ft"),
         ("sanskrit_devanagari", "devanagari", "sanskrit_devanagari_ft"),
+        ("tibetan_uchen", "tibetan", "tibetan_pecha_ccby_ft"),
     ):
         assert route_id in ROUTER_ROUTES
         assert ROUTER_ROUTES[route_id]["script"] == expected_script
@@ -463,6 +466,35 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
         assert ROUTER_ROUTES[route_id]["kraken_preset"] == expected_preset
         assert expected_preset in KRAKEN_MODELS
         assert default_kraken_preset_for_script(expected_script) == expected_preset
+
+    # Frontier + Dual-GPU Overnight specialists are registered in KRAKEN_MODELS
+    for frontier_pid in (
+        "tibetan_pecha_ccby_ft",
+        "hebrew_commercial_ppocrv6_ft",
+        "hebrew_commercial_ppocrv6_ft_synth_v1",
+        "coptic_commercial_ft",
+        "greek_papyrus_commercial_ppocrv6_ft",
+        "german_kurrent_ppocrv6_ft",
+        "german_kurrent_ppocrv6_ft_synth_v1",
+        "modern_cursive_ppocrv6_ft_synth_v1",
+        "arabic_naskh_ppocrv6_ft",
+        "arabic_naskh_ppocrv6_ft_synth_v1",
+        "western_humanist_16c_ppocrv6_ft",
+        "western_humanist_16c_ppocrv6_ft_synth_v1",
+        "latin_medieval_onb_ppocrv6_ft_synth_v1",
+        "greek_byz_ren_ppocrv6_ft",
+        "greek_byz_ren_ppocrv6_ft_synth_v1",
+        "ethiopic_geez_ppocrv6_ft",
+        "ethiopic_geez_ppocrv6_ft_synth_v1",
+        "german_kanzlei_ppocrv6_ft",
+        "european_vernacular_em_ppocrv6_ft",
+        "european_vernacular_em_ppocrv6_ft_synth_v1",
+        "syriac_codex_ppocrv6_ft",
+        "syriac_codex_ppocrv6_ft_synth_v1",
+        "persian_nastaliq_ppocrv6_ft_synth_v1",
+        "ottoman_riqah_ppocrv6_ft_synth_v1",
+    ):
+        assert frontier_pid in KRAKEN_MODELS
 
 
 def test_three_column_slicer_and_low_conf_multilingual_script_rescue() -> None:
