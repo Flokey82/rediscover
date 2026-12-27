@@ -598,3 +598,93 @@ datasets:
     unicode_norm: NFC
     max_line_width: 1200
     notes: "42 Public Domain Mark 1.0 folios (BL Or. 6801 ff. 1r-21v) monotonically aligned against verbatim human-GT CopticScriptorium martyrdom.mercurius.tt (mean_align_sim=0.929; folio-disjoint split: 696 train ff. 1-17 / 39 val f. 18 / 138 test ff. 19-21). Zero DigiVatLib/Napoli NC scans."
+
+  - id: nastaliq_nust_uhwr
+    title: "NUST-UHWR Offline Unconstrained Handwritten Nastaliq (10,605 Lines, CC-BY-4.0)"
+    source_kind: zenodo
+    zenodo_record_id: 21674269
+    format: line_tsv
+    script: arabic
+    route_bucket: persian_nastaliq
+    language: "Urdu / Persian (Nastaliq)"
+    region: south_asia_iran
+    century: 20.0
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1400
+    notes: "100% commercial-safe unconstrained handwritten Nastaliq lines (8,483 train / 1,061 val / 1,061 test). Used in Wave 12 urdu_nastaliq_commercial_ppocrv6_ft and Wave 12C persian_nastaliq_commercial_ppocrv6_ft_synth_v1."
+
+  - id: bentham_en_19c
+    title: "Bentham-HTR 18th-19th c. English Handwritten Manuscripts (CC-BY-4.0)"
+    source_kind: huggingface
+    hf_repo: "dronefreak/Bentham-HTR"
+    format: parquet_lines
+    script: latin
+    route_bucket: modern_cursive
+    language: "18th-19th c. English"
+    region: western_europe
+    century: 18.5
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1600
+    notes: "Strictly disjoint default/train-00000.parquet (4,500 staged lines for Wave 11 modern_cursive_ppocrv6_ft v3) and default/test-00000.parquet (400L held-out OOD benchmark)."
+
+  - id: rasm2019_bl_arabic_sci
+    title: "RASM 2019 — British Library Medieval Arabic Scientific & Medical Manuscripts (Eval OOD)"
+    source_kind: zenodo
+    zenodo_record_id: 19354570
+    format: page_xml
+    script: arabic
+    route_bucket: arabic_documentary
+    language: "Classical Arabic (Scientific / Medical)"
+    region: mena
+    century: 14.0
+    license: "CC-BY-SA-4.0"
+    annotation_license: "CC-BY-SA-4.0"
+    image_license: "CC-BY-SA-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Wave 11/12 strictly held-out unseen external OOD benchmark (255 lines); kept out of training for zero-leakage Arabic generalization auditing."
+
+  - id: read2016_bozen_habsburg
+    title: "READ 2016 — Stadtarchiv Bozen Habsburg Tyrol Ratsprotokolle (15c-19c, Eval OOD)"
+    source_kind: zenodo
+    zenodo_record_id: 218236
+    format: page_xml
+    script: latin
+    route_bucket: german_kanzlei
+    language: "Early New High German (Habsburg Tyrol)"
+    region: german_swiss
+    century: 16.5
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Wave 11 strictly held-out unseen Habsburg chancery OOD benchmark (400 lines) for auditing german_kanzlei_* models."
+
+  - id: paderov_czech_15c
+    title: "Paderov Bible (1432-1435) — Medieval Bohemian Czech Gothic Manuscript (Eval OOD)"
+    source_kind: zenodo
+    zenodo_record_id: 7467034
+    format: page_xml
+    script: latin
+    route_bucket: latin_medieval
+    language: "Old Czech"
+    region: central_europe
+    century: 15.0
+    license: "CC-BY-4.0"
+    annotation_license: "CC-BY-4.0"
+    image_license: "CC-BY-4.0"
+    commercial_safe: true
+    unicode_norm: NFC
+    max_line_width: 1800
+    notes: "Wave 11 strictly held-out Central European Gothic OOD benchmark (Zenodo 7467034, CC-BY-4.0)."
