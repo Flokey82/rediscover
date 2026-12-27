@@ -131,8 +131,8 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "script": "greek",
         "region": "eastern_med_byz",
         "default_century": 13.0,
-        "kraken_preset": "greek_byz_ren_ft",
-        "kraken_fallback": "greek_minuscule",
+        "kraken_preset": "greek_byz_ren_ppocrv6_ft",
+        "kraken_fallback": "greek_byz_ren_commercial_ft",
         "vlm_rescue": None,
         "rtl": False,
     },
@@ -171,8 +171,8 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "script": "latin",
         "region": "german_swiss",
         "default_century": 15.6,
-        "kraken_preset": "western_early_modern_ft",
-        "kraken_fallback": "european_mccatmus",
+        "kraken_preset": "western_humanist_16c_ppocrv6_ft",
+        "kraken_fallback": "western_early_modern_ft",
         "vlm_rescue": "LightOnOCR-3-4B",
         "rtl": False,
     },
@@ -301,7 +301,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "script": "latin",
         "region": "western_europe",
         "default_century": 19.5,
-        "kraken_preset": "modern_cursive_ppocrv6_ft_synth_v1",
+        "kraken_preset": "modern_cursive_ppocrv6_ft",
         "kraken_fallback": "ppocrv6_multilingual",
         "vlm_rescue": None,
         "rtl": False,
@@ -329,7 +329,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "rtl": False,
         "ocr_supported": True,
     },
-    # Wave 8 / Router v3 expansion (25 routes total!)
+    # Wave 8 / Router v3 expansion (26 routes total!)
     "german_fraktur_print": {
         "label": "Early Modern & 18th-20th c. German Fraktur / Schwabacher Print & Playbills",
         "script": "latin",
@@ -337,6 +337,17 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "default_century": 18.5,
         "kraken_preset": "ppocrv6_multilingual",
         "kraken_fallback": "latin_gothic_mufi_ppocrv6_ft",
+        "vlm_rescue": None,
+        "rtl": False,
+        "ocr_supported": True,
+    },
+    "modern_typewriter_print": {
+        "label": "19th-20th c. Typewritten Letters, Forms & Mixed-Stamp Carbon Copies",
+        "script": "latin",
+        "region": "western_europe",
+        "default_century": 19.3,
+        "kraken_preset": "ppocrv6_multilingual",
+        "kraken_fallback": "modern_cursive_ppocrv6_ft_synth_v1",
         "vlm_rescue": None,
         "rtl": False,
         "ocr_supported": True,
@@ -2436,23 +2447,25 @@ def tiebreak_route_with_kraken(
     strips: list[dict[str, Any]],
     *,
     conf_threshold: float = 0.78,
+    close_margin_threshold: float = 0.12,
     margin: float = 0.04,
     max_probe_strips: int = 2,
     line_scorer: Any = None,
     data_root: Path | None = None,
-    multilingual_probe_threshold: float = 0.45,
+    multilingual_probe_threshold: float = 0.50,
     multilingual_scorer: Any = None,
     enable_multilingual_rescue: bool = True,
 ) -> dict[str, Any]:
-    """Wave C Top-2 Warm Kraken 2-Line Tie-Breaker + Wave 8 Low-Confidence Multilingual Script Rescue.
+    """Wave C Top-2 Warm Kraken 2-Line Tie-Breaker + Wave 8/9 Low-Confidence Multilingual Script Rescue.
 
-    1. When `conf < multilingual_probe_threshold` (default `0.45`, e.g., 3-column stained/watermarked
-       leaves or faint pencil), runs a single 2-strip `ppocrv6_multilingual` probe to inspect the actual
-       Unicode script family. If it decisively disagrees with Top-1's script family (purity >= 0.75,
-       conf >= 0.62, >= 6 letters), promotes the best route for the detected script family directly
-       (even if it was outside the visual Top-2!).
-    2. Otherwise, for ambiguous predictions (`conf < conf_threshold`), scores Top-1 vs Top-2 by
-       `0.50 * CTC_conf + 0.50 * lex3_ratio + 0.15 * visual_prior` and flips when Top-2 wins decisively.
+    1. When `conf < multilingual_probe_threshold` (default `0.50`, e.g., slanted uphill pencil, postal
+       envelopes, fibrous papyri, or 3-column stained leaves), runs a single 2-strip `ppocrv6_multilingual`
+       probe to inspect the actual Unicode script family. If it decisively disagrees with Top-1's script
+       family (purity >= 0.75, conf >= 0.62, >= 6 letters), promotes the best route for the detected script
+       family directly (even if it was outside the visual Top-2!).
+    2. Otherwise, for ambiguous predictions (`conf < conf_threshold` OR `(p1 - p2) < close_margin_threshold`),
+       scores Top-1 vs Top-2 by `0.50 * CTC_conf + 0.50 * lex3_ratio + 0.15 * visual_prior` and flips when
+       Top-2 wins decisively.
     """
     import time
 
@@ -2460,17 +2473,21 @@ def tiebreak_route_with_kraken(
         return route_result
     conf = float(route_result.get("confidence", 0.0))
     top_routes = list(route_result.get("top_routes") or [])
-    if conf >= conf_threshold:
-        route_result["tiebreaker"] = {"triggered": False, "reason": "confident_top1", "flipped": False}
-        return route_result
     if len(top_routes) < 2:
-        route_result["tiebreaker"] = {"triggered": False, "reason": "single_candidate", "flipped": False}
+        if conf >= conf_threshold:
+            route_result["tiebreaker"] = {"triggered": False, "reason": "confident_top1", "flipped": False}
+        else:
+            route_result["tiebreaker"] = {"triggered": False, "reason": "single_candidate", "flipped": False}
         return route_result
 
     r1 = str(top_routes[0]["route"])
     r2 = str(top_routes[1]["route"])
     p1 = float(top_routes[0].get("prob", 0.0))
     p2 = float(top_routes[1].get("prob", 0.0))
+    close_margin = (p1 - p2) < close_margin_threshold
+    if conf >= conf_threshold and not close_margin:
+        route_result["tiebreaker"] = {"triggered": False, "reason": "confident_top1", "flipped": False}
+        return route_result
     if r1 == r2:
         route_result["tiebreaker"] = {"triggered": False, "reason": "identical_candidates", "flipped": False}
         return route_result
@@ -2640,7 +2657,13 @@ def load_best_router(
     """Load the best available local router (MobileNetV3-Small ONNX v3 -> v2 -> v1 if installed, else NumPy MLP)."""
     mdir = model_dir if model_dir is not None else default_router_model_dir()
     if prefer_cnn:
-        for cname in ("script_router_cnn_v3", "script_router_cnn_v2", "script_router_cnn_v1"):
+        for cname in (
+            "script_router_cnn_v5",
+            "script_router_cnn_v4",
+            "script_router_cnn_v3",
+            "script_router_cnn_v2",
+            "script_router_cnn_v1",
+        ):
             if (mdir / f"{cname}.onnx").exists() and (mdir / f"{cname}.json").exists():
                 try:
                     return PaleographicCnnRouter.load(mdir, cname)

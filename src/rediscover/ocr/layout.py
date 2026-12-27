@@ -2568,3 +2568,430 @@ def detect_sparse_docket_rotation(bgr: np.ndarray) -> dict[str, Any]:
         "ink_box": [int(x0), int(y0), int(x1), int(y1)],
         "candidate_rotations": cands,
     }
+
+
+def detect_archival_color_calibration_target(bgr: np.ndarray) -> dict[str, Any]:
+    """Detect museum digitization color-separation / Kodak Q13 / Imago calibration target cards (<30ms CPU).
+
+    Calibration targets contain >=3 distinct saturated solid primary/secondary hue blocks (Red, Yellow,
+    Green, Cyan, Blue, Magenta) arranged in crisp uniform bars, whereas illuminated manuscripts have
+    organic strokes and at most 1-2 dominant pigment hues (vermilion/gold/ultramarine) with high texture.
+    """
+    if bgr is None or bgr.size == 0:
+        return {"is_calibration_target": False, "distinct_hue_bars": 0, "chroma_patch_frac": 0.0, "reason": "empty"}
+    h, w = bgr.shape[:2]
+    sc = min(1.0, 512.0 / float(max(h, w)))
+    small = cv2.resize(bgr, (max(32, int(w * sc)), max(32, int(h * sc))), interpolation=cv2.INTER_AREA) if sc < 1.0 else bgr
+    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    H_ch, S_ch, V_ch = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+
+    # Vivid, bright color pixels (exclude dark shadows & parchment warm yellow-brown)
+    vivid = (S_ch >= 115) & (V_ch >= 80)
+    vivid_frac = float(vivid.mean())
+    if vivid_frac < 0.018:
+        return {
+            "is_calibration_target": False,
+            "distinct_hue_bars": 0,
+            "chroma_patch_frac": round(vivid_frac, 4),
+            "reason": "low_vivid_chroma",
+        }
+
+    # Check 6 canonical OpenCV Hue bands [0..179]: Red, Yellow, Green, Cyan, Blue, Magenta
+    hue_bands = (
+        ("red", (H_ch <= 10) | (H_ch >= 168)),
+        ("yellow", (H_ch >= 20) & (H_ch <= 36)),
+        ("green", (H_ch >= 42) & (H_ch <= 78)),
+        ("cyan", (H_ch >= 82) & (H_ch <= 104)),
+        ("blue", (H_ch >= 106) & (H_ch <= 132)),
+        ("magenta", (H_ch >= 138) & (H_ch <= 165)),
+    )
+    sh, sw = small.shape[:2]
+    total_px = float(sh * sw)
+    solid_hues: list[str] = []
+    solid_patch_px = 0
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    for name, hmask in hue_bands:
+        bm = (vivid & hmask).astype(np.uint8) * 255
+        # Require cohesive solid rectangular/bar patch (morphological opening kills scattered thin strokes/stamps)
+        opened = cv2.morphologyEx(bm, cv2.MORPH_OPEN, kernel)
+        n_cc, _, stats, _ = cv2.connectedComponentsWithStats(opened)
+        best_bar_area = 0
+        for i in range(1, n_cc):
+            ar = int(stats[i, cv2.CC_STAT_AREA])
+            bw = int(stats[i, cv2.CC_STAT_WIDTH])
+            bh = int(stats[i, cv2.CC_STAT_HEIGHT])
+            fill = ar / float(max(1, bw * bh))
+            # Solid rectangular color swatch has high rectangular fill (>= 0.65) and >= 0.35% page area
+            if ar >= int(total_px * 0.0035) and fill >= 0.65 and min(bw, bh) >= 8:
+                best_bar_area = max(best_bar_area, ar)
+        if best_bar_area > 0:
+            solid_hues.append(name)
+            solid_patch_px += best_bar_area
+
+    patch_frac = solid_patch_px / total_px
+    # Require >= 4 distinct solid primary/secondary hue bars (e.g., Red+Yellow+Green+Cyan/Blue/Magenta)
+    # OR >= 3 distinct hue bars including Cyan/Magenta (virtually absent from medieval/early-modern manuscripts!)
+    has_cmy = any(c in solid_hues for c in ("cyan", "magenta"))
+    is_target = bool(
+        (len(solid_hues) >= 4 and patch_frac >= 0.025)
+        or (len(solid_hues) >= 3 and has_cmy and patch_frac >= 0.025)
+    )
+    return {
+        "is_calibration_target": is_target,
+        "distinct_hue_bars": len(solid_hues),
+        "hue_bars": solid_hues,
+        "chroma_patch_frac": round(patch_frac, 4),
+        "reason": f"solid_rgb_cmy_bars({','.join(solid_hues)})" if is_target else "normal_document",
+    }
+
+
+def isolate_mounted_papyrus_and_mask_tags(
+    bgr: np.ndarray,
+    *,
+    pad_px: int = 36,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Isolate a warm-brown mounted papyrus/parchment fragment and mask white printed museum shelfmark tags.
+
+    Solves the ÖNB Papyrussammlung failure mode (`P.Vindob. A. P. 03553`, `K 00492`, `K 01280`) where
+    neural BLLA locks onto a high-contrast white printed bottom accession card (`K 00492 (R/V) / +Z311703401`)
+    and ignores the dark-brown fibrous papyrus fragment floating on the cream mounting board above it.
+
+    Strictly conservative: returns `(bgr, {"applied": False, ...})` untouched unless the scan exhibits
+    BOTH a bright cream/white museum mount border AND a distinct warm-ochre/brown fibrous interior fragment.
+    """
+    if bgr is None or bgr.size == 0:
+        return bgr, {"applied": False, "reason": "empty"}
+    H, W = bgr.shape[:2]
+    if min(H, W) < 240:
+        return bgr, {"applied": False, "reason": "too_small"}
+
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    S_ch, V_ch = hsv[:, :, 1], hsv[:, :, 2]
+
+    # 1. Verify bright, low-saturation museum mounting board along outer 7% frame
+    bw_m = max(12, int(min(H, W) * 0.07))
+    border_mask = np.zeros((H, W), dtype=bool)
+    border_mask[:bw_m, :] = True
+    border_mask[-bw_m:, :] = True
+    border_mask[:, :bw_m] = True
+    border_mask[:, -bw_m:] = True
+    border_v = float(np.median(V_ch[border_mask]))
+    border_s = float(np.median(S_ch[border_mask]))
+    if border_v < 200.0 or border_s > 45.0:
+        return bgr, {
+            "applied": False,
+            "reason": "not_bright_museum_mount",
+            "border_v": round(border_v, 1),
+            "border_s": round(border_s, 1),
+        }
+
+    # 2. Segment warm-brown / tan fibrous papyrus foreground vs bright low-sat cream board & white tags
+    #    Papyrus fibers have markedly higher saturation (S >= border_s + 22) and darker luma (V <= border_v - 28)
+    #    with warm hue (R > B + 12).
+    b_ch = bgr[:, :, 0].astype(np.int16)
+    r_ch = bgr[:, :, 2].astype(np.int16)
+    s_thr = max(36, int(border_s + 22))
+    v_hi = min(210, int(border_v - 24))
+    pap_raw = ((S_ch >= s_thr) & (V_ch >= 35) & (V_ch <= v_hi) & ((r_ch - b_ch) >= 14)).astype(np.uint8) * 255
+    k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19))
+    k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    pap_clean = cv2.morphologyEx(pap_raw, cv2.MORPH_CLOSE, k_close)
+    pap_clean = cv2.morphologyEx(pap_clean, cv2.MORPH_OPEN, k_open)
+
+    # Keep substantive papyrus fragment components (>= 1.5% page area)
+    n_cc, labels, stats, _ = cv2.connectedComponentsWithStats(pap_clean)
+    total_px = float(H * W)
+    pap_ids = [
+        i
+        for i in range(1, n_cc)
+        if int(stats[i, cv2.CC_STAT_AREA]) >= int(total_px * 0.015)
+    ]
+    if not pap_ids:
+        return bgr, {"applied": False, "reason": "no_warm_papyrus_fragment"}
+
+    pap_mask = np.isin(labels, pap_ids).astype(np.uint8) * 255
+    pap_area_frac = float((pap_mask > 0).mean())
+    if pap_area_frac < 0.04 or pap_area_frac > 0.78:
+        return bgr, {
+            "applied": False,
+            "reason": "papyrus_area_out_of_range",
+            "papyrus_area_frac": round(pap_area_frac, 4),
+        }
+
+    # Verify the region outside the papyrus is mostly bright cream/white mount (excludes normal full-page yellowed books!)
+    non_pap = pap_mask == 0
+    non_pap_bright_frac = float((V_ch[non_pap] >= 195).mean()) if np.any(non_pap) else 0.0
+    if non_pap_bright_frac < 0.75:
+        return bgr, {
+            "applied": False,
+            "reason": "non_fragment_not_bright_mount",
+            "non_pap_bright_frac": round(non_pap_bright_frac, 3),
+        }
+
+    # 2b. Painted-plate guard: genuine woven papyrus + carbon/iron-gall ink is overwhelmingly warm monochrome
+    #     ochre/brown (R >= B + 10), whereas painted natural-history / illuminated plates (e.g. Rudolf II fish
+    #     watercolors) carry substantive cool grey, blue, green, or rose shading (`nw_frac >= 0.08`).
+    H_ch = hsv[:, :, 0]
+    dark_interior = (~border_mask) & (V_ch < int(border_v - 28)) & (V_ch > 30)
+    dark_int_cnt = int(dark_interior.sum())
+    if dark_int_cnt >= 400:
+        non_warm_int = dark_interior & (((r_ch - b_ch) < 10) | ((H_ch >= 32) & (H_ch <= 155) & (S_ch >= 20)))
+        non_warm_frac = float(non_warm_int.sum()) / float(dark_int_cnt)
+        if non_warm_frac > 0.06:
+            return bgr, {
+                "applied": False,
+                "reason": "painted_non_warm_plate",
+                "non_warm_frac": round(non_warm_frac, 4),
+                "papyrus_area_frac": round(pap_area_frac, 4),
+            }
+
+    # 3. Check for detached bright-white neutral printed museum tag outside the papyrus mask
+    #    (typically bottom 30% or top 18%, very low saturation S <= 18, bright V >= 215, containing a cohesive
+    #    horizontal band of printed text >= 8% page width — rejects lone painted-plate folio numerals like "7"!)
+    pap_dil = cv2.dilate(pap_mask, cv2.getStructuringElement(cv2.MORPH_RECT, (25, 25)))
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    edge_zone = np.zeros((H, W), dtype=bool)
+    edge_zone[int(H * 0.72) :, int(W * 0.18) : int(W * 0.82)] = True
+    edge_zone[: int(H * 0.14), int(W * 0.18) : int(W * 0.82)] = True
+    outside_pap = (pap_dil == 0) & edge_zone
+    neutral_bright = (S_ch <= 20) & (V_ch >= 210)
+    # Require tag strokes to be neutral-black printed text surrounded by bright white card pixels (rejects painted plates!)
+    bright_card_zone = cv2.dilate((outside_pap & neutral_bright).astype(np.uint8) * 255, cv2.getStructuringElement(cv2.MORPH_RECT, (21, 21))) > 0
+    tag_ink_bin = (outside_pap & bright_card_zone & (gray < 130) & (S_ch <= 30)).astype(np.uint8) * 255
+    tag_dark_px = int((tag_ink_bin > 0).sum())
+    tag_bright_px = int((outside_pap & neutral_bright).sum())
+    # Dilate horizontally to verify a real multi-character printed shelfmark line (e.g. "K 00492 (R/V)"),
+    # not an isolated single digit in the corner of an illustrated book plate (`onb_131D8995`).
+    tag_horiz = cv2.dilate(tag_ink_bin, cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, int(W * 0.025)), 5)))
+    n_tc, _, t_stats, _ = cv2.connectedComponentsWithStats(tag_horiz)
+    has_printed_tag_line = any(
+        int(t_stats[i, cv2.CC_STAT_WIDTH]) >= max(90, int(W * 0.08))
+        and int(t_stats[i, cv2.CC_STAT_HEIGHT]) <= int(H * 0.14)
+        and (int(t_stats[i, cv2.CC_STAT_WIDTH]) / float(max(1, int(t_stats[i, cv2.CC_STAT_HEIGHT])))) >= 1.5
+        for i in range(1, n_tc)
+    )
+    has_museum_tag = bool(tag_dark_px >= 140 and tag_bright_px >= int(total_px * 0.015) and has_printed_tag_line)
+    # Require an actual detached printed museum shelfmark tag (prevents false positives on cream-vellum paintings!)
+    if not has_museum_tag:
+        return bgr, {
+            "applied": False,
+            "reason": "no_detached_printed_museum_tag",
+            "papyrus_area_frac": round(pap_area_frac, 4),
+            "tag_dark_px": tag_dark_px,
+        }
+
+    # 4. Crop tightly around the warm papyrus fragment(s) and fill outside-papyrus area with clean mount median
+    #    so zero shelfmark card pixels, drop shadows, or color bars ever reach BLLA or the Visual Router!
+    ys, xs = np.where(pap_mask > 0)
+    y0 = max(0, int(ys.min()) - pad_px)
+    y1 = min(H, int(ys.max()) + pad_px)
+    x0 = max(0, int(xs.min()) - pad_px)
+    x1 = min(W, int(xs.max()) + pad_px)
+
+    mount_bgr = tuple(int(np.median(bgr[:, :, c][border_mask])) for c in range(3))
+    out = bgr[y0:y1, x0:x1].copy()
+    sub_pap = cv2.dilate(pap_mask[y0:y1, x0:x1], cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17)))
+    out[sub_pap == 0] = mount_bgr
+
+    # Lift dark woven-papyrus substrate luminance toward parchment-bright (~210) via smooth background division
+    # strictly inside the papyrus mask so neural BLLA (trained on bright parchment/paper) locks onto the dark ink!
+    lab = cv2.cvtColor(out, cv2.COLOR_BGR2LAB)
+    l_ch, a_ch, b_lch = cv2.split(lab)
+    inside = sub_pap > 0
+    if np.any(inside):
+        l_f = l_ch.astype(np.float32)
+        # Fill outside-papyrus pixels with interior median before wide Gaussian background estimate (prevents bright halo!)
+        med_in = float(np.median(l_f[inside]))
+        l_for_bg = np.where(inside, l_f, med_in)
+        sig = max(19, int(min(out.shape[0], out.shape[1]) * 0.045) | 1)
+        bg_l = cv2.GaussianBlur(l_for_bg, (0, 0), sigmaX=sig)
+        # Ratio normalization lifts dark brown papyrus background -> ~212 while preserving dark ink strokes
+        l_norm = np.clip((l_f / np.maximum(bg_l, 25.0)) * 212.0, 0.0, 255.0).astype(np.uint8)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        l_enh = clahe.apply(l_norm)
+        l_blend = l_ch.copy()
+        l_blend[inside] = np.clip(0.35 * l_norm[inside].astype(np.float32) + 0.65 * l_enh[inside].astype(np.float32), 0, 255).astype(np.uint8)
+        # Soften saturation slightly inside papyrus so brown weave doesn't distract neural segmenters
+        a_blend = a_ch.copy()
+        b_blend = b_lch.copy()
+        a_blend[inside] = np.clip(128.0 + 0.45 * (a_ch[inside].astype(np.float32) - 128.0), 0, 255).astype(np.uint8)
+        b_blend[inside] = np.clip(128.0 + 0.45 * (b_lch[inside].astype(np.float32) - 128.0), 0, 255).astype(np.uint8)
+        out = cv2.cvtColor(cv2.merge((l_blend, a_blend, b_blend)), cv2.COLOR_LAB2BGR)
+
+    return out, {
+        "applied": True,
+        "has_museum_tag_masked": has_museum_tag,
+        "papyrus_area_frac": round(pap_area_frac, 4),
+        "crop_box": [int(x0), int(y0), int(x1), int(y1)],
+        "orig_shape": [int(W), int(H)],
+        "crop_shape": [int(out.shape[1]), int(out.shape[0])],
+        "tag_dark_px_removed": tag_dark_px,
+    }
+
+
+def normalize_oversized_display_hand(
+    bgr: np.ndarray,
+    *,
+    trigger_p75_cc_h: float = 92.0,
+    target_p75_cc_h: float = 44.0,
+    min_width: int = 680,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Downscale giant-lettering envelopes / display titles so BLLA does not split tall loops into sub-lines.
+
+    Fixes `onb_1322F504_c0006` (Luise Wolf envelope, ~180-240px calligraphic capitals) where Kraken BLLA
+    splits 2 giant handwritten lines into 11 fragmented ascender/descender sub-lines.
+    """
+    if bgr is None or bgr.size == 0:
+        return bgr, {"applied": False, "scale": 1.0, "p75_cc_h": 0.0}
+    H, W = bgr.shape[:2]
+    if W <= min_width + 80:
+        return bgr, {"applied": False, "scale": 1.0, "p75_cc_h": 0.0}
+
+    crop = bgr[int(H * 0.06) : int(H * 0.94), int(W * 0.06) : int(W * 0.94)]
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    bg = cv2.GaussianBlur(gray, (0, 0), sigmaX=max(21, int(min(H, W) * 0.04) | 1))
+    ink = np.clip(bg - gray, 0.0, 255.0)
+    bw = (ink > 28.0).astype(np.uint8) * 255
+    n_cc, _, stats, _ = cv2.connectedComponentsWithStats(bw)
+    ch_max = int(crop.shape[0] * 0.45)
+    hs = [
+        int(stats[i, cv2.CC_STAT_HEIGHT])
+        for i in range(1, n_cc)
+        if int(stats[i, cv2.CC_STAT_AREA]) >= 80
+        and 14 <= int(stats[i, cv2.CC_STAT_HEIGHT]) <= ch_max
+        and int(stats[i, cv2.CC_STAT_WIDTH]) <= int(crop.shape[1] * 0.65)
+    ]
+    if len(hs) < 6 or len(hs) > 120:
+        # Dense multi-line pages (>120 substantive components) are never giant 2-line envelopes!
+        return bgr, {"applied": False, "scale": 1.0, "p75_cc_h": round(float(np.percentile(hs, 75)), 1) if hs else 0.0, "n_cc": len(hs)}
+    p75_h = float(np.percentile(hs, 75))
+    if p75_h < trigger_p75_cc_h:
+        return bgr, {"applied": False, "scale": 1.0, "p75_cc_h": round(p75_h, 1), "n_cc": len(hs)}
+
+    scale = max(float(min_width) / float(W), min(0.75, target_p75_cc_h / p75_h))
+    if scale >= 0.85:
+        return bgr, {"applied": False, "scale": 1.0, "p75_cc_h": round(p75_h, 1), "n_cc": len(hs)}
+    nw = max(min_width, int(round(W * scale)))
+    nh = max(240, int(round(H * scale)))
+    resized = cv2.resize(bgr, (nw, nh), interpolation=cv2.INTER_AREA)
+    return resized, {
+        "applied": True,
+        "scale": round(scale, 3),
+        "p75_cc_h": round(p75_h, 1),
+        "n_cc": len(hs),
+        "new_shape": [nw, nh],
+    }
+
+
+def detect_and_split_postcard_orientations(bgr: np.ndarray) -> dict[str, Any]:
+    """Detect split-back postcards with perpendicular message (90°) and address (0°) halves (<40ms CPU).
+
+    Solves the classic Austrian/European postcard layout (`wbr_5352043_c0001`, 1908) where the left
+    half (0..45% width) carries 90°-rotated vertical message lines while the right half carries a
+    0°-horizontal address panel + postage stamp. Computes independent vertical-vs-horizontal ink
+    projection variance (`v_h_var_ratio`) on left & right halves, finds the optimal vertical split
+    column around the postcard center (36%..60% width), and returns both panels with the rotated
+    panel leveled upright (plus 90°/270° candidates).
+    """
+    if bgr is None or bgr.size == 0:
+        return {"is_split_orientation_postcard": False, "panels": []}
+    H, W = bgr.shape[:2]
+    aspect = W / float(max(1, H))
+    if aspect < 1.22 or min(H, W) < 260:
+        return {
+            "is_split_orientation_postcard": False,
+            "aspect": round(aspect, 3),
+            "reason": "not_landscape_postcard",
+            "panels": [],
+        }
+
+    # Extract interior ink mask (trimming 5% dark scanner bed frame)
+    y0, y1 = int(H * 0.05), int(H * 0.95)
+    x0, x1 = int(W * 0.04), int(W * 0.96)
+    crop = bgr[y0:y1, x0:x1]
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    bg = cv2.GaussianBlur(gray, (51, 51), 0)
+    ink = np.clip(bg - gray, 0.0, 255.0)
+    bw = (ink > 24.0).astype(np.uint8)
+    ch, cw = bw.shape
+
+    # Locate the postcard's central dividing gutter/line between 36%..58% width
+    s_lo, s_hi = int(cw * 0.36), int(cw * 0.58)
+    col_dens = bw.mean(axis=0)
+    # Check for a strong vertical rule OR lowest ink valley in the central band
+    col_smooth = cv2.GaussianBlur(col_dens.reshape(1, -1).astype(np.float32), (1, 15), 0).ravel()
+    split_rel = s_lo + int(np.argmin(col_smooth[s_lo:s_hi]))
+
+    def _vh_ratio(sub_bw: np.ndarray) -> tuple[float, float]:
+        dens = float(sub_bw.mean())
+        if dens < 0.005:
+            return 0.0, dens
+        hv = float(np.var(sub_bw.mean(axis=1)))
+        vv = float(np.var(sub_bw.mean(axis=0)))
+        return vv / max(1e-8, hv), dens
+
+    left_r, left_d = _vh_ratio(bw[:, :split_rel])
+    right_r, right_d = _vh_ratio(bw[:, split_rel:])
+    split_x = x0 + split_rel
+
+    left_vert_right_horiz = bool(left_r >= 1.40 and right_r <= 0.85 and left_d >= 0.015 and right_d >= 0.010)
+    right_vert_left_horiz = bool(right_r >= 1.40 and left_r <= 0.85 and right_d >= 0.015 and left_d >= 0.010)
+    if not (left_vert_right_horiz or right_vert_left_horiz):
+        return {
+            "is_split_orientation_postcard": False,
+            "aspect": round(aspect, 3),
+            "left_vh_ratio": round(left_r, 3),
+            "right_vh_ratio": round(right_r, 3),
+            "split_x": int(split_x),
+            "panels": [],
+        }
+
+    pad = max(8, int(W * 0.01))
+    left_img = bgr[:, : min(W, split_x + pad)].copy()
+    right_img = bgr[:, max(0, split_x - pad) :].copy()
+
+    if left_vert_right_horiz:
+        panels = [
+            {
+                "panel_id": "left_message_vertical",
+                "bbox": [0, 0, min(W, split_x + pad), H],
+                "is_vertical_90": True,
+                "vh_ratio": round(left_r, 3),
+                "rotated_90_bgr": rotate_image_90k(left_img, 90),
+                "rotated_270_bgr": rotate_image_90k(left_img, 270),
+            },
+            {
+                "panel_id": "right_address_horizontal",
+                "bbox": [max(0, split_x - pad), 0, W, H],
+                "is_vertical_90": False,
+                "vh_ratio": round(right_r, 3),
+                "upright_bgr": right_img,
+            },
+        ]
+    else:
+        panels = [
+            {
+                "panel_id": "left_address_horizontal",
+                "bbox": [0, 0, min(W, split_x + pad), H],
+                "is_vertical_90": False,
+                "vh_ratio": round(left_r, 3),
+                "upright_bgr": left_img,
+            },
+            {
+                "panel_id": "right_message_vertical",
+                "bbox": [max(0, split_x - pad), 0, W, H],
+                "is_vertical_90": True,
+                "vh_ratio": round(right_r, 3),
+                "rotated_90_bgr": rotate_image_90k(right_img, 90),
+                "rotated_270_bgr": rotate_image_90k(right_img, 270),
+            },
+        ]
+
+    return {
+        "is_split_orientation_postcard": True,
+        "aspect": round(aspect, 3),
+        "left_vh_ratio": round(left_r, 3),
+        "right_vh_ratio": round(right_r, 3),
+        "split_x": int(split_x),
+        "panels": panels,
+    }

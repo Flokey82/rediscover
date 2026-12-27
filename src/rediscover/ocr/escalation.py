@@ -52,13 +52,16 @@ from rediscover.ocr.flowlines import reconstruct_flow
 from rediscover.ocr.layout import (
     _load_bgr,
     detect_and_level_tilted_scrap,
+    detect_archival_color_calibration_target,
     detect_bifolium_gutter,
     detect_detached_fragments,
     enhance_patch_variants,
     erase_non_parchment_mat,
     estimate_line_pitch_and_scale,
     flatten_sheet_uvdoc,
+    isolate_mounted_papyrus_and_mask_tags,
     isolate_parchment_clean,
+    normalize_oversized_display_hand,
     probe_contrast_uniformity,
     probe_ink_chromaticity,
     segment_orientation_layers,
@@ -320,13 +323,21 @@ def probe_stage0_damage_for_image(image_path: Path | str) -> dict[str, Any]:
         work = cv2.resize(raw, (max(16, int(w0 * sc)), max(16, int(h0 * sc))), interpolation=cv2.INTER_AREA)
     else:
         work = raw
-    parch_raw, mask, _ = isolate_parchment_clean(work)
+    cal_target = detect_archival_color_calibration_target(work)
+    pap_work, pap_meta = isolate_mounted_papyrus_and_mask_tags(work)
+    probe_img = pap_work if pap_meta.get("applied") else work
+    _, disp_meta = normalize_oversized_display_hand(probe_img)
+    parch_raw, mask, _ = isolate_parchment_clean(probe_img)
     mat_removed_frac = round(1.0 - float((mask > 0).mean()), 4) if mask is not None and mask.size else 0.0
     parch = erase_non_parchment_mat(parch_raw, mask)
     cp = probe_contrast_uniformity(parch, mask)
     rec = recommend_synth_mode_from_probe(cp, mat_removed_frac=mat_removed_frac)
     rec["contrast_probe"] = cp
     rec["mat_removed_frac"] = mat_removed_frac
+    rec["is_calibration_target"] = bool(cal_target.get("is_calibration_target", False))
+    rec["calibration_target_meta"] = cal_target
+    rec["papyrus_mount_meta"] = pap_meta
+    rec["oversized_display_meta"] = disp_meta
     rec["sec"] = round(time.perf_counter() - t0, 3)
     return rec
 

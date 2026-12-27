@@ -126,7 +126,10 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "arabic_documentary_ppocrv6_ft": "w6_v1_clean",
     "german_kurrent_ppocrv6_ft": "w9_v3_clean",
     "german_kurrent_ppocrv6_ft_synth_v1": "w9_synth_v1",
+    "german_kurrent_ppocrv6_ft_synth_v2": "w10_synth_v2",
+    "modern_cursive_ppocrv6_ft": "w10_v1_clean",
     "modern_cursive_ppocrv6_ft_synth_v1": "w9_synth_v1",
+    "modern_cursive_ppocrv6_ft_synth_v2": "w10_synth_v2",
     "arabic_naskh_ppocrv6_ft": "w9_v1_clean",
     "arabic_naskh_ppocrv6_ft_synth_v1": "w9_synth_v1",
     "western_humanist_16c_ppocrv6_ft": "w9_v1_clean",
@@ -167,6 +170,7 @@ KRAKEN_SEG_MODEL_VERSIONS: dict[str, str] = {
     "blla_wave6_commercial": "wave6_commercial_v1",
     "blla_wave7_commercial": "wave7_commercial_soup_v1",
     "blla_wave9_commercial": "wave9_commercial_soup_v1",
+    "blla_wave10_commercial": "wave10_commercial_soup_v1",
 }
 
 
@@ -706,6 +710,17 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "license": "CC-BY-SA-4.0",
         "description": "100% commercial-safe CC-BY-SA-4.0 Kraken 7 PP-OCRv6 v3 specialist on Basel (MIT) + Swiss 19c + Dresden x2 + 12px-padded ScaDS 10k + Bullinger 16c (gold12_kurrent 0.7435 / 18.78% CER vs v1 20.58%; Dresden 1673 0.9146 / 4.26% CER vs v1 5.53%; cures Egon Schiele letterhead).",
     },
+    "german_kurrent_ppocrv6_ft_synth_v2": {
+        "id": "german_kurrent_ppocrv6_ft_synth_v2",
+        "label": "Historic German Kurrent 17th-20th c. — Synthetic Realism V2 (PP-OCRv6 Synth V2, CC-BY-SA-4.0)",
+        "path": _mpath("german_kurrent_ppocrv6_ft_synth_v2.safetensors"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "german_kurrent_ppocrv6_ft",
+        "license": "CC-BY-SA-4.0",
+        "description": "Wave 10 commercial-safe CC-BY-SA-4.0 Synthetic Realism v2 Kurrent specialist (violet aniline, soft-graphite pencil, uphill slant, CA corner bleed, wet-ink smears): gold12_kurrent 0.7470 / 18.78% CER (beats v3_synth & v3_clean!), Dresden 0.8978 / 4.69% CER, ScaDS-pad 28.60% (-2.73 pp vs v3_synth).",
+    },
     "german_kurrent_ppocrv6_ft_synth_v1": {
         "id": "german_kurrent_ppocrv6_ft_synth_v1",
         "label": "Historic German Kurrent 17th-20th c. — Archival Hardened (PP-OCRv6 Synth V1, CC-BY-SA-4.0)",
@@ -716,6 +731,27 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "base_clean_model": "german_kurrent_ppocrv6_ft",
         "license": "CC-BY-SA-4.0",
         "description": "100% commercial-safe CC-BY-SA-4.0 synthetic-hardened Kurrent specialist trained fresh from pp-ocrv6-medium with bleed-through, CA corner ink bleed, wet-ink smears, droplets, Kadelle initials, and lined/graph paper (gold12 0.7401 / 19.08% CER; Dresden 4.53% CER / 193 hits; #1 on Stuttgart 1888 graph paper 0.9621 conf).",
+    },
+    "modern_cursive_ppocrv6_ft": {
+        "id": "modern_cursive_ppocrv6_ft",
+        "label": "Modern European Cursive 19th-20th c. — Multilingual Clean (PP-OCRv6, CC-BY-4.0)",
+        "path": _mpath("modern_cursive_ppocrv6_ft.safetensors"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "license": "CC-BY-4.0",
+        "description": "Wave 10 100% commercial-safe pure-human-GT multilingual (German + English + French) 19th-20th c. cursive specialist trained on 12px-padded ScaDS 10k + CATMuS-Modern EN+FR + Swiss 19c (ScaDS-pad 9.28% CER; CATMuS EN+FR 13.95% vs v1 22.36% [-8.41 pp]; 1882 pale violet English letter conf 0.635 -> 0.830).",
+    },
+    "modern_cursive_ppocrv6_ft_synth_v2": {
+        "id": "modern_cursive_ppocrv6_ft_synth_v2",
+        "label": "Modern European Cursive & Technical Paper 19th-20th c. — Synthetic Realism V2 (PP-OCRv6 Synth V2, CC-BY-4.0)",
+        "path": _mpath("modern_cursive_ppocrv6_ft_synth_v2.safetensors"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "modern_cursive_ppocrv6_ft",
+        "license": "CC-BY-4.0",
+        "description": "Wave 10 100% commercial-safe Synthetic Realism v2 multilingual 19c-20c cursive specialist (pale violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style technical/millimeter/GZ paper): ScaDS-pad 9.03% CER (all-time best!), CATMuS EN+FR 14.18% CER (-8.18 pp), uphill pencil conf 0.870.",
     },
     "modern_cursive_ppocrv6_ft_synth_v1": {
         "id": "modern_cursive_ppocrv6_ft_synth_v1",
@@ -1060,6 +1096,21 @@ KRAKEN_SEG_MODELS: dict[str, dict[str, Any]] = {
         "path": "",
         "synthetic_augmented": False,
         "description": "Untouched stock Kraken blla.mlmodel baseline & region segmenter.",
+    },
+    "blla_wave10_commercial": {
+        "id": "blla_wave10_commercial",
+        "label": "Wave 10 Commercial Archival BLLA (CC-BY-4.0, 55/45 Soup + Papyrus/Postal/Aniline/Tech Paper)",
+        "path": _mpath("blla_wave10_commercial.mlmodel"),
+        "license": "CC-BY-4.0",
+        "synthetic_augmented": True,
+        "base_clean_model": "stock_blla",
+        "description": (
+            "100% commercial-safe (CC-BY-4.0, ZERO NC) 4-channel (--resize fail) GroupNorm Model Soup "
+            "(0.55 * Wave 7 + 0.45 * Wave 10 trained on mounted papyrus decoy-tag, postal cancellation/stamp, "
+            "violet aniline / pencil wide-gap, and dense technical paper pages). New commercial-safe "
+            "water-damaged German record (0.6988 Tri-F1 vs W7 0.6907) & cleanest postal-cancel segmentation "
+            "while retaining 99%+ of Wave 7 Arabic/Hebrew."
+        ),
     },
     "blla_wave9_commercial": {
         "id": "blla_wave9_commercial",

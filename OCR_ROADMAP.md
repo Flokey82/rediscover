@@ -851,6 +851,23 @@ Brought the new **NVIDIA GeForce RTX 5060 Ti 16GB** (`~/kraken-cuda-venv`, `torc
 - **Router Upgrades Live (`src/rediscover/ocr/script_router.py`):** Upgraded default routes for `german_kurrent` → `german_kurrent_ppocrv6_ft` (v3), `modern_cursive_19_20c` → `modern_cursive_ppocrv6_ft_synth_v1`, `arabic_naskh` → `arabic_naskh_ppocrv6_ft`, and `ethiopic_geez` → `ethiopic_geez_ppocrv6_ft` (v2).
 - **Synthetic Physics Validation:** `src/rediscover/ocr/synthetic/archival_artifacts.py` (Cellular-Automaton corner ink bleed, RTL/LTR end-of-line wet-ink smear, quill droplets, subtle water tide-lines, irregular folio edges) beat clean-only checkpoints even on **clean held-out benchmarks across 7 script families**.
 
+---
+
+### 14.13 Completed 8-Round ÖNB/WBR Non-Famous Archival Audit & Wave 10 Parallel Upgrade (`2026-12-27`)
+
+Sampled **61 unseen, non-famous archival manuscripts** across 8 structured rounds from the Austrian National Library (ÖNB Alma SRU + IIIF v3) and Wienbibliothek im Rathaus (WBR OAI-PMH + IIIF v2) — everyday correspondence, postcards, diaries, mounted papyri, modern 20c letters, and provincial Habsburg receipts ([`MASTER_8ROUND_SYNTHESIS_AND_GPU_PLAN.md`](data/eval/onb_rounds5_8_sampling_20261227/MASTER_8ROUND_SYNTHESIS_AND_GPU_PLAN.md)) — then shipped targeted Stage-0 hygiene, 4 Synthetic Realism v2 modules, and a 3-way parallel (**RTX 5060 Ti CUDA + AMD Radeon 890M ROCm + Zen 5 CPU**) Wave 10 upgrade:
+
+1. **Stage-0 Archival Hygiene & Routing (`src/rediscover/ocr/layout.py`, `escalation.py`, `script_router.py`):**
+   - `detect_archival_color_calibration_target()` (`0%` FP on Kodak/Imago RGBCMY targets), `isolate_mounted_papyrus_and_mask_tags()` with `non_warm_frac <= 0.06` painted-plate guard (**`11/11` real ÖNB papyri isolated with `0` false positives** across all 61 scans, rejecting Rudolf II's watercolor fish plate `onb_131D8995_c0010`), `normalize_oversized_display_hand()`, `detect_and_split_postcard_orientations()` (verified on 1908 split-back postcard `wbr_5352043`), Stage-2 `multilingual_probe_threshold=0.50` + `close_margin_threshold=0.12`, and 26th route **`modern_typewriter_print → ppocrv6_multilingual`**.
+2. **Synthetic Realism v2 (`src/rediscover/ocr/synthetic/archival_artifacts.py`):**
+   - Added `apply_aniline_ink_and_pencil_style()` (`violet_aniline`, `blue_ballpoint`, `soft_graphite_pencil`, `faded_purple_ribbon`), `apply_uphill_slant_line()`, `apply_postal_cancellation_and_stamp()`, and `compose_mounted_papyrus_with_decoy_tag()` (`35/35` unit tests passing).
+3. **Promoted Wave 10 Winners (100% Commercial-Safe → `frohrweck/rediscover-models`):**
+   - **`script_router_cnn_v5.onnx`** (`26` routes / `12` scripts, full-page parity): **NEW ALL-TIME Wild W1+W2+AU record `17/20 (85.0%)`**, `87.4%` v2 6-route, `6/6` Fraktur, and `3/8` Top-1 / `4/8` Top-2 on real Round 1–8 stress (`onb_131D09F1` typewriter hit, `onb_13254892` Rosenbaum Kurrent `0.73` hit, `onb_1321BF2E` pulled below `0.50` into Top-2 for 100% Stage-2 rescue).
+   - **`modern_cursive_ppocrv6_ft.safetensors`** (`CC-BY-4.0`, **100% pure human GT**, new Router default!): adds `CATMuS-Modern` 19c–20c English+French → slashes `CATMuS` EN+FR CER **`22.36% → 13.95%` (`-8.41 pp`)**, improves German `ScaDS-pad` `9.36% → 9.28%`, lifts 1882 pale violet English letter (`wbr_4912421`) **`0.635 → 0.830`**.
+   - **`modern_cursive_ppocrv6_ft_synth_v2.safetensors`** (`CC-BY-4.0`, `synthetic_augmented: True`): **ALL-TIME BEST `ScaDS-pad` `9.03%` CER**, `CATMuS` EN+FR `14.18%` (`-8.18 pp`), uphill pencil German (`onb_13219A12`) **`0.870`**.
+   - **`german_kurrent_ppocrv6_ft_synth_v2.safetensors`** (`CC-BY-SA-4.0`, `synthetic_augmented: True`): **NEW ALL-TIME `gold12_german_kurrent` record `0.7470` (`18.78%` CER)** — beats both `v3_synth` (`0.7365`) and `v3_clean` (`0.7435`), cuts `ScaDS-pad` `31.33% → 28.60%` (`-2.73 pp`), `dresden` `0.8978` (`4.69%` CER).
+   - **`blla_wave10_commercial.mlmodel`** (`CC-BY-4.0`, zero NC, `0.55×W7 + 0.45×W10` GroupNorm Soup): **NEW commercial-safe water-damaged German record `0.6988` Tri-F1** (vs W7 `0.6907`), cleanest postal-cancel segmentation (`29` lines), retains `99%+` of Wave 7 Arabic/Hebrew (`blla_wave7_commercial` kept as universal default).
+
 
 
 

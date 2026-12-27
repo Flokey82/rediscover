@@ -115,3 +115,38 @@ def test_full_archival_realism_pass_composes_cleanly() -> None:
     assert meta["wet_smear"]["smears"] >= 1
     assert meta["droplets"]["blots"] >= 1
     assert meta["cat_paw"]["steps"] >= 1
+
+
+def test_wave10_aniline_pencil_uphill_postal_and_papyrus_tag_generators() -> None:
+    from rediscover.ocr.layout import isolate_mounted_papyrus_and_mask_tags
+    from rediscover.ocr.synthetic.archival_artifacts import (
+        apply_aniline_ink_and_pencil_style,
+        apply_postal_cancellation_and_stamp,
+        apply_uphill_slant_line,
+        compose_mounted_papyrus_with_decoy_tag,
+    )
+
+    img, _ = _sample_page()
+
+    # 1. Violet aniline ink shifts ink strokes toward violet-blue (B > G) while keeping paper intact
+    for mode in ("violet_aniline", "blue_ballpoint", "soft_graphite_pencil", "faded_purple_ribbon"):
+        out_m, meta_m = apply_aniline_ink_and_pencil_style(img, mode=mode, seed=17)
+        assert out_m.shape == img.shape and meta_m["applied"] is True
+
+    # 2. Uphill baseline slant expands height cleanly without clipping
+    line_crop = img[55:115, 40:480].copy()
+    rot, rmeta = apply_uphill_slant_line(line_crop, angle_deg=7.5, seed=21)
+    assert rot.shape[1] == line_crop.shape[1] and rot.shape[0] >= line_crop.shape[0]
+    assert abs(rmeta["angle_deg"] - 7.5) < 0.01
+
+    # 3. Postal stamp + wavy cancellation stripes + circular postmark overlay
+    post, pmeta = apply_postal_cancellation_and_stamp(img, seed=33)
+    assert post.shape == img.shape and pmeta["stamp_box"] is not None
+
+    # 4. Synthetic mounted papyrus + decoy museum tag is cleanly caught by Stage-0 papyrus isolator!
+    pap_comp, pap_cmeta = compose_mounted_papyrus_with_decoy_tag(img, canvas_size=(1000, 720), seed=44)
+    assert pap_comp.shape == (720, 1000, 3)
+    assert len(pap_cmeta["tag_box"]) == 4
+    iso, imeta = isolate_mounted_papyrus_and_mask_tags(pap_comp)
+    assert imeta["applied"] is True and imeta["has_museum_tag_masked"] is True
+    assert iso.shape[0] < pap_comp.shape[0]

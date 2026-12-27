@@ -429,7 +429,7 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS, default_kraken_preset_for_script
     from rediscover.ocr.script_router import REGION_CLASSES, ROUTER_ROUTES
 
-    assert len(ROUTE_NAMES) == 25
+    assert len(ROUTE_NAMES) == 26
     assert len(SCRIPT_FAMILIES) == 12
     assert len(REGION_CLASSES) == 9
 
@@ -441,15 +441,18 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
         "tibetan_uchen",
         "glagolitic",
         "german_fraktur_print",
+        "modern_typewriter_print",
     ):
         assert new_route in ROUTER_ROUTES
 
     assert ROUTER_ROUTES["german_fraktur_print"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["modern_typewriter_print"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["greek_byzantine"]["kraken_preset"] == "greek_byz_ren_ppocrv6_ft"
     assert ROUTER_ROUTES["greek_uncial"]["kraken_preset"] == "ppocrv6_multilingual"
     assert ROUTER_ROUTES["german_kurrent"]["kraken_preset"] == "german_kurrent_ppocrv6_ft"
     assert ROUTER_ROUTES["german_kanzlei"]["kraken_preset"] == "ppocrv6_multilingual"
     assert ROUTER_ROUTES["arabic_naskh"]["kraken_preset"] == "arabic_naskh_ppocrv6_ft"
-    assert ROUTER_ROUTES["modern_cursive_19_20c"]["kraken_preset"] == "modern_cursive_ppocrv6_ft_synth_v1"
+    assert ROUTER_ROUTES["modern_cursive_19_20c"]["kraken_preset"] == "modern_cursive_ppocrv6_ft"
 
     # All 6 exotic / Slavonic / Tibetan routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (
@@ -544,10 +547,93 @@ def test_three_column_slicer_and_low_conf_multilingual_script_rescue() -> None:
         multilingual_scorer=_mock_multilingual,
     )
     assert rescued["recommended_route"] == "greek_byzantine"
-    assert rescued["kraken_preset"] == "greek_byz_ren_ft"
+    assert rescued["kraken_preset"] == "greek_byz_ren_ppocrv6_ft"
     assert rescued["tiebreaker"]["flipped"] is True
     assert rescued["tiebreaker"]["reason"] == "multilingual_unicode_script_rescue"
     assert rescued["tiebreaker"]["multilingual_probe"]["detected_script"] == "greek"
+
+
+def test_stage0_calibration_target_papyrus_tag_and_close_margin_tiebreak() -> None:
+    """Verify Wave 9 Stage-0 archival hygiene detectors and close-margin router tie-breaker."""
+    from rediscover.ocr.layout import (
+        detect_archival_color_calibration_target,
+        isolate_mounted_papyrus_and_mask_tags,
+        normalize_oversized_display_hand,
+    )
+    from rediscover.ocr.script_router import ROUTER_ROUTES, tiebreak_route_with_kraken
+
+    # 1. western_humanist_16c upgraded to Wave 9 PP-OCRv6 specialist
+    assert ROUTER_ROUTES["western_humanist_16c"]["kraken_preset"] == "western_humanist_16c_ppocrv6_ft"
+
+    # 2. Archival color-calibration target detector catches 6-bar RGBCMY chart & skips normal page
+    chart = np.full((360, 480, 3), 240, dtype=np.uint8)
+    bgr_bars = [
+        (20, 20, 220),   # red
+        (20, 220, 220),  # yellow
+        (30, 200, 30),   # green
+        (220, 210, 20),  # cyan
+        (220, 40, 20),   # blue
+        (210, 30, 210),  # magenta
+    ]
+    for idx, col in enumerate(bgr_bars):
+        x0 = 30 + idx * 70
+        chart[80:220, x0 : x0 + 55] = col
+    cal_hit = detect_archival_color_calibration_target(chart)
+    assert cal_hit["is_calibration_target"] is True
+    assert cal_hit["distinct_hue_bars"] >= 4
+
+    plain_page = np.full((360, 480, 3), (215, 225, 232), dtype=np.uint8)
+    for y in range(40, 320, 24):
+        cv2.line(plain_page, (40, y), (430, y), (35, 35, 40), 2)
+    cal_neg = detect_archival_color_calibration_target(plain_page)
+    assert cal_neg["is_calibration_target"] is False
+
+    # 3. Mounted brown papyrus fragment + bottom white shelfmark tag isolation
+    mount = np.full((600, 800, 3), (228, 236, 238), dtype=np.uint8)  # bright cream board
+    mount[70:360, 120:680] = (95, 132, 168)  # warm-brown papyrus fragment (BGR: R>B+70, S>100)
+    for y in range(110, 340, 36):
+        cv2.line(mount, (160, y), (620, y), (42, 48, 55), 3)
+    # Detached white printed museum shelfmark card at bottom
+    mount[450:555, 240:560] = (245, 245, 245)
+    cv2.putText(mount, "K 00492 (R/V)", (280, 515), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (25, 25, 25), 2)
+    pap_out, pap_meta = isolate_mounted_papyrus_and_mask_tags(mount)
+    assert pap_meta["applied"] is True
+    assert pap_meta["has_museum_tag_masked"] is True
+    assert pap_out.shape[0] < mount.shape[0]
+
+    # Negative check: normal text page must NOT trigger papyrus isolation
+    _, pap_neg = isolate_mounted_papyrus_and_mask_tags(plain_page)
+    assert pap_neg["applied"] is False
+
+    # 4. Close-margin tie-breaker triggers even if conf >= conf_threshold when (p1 - p2) < 0.12
+    close_res = {
+        "valid": True,
+        "recommended_route": "european_early_modern",
+        "kraken_preset": "european_vernacular_em_ft",
+        "confidence": 0.435,
+        "top_routes": [
+            {"route": "european_early_modern", "prob": 0.435},
+            {"route": "german_kurrent", "prob": 0.394},
+        ],
+    }
+    strip = _make_line_strip(width=340, height=64, pattern="slanted_loops")
+
+    def _mock_close(_img: np.ndarray, route_name: str) -> dict:
+        if route_name == "german_kurrent":
+            return {"ok": True, "confidence": 0.93, "text": "Fortsetzung des Protocolles vom 7. August 1848"}
+        return {"ok": True, "confidence": 0.55, "text": "xzq vbn"}
+
+    out_close = tiebreak_route_with_kraken(
+        dict(close_res),
+        [{"image": strip, "bbox": [0, 0, 340, 64], "energy": 5.0}],
+        conf_threshold=0.40,
+        close_margin_threshold=0.12,
+        enable_multilingual_rescue=False,
+        line_scorer=_mock_close,
+    )
+    assert out_close["tiebreaker"]["triggered"] is True
+    assert out_close["tiebreaker"]["flipped"] is True
+    assert out_close["recommended_route"] == "german_kurrent"
 
 
 

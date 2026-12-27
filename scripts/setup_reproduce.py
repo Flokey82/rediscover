@@ -67,18 +67,22 @@ KRAKEN_COMMERCIAL_SAFE_MODELS: tuple[tuple[str, str], ...] = (
     ("hebrew_commercial_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/hebrew_commercial_ppocrv6_ft.safetensors"),
     ("coptic_commercial_ft.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/coptic_commercial_ft.mlmodel"),
     ("greek_papyrus_commercial_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_commercial_ppocrv6_ft.safetensors"),
+    ("modern_cursive_ppocrv6_ft.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/modern_cursive_ppocrv6_ft.safetensors"),
     ("pp-ocrv6-ethiopic.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-ethiopic.safetensors"),
     ("pp-ocrv6-medium.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/pp-ocrv6-medium.safetensors"),
 )
 
 KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
+    ("blla_wave10_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave10_commercial.mlmodel"),
     ("blla_wave9_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave9_commercial.mlmodel"),
     ("blla_wave7_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave7_commercial.mlmodel"),
     ("blla_wave6_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave6_commercial.mlmodel"),
     ("blla_wave5_commercial.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/blla_wave5_commercial.mlmodel"),
     ("german_kanzlei_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kanzlei_ft_synth_v2.mlmodel"),
     ("german_kurrent_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ft_synth_v2.mlmodel"),
+    ("german_kurrent_ppocrv6_ft_synth_v2.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ppocrv6_ft_synth_v2.safetensors"),
     ("german_kurrent_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/german_kurrent_ppocrv6_ft_synth_v1.safetensors"),
+    ("modern_cursive_ppocrv6_ft_synth_v2.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/modern_cursive_ppocrv6_ft_synth_v2.safetensors"),
     ("modern_cursive_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/modern_cursive_ppocrv6_ft_synth_v1.safetensors"),
     ("arabic_naskh_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_naskh_ppocrv6_ft_synth_v1.safetensors"),
     ("western_humanist_16c_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_humanist_16c_ppocrv6_ft_synth_v1.safetensors"),

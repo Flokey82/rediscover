@@ -89,6 +89,34 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
     # 1. STRICTLY COMMERCIAL-SAFE REPO (`frohrweck/rediscover-models`)
     # =========================================================================
     HfModelReleaseItem(
+        filename="blla_wave10_commercial.mlmodel",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=(
+            "s13_arabic_agapet",
+            "greek_eparchos_16c",
+            "syriac_onb_syr1",
+            "s13_french_cremma17",
+            "s13_german_bbaw_waterdamaged",
+            "s13_german_bbaw_kanzlei",
+            "s13_german_dresden_kurrent",
+            "latin_paris_bible_gothic",
+            "latin_onb_2160_9c_carol",
+            "latin_onb_3891_13c",
+            "italian_htromance_med",
+            "layout_cbad2017_complex",
+        ),
+        extra_licenses=("CC-BY-4.0", "MIT", "Apache-2.0"),
+        wave="wave10",
+        synthetic_augmented=True,
+        notes=(
+            "100% commercial-safe (CC-BY-4.0, ZERO NC) 4-channel (--resize fail) GroupNorm Model Soup "
+            "(0.55*Wave7 + 0.45*Wave10 trained on mounted papyrus decoy-tag, postal cancellation/stamp, "
+            "violet/pencil wide-gap, and dense technical paper pages). New commercial-safe water-damaged German record "
+            "(0.6988 Tri-F1 vs W7 0.6907) & cleanest postal-cancel segmentation while preserving 99%+ of W7 Arabic/Hebrew."
+        ),
+    ),
+    HfModelReleaseItem(
         filename="blla_wave9_commercial.mlmodel",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
@@ -230,6 +258,16 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         notes="Wave 9 v3 clean (12px-padded ScaDS 10k + Basel + Swiss19c + Dresden x2 + Bullinger): gold12 0.7435 / 18.78% CER, Dresden 0.9146 / 4.26% CER.",
     ),
     HfModelReleaseItem(
+        filename="german_kurrent_ppocrv6_ft_synth_v2.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_german_dresden_kurrent", "s13_german_kurrent_19c_swiss"),
+        extra_licenses=("MIT", "CC-BY-4.0", "CC-BY-SA-4.0", "Apache-2.0"),
+        wave="wave10",
+        synthetic_augmented=True,
+        notes="Wave 10 Synthetic Realism v2 Kurrent specialist (violet aniline, soft-graphite pencil, uphill slant, CA corner bleed, wet-ink smears): gold12 0.7470 / 18.78% CER (beats v3_synth & v3_clean!), Dresden 0.8978 / 4.69% CER, ScaDS-pad 28.60% (-2.73 pp vs v3_synth).",
+    ),
+    HfModelReleaseItem(
         filename="german_kurrent_ppocrv6_ft_synth_v1.safetensors",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
@@ -238,6 +276,26 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         wave="wave9",
         synthetic_augmented=True,
         notes="Wave 9 archival-hardened Kurrent specialist (bleed-through, CA corner ink bleed, wet-ink smear, graph/lined paper): Dresden 4.53% CER / 193 hits, #1 Stuttgart 1888 graph paper (0.9621 conf).",
+    ),
+    HfModelReleaseItem(
+        filename="modern_cursive_ppocrv6_ft.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_german_kurrent_19c_swiss", "em_catmus_modern_multilang"),
+        extra_licenses=("CC-BY-4.0",),  # ScaDS.AI CC-BY-4.0 + CATMuS-Modern EN+FR CC-BY-4.0 + Swiss 19c CC-BY-4.0 (100% pure human GT!)
+        wave="wave10",
+        synthetic_augmented=False,
+        notes="Wave 10 strictly clean pure-human-GT 19c-20c multilingual (German + English + French) cursive specialist: ScaDS-pad 9.28% CER, CATMuS-Modern EN+FR 13.95% CER (-8.41 pp vs v1 22.36%), real 1882 pale violet English letter conf 0.635 -> 0.830.",
+    ),
+    HfModelReleaseItem(
+        filename="modern_cursive_ppocrv6_ft_synth_v2.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_german_kurrent_19c_swiss", "em_catmus_modern_multilang"),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),
+        wave="wave10",
+        synthetic_augmented=True,
+        notes="Wave 10 Synthetic Realism v2 multilingual 19c-20c cursive specialist (violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style tech paper): ScaDS-pad 9.03% CER (all-time best!), CATMuS EN+FR 14.18% CER (-8.18 pp), uphill pencil conf 0.870.",
     ),
     HfModelReleaseItem(
         filename="modern_cursive_ppocrv6_ft_synth_v1.safetensors",
