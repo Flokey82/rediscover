@@ -916,6 +916,17 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "license": "CC-BY-4.0",
         "description": "Wave 12 100% commercial-safe CC-BY-4.0 Urdu Nastaliq specialist (NUST-UHWR 7.5k CC-BY-4.0 + calfa-ai/RASAM Apache-2.0, zero NC HPMD): HALVES Urdu Nastaliq CER on held-out NUST-UHWR val (32.87% 0-shot -> 16.56% CER!).",
     },
+    "persian_nastaliq_commercial_ppocrv6_ft_synth_v1": {
+        "id": "persian_nastaliq_commercial_ppocrv6_ft_synth_v1",
+        "label": "Classical Persian Nasta'liq — Commercial 4-Way WiSE-FT Soup (PP-OCRv6 Synth V1, CC-BY-4.0)",
+        "path": _mpath("persian_nastaliq_commercial_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "ppocrv6_multilingual",
+        "license": "CC-BY-4.0",
+        "description": "Wave 12C 100% commercial-safe CC-BY-4.0 Persian Nasta'liq 4-way UUID-aligned WiSE-FT soup (0.45 Persian-pruned pp-ocrv6-medium + 0.25 Ganjoor/RASAM/Agapet + 0.15 IranNastaliq OFL kashida/vermilion/jadwal synth + 0.15 real NUST-UHWR Nastaliq, bn=base, ZERO NC HPMD): slashes zero-shot HPMD Persian CER 32.88% -> 27.90% (N=500, -4.98 pp!) and 32.03% -> 27.65% across all 734 official HPMD test lines (-4.38 pp)!",
+    },
     "coptic_commercial_ppocrv6_ft_synth_v1": {
         "id": "coptic_commercial_ppocrv6_ft_synth_v1",
         "label": "Sahidic Coptic Uncial Codices & Cross-Codex — Commercial 2D-Attention (PP-OCRv6 Synth V1, CC-BY-SA-4.0)",

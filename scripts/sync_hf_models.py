@@ -345,6 +345,16 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         notes="Wave 12 100% commercial-safe Urdu Nastaliq PP-OCRv6 (NUST-UHWR 7.5k CC-BY-4.0 + RASAM Apache-2.0, zero NC HPMD): HALVES Urdu Nastaliq CER on held-out NUST-UHWR val (32.87% 0-shot -> 16.56% CER!).",
     ),
     HfModelReleaseItem(
+        filename="persian_nastaliq_commercial_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_arabic_agapet", "s13_arabic_haam"),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),  # 4-way WiSE-FT soup: pp-ocrv6-medium + Ganjoor/IranNastaliq OFL + RASAM Apache-2.0 + Agapet/HAAM + NUST-UHWR CC-BY-4.0 (ZERO NC HPMD!)
+        wave="wave12c",
+        synthetic_augmented=True,
+        notes="Wave 12C 100% commercial-safe CC-BY-4.0 Persian Nasta'liq 4-way WiSE-FT soup (bn=base, ZERO NC HPMD): slashes zero-shot HPMD Persian CER 32.88% -> 27.90% (N=500, -4.98 pp!) and 32.03% -> 27.65% across all 734 official HPMD test lines (-4.38 pp)!",
+    ),
+    HfModelReleaseItem(
         filename="coptic_commercial_ppocrv6_ft_synth_v1.safetensors",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",

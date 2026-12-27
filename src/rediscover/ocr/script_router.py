@@ -287,7 +287,7 @@ ROUTER_ROUTES: dict[str, dict[str, Any]] = {
         "region": "south_asia_iran",
         "default_century": 16.0,
         "kraken_preset": "persian_nastaliq_ppocrv6_ft",
-        "commercial_preset": "ppocrv6_multilingual",
+        "commercial_preset": "persian_nastaliq_commercial_ppocrv6_ft_synth_v1",
         "kraken_fallback": "arabic_muharaf",
         "vlm_rescue": "Gemma-4-26B-A4B-it-MTP-GGUF",
         "rtl": True,

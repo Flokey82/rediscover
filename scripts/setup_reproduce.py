@@ -95,6 +95,7 @@ KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
     ("ethiopic_geez_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ppocrv6_ft_synth_v1.safetensors"),
     ("hebrew_commercial_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/hebrew_commercial_ppocrv6_ft_synth_v1.safetensors"),
     ("coptic_commercial_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/coptic_commercial_ppocrv6_ft_synth_v1.safetensors"),
+    ("persian_nastaliq_commercial_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/persian_nastaliq_commercial_ppocrv6_ft_synth_v1.safetensors"),
     ("greek_papyrus_commercial_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_papyrus_commercial_ppocrv6_ft_synth_v1.safetensors"),
     ("latin_gothic_mufi_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/latin_gothic_mufi_ppocrv6_ft_synth_v1.safetensors"),
     ("western_early_modern_ft_synth_v2.mlmodel", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_early_modern_ft_synth_v2.mlmodel"),
