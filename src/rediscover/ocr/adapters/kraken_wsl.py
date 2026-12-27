@@ -127,11 +127,14 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "german_kurrent_ppocrv6_ft": "w9_v3_clean",
     "german_kurrent_ppocrv6_ft_synth_v1": "w9_synth_v1",
     "german_kurrent_ppocrv6_ft_synth_v2": "w10_synth_v2",
-    "modern_cursive_ppocrv6_ft": "w10_v1_clean",
+    "german_kanzlei_commercial_ppocrv6_ft": "w11_v1_comm_clean",
+    "modern_cursive_ppocrv6_ft": "w11_v3_clean",
     "modern_cursive_ppocrv6_ft_synth_v1": "w9_synth_v1",
     "modern_cursive_ppocrv6_ft_synth_v2": "w10_synth_v2",
-    "arabic_naskh_ppocrv6_ft": "w9_v1_clean",
+    "modern_cursive_ppocrv6_ft_synth_v3": "w11_synth_v3",
+    "arabic_naskh_ppocrv6_ft": "w11_v2_rasam_clean",
     "arabic_naskh_ppocrv6_ft_synth_v1": "w9_synth_v1",
+    "arabic_naskh_ppocrv6_ft_synth_v2": "w11_synth_v2",
     "western_humanist_16c_ppocrv6_ft": "w9_v1_clean",
     "western_humanist_16c_ppocrv6_ft_synth_v1": "w9_synth_v1",
     "latin_medieval_onb_ppocrv6_ft_synth_v1": "w9_onb_synth_v1",
@@ -732,15 +735,36 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "license": "CC-BY-SA-4.0",
         "description": "100% commercial-safe CC-BY-SA-4.0 synthetic-hardened Kurrent specialist trained fresh from pp-ocrv6-medium with bleed-through, CA corner ink bleed, wet-ink smears, droplets, Kadelle initials, and lined/graph paper (gold12 0.7401 / 19.08% CER; Dresden 4.53% CER / 193 hits; #1 on Stuttgart 1888 graph paper 0.9621 conf).",
     },
+    "german_kanzlei_commercial_ppocrv6_ft": {
+        "id": "german_kanzlei_commercial_ppocrv6_ft",
+        "label": "Early New High German Kanzleischrift 15th-17th c. — Commercial Clean (PP-OCRv6, CC-BY-4.0)",
+        "path": _mpath("german_kanzlei_commercial_ppocrv6_ft.safetensors"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": False,
+        "license": "CC-BY-4.0",
+        "description": "Wave 11 100% commercial-safe CC-BY-4.0 German Kanzlei PP-OCRv6 specialist (BBAW 15c + BBAW Water-Damaged + ICFHR 2016 + Königsfelden + Dresden 1665, ZERO StABS Ratsbuch NC): beats NC champion zero-shot on unseen Habsburg Tyrol READ 2016 Bozen (6.66% CER / 30.8% exact vs NC 6.98% & 0-shot 20.47%!) and ICFHR 2016 (0.8087 vs NC 0.8017)!",
+    },
     "modern_cursive_ppocrv6_ft": {
         "id": "modern_cursive_ppocrv6_ft",
-        "label": "Modern European Cursive 19th-20th c. — Multilingual Clean (PP-OCRv6, CC-BY-4.0)",
+        "label": "Modern European Cursive 18th-20th c. — Multilingual Clean (PP-OCRv6 v3, CC-BY-4.0)",
         "path": _mpath("modern_cursive_ppocrv6_ft.safetensors"),
         "script": "european",
         "rtl": False,
         "synthetic_augmented": False,
         "license": "CC-BY-4.0",
-        "description": "Wave 10 100% commercial-safe pure-human-GT multilingual (German + English + French) 19th-20th c. cursive specialist trained on 12px-padded ScaDS 10k + CATMuS-Modern EN+FR + Swiss 19c (ScaDS-pad 9.28% CER; CATMuS EN+FR 13.95% vs v1 22.36% [-8.41 pp]; 1882 pale violet English letter conf 0.635 -> 0.830).",
+        "description": "Wave 11 100% commercial-safe pure-human-GT multilingual (German + English + French) 18th-20th c. cursive specialist (12px-padded ScaDS 10k + CATMuS-Modern EN+FR + Bentham 19c EN + Swiss 19c): Bentham 3.14% CER (54.8% exact!), unseen 20c English IAM 9.53% CER (first sub-10%!), unseen 20c French RIMES 11.22%, CATMuS EN+FR 13.37%, ScaDS-pad 9.40%.",
+    },
+    "modern_cursive_ppocrv6_ft_synth_v3": {
+        "id": "modern_cursive_ppocrv6_ft_synth_v3",
+        "label": "Modern European Cursive & Technical Paper 18th-20th c. — Synthetic Realism V3 (PP-OCRv6 Synth V3, CC-BY-4.0)",
+        "path": _mpath("modern_cursive_ppocrv6_ft_synth_v3.safetensors"),
+        "script": "european",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "modern_cursive_ppocrv6_ft",
+        "license": "CC-BY-4.0",
+        "description": "Wave 11 100% commercial-safe Synthetic Realism v2 + Bentham EN multilingual cursive specialist (violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style tech paper): ALL-TIME BEST ScaDS-pad 9.01%, Bentham 3.10% (54.8% exact!), unseen RIMES 11.16% (39.60% WER!), unseen IAM 9.81%, CATMuS EN+FR 13.77%.",
     },
     "modern_cursive_ppocrv6_ft_synth_v2": {
         "id": "modern_cursive_ppocrv6_ft_synth_v2",
@@ -751,7 +775,7 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "synthetic_augmented": True,
         "base_clean_model": "modern_cursive_ppocrv6_ft",
         "license": "CC-BY-4.0",
-        "description": "Wave 10 100% commercial-safe Synthetic Realism v2 multilingual 19c-20c cursive specialist (pale violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style technical/millimeter/GZ paper): ScaDS-pad 9.03% CER (all-time best!), CATMuS EN+FR 14.18% CER (-8.18 pp), uphill pencil conf 0.870.",
+        "description": "Wave 10 100% commercial-safe Synthetic Realism v2 multilingual 19c-20c cursive specialist (pale violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style technical/millimeter/GZ paper): ScaDS-pad 9.03% CER, CATMuS EN+FR 14.18% CER (-8.18 pp), uphill pencil conf 0.870.",
     },
     "modern_cursive_ppocrv6_ft_synth_v1": {
         "id": "modern_cursive_ppocrv6_ft_synth_v1",
@@ -766,13 +790,24 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
     },
     "arabic_naskh_ppocrv6_ft": {
         "id": "arabic_naskh_ppocrv6_ft",
-        "label": "Classical Arabic Naskh Bookhand — 2D-Attention (Commercial-Safe Clean, CC-BY-4.0)",
+        "label": "Classical Arabic Naskh & Maghrebi Bookhand — 2D-Attention (Commercial-Safe Clean v2, CC-BY-4.0)",
         "path": _mpath("arabic_naskh_ppocrv6_ft.safetensors"),
         "script": "arabic",
         "rtl": True,
         "synthetic_augmented": False,
         "license": "CC-BY-4.0",
-        "description": "100% commercial-safe CC-BY-4.0 Kraken 7 PP-OCRv6 Arabic Naskh specialist (pruned Arabic-only codec) on Agapet + HAAM (zero Muharaf PageXML/PGP NC). gold20_arabic_regional 0.4976 (702 hits); Agapet 0.8299 (1,661 hits).",
+        "description": "Wave 11 100% commercial-safe CC-BY-4.0 Kraken 7 PP-OCRv6 Arabic Naskh v2 specialist (calfa-ai/RASAM Apache-2.0 x2 + Agapet + HAAM CC-BY-4.0, gentle LR 1.2e-4, zero Muharaf PageXML/PGP NC): SHATTERS commercial Arabic record on gold20_arabic_regional 0.5475 (+0.0499 vs v1!), agapet 0.8459, and beats 0-shot on unseen British Library RASM 2019 Arabic Science (26.36% nodia CER vs 27.68% 0-shot)!",
+    },
+    "arabic_naskh_ppocrv6_ft_synth_v2": {
+        "id": "arabic_naskh_ppocrv6_ft_synth_v2",
+        "label": "Classical Arabic Naskh & Maghrebi — Archival Hardened (PP-OCRv6 Synth V2, CC-BY-4.0)",
+        "path": _mpath("arabic_naskh_ppocrv6_ft_synth_v2.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "arabic_naskh_ppocrv6_ft",
+        "license": "CC-BY-4.0",
+        "description": "Wave 11 commercial-safe CC-BY-4.0 Arabic Naskh + Maghrebi synth v2 (RASAM Apache-2.0 x2 + Agapet + HAAM + rasam_synth + agapet_synth): ALL-TIME agapet 0.8482, gold20_arabic_regional 0.5460 (+0.0332 vs synth_v1!), unseen British Library RASM 2019 Arabic Science 26.54% nodia CER (3.1% exact, beats 0-shot 27.68%), unseen KHATT 48.54%.",
     },
     "arabic_naskh_ppocrv6_ft_synth_v1": {
         "id": "arabic_naskh_ppocrv6_ft_synth_v1",
@@ -1339,23 +1374,25 @@ def default_kraken_preset_for_script(script: str, distro: str | None = None) -> 
             return "arabic_documentary_ft"
         return "arabic_muharaf" if is_wsl_kraken_model_installed("arabic_muharaf", distro=distro) else "arabic_tarima"
     if sc == "latin":
-        return "latin_catmus"
+        return "latin_gothic_mufi_ppocrv6_ft"
     if sc in {"european", "english", "french", "dutch", "german"}:
         # Keep broad multi-author McCATMuS as general default (17th-c. French/English correspondence);
         # route 16th-c. Humanist Latin (western_early_modern_ft) and German Kanzlei/Kurrent explicitly!
         return "european_mccatmus"
     if sc == "greek":
+        if is_wsl_kraken_model_installed("greek_byz_ren_ppocrv6_ft", distro=distro):
+            return "greek_byz_ren_ppocrv6_ft"
         if is_wsl_kraken_model_installed("greek_byz_ren_ft", distro=distro):
             return "greek_byz_ren_ft"
         return "greek_minuscule"
     if sc == "syriac":
-        return "syriac_codex_ft"
+        return "syriac_codex_ppocrv6_ft"
     if sc in {"cyrillic", "slavonic"}:
         return "slavonic_cyrillic"
     if sc == "coptic":
         return "coptic_codex_ft"
     if sc == "armenian":
-        return "armenian_codex_ft"
+        return "armenian_codex_ppocrv6_ft"
     if sc in {"ethiopic", "geez"}:
         return "ethiopic_geez_ppocrv6_ft"
     if sc in {"devanagari", "sanskrit"}:

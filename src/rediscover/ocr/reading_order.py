@@ -954,13 +954,14 @@ def merge_collinear_single_column_lines(
     y_tol_ratio: float = 0.45,
     max_gap_h_mult: float = 4.2,
     max_gap_w_frac: float = 0.24,
+    guard_multi_column: bool = True,
 ) -> dict[str, Any]:
     """Merge shattered same-row line fragments on wide-spaced single-column personal letters.
 
-    Strictly gated on `layout_mode == "single_column"` so multi-column codices, frame catenae,
-    and ruled tables are never accidentally spliced across column gutters. Fixes BLLA line
-    shattering observed on wide-spaced 19th-c. Austrian personal letters (e.g. Johann Strauss II
-    1855: 15 lines -> 27 word shards; Rosa Papier-Paumgartner 1889: 10 lines -> 18 shards).
+    Strictly gated on `layout_mode == "single_column"` AND an optional vertical-gutter valley check
+    (`guard_multi_column=True`) so multi-column codices, frame catenae, and ruled tables are never
+    accidentally spliced across column gutters. Fixes BLLA line shattering observed on wide-spaced
+    19th-c. Austrian personal letters (`wbr_4354603`, Johann Strauss II 1855, Rosa Papier 1889).
     """
     if not lines or layout_mode != "single_column" or page_w <= 0:
         return {
@@ -991,6 +992,21 @@ def merge_collinear_single_column_lines(
             "original_count": len(lines),
             "final_count": len(lines),
         }
+
+    # Multi-column valley safety guard: refuse to stitch across a clean column gutter!
+    if guard_multi_column and len(indexed) >= 8:
+        cx0 = min(it["_m"][0] for it in indexed)
+        cx1 = max(it["_m"][2] for it in indexed)
+        cw = max(1.0, cx1 - cx0)
+        valleys = _find_vertical_valley_splits(indexed, cx0, cx1, cw, max_splits=2)
+        if valleys:
+            return {
+                "lines": list(lines),
+                "merged_count": 0,
+                "original_count": len(lines),
+                "final_count": len(lines),
+                "skipped_reason": f"detected_multi_column_valleys({len(valleys)})",
+            }
 
     med_h = float(statistics.median(heights)) if heights else 32.0
     y_tol = max(14.0, y_tol_ratio * med_h)

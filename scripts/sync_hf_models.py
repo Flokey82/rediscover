@@ -278,14 +278,33 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         notes="Wave 9 archival-hardened Kurrent specialist (bleed-through, CA corner ink bleed, wet-ink smear, graph/lined paper): Dresden 4.53% CER / 193 hits, #1 Stuttgart 1888 graph paper (0.9621 conf).",
     ),
     HfModelReleaseItem(
+        filename="german_kanzlei_commercial_ppocrv6_ft.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_german_bbaw_kanzlei", "s13_german_bbaw_waterdamaged", "s13_german_icfhr2016_kanzlei", "s13_german_dresden_kurrent"),
+        extra_licenses=("CC-BY-4.0",),  # Koenigsfelden CC-BY-4.0; ZERO StABS Ratsbuch NC!
+        wave="wave11",
+        notes="Wave 11 100% commercial-safe German Kanzlei PP-OCRv6: beats NC champion zero-shot on unseen Habsburg Tyrol READ 2016 Bozen (6.66% CER / 30.8% exact vs NC 6.98% & 0-shot 20.47%) and ICFHR 2016 (0.8087).",
+    ),
+    HfModelReleaseItem(
         filename="modern_cursive_ppocrv6_ft.safetensors",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
         registry_datasets=("s13_german_kurrent_19c_swiss", "em_catmus_modern_multilang"),
-        extra_licenses=("CC-BY-4.0",),  # ScaDS.AI CC-BY-4.0 + CATMuS-Modern EN+FR CC-BY-4.0 + Swiss 19c CC-BY-4.0 (100% pure human GT!)
-        wave="wave10",
+        extra_licenses=("CC-BY-4.0",),  # ScaDS.AI CC-BY-4.0 + CATMuS-Modern EN+FR CC-BY-4.0 + Bentham-HTR train CC-BY-4.0 + Swiss 19c CC-BY-4.0
+        wave="wave11",
         synthetic_augmented=False,
-        notes="Wave 10 strictly clean pure-human-GT 19c-20c multilingual (German + English + French) cursive specialist: ScaDS-pad 9.28% CER, CATMuS-Modern EN+FR 13.95% CER (-8.41 pp vs v1 22.36%), real 1882 pale violet English letter conf 0.635 -> 0.830.",
+        notes="Wave 11 v3 strictly clean pure-human-GT multilingual (DE+EN+FR) 18c-20c cursive specialist (+ Bentham EN train): Bentham 3.14% CER (54.8% exact), unseen IAM 9.53% (first sub-10%!), unseen RIMES 11.22%, CATMuS 13.37%, ScaDS-pad 9.40%.",
+    ),
+    HfModelReleaseItem(
+        filename="modern_cursive_ppocrv6_ft_synth_v3.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_german_kurrent_19c_swiss", "em_catmus_modern_multilang"),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),
+        wave="wave11",
+        synthetic_augmented=True,
+        notes="Wave 11 Synthetic Realism v2 + Bentham EN multilingual cursive specialist: ALL-TIME BEST ScaDS-pad 9.01%, Bentham 3.10% (54.8% exact), unseen RIMES 11.16% (39.60% WER), unseen IAM 9.81%, CATMuS 13.77%.",
     ),
     HfModelReleaseItem(
         filename="modern_cursive_ppocrv6_ft_synth_v2.safetensors",
@@ -295,7 +314,7 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         extra_licenses=("CC-BY-4.0", "Apache-2.0"),
         wave="wave10",
         synthetic_augmented=True,
-        notes="Wave 10 Synthetic Realism v2 multilingual 19c-20c cursive specialist (violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style tech paper): ScaDS-pad 9.03% CER (all-time best!), CATMuS EN+FR 14.18% CER (-8.18 pp), uphill pencil conf 0.870.",
+        notes="Wave 10 Synthetic Realism v2 multilingual 19c-20c cursive specialist (violet aniline, blue ballpoint, soft-graphite pencil, uphill slant + 10-style tech paper): ScaDS-pad 9.03% CER, CATMuS EN+FR 14.18% CER (-8.18 pp), uphill pencil conf 0.870.",
     ),
     HfModelReleaseItem(
         filename="modern_cursive_ppocrv6_ft_synth_v1.safetensors",
@@ -312,9 +331,19 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
         registry_datasets=("s13_arabic_agapet", "s13_arabic_haam"),
-        extra_licenses=("CC-BY-4.0",),
-        wave="wave9",
-        notes="100% commercial-safe Arabic Naskh PP-OCRv6 (pruned Arabic-only codec, zero Muharaf PageXML/PGP NC): gold20 0.4976 (702 hits), Agapet 0.8299 (1,661 hits).",
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),  # + calfa-ai/RASAM Apache-2.0!
+        wave="wave11",
+        notes="Wave 11 v2 100% commercial-safe Arabic Naskh + Maghrebi PP-OCRv6 (RASAM Apache-2.0 x2 + Agapet + HAAM, zero Muharaf PageXML/PGP NC): SHATTERS commercial Arabic record on gold20 0.5475 (+0.0499!), agapet 0.8459, and beats 0-shot on unseen British Library RASM 2019 Arabic Science (26.36% nodia CER).",
+    ),
+    HfModelReleaseItem(
+        filename="arabic_naskh_ppocrv6_ft_synth_v2.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_arabic_agapet", "s13_arabic_haam"),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),
+        wave="wave11",
+        synthetic_augmented=True,
+        notes="Wave 11 commercial-safe Arabic Naskh + Maghrebi synth v2 (RASAM x2 + Agapet + HAAM + rasam_synth + agapet_synth): ALL-TIME agapet 0.8482, gold20 0.5460 (+0.0332 vs synth_v1!), unseen BL RASM 2019 26.54% nodia CER (3.1% exact), unseen KHATT 48.54%.",
     ),
     HfModelReleaseItem(
         filename="arabic_naskh_ppocrv6_ft_synth_v1.safetensors",

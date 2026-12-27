@@ -411,7 +411,7 @@ def test_wave_c_top2_tiebreaker_and_greek_uncial_route() -> None:
     assert out_flip["tiebreaker"]["triggered"] is True
     assert out_flip["tiebreaker"]["flipped"] is True
     assert out_flip["recommended_route"] == "hebrew_genizah"
-    assert out_flip["kraken_preset"] == "hebrew_genizah_ft"
+    assert out_flip["kraken_preset"] == "hebrew_genizah_ppocrv6_ft"
     assert out_flip["top_routes"][0]["route"] == "hebrew_genizah"
 
     # 4. Graceful error fallback keeps CNN visual winner
@@ -427,7 +427,7 @@ def test_wave_c_top2_tiebreaker_and_greek_uncial_route() -> None:
 def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     """Verify the expanded 18-route / 10-script taxonomy, OCR-ready Slavonic, and triage-only exotic flags."""
     from rediscover.ocr.adapters.kraken_wsl import KRAKEN_MODELS, default_kraken_preset_for_script
-    from rediscover.ocr.script_router import REGION_CLASSES, ROUTER_ROUTES
+    from rediscover.ocr.script_router import REGION_CLASSES, ROUTER_ROUTES, resolve_preset_for_route
 
     assert len(ROUTE_NAMES) == 26
     assert len(SCRIPT_FAMILIES) == 12
@@ -450,16 +450,25 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     assert ROUTER_ROUTES["greek_byzantine"]["kraken_preset"] == "greek_byz_ren_ppocrv6_ft"
     assert ROUTER_ROUTES["greek_uncial"]["kraken_preset"] == "ppocrv6_multilingual"
     assert ROUTER_ROUTES["german_kurrent"]["kraken_preset"] == "german_kurrent_ppocrv6_ft"
-    assert ROUTER_ROUTES["german_kanzlei"]["kraken_preset"] == "ppocrv6_multilingual"
+    assert ROUTER_ROUTES["german_kanzlei"]["kraken_preset"] == "german_kanzlei_commercial_ppocrv6_ft"
+    assert ROUTER_ROUTES["latin_medieval"]["kraken_preset"] == "latin_gothic_mufi_ppocrv6_ft"
     assert ROUTER_ROUTES["arabic_naskh"]["kraken_preset"] == "arabic_naskh_ppocrv6_ft"
     assert ROUTER_ROUTES["modern_cursive_19_20c"]["kraken_preset"] == "modern_cursive_ppocrv6_ft"
+
+    # Verify commercial_only resolver maps every NC default route cleanly to a commercial-safe twin!
+    assert resolve_preset_for_route("german_kanzlei", commercial_only=True) == "german_kanzlei_commercial_ppocrv6_ft"
+    assert resolve_preset_for_route("hebrew_genizah", commercial_only=True) == "hebrew_commercial_ppocrv6_ft"
+    assert resolve_preset_for_route("arabic_documentary", commercial_only=True) == "arabic_naskh_ppocrv6_ft"
+    assert resolve_preset_for_route("syriac_codex", commercial_only=True) == "syriac_codex_commercial_ft"
+    assert resolve_preset_for_route("coptic_codex", commercial_only=True) == "coptic_commercial_ft"
+    assert resolve_preset_for_route("sanskrit_devanagari", commercial_only=True) == "sanskrit_devanagari_ccby_ft"
 
     # All 6 exotic / Slavonic / Tibetan routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (
         ("slavonic_cyrillic", "cyrillic", "slavonic_cyrillic"),
         ("coptic_codex", "coptic", "coptic_codex_ft"),
         ("ethiopic_geez", "ethiopic", "ethiopic_geez_ppocrv6_ft"),
-        ("armenian_bolorgir", "armenian", "armenian_codex_ft"),
+        ("armenian_bolorgir", "armenian", "armenian_codex_ppocrv6_ft"),
         ("sanskrit_devanagari", "devanagari", "sanskrit_devanagari_ft"),
         ("tibetan_uchen", "tibetan", "tibetan_pecha_ccby_ft"),
     ):

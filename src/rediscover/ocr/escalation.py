@@ -52,6 +52,7 @@ from rediscover.ocr.flowlines import reconstruct_flow
 from rediscover.ocr.layout import (
     _load_bgr,
     detect_and_level_tilted_scrap,
+    detect_and_split_postcard_orientations,
     detect_archival_color_calibration_target,
     detect_bifolium_gutter,
     detect_detached_fragments,
@@ -327,6 +328,14 @@ def probe_stage0_damage_for_image(image_path: Path | str) -> dict[str, Any]:
     pap_work, pap_meta = isolate_mounted_papyrus_and_mask_tags(work)
     probe_img = pap_work if pap_meta.get("applied") else work
     _, disp_meta = normalize_oversized_display_hand(probe_img)
+    pc_raw = detect_and_split_postcard_orientations(probe_img)
+    pc_meta = {
+        "is_split_orientation_postcard": bool(pc_raw.get("is_split_orientation_postcard", False)),
+        "split_x": pc_raw.get("split_x"),
+        "left_vh_ratio": pc_raw.get("left_vh_ratio"),
+        "right_vh_ratio": pc_raw.get("right_vh_ratio"),
+        "n_panels": len(pc_raw.get("panels") or []),
+    }
     parch_raw, mask, _ = isolate_parchment_clean(probe_img)
     mat_removed_frac = round(1.0 - float((mask > 0).mean()), 4) if mask is not None and mask.size else 0.0
     parch = erase_non_parchment_mat(parch_raw, mask)
@@ -338,6 +347,8 @@ def probe_stage0_damage_for_image(image_path: Path | str) -> dict[str, Any]:
     rec["calibration_target_meta"] = cal_target
     rec["papyrus_mount_meta"] = pap_meta
     rec["oversized_display_meta"] = disp_meta
+    rec["is_split_orientation_postcard"] = pc_meta["is_split_orientation_postcard"]
+    rec["postcard_split_meta"] = pc_meta
     rec["sec"] = round(time.perf_counter() - t0, 3)
     return rec
 

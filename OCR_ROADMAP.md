@@ -868,6 +868,21 @@ Sampled **61 unseen, non-famous archival manuscripts** across 8 structured round
    - **`german_kurrent_ppocrv6_ft_synth_v2.safetensors`** (`CC-BY-SA-4.0`, `synthetic_augmented: True`): **NEW ALL-TIME `gold12_german_kurrent` record `0.7470` (`18.78%` CER)** — beats both `v3_synth` (`0.7365`) and `v3_clean` (`0.7435`), cuts `ScaDS-pad` `31.33% → 28.60%` (`-2.73 pp`), `dresden` `0.8978` (`4.69%` CER).
    - **`blla_wave10_commercial.mlmodel`** (`CC-BY-4.0`, zero NC, `0.55×W7 + 0.45×W10` GroupNorm Soup): **NEW commercial-safe water-damaged German record `0.6988` Tri-F1** (vs W7 `0.6907`), cleanest postal-cancel segmentation (`29` lines), retains `99%+` of Wave 7 Arabic/Hebrew (`blla_wave7_commercial` kept as universal default).
 
+---
+
+### 14.14 Completed 9-Corpus Zero-Shot External OOD Gauntlet & Wave 11 Commercial Gap Closers (`2026-12-27`)
+
+Benchmarked the full stack strictly zero-shot across **9 completely unseen external ground-truthed corpora (`2,905` lines)** ([`MASTER_EXTERNAL_OOD_SCORECARD.md`](data/eval/external_ood_gauntlet_20261227/MASTER_EXTERNAL_OOD_SCORECARD.md)):
+- **Visual Script Router v5 Zero-Shot Archive Routing:** **`54 / 55 (98.2%)`** across 4 unseen full-page archives (`READ 2016 Bozen` **15/15**, `RASM 2019` BL Arabic Science **10/10**, `Padeřov 15c Czech Bible` **15/15**, `Bentham 19c English` **14/15**); `blla_wave7_commercial` & `blla_wave10_commercial` segmented all 4 cleanly (`21–24` lines/p; `107–108` lines/p on 2-col Padeřov Bible).
+- **Wired `PP-OCRv6` Defaults + `commercial_only` Resolver:** Upgraded `ROUTER_ROUTES` + `default_kraken_preset_for_script()` to `PP-OCRv6` champions with `resolve_preset_for_route(route, commercial_only=...)`, wired `detect_and_split_postcard_orientations()` into Stage-0 probing, and added a multi-column gutter guard to `merge_collinear_single_column_lines()`.
+- **Promoted 5 Verified Wave 11 Commercial-Safe (`CC-BY-4.0`, zero NC) Winners → `frohrweck/rediscover-models`:**
+  1. **`german_kanzlei_commercial_ppocrv6_ft.safetensors`** (`CC-BY-4.0`, new `german_kanzlei` default!): **BEATS NC Kanzlei** zero-shot on unseen Habsburg Tyrol **`READ 2016 Bozen`** (**`6.66%` CER / `30.8%` exact** vs NC `6.98%` & 0-shot `20.47%`!) and `ICFHR 2016` (**`0.8087`** vs NC `0.8017`).
+  2. **`arabic_naskh_ppocrv6_ft.safetensors`** (v2 clean, `RASAM` `Apache-2.0` ×2 + `Agapet` + `HAAM`, gentle LR `1.2e-4`): **SHATTERS commercial Arabic record** on `gold20_arabic_regional` (**`0.5475`**, `+0.0499` vs v1!), `agapet` (**`0.8459`**), unseen **British Library `RASM 2019` Arabic Science** (**`26.36%`** nodia CER vs 0-shot `27.68%`!), and `KHATT` (`58.2% → 49.67%`).
+  3. **`arabic_naskh_ppocrv6_ft_synth_v2.safetensors`** (`CC-BY-4.0`, `synthetic_augmented: True`): **ALL-TIME `agapet` `0.8482`**, `gold20` **`0.5460`**, unseen `RASM 2019` **`26.54%` (`3.1%` exact)**, unseen `KHATT` **`48.54%`**.
+  4. **`modern_cursive_ppocrv6_ft.safetensors`** (v3 clean, pure human GT + `Bentham` EN train): **`Bentham` `3.14%` CER (`54.8%` exact)**, **unseen `IAM` 20c English `9.53%` CER (first sub-10%!)**, **unseen `RIMES` 20c French `11.22%`**, `CATMuS-Modern` **`13.37%`**, `ScaDS-pad` **`9.40%`**.
+  5. **`modern_cursive_ppocrv6_ft_synth_v3.safetensors`** (`CC-BY-4.0`, `synthetic_augmented: True`): **ALL-TIME BEST `ScaDS-pad` `9.01%`**, **`Bentham` `3.10%` (`54.8%` exact)**, **unseen `RIMES` `11.16%` (`39.60%` WER)**, **unseen `IAM` `9.81%`**, `CATMuS-Modern` **`13.77%`**.
+  - *(Held `persian_nastaliq_commercial_ppocrv6_ft_cand` cleanly per zero-leakage gate: halved Urdu `UHWR` `32.87% → 16.56%` but regressed Persian `HPMD` `32.88% → 71.05%` due to Urdu-vs-Persian Unicode script divergence.)*
+
 
 
 
