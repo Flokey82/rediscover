@@ -151,6 +151,7 @@ KRAKEN_MODEL_VERSIONS: dict[str, str] = {
     "armenian_codex_ppocrv6_ft": "w6_v1_clean",
     "persian_nastaliq_ppocrv6_ft": "w9_v2_nc_clean",
     "persian_nastaliq_ppocrv6_ft_synth_v1": "w9_v2_nc_synth_v1",
+    "urdu_nastaliq_commercial_ppocrv6_ft": "w12_v1_comm_clean",
     "ottoman_riqah_ppocrv6_ft": "w9_v2_nc_clean",
     "ottoman_riqah_ppocrv6_ft_synth_v1": "w9_v2_nc_synth_v1",
     "latin_gothic_mufi_ppocrv6_ft": "track1_v1_clean",
@@ -905,6 +906,60 @@ KRAKEN_MODELS: dict[str, dict[str, Any]] = {
         "license": "Apache-2.0",
         "description": "100% commercial-safe Apache-2.0 archival-hardened Hebrew specialist (CC0 HeOCR + RTL CA corner ink bleed + wet-ink smear + water stains). Boosts zero-shot gold19_hebrew_biblia_codex from 0.7072 -> 0.7249 (+0.0177).",
     },
+    "urdu_nastaliq_commercial_ppocrv6_ft": {
+        "id": "urdu_nastaliq_commercial_ppocrv6_ft",
+        "label": "Urdu Nastaliq Handwriting & Modern Correspondence — Commercial (PP-OCRv6, CC-BY-4.0)",
+        "path": _mpath("urdu_nastaliq_commercial_ppocrv6_ft.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": False,
+        "license": "CC-BY-4.0",
+        "description": "Wave 12 100% commercial-safe CC-BY-4.0 Urdu Nastaliq specialist (NUST-UHWR 7.5k CC-BY-4.0 + calfa-ai/RASAM Apache-2.0, zero NC HPMD): HALVES Urdu Nastaliq CER on held-out NUST-UHWR val (32.87% 0-shot -> 16.56% CER!).",
+    },
+    "coptic_commercial_ppocrv6_ft_synth_v1": {
+        "id": "coptic_commercial_ppocrv6_ft_synth_v1",
+        "label": "Sahidic Coptic Uncial Codices & Cross-Codex — Commercial 2D-Attention (PP-OCRv6 Synth V1, CC-BY-SA-4.0)",
+        "path": _mpath("coptic_commercial_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "coptic",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "coptic_commercial_ft",
+        "license": "CC-BY-SA-4.0",
+        "description": "Wave 12 100% commercial-safe CC-BY-SA-4.0 Coptic PP-OCRv6 specialist on BL Or. 6801 (PDM 1.0) x5 + 3,600 multi-hand lowercase scriptio-continua CopticScriptorium (CC-BY-4.0/CC-BY-SA-4.0) lines on parchment & woven papyrus (zero DigiVatLib/Napoli NC). Slashes BL Or. 6801 val CER 16.92% -> 5.28% (53.8% exact, 3.2x reduction!) and HALVES zero-shot cross-codex Vatican SCAM-A CER (67.41% -> 35.80%!).",
+    },
+    "greek_papyrus_commercial_ppocrv6_ft_synth_v1": {
+        "id": "greek_papyrus_commercial_ppocrv6_ft_synth_v1",
+        "label": "Ancient Greek Papyri & Archaic Codices — Papyrus-Weave Hardened (Commercial-Safe PP-OCRv6 Synth V1, CC-BY-SA-4.0)",
+        "path": _mpath("greek_papyrus_commercial_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "greek_papyrus_commercial_ppocrv6_ft",
+        "license": "CC-BY-SA-4.0",
+        "description": "Wave 12 100% commercial-safe CC-BY-SA-4.0 papyrus-weave hardened Greek PP-OCRv6 specialist (Zenon x10 + Palatine/EPARCHOS/Stavronikita + PG rare caps + 1,872 woven-brown-papyrus synth lines, zero Hell-Date/ICDAR23 NC). First commercial model >0.50 on p2_greek_papyri_byz (0.4925 -> 0.5040) and boosts zero-shot helldate 0.1746 -> 0.2030 (+16.3% rel).",
+    },
+    "arabic_documentary_ppocrv6_ft_synth_v1": {
+        "id": "arabic_documentary_ppocrv6_ft_synth_v1",
+        "label": "Premodern Documentary Arabic (Genizah / Maghrebi / Science) — Archival Weave Hardened (PP-OCRv6 NC Synth V1, CC-BY-NC-SA-4.0)",
+        "path": _mpath("arabic_documentary_ppocrv6_ft_synth_v1.safetensors"),
+        "script": "arabic",
+        "rtl": True,
+        "synthetic_augmented": True,
+        "base_clean_model": "arabic_documentary_ppocrv6_ft",
+        "license": "CC-BY-NC-SA-4.0",
+        "description": "Wave 12 all-time Arabic record PP-OCRv6 specialist (Muharaf + RASAM x2 + PGP x2 + Agapet/HAAM + RTL woven-papyrus & archival realism v2 synth). ALL-TIME records across ALL 3 benchmarks: gold20_arabic_regional 0.5818 (46.68% CER, vs 0.5612 v1), s13_eval_arabic_agapet 0.8671 (15.53% CER / 11.81% skel CER), and FIRST SUB-25% on unseen British Library RASM 2019 Arabic Science (24.98% nodia CER, 4.7% exact!).",
+    },
+    "greek_papyrus_ppocrv6_ft_synth_v2": {
+        "id": "greek_papyrus_ppocrv6_ft_synth_v2",
+        "label": "Ancient Greek Papyri (Ptolemaic / Roman Cursive) — Papyrus-Weave Hardened (PP-OCRv6 NC Synth V2, CC-BY-NC-4.0)",
+        "path": _mpath("greek_papyrus_ppocrv6_ft_synth_v2.safetensors"),
+        "script": "greek",
+        "rtl": False,
+        "synthetic_augmented": True,
+        "base_clean_model": "greek_papyrus_ppocrv6_ft",
+        "license": "CC-BY-NC-4.0",
+        "description": "Wave 12 all-time Greek Papyrus PP-OCRv6 specialist (Zenon x6 + Hell-Date + ICDAR23 clean+synth + 1,872 woven-brown-papyrus synth lines). NEW ALL-TIME RECORD on p2_greek_papyri_byz 0.5952 (+0.0357 vs 0.5595 v1; P.Cair.Zen.III.59376 26.65% CER, II.59263r 28.34% CER) and s13_eval_greek_papyrus_helldate 0.2923.",
+    },
     "german_kanzlei_ppocrv6_ft": {
         "id": "german_kanzlei_ppocrv6_ft",
         "label": "Early New High German Kanzleischrift 15th-17th c. — 2D-Attention (PP-OCRv6 NC, CC-BY-NC-SA-4.0)",
@@ -1390,7 +1445,7 @@ def default_kraken_preset_for_script(script: str, distro: str | None = None) -> 
     if sc in {"cyrillic", "slavonic"}:
         return "slavonic_cyrillic"
     if sc == "coptic":
-        return "coptic_codex_ft"
+        return "coptic_commercial_ppocrv6_ft_synth_v1"
     if sc == "armenian":
         return "armenian_codex_ppocrv6_ft"
     if sc in {"ethiopic", "geez"}:

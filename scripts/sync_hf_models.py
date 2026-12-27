@@ -336,6 +336,35 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         notes="Wave 11 v2 100% commercial-safe Arabic Naskh + Maghrebi PP-OCRv6 (RASAM Apache-2.0 x2 + Agapet + HAAM, zero Muharaf PageXML/PGP NC): SHATTERS commercial Arabic record on gold20 0.5475 (+0.0499!), agapet 0.8459, and beats 0-shot on unseen British Library RASM 2019 Arabic Science (26.36% nodia CER).",
     ),
     HfModelReleaseItem(
+        filename="urdu_nastaliq_commercial_ppocrv6_ft.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=(),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),  # NUST-UHWR CC-BY-4.0 + calfa-ai/RASAM Apache-2.0!
+        wave="wave12",
+        notes="Wave 12 100% commercial-safe Urdu Nastaliq PP-OCRv6 (NUST-UHWR 7.5k CC-BY-4.0 + RASAM Apache-2.0, zero NC HPMD): HALVES Urdu Nastaliq CER on held-out NUST-UHWR val (32.87% 0-shot -> 16.56% CER!).",
+    ),
+    HfModelReleaseItem(
+        filename="coptic_commercial_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("coptic_bl_or6801_pdm",),
+        extra_licenses=("CC-BY-4.0", "Public-Domain"),  # BL Or. 6801 (PDM 1.0) x5 + CopticScriptorium (CC-BY-4.0) + NotoSansCoptic (OFL-1.1), zero DigiVatLib/Napoli NC!
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="Wave 12 100% commercial-safe CC-BY-4.0 Coptic PP-OCRv6 specialist: slashes BL Or. 6801 val CER 16.92% -> 5.28% (53.8% exact, 3.2x reduction!) and HALVES zero-shot cross-codex Vatican SCAM-A CER (67.41% -> 35.80%!).",
+    ),
+    HfModelReleaseItem(
+        filename="greek_papyrus_commercial_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("greek_eparchos_16c",),
+        extra_licenses=("CC-BY-4.0", "CC-BY-SA-4.0", "Public-Domain", "Apache-2.0"),  # Zenon x10 + Palatine/EPARCHOS/Stavronikita + PG rare caps + woven-papyrus synth (zero Hell-Date/ICDAR23/BnF1360 NC!)
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="Wave 12 100% commercial-safe CC-BY-SA-4.0 papyrus-weave hardened Greek PP-OCRv6: first commercial model >0.50 on p2_greek_papyri_byz (0.4925 -> 0.5040) and boosts zero-shot helldate 0.1746 -> 0.2030 (+16.3% rel).",
+    ),
+    HfModelReleaseItem(
         filename="arabic_naskh_ppocrv6_ft_synth_v2.safetensors",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
@@ -639,6 +668,16 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         wave="wave6",
     ),
     HfModelReleaseItem(
+        filename="arabic_documentary_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=NC_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_arabic_agapet", "s13_arabic_haam", "s13_arabic_muharaf_pagexml"),
+        extra_licenses=("Apache-2.0", "CC-BY-NC-4.0"),  # RASAM x2 + PGP x2 + RTL woven-papyrus & archival realism v2 synth!
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="Wave 12 ALL-TIME Arabic record across ALL 3 benchmarks: gold20_arabic_regional 0.5818 (46.68% CER, vs 0.5612 v1), s13_eval_arabic_agapet 0.8671 (15.53% CER), and FIRST SUB-25% on unseen British Library RASM 2019 Arabic Science (24.98% nodia CER, 4.7% exact!).",
+    ),
+    HfModelReleaseItem(
         filename="blla_archival_ft.mlmodel",
         target_repo=NC_HF_REPO,
         base_license="Apache-2.0",
@@ -849,6 +888,16 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         extra_licenses=("CC-BY-4.0", "Holding-Collection-Institutional-NC"),
         wave="wave6",
         synthetic_augmented=True,
+    ),
+    HfModelReleaseItem(
+        filename="greek_papyrus_ppocrv6_ft_synth_v2.safetensors",
+        target_repo=NC_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_greek_helldate",),
+        extra_licenses=("CC-BY-4.0", "Holding-Collection-Institutional-NC", "Apache-2.0"),
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="Wave 12 ALL-TIME Greek Papyrus record (Zenon x6 + Hell-Date + ICDAR23 + 1,872 woven-brown-papyrus synth lines): p2_greek_papyri_byz 0.5952 (+0.0357 vs 0.5595 v1; P.Cair.Zen.III.59376 26.65% CER, II.59263r 28.34% CER) and helldate 0.2923.",
     ),
     HfModelReleaseItem(
         filename="sanskrit_devanagari_ft.mlmodel",

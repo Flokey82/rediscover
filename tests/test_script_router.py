@@ -460,13 +460,13 @@ def test_universal_18_route_10_script_taxonomy_and_slavonic_preset() -> None:
     assert resolve_preset_for_route("hebrew_genizah", commercial_only=True) == "hebrew_commercial_ppocrv6_ft"
     assert resolve_preset_for_route("arabic_documentary", commercial_only=True) == "arabic_naskh_ppocrv6_ft"
     assert resolve_preset_for_route("syriac_codex", commercial_only=True) == "syriac_codex_commercial_ft"
-    assert resolve_preset_for_route("coptic_codex", commercial_only=True) == "coptic_commercial_ft"
+    assert resolve_preset_for_route("coptic_codex", commercial_only=True) == "coptic_commercial_ppocrv6_ft_synth_v1"
     assert resolve_preset_for_route("sanskrit_devanagari", commercial_only=True) == "sanskrit_devanagari_ccby_ft"
 
     # All 6 exotic / Slavonic / Tibetan routes are now OCR-ready with registered Kraken presets!
     for route_id, expected_script, expected_preset in (
         ("slavonic_cyrillic", "cyrillic", "slavonic_cyrillic"),
-        ("coptic_codex", "coptic", "coptic_codex_ft"),
+        ("coptic_codex", "coptic", "coptic_commercial_ppocrv6_ft_synth_v1"),
         ("ethiopic_geez", "ethiopic", "ethiopic_geez_ppocrv6_ft"),
         ("armenian_bolorgir", "armenian", "armenian_codex_ppocrv6_ft"),
         ("sanskrit_devanagari", "devanagari", "sanskrit_devanagari_ft"),
