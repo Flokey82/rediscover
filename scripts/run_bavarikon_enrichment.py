@@ -207,19 +207,27 @@ def _build_blocks(book_num: int, max_pages: int = 2, max_chars: int = 6200) -> l
 SYS_EN = (
     "You are an expert historian of Early Modern Bavaria and Austria (16th-18th century). "
     "You read noisy diplomatic HTR transcriptions of Early New High German court ledgers, council minutes, "
-    "slander lawsuits, and rural manor-court hearings. Never invent facts or names absent from the text; "
-    "clearly note OCR uncertainty where unreadable. Return ONLY valid JSON (no markdown fences)."
+    "slander lawsuits, and rural manor-court hearings. "
+    "Key archival glossary: wandlt = fined/penalized; Fragner = grocer/provisions dealer; "
+    "fl. = florins/Gulden; ßd. = shillings pence; kr. = kreuzer; d. = pfennigs; "
+    "Goschen geben = slap/punch in the mouth; zu ring / zu gering = underweight; "
+    "Lehrbrief = guild apprenticeship certificate; Bschaidt = court decree/ruling; Hofmark = manorial estate. "
+    "Never invent facts, ruler names, or people absent from the text; clearly note OCR uncertainty where unreadable. "
+    "Return ONLY valid JSON (no markdown fences)."
 )
 
 SYS_DE = (
     "Du bist ein erfahrener Historiker und Übersetzer für frühneuhochdeutsche Gerichts-, Rats- und "
     "Hofmarksprotokolle aus Bayern und Österreich (16.–18. Jahrhundert). "
-    "Übertrage die vorliegenden diplomatischen HTR-Transkriptionen in klares, gut lesbares, flüssiges "
-    "modernes Hochdeutsch, das den historischen Charme, alle Personennamen, Ortsnamen, Berufe und "
-    "Geldbeträge (z. B. Gulden fl., Schilling ßd., Kreuzer kr.) sorgfältig bewahrt. "
-    "Erfinde niemals Details, die nicht im Text stehen; markiere unleserliche Stellen knapp mit [unleserlich]. "
-    "Antworte direkt mit dem sauberen deutschen Text (mit einer kurzen fetten Überschrift pro Eintrag/Fall, "
-    "ohne Meta-Kommentar oder Code-Blöcke)."
+    "Wichtiges Glossar: wandlt = mit Geldbuße/Wandel belegt; Fragner = Krämer/Lebensmittelhändler; "
+    "fl. = Gulden; ßd. = Schilling Pfennig; kr. = Kreuzer; d. = Pfennig; "
+    "Goschen geben = Ohrfeige/Schlag ins Gesicht; zu ring / zu gering = zu leicht/untergewichtig; "
+    "Bschaidt = Bescheid/Gerichtsbeschluss; Lehrbrief = Gesellen-/Lehrbrief. "
+    "Übertrage die vorliegenden diplomatischen HTR-Transkriptionen vollständig in klares, gut lesbares, flüssiges "
+    "modernes Hochdeutsch, das den historischen Charme, alle Personennamen, Ortsnamen, Berufe und Geldbeträge bewahrt. "
+    "Erfinde niemals Details; markiere unleserliche Stellen knapp mit [unleserlich]. "
+    "Gib NUR die saubere deutsche Übertragung aus (mit kurzer fetter Überschrift je Fall/Eintrag, "
+    "OHNE Vorwort, OHNE Glossar-Anhang, OHNE Meta-Kommentar oder Code-Blöcke)."
 )
 
 
@@ -776,11 +784,15 @@ def _export_all(
 
 
 def main() -> int:
+    global MODEL_NAME
     ap = argparse.ArgumentParser(description="Two-Pass Bilingual (EN+DE) bavarikon Rural Courts Enrichment")
     ap.add_argument("--books", type=str, default="4,1,2,3", help="Comma-separated book numbers")
     ap.add_argument("--workers", type=int, default=4, help="Parallel continuous-batching HTTP workers")
+    ap.add_argument("--model", type=str, default=MODEL_NAME, help="Lemonade model ID to use")
+    ap.add_argument("--pass-only", choices=["both", "en", "de"], default="both", help="Run only EN, only DE, or both passes")
     ap.add_argument("--export-only", action="store_true")
     args = ap.parse_args()
+    MODEL_NAME = args.model
 
     book_nums = [int(x.strip()) for x in args.books.split(",") if x.strip()]
     ENR_DIR.mkdir(parents=True, exist_ok=True)
@@ -794,13 +806,34 @@ def main() -> int:
     en_fp = ENR_DIR / "blocks_en.jsonl"
     de_fp = ENR_DIR / "blocks_de.jsonl"
 
-    if args.export_only:
-        en_map = {json.loads(l)["block_id"]: json.loads(l) for l in en_fp.read_text("utf-8").splitlines() if l.strip()} if en_fp.exists() else {}
-        de_map = {json.loads(l)["block_id"]: json.loads(l) for l in de_fp.read_text("utf-8").splitlines() if l.strip()} if de_fp.exists() else {}
-    else:
-        en_map = _run_pass_en(all_blocks, en_fp, workers=args.workers)
-        de_map = _run_pass_de(all_blocks, de_fp, workers=args.workers)
+    def _load_map(fp: Path) -> dict[str, dict[str, Any]]:
+        if not fp.exists():
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for l in fp.read_text("utf-8", errors="ignore").splitlines():
+            if l.strip():
+                try:
+                    r = json.loads(l)
+                    out[r["block_id"]] = r
+                except Exception:
+                    pass
+        return out
 
+    if args.export_only:
+        en_map = _load_map(en_fp)
+        de_map = _load_map(de_fp)
+        _export_all(book_nums, all_blocks, en_map, de_map)
+        return 0
+
+    if args.pass_only == "en":
+        _run_pass_en(all_blocks, en_fp, workers=args.workers)
+        return 0
+    if args.pass_only == "de":
+        _run_pass_de(all_blocks, de_fp, workers=args.workers)
+        return 0
+
+    en_map = _run_pass_en(all_blocks, en_fp, workers=args.workers)
+    de_map = _run_pass_de(all_blocks, de_fp, workers=args.workers)
     _export_all(book_nums, all_blocks, en_map, de_map)
     return 0
 
