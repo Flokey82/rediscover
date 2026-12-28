@@ -9,6 +9,8 @@ project:
   author: "Florian Rohrweck"
   license_transcripts: "CC-BY-4.0"
   human_verified: false
+  series_status: "partial"   # "complete" | "partial" | "standalone" (sync with docs/SERIES_COMPLETION_TRACKER.md!)
+  known_untranscribed_siblings: []
 
 holding_institution:
   name: "{{ARCHIVE}}"

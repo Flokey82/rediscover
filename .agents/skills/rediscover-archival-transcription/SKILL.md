@@ -5,7 +5,7 @@ description: End-to-end runbook for running archival manuscript transcription ca
 
 # Rediscover End-to-End Archival Transcription Runbook
 
-Follow this runbook alongside the canonical human- & agent-facing master guide in **[`docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md`](../../../docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md)** and the reusable scaffold in **[`templates/archival_project/`](../../../templates/archival_project/)**. Whenever a campaign reveals a new IIIF quirk, hardware speed recipe, schema field, or publishing rule, update **both** this `SKILL.md` and `docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md`.
+Follow this runbook alongside the canonical human- & agent-facing master guide in **[`docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md`](../../../docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md)**, the partial-series ledger in **[`docs/SERIES_COMPLETION_TRACKER.md`](../../../docs/SERIES_COMPLETION_TRACKER.md)** (always record partial multi-volume series & known untranscribed sibling volumes!), and the reusable scaffold in **[`templates/archival_project/`](../../../templates/archival_project/)**. Whenever a campaign reveals a new IIIF quirk, hardware speed recipe, schema field, or publishing rule, update **both** this `SKILL.md` and `docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md`.
 
 ---
 
