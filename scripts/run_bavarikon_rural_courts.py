@@ -117,8 +117,8 @@ BOOKS: list[dict[str, Any]] = [
         "years": "1762-1799",
         "image_license": "PDM 1.0",
         "metadata_license": "CC0 1.0",
-        "preset": "german_kurrent_ppocrv6_ft_synth_v2",
-        "model_file": "german_kurrent_ppocrv6_ft_synth_v2.safetensors",
+        "preset": "german_kurrent_ppocrv6_ft",
+        "model_file": "german_kurrent_ppocrv6_ft.safetensors",
         "script_note": "1762-1799 Bavarian rural Kurrent (manor-court hearings, farm handovers, peasant disputes)",
     },
 ]
@@ -270,6 +270,7 @@ from pathlib import Path
 import torch
 from PIL import Image
 from kraken import blla, rpred
+from kraken.configs import RecognitionInferenceConfig
 from kraken.lib import vgsl
 from kraken.models import load_models
 
@@ -306,10 +307,19 @@ if not todo:
 t_load = time.perf_counter()
 seg_dev = "cuda:0" if backend == "cuda" else "cpu"
 bsize = 32 if backend == "cuda" else 16
-seg_model = vgsl.TorchVGSLModel.load_model(os.path.expanduser("~/kraken-models/blla_wave10_commercial_soup_v1.mlmodel"))
-rec_model = load_models([os.path.expanduser(f"~/kraken-models/{model_file}")])[0]
-rec_model.batch_size = bsize
-rec_model.precision = "32-true"
+n_thr = 4 if backend == "cuda" else 3
+torch.set_num_threads(n_thr)
+seg_model = vgsl.TorchVGSLModel.load_model(os.path.expanduser("~/kraken-models/blla_wave10_commercial.mlmodel"))
+rec_model = load_models(os.path.expanduser(f"~/kraken-models/{model_file}"), tasks=["recognition"])[0]
+rec_model.prepare_for_inference(RecognitionInferenceConfig(
+    accelerator="gpu" if torch.cuda.is_available() else "cpu",
+    device=1 if torch.cuda.is_available() else "auto",
+    precision="32-true",
+    num_threads=n_thr,
+    num_line_workers=0,
+    batch_size=bsize,
+    bidi_reordering="L",
+))
 dev_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
 print(f"[{backend.upper()} {slug}] Loaded BLLA({seg_dev}) + {model_file} ({dev_name}) in {time.perf_counter()-t_load:.1f}s", flush=True)
 
@@ -329,7 +339,7 @@ with out_jsonl.open("a", encoding="utf-8") as fh:
         try:
             im = Image.open(to_wsl(p["local_path"])).convert("RGB")
             seg = blla.segment(im, model=seg_model, device=seg_dev)
-            recs = list(rpred.rpred(rec_model, im, seg, device="cuda:0"))
+            recs = list(rec_model.predict(im, seg))
             lines, confs = [], []
             for r in recs:
                 txt = " ".join((r.prediction or "").split())

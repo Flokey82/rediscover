@@ -145,6 +145,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 import torch
 from kraken import blla, rpred
+from kraken.configs import RecognitionInferenceConfig
 from kraken.lib import vgsl
 from kraken.models import load_models
 
@@ -158,14 +159,23 @@ def to_wsl(p: str) -> str:
         return f"/mnt/{p[0].lower()}{p[2:]}"
     return p
 
-seg_model = vgsl.TorchVGSLModel.load_model(os.path.expanduser("~/kraken-models/blla_wave10_commercial_soup_v1.mlmodel"))
+torch.set_num_threads(4)
+seg_model = vgsl.TorchVGSLModel.load_model(os.path.expanduser("~/kraken-models/blla_wave10_commercial.mlmodel"))
 loaded = {}
 
 def get_model(mfile: str):
     if mfile not in loaded:
-        m = load_models([os.path.expanduser(f"~/kraken-models/{mfile}")])[0]
-        m.batch_size = 32
-        m.precision = "32-true"
+        mp = os.path.expanduser(f"~/kraken-models/{mfile}")
+        m = load_models(mp, tasks=["recognition"])[0]
+        m.prepare_for_inference(RecognitionInferenceConfig(
+            accelerator="gpu" if torch.cuda.is_available() else "cpu",
+            device=1 if torch.cuda.is_available() else "auto",
+            precision="32-true",
+            num_threads=4,
+            num_line_workers=0,
+            batch_size=32,
+            bidi_reordering="L",
+        ))
         loaded[mfile] = m
     return loaded[mfile]
 
@@ -205,7 +215,7 @@ for b in plan:
         for mfile in b["models"]:
             rec = get_model(mfile)
             t0 = time.perf_counter()
-            recs = list(rpred.rpred(rec, im, seg, device="cuda:0"))
+            recs = list(rec.predict(im, seg))
             dt = round(time.perf_counter() - t0, 2)
             lines, lconfs = [], []
             for r in recs:
