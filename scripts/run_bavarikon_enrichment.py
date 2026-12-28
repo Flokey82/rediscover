@@ -16,8 +16,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import re
+import threading
 import time
 import urllib.request
 from collections import Counter, defaultdict
@@ -221,7 +223,7 @@ SYS_DE = (
 )
 
 
-def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path) -> dict[str, dict[str, Any]]:
+def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -> dict[str, dict[str, Any]]:
     done: dict[str, dict[str, Any]] = {}
     if out_fp.exists():
         for ln in out_fp.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -233,60 +235,73 @@ def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path) -> dict[str, dict[s
                     pass
 
     todo = [b for b in blocks if b["block_id"] not in done]
-    print(f"[PASS 1 EN] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)}", flush=True)
+    print(f"[PASS 1 EN] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
+    if not todo:
+        return done
     t0 = time.perf_counter()
+    wlock = threading.Lock()
+    n_done = 0
+
+    def _one_en(b: dict[str, Any]) -> dict[str, Any]:
+        bm = BOOK_META[b["book_num"]]
+        user_prompt = (
+            f"Book: {bm['short_en']} ({bm['place']}, {bm['years']})\n"
+            f"Pages: {b['page_start']}–{b['page_end']}\n\n"
+            f"Diplomatic HTR text (human_verified=false):\n{b['text'][:10000]}\n\n"
+            "Return ONLY a single JSON object with keys:\n"
+            '  "date_str": string (year or exact date if mentioned, else ""),\n'
+            '  "headline_en": string (vivid 8-14 word English headline of the main case/event),\n'
+            '  "summary_en": string (2-4 sentence plain-English summary covering ALL cases/entries on these pages),\n'
+            '  "translation_en": string (faithful readable English rendering of the key entries),\n'
+            '  "tags": list of short lowercase tags from [brawl, slander, cheating_weights, tavern, livestock_pig, farm_handover, debt, inheritance, guild, council_order, marriage, curfew, theft, war_rumor, fine_summary, administration],\n'
+            '  "fines_amounts": list of strings (monetary amounts or goods, e.g. "4 ßd.", "10 fl.", "2 eggs/week"),\n'
+            '  "actors": list of {"name": str, "role": str, "occupation": str, "place": str},\n'
+            '  "places": list of place/tavern/village names,\n'
+            '  "relations": list of {"source": str, "target": str, "type": str, "detail": str},\n'
+            '  "drama_score": int (1-10; 8-10 for vivid brawls, slander, cheating merchants, quirky village drama; 1-3 for routine headers/totals),\n'
+            '  "highlight_quote_orig": string (exact short 1-2 line quote copied from the HTR text above)\n'
+        )
+        tp = time.perf_counter()
+        raw = _call_llm(SYS_EN, user_prompt, max_tokens=1600, temperature=0.15)
+        parsed = _extract_json(raw)
+        return {
+            "block_id": b["block_id"],
+            "book_num": b["book_num"],
+            "slug": b["slug"],
+            "page_start": b["page_start"],
+            "page_end": b["page_end"],
+            "bavarikon_url": b["bavarikon_url"],
+            "local_paths": b["local_paths"],
+            "mean_conf": b["mean_conf"],
+            "n_words": b["n_words"],
+            "llm_model": MODEL_NAME,
+            "human_verified": False,
+            "sec": round(time.perf_counter() - tp, 2),
+            "en": parsed,
+        }
+
     with out_fp.open("a", encoding="utf-8") as fh:
-        for i, b in enumerate(todo, 1):
-            bm = BOOK_META[b["book_num"]]
-            user_prompt = (
-                f"Book: {bm['short_en']} ({bm['place']}, {bm['years']})\n"
-                f"Pages: {b['page_start']}–{b['page_end']}\n\n"
-                f"Diplomatic HTR text (human_verified=false):\n{b['text'][:10000]}\n\n"
-                "Return ONLY a single JSON object with keys:\n"
-                '  "date_str": string (year or exact date if mentioned, else ""),\n'
-                '  "headline_en": string (vivid 8-14 word English headline of the main case/event),\n'
-                '  "summary_en": string (2-4 sentence plain-English summary covering ALL cases/entries on these pages),\n'
-                '  "translation_en": string (faithful readable English rendering of the key entries),\n'
-                '  "tags": list of short lowercase tags from [brawl, slander, cheating_weights, tavern, livestock_pig, farm_handover, debt, inheritance, guild, council_order, marriage, curfew, theft, war_rumor, fine_summary, administration],\n'
-                '  "fines_amounts": list of strings (monetary amounts or goods, e.g. "4 ßd.", "10 fl.", "2 eggs/week"),\n'
-                '  "actors": list of {"name": str, "role": str, "occupation": str, "place": str},\n'
-                '  "places": list of place/tavern/village names,\n'
-                '  "relations": list of {"source": str, "target": str, "type": str, "detail": str},\n'
-                '  "drama_score": int (1-10; 8-10 for vivid brawls, slander, cheating merchants, quirky village drama; 1-3 for routine headers/totals),\n'
-                '  "highlight_quote_orig": string (exact short 1-2 line quote copied from the HTR text above)\n'
-            )
-            tp = time.perf_counter()
-            raw = _call_llm(SYS_EN, user_prompt, max_tokens=1600, temperature=0.15)
-            parsed = _extract_json(raw)
-            rec = {
-                "block_id": b["block_id"],
-                "book_num": b["book_num"],
-                "slug": b["slug"],
-                "page_start": b["page_start"],
-                "page_end": b["page_end"],
-                "bavarikon_url": b["bavarikon_url"],
-                "local_paths": b["local_paths"],
-                "mean_conf": b["mean_conf"],
-                "n_words": b["n_words"],
-                "llm_model": MODEL_NAME,
-                "human_verified": False,
-                "sec": round(time.perf_counter() - tp, 2),
-                "en": parsed,
-            }
-            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            fh.flush()
-            done[b["block_id"]] = rec
-            if i % 15 == 0 or i == len(todo):
-                el = time.perf_counter() - t0
-                rate = i / max(0.1, el)
-                rem = (len(todo) - i) / max(0.01, rate)
-                hl = str(parsed.get("headline_en") or "(parse_err)")[:68]
-                ds = parsed.get("drama_score", "?")
-                print(f"  [EN {i}/{len(todo)} | {el/60:.1f}m | ETA {rem/60:.1f}m] {b['block_id']} d={ds} | {hl}", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            futs = [ex.submit(_one_en, b) for b in todo]
+            for fut in concurrent.futures.as_completed(futs):
+                rec = fut.result()
+                with wlock:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    fh.flush()
+                    done[rec["block_id"]] = rec
+                    n_done += 1
+                    if n_done % 15 == 0 or n_done == len(todo):
+                        el = time.perf_counter() - t0
+                        rate = n_done / max(0.1, el)
+                        rem = (len(todo) - n_done) / max(0.01, rate)
+                        parsed = rec["en"]
+                        hl = str(parsed.get("headline_en") or "(parse_err)")[:64]
+                        ds = parsed.get("drama_score", "?")
+                        print(f"  [EN {n_done}/{len(todo)} | {1.0/max(0.01,rate):.1f}s/blk | {rate*3600:.0f} blk/hr | ETA {rem/60:.1f}m] {rec['block_id']} d={ds} | {hl}", flush=True)
     return done
 
 
-def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path) -> dict[str, dict[str, Any]]:
+def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -> dict[str, dict[str, Any]]:
     done: dict[str, dict[str, Any]] = {}
     if out_fp.exists():
         for ln in out_fp.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -298,41 +313,54 @@ def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path) -> dict[str, dict[s
                     pass
 
     todo = [b for b in blocks if b["block_id"] not in done]
-    print(f"[PASS 2 DE] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)}", flush=True)
+    print(f"[PASS 2 DE] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
+    if not todo:
+        return done
     t0 = time.perf_counter()
+    wlock = threading.Lock()
+    n_done = 0
+
+    def _one_de(b: dict[str, Any]) -> dict[str, Any]:
+        bm = BOOK_META[b["book_num"]]
+        user_prompt = (
+            f"Quelle: {bm['short_de']} ({bm['place']}, {bm['years']})\n"
+            f"Seiten {b['page_start']}–{b['page_end']} (diplomatische HTR-Transkription, ungeprüft):\n\n"
+            f"{b['text'][:10000]}\n\n"
+            "Übertrage den gesamten Inhalt dieser Seiten klar, verständlich und vollständig in modernes Hochdeutsch "
+            "(mit einer prägnanten Überschrift je Fall/Eintrag, Bewahrung aller Namen, Orte und Geldbeträge)."
+        )
+        tp = time.perf_counter()
+        de_text = _call_llm(SYS_DE, user_prompt, max_tokens=1600, temperature=0.20)
+        return {
+            "block_id": b["block_id"],
+            "book_num": b["book_num"],
+            "slug": b["slug"],
+            "page_start": b["page_start"],
+            "page_end": b["page_end"],
+            "bavarikon_url": b["bavarikon_url"],
+            "llm_model": MODEL_NAME,
+            "human_verified": False,
+            "sec": round(time.perf_counter() - tp, 2),
+            "translation_de": de_text,
+        }
+
     with out_fp.open("a", encoding="utf-8") as fh:
-        for i, b in enumerate(todo, 1):
-            bm = BOOK_META[b["book_num"]]
-            user_prompt = (
-                f"Quelle: {bm['short_de']} ({bm['place']}, {bm['years']})\n"
-                f"Seiten {b['page_start']}–{b['page_end']} (diplomatische HTR-Transkription, ungeprüft):\n\n"
-                f"{b['text'][:10000]}\n\n"
-                "Übertrage den gesamten Inhalt dieser Seiten klar, verständlich und vollständig in modernes Hochdeutsch "
-                "(mit einer prägnanten Überschrift je Fall/Eintrag, Bewahrung aller Namen, Orte und Geldbeträge)."
-            )
-            tp = time.perf_counter()
-            de_text = _call_llm(SYS_DE, user_prompt, max_tokens=1600, temperature=0.20)
-            rec = {
-                "block_id": b["block_id"],
-                "book_num": b["book_num"],
-                "slug": b["slug"],
-                "page_start": b["page_start"],
-                "page_end": b["page_end"],
-                "bavarikon_url": b["bavarikon_url"],
-                "llm_model": MODEL_NAME,
-                "human_verified": False,
-                "sec": round(time.perf_counter() - tp, 2),
-                "translation_de": de_text,
-            }
-            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            fh.flush()
-            done[b["block_id"]] = rec
-            if i % 15 == 0 or i == len(todo):
-                el = time.perf_counter() - t0
-                rate = i / max(0.1, el)
-                rem = (len(todo) - i) / max(0.01, rate)
-                head = de_text.splitlines()[0][:68] if de_text else "(empty)"
-                print(f"  [DE {i}/{len(todo)} | {el/60:.1f}m | ETA {rem/60:.1f}m] {b['block_id']} | {head}", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            futs = [ex.submit(_one_de, b) for b in todo]
+            for fut in concurrent.futures.as_completed(futs):
+                rec = fut.result()
+                with wlock:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                    fh.flush()
+                    done[rec["block_id"]] = rec
+                    n_done += 1
+                    if n_done % 15 == 0 or n_done == len(todo):
+                        el = time.perf_counter() - t0
+                        rate = n_done / max(0.1, el)
+                        rem = (len(todo) - n_done) / max(0.01, rate)
+                        de_text = rec["translation_de"]
+                        head = de_text.splitlines()[0][:64] if de_text else "(empty)"
+                        print(f"  [DE {n_done}/{len(todo)} | {1.0/max(0.01,rate):.1f}s/blk | {rate*3600:.0f} blk/hr | ETA {rem/60:.1f}m] {rec['block_id']} | {head}", flush=True)
     return done
 
 
@@ -750,6 +778,7 @@ def _export_all(
 def main() -> int:
     ap = argparse.ArgumentParser(description="Two-Pass Bilingual (EN+DE) bavarikon Rural Courts Enrichment")
     ap.add_argument("--books", type=str, default="4,1,2,3", help="Comma-separated book numbers")
+    ap.add_argument("--workers", type=int, default=4, help="Parallel continuous-batching HTTP workers")
     ap.add_argument("--export-only", action="store_true")
     args = ap.parse_args()
 
@@ -769,8 +798,8 @@ def main() -> int:
         en_map = {json.loads(l)["block_id"]: json.loads(l) for l in en_fp.read_text("utf-8").splitlines() if l.strip()} if en_fp.exists() else {}
         de_map = {json.loads(l)["block_id"]: json.loads(l) for l in de_fp.read_text("utf-8").splitlines() if l.strip()} if de_fp.exists() else {}
     else:
-        en_map = _run_pass_en(all_blocks, en_fp)
-        de_map = _run_pass_de(all_blocks, de_fp)
+        en_map = _run_pass_en(all_blocks, en_fp, workers=args.workers)
+        de_map = _run_pass_de(all_blocks, de_fp, workers=args.workers)
 
     _export_all(book_nums, all_blocks, en_map, de_map)
     return 0
