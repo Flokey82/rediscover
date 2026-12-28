@@ -1,0 +1,91 @@
+# Rediscover End-to-End Archival Transcription Project Manifest
+# Fill this file during Phase 0 (Discovery & Rights Audit) before benchmarking or full HTR.
+
+project:
+  slug: "{{SLUG}}"
+  title: "{{TITLE}}"
+  version: "1.0.0"
+  created_date: "{{DATE}}"
+  author: "Florian Rohrweck"
+  license_transcripts: "CC-BY-4.0"
+  human_verified: false
+
+holding_institution:
+  name: "{{ARCHIVE}}"
+  country: ""
+  portal_url: ""
+  iiif_version: "v2_or_v3"
+  courtesy_contacts:
+    - role: "Digital Labs / IIIF Team"
+      email: ""
+    - role: "Manuscripts / Archive Department"
+      email: ""
+
+rights_audit:
+  # Verify LIVE from manifest/API per volume — never guess!
+  image_license: "VERIFY_LIVE (PDM 1.0 | CC0 1.0 | CC-BY-4.0 | CC-BY-NC-SA-4.0 | Institutional-Restricted)"
+  metadata_license: "VERIFY_LIVE"
+  redistribute_images_allowed: false   # Set true ONLY if verified PDM 1.0 / CC0 / CC-BY
+  zero_image_release_enforced: true
+
+benchmark_gate:
+  per_book_stratified_pages: 3
+  seed: 42
+  segmenter: "blla_wave10_commercial.mlmodel"
+  candidate_models:
+    - "german_kanzlei_commercial_ppocrv6_ft.safetensors"
+    - "german_kurrent_ppocrv6_ft.safetensors"
+    - "western_humanist_16c_ppocrv6_ft_synth_v1.safetensors"
+    - "pp-ocrv6-medium.safetensors"
+  visual_qc_passed: false
+  visual_cer_estimate: ""
+  chosen_models: {}
+  logged_model_gaps: []
+
+compute_plan:
+  download_mutex_enabled: true
+  download_max_workers: 2
+  download_polite_sleep_sec: 0.20
+  min_free_disk_gb: 80
+  cuda_worker:
+    direction: "forward"
+    cpu_threads: 4
+    batch_size: 32
+    blla_device: "cuda:0"
+  rocm_worker:
+    direction: "reverse"
+    cpu_threads: 3
+    batch_size: 16
+    blla_device: "cpu"
+
+publishing:
+  layer1_htr:
+    zenodo_doi: ""
+    huggingface_dataset: "frohrweck/{{SLUG}}"
+    github_commit: ""
+  layer2_enrichment:
+    llm_model: "Gemma-4-12B-it-MTP-GGUF"
+    disable_thinking: true
+    max_pages_per_block: 2
+    max_chars_per_block: 7500
+    prompt_char_slice: 12000
+    exports:
+      - "DISCOVERY_DIGEST.md"
+      - "cases_or_correspondence.jsonl"
+      - "social_graph.json"
+      - "social_graph.graphml"
+    zenodo_v2_doi: ""
+    huggingface_config: "enrichment"
+  courtesy_email_draft_created: false
+  courtesy_email_sent: false
+
+volumes: []
+  # Example entry:
+  # - id: "Vol_01"
+  #   shelfmark: "..."
+  #   years: "1598-1612"
+  #   manifest_url: "https://..."
+  #   viewer_url: "https://..."
+  #   n_pages: 490
+  #   image_license: "PDM 1.0"
+  #   selected_model: "german_kanzlei_commercial_ppocrv6_ft.safetensors"

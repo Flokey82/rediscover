@@ -1,0 +1,94 @@
+---
+name: rediscover-archival-transcription
+description: End-to-end runbook for running archival manuscript transcription campaigns (IIIF/PDF ingestion, rights & visual pre-audit, stratified A/B HTR benchmarking, dual-GPU CUDA+ROCm Layer 1 diplomatic transcription, Hugging Face + Zenodo DOI dual-publishing, Layer 2 local LLM translation/triage/social-graph export, and courtesy archive outreach). Activate whenever starting, running, benchmarking, translating, or publishing an archival transcription project.
+---
+
+# Rediscover End-to-End Archival Transcription Runbook
+
+Follow this runbook alongside the canonical human- & agent-facing master guide in **[`docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md`](../../../docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md)** and the reusable scaffold in **[`templates/archival_project/`](../../../templates/archival_project/)**. Whenever a campaign reveals a new IIIF quirk, hardware speed recipe, schema field, or publishing rule, update **both** this `SKILL.md` and `docs/ARCHIVAL_TRANSCRIPTION_PLAYBOOK.md`.
+
+---
+
+## Core Architecture: Strict Two-Layer Epistemic Separation
+
+Always separate every archival transcription project into two clean, independently versioned layers:
+
+- **Layer 1 (`v1.0` — Diplomatic HTR Transcripts):** Verbatim machine transcription (`human_verified: false`), exact model + segmenter attribution (`frohrweck/rediscover-models`), per-page confidence, ordered line arrays, and clickable IIIF/viewer provenance URIs back to the holding library. **Zero LLM rewriting.**
+- **Layer 2 (`v2.0` — Translations, Discovery Digests, CMIF & Social Graphs):** Plain-English translations/glosses, modern-language normalizations, entity/event triage, correspondence CMIF XML, and dated actor/place Social Graphs (`social_graph.json` / `.graphml`) generated via local Lemonade LLMs (`human_verified: false`, model-attributed). Publish as a separate Hugging Face dataset config (`enrichment` / `translations_and_graph`) and Zenodo `v2.0` version under the same concept DOI.
+
+---
+
+## 6-Phase End-to-End Execution Gate Checklist
+
+### Phase 0 — Discovery, Rights Audit & Visual Sample Inspection (MANDATORY)
+1. Scaffold a new project workspace (optional helper):
+   ```powershell
+   .venv\Scripts\python.exe scripts/init_archival_project.py --slug <project_slug> --title "<Title>" --archive "<Institution>"
+   ```
+2. **Verify BOTH `image_license` and `metadata_license` directly from the archive's live manifest/API** (never guess from a blog post or summary table!):
+   - `PDM 1.0` / `CC0 1.0` / `CC-BY-4.0`: scans & highlight crops may be shared openly with attribution.
+   - `CC-BY-NC-*` or institutional clickwrap (e.g., ÖNB `ONB-Rights-Inquiry-Required`, Gallica, CUDL, DigiVatLib): cache scans **strictly locally** for HTR and ship **zero raw image bytes** in public releases (link back via official IIIF/viewer URIs only).
+3. **Visually inspect 1–2 interior pages per volume** (`read_file` on JPEG) before choosing models — catches print vs. handwriting surprises (e.g., 1914 Antiqua print inside an archival series), bilingual switches, margin layouts, and bleed-through.
+
+### Phase 1 — Polite Pre-Downloading & Blank Filtering (`0% GPU`)
+- Respect holding-library servers strictly:
+  - **Global `download.lock` mutex** whenever running dual-GPU workers (at most **1 process** fetching from an archive host at a time — concurrent bursts trigger `WinError 10054` / rate-limit resets).
+  - **`max_workers=2`**, polite per-image sleep **`0.18–0.22s`**, **atomic `.jpg.tmp -> .jpg`** writes, **`7x` exponential backoff (`2s..60s`)**, and per-canvas failure tolerance (fail volume only if `>5%` canvases fail).
+  - Check free disk space (`min_free_gb >= 80 GB` guard) before bulk pulls.
+- Run blank/binding ink-density filter (`ink_frac < 0.0040` or dark binding `median < 95`) and Visual Script Router v5 (`load_best_router(..., prefer_cnn=True)` + `constrain_route_by_archive_prior(...)`) when a corpus mixes scripts.
+
+### Phase 2 — Mandatory Stratified Random-Page A/B Benchmark & Visual QC
+**NEVER burn multi-hour GPU runs on an unseen archival hand without benchmarking first!**
+1. Sample **3 stratified non-blank pages per book/series** (1 early, 1 mid, 1 late folio, fixed seed) to capture scribe & ink drift across years.
+2. Run **2–3 candidate `PP-OCRv6` specialists** head-to-head on RTX 5060 Ti CUDA (`~30–60s` total) and save **BLLA red-baseline overlay images** (`*_seg.jpg`) alongside transcripts + `mean`/`p10` confidence tables (reference implementation: `scripts/benchmark_bavarikon_samples.py`).
+3. **Visually inspect overlays & lines side-by-side** with `read_file`:
+   - Check BLLA bleed-through rejection, giant baroque margin initials, multi-column reading order, and actual visual CER.
+   - Pick the empirical winner (prefer commercial-safe `CC-BY-4.0` / `CC-BY-SA-4.0` / `Apache-2.0` checkpoints whenever accuracy is comparable!).
+   - **Decision Gate:** If visual CER is `<= 8–10%` and lines are clean → proceed to Phase 3. If severe failure (`>20%` CER or broken segmentation) → pause and improve the model/segmenter via `rediscover-ocr-training` first.
+
+### Phase 3 — Dual-GPU Full-Corpus Layer 1 Diplomatic HTR
+Maximize hardware without starving Chrome Remote Desktop (`<= 7/24` CPU threads total):
+- **Worker A — RTX 5060 Ti 16GB (`cuda`, `--direction forward`, `~1,300–2,800 pp/hr`):**
+  - `~/kraken-cuda-venv/bin/python`, `OMP_NUM_THREADS=4 MKL_NUM_THREADS=4`, `blla.segment(..., device="cuda:0")`, `PP-OCRv6` `batch_size=32`, `precision="32-true"`.
+- **Worker B — AMD Radeon 890M iGPU (`rocm`, `--direction reverse`, `~380–465 pp/hr`):**
+  - `~/kraken-rocm-venv/bin/python`, **`HSA_ENABLE_DXG_DETECTION=1 HSA_TOOLS_DISABLE_REGISTER=1 MIOPEN_FIND_MODE=FAST TORCH_COMPILE_DISABLE=1 OMP_NUM_THREADS=3`** (OMIT `TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL` during dynamic-width inference!), **`blla.segment(..., device="cpu")`**, `PP-OCRv6` `batch_size=16`, `precision="32-true"`.
+- **Kraken 7 `.safetensors` Inference API:** Always call `net = load_models(path, tasks=["recognition"])[0]` → `net.prepare_for_inference(RecognitionInferenceConfig(...))` → `list(net.predict(im, seg))` (never legacy `rpred.rpred` on `PPOCRv6Recognizer`).
+- **Crash-Proof Queueing & Photo-Finish Scheduling:**
+  - Atomic per-volume `O_CREAT | O_EXCL` locks (`locks/<vol>.lock`), per-page `fh.flush()` to `pages_ocr.jsonl` for instant resume, `DONE.json` summary per volume, and live `STATUS.md`.
+  - Order workload / directions so the **slower iGPU never grabs the final huge volume** while the 5060 Ti sits idle (aim for both GPUs to finish within ~15 min of each other!).
+  - Reference runners: `scripts/run_fuggerzeitungen_corpus_htr.py`, `scripts/run_bavarikon_rural_courts.py`.
+
+### Phase 4 — QA Audit & Dual-Publishing (`Zenodo DOI` + `Hugging Face`)
+Follow the repository **Dual-Publishing Policy** (reference packager: `scripts/package_fuggerzeitungen_htr_release.py`):
+1. **Normalize & Audit (`QA_AUDIT_REPORT.json`):**
+   - Uniform schema across every volume/book; deduplicate & sort `canvas_index`; assert `0` canvas count mismatches and report any `htr_error`.
+   - **Hard Privacy & Rights Assertions:** Assert `0` leaked `local_path` / Windows user paths, `human_verified == False` on 100% of machine HTR rows, valid `https://` archive provenance URIs, and **`0` raw image files** whenever `image_license` is restricted/NC.
+2. **Build Unified Release Bundle (`data/releases/<slug>_v1/`):**
+   - `data/<slug>_v1.parquet` (zstd level 9, explicit PyArrow schema for instant HF Dataset Viewer).
+   - `volumes/<vol>.jsonl.gz` (compact per-volume JSONL).
+   - `volumes_summary.csv` & `.json`, `datapackage.json` (Frictionless Data), `CITATION.cff`, `.zenodo.json`, `QA_AUDIT_REPORT.json`, `README.md` (HF YAML Dataset Card), and `SHA256SUMS.txt` (verify 100% of checksums on disk!).
+   - `data/releases/<slug>_v1.0_zenodo.zip` for 1-click Zenodo deposit.
+3. **Publish Order (Mint DOI First → Cross-Link Everywhere):**
+   - **Step A (Zenodo):** Deposit `<slug>_v1.0_zenodo.zip` on Zenodo (via browser draft — **always stop before clicking Publish so the user reviews & clicks Publish!**), reserve/mint permanent DOI `10.5281/zenodo.<ID>`.
+   - **Step B (Hugging Face):** Re-stamp `README.md` & `CITATION.cff` with `--zenodo-doi 10.5281/zenodo.<ID>`, push folder to `frohrweck/<slug>` (`repo_type="dataset"`, using Python with `huggingface_hub`, e.g., `C:\Users\Flervius\AppData\Local\Programs\Python\Python312\python.exe`).
+   - **Step C (GitHub Sync):** Update `README.md` and `docs/CORPUS_AND_LICENSE_ATLAS.md` with both live links and push scripts/docs cleanly (respecting any concurrent session file boundaries!).
+
+### Phase 5 — Layer 2 Local LLM Enrichment, Translation & Social Graph
+Run **after** Layer 1 HTR is finalized and archived (reference: `scripts/run_fuggerzeitungen_full_volume.py`):
+- **Local Lemonade Server (`http://192.168.86.208:8000/api/v1`):**
+  - Never co-load two 26B–31B models simultaneously (`vk::Device::allocateMemory: ErrorOutOfDeviceMemory`).
+  - For high-volume structured JSON extraction/triage: load **solo `Gemma-4-12B-it-MTP-GGUF`** (or solo `Gemma-4-31B-it-MTP-GGUF` for deep dossiers) with **`"chat_template_kwargs": {"enable_thinking": False}`** (`~4.5–5.5s`/block, `99.8%` valid JSON).
+- **Zero-Truncation Chunking Rule:** Split into `<= 2` pages (`<= 7,500` chars) with prompt slice `>= 12,000` chars so **0% of page text is silently truncated**.
+- **Accessibility & Structure:** Every digest entry and card must expose:
+  1. **Plain-English translation / summary** (user does not natively read historical scripts/dialects)
+  2. **Modern-language normalization + original diplomatic quote**
+  3. **Clickable archive viewer URL** (and cropped highlight images ONLY for `PDM 1.0`/`CC0` collections!)
+  4. **Model attribution + `human_verified: false`**
+- **Standard Exports:** `cases.jsonl` / `correspondence.jsonl`, `cmif.xml` (for letter/newsletter corpora), `social_graph.json` + `social_graph.graphml` (actors, places, dated directed edges), and human-readable `DISCOVERY_DIGEST.md`.
+- **Publish Layer 2** as a separate config/version (`v2.0`) linked to Layer 1's concept DOI & HF dataset repo.
+
+### Phase 6 — Archival Etiquette & Courtesy Outreach
+Whenever publishing a complete collection derived from an institutional library/archive (ÖNB, bavarikon/BSB, Stadtarchiv Wasserburg, e-codices, Wellcome, etc.):
+- Verify the holding institution's official Digital Labs & Manuscript/Archive department email addresses via `search_web`.
+- Draft a **polite bilingual (local language + brief English summary) courtesy email** thanking them for open digitization/IIIF access, sharing the live Zenodo DOI + Hugging Face URLs, explicitly confirming **zero restricted-image redistribution** (or proper `PDM 1.0` attribution) and `human_verified: false` framing.
+- **ALWAYS save as a Gmail Draft (`gmail mutate create-draft`) — NEVER send without explicit user review and approval!**
