@@ -45,15 +45,14 @@
 - **Known Untranscribed Sibling Volumes:**
   - *(Check bavarikon for earlier pre-1762 or neighboring Hofmark manor-court books in the Wasserburg / Edling district.)*
 
-### 2.4 *Akten zur Geschichte des bairischen Bauernaufstandes 1705/06* (3-Volume Source Edition)
+### 2.4 *Akten zur Geschichte des bairischen Bauernaufstandes 1705/06* (Complete 3-Part Edition — Completing Now!)
 - **Archive & Portal:** Bayerische Staatsbibliothek (BSB / MDZ) via [bavarikon](https://www.bavarikon.de/)
 - **Rights:** **`CC-BY-NC-SA-4.0`** scans + **`CC0 1.0`** metadata *(do NOT redistribute scan crops as PDM!)*
-- **Best Specialist:** `pp-ocrv6-medium` (`Apache-2.0`, `<0.2%` CER, `0.99–1.00` conf on 1914 Antiqua print!)
-- **Completed (`1 / 3` volumes):**
-  - **Vol. 3** (`Verhörprotokolle, Tagebücher und Berichte von Augenzeugen, Nachträge zum 1. und 2. Teil`, 1914) — `bav:BSB-MDZ-00000BSB00125710` (`563` pp) — **HTR in progress / completing**
-- **Known Untranscribed Sibling Volumes (`2` remaining to finish the full 3-volume trilogy):**
-  - **Vol. 1** (*1. Teil*, BSB-MDZ — check exact `bsb` ID on `digitale-sammlungen.de`)
-  - **Vol. 2** (*2. Teil*, BSB-MDZ — check exact `bsb` ID on `digitale-sammlungen.de`)
+- **Best Specialist:** `pp-ocrv6-medium` (`Apache-2.0`, `<0.2%` CER, **`0.9947` mean conf** on 1912–1915 Antiqua print!)
+- **Key Discovery:** `bsb00125710` (`563` pp) binds **BOTH Part 2** (*XXVI. Bd., 6. Abh.*, *Akten 1706–1719*, pp. 7–294) **AND Part 3** (*XXIX. Bd., 1. Abh.*, *Verhörprotokolle & Augenzeugenberichte*, pp. 295–563) together in a single scan!
+- **Volumes (`3 / 3` parts):**
+  - **Part 1** (*Akten des Jahres 1705*, 1912) — `bav:BSB-MDZ-00000BSB00125711` (`313` pp) — **HTR running now (~27 min to 100% trilogy completion!)**
+  - **Parts 2 & 3** (*Akten 1706–1719* + *Verhörprotokolle*, 1914–1915) — `bav:BSB-MDZ-00000BSB00125710` (`563` pp · `340,905` words · **`0.9947` conf**) — **HTR DONE!**
 
 ### 2.5 Wellcome Arabic Medical Manuscripts (`Campaign 4`)
 - **Archive & Portal:** Wellcome Collection (`CC-BY-4.0` / `PDM`)
