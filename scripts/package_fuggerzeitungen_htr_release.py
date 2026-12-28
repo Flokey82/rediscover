@@ -21,6 +21,7 @@ Strict Provenance & Rights Invariants:
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import gzip
 import hashlib
@@ -58,6 +59,12 @@ def _sha256(path: Path) -> str:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description="Package & QA-audit ÖNB Fuggerzeitungen 27-Volume HTR v1.0")
+    ap.add_argument("--zenodo-doi", type=str, default="10.5281/zenodo.25727828", help="Minted Zenodo DOI to cross-link")
+    args = ap.parse_args()
+    zenodo_doi = args.zenodo_doi.strip()
+    zenodo_url = f"https://doi.org/{zenodo_doi}" if zenodo_doi else ""
+
     t0 = time.perf_counter()
     catalog = json.loads(CATALOG_FP.read_text(encoding="utf-8"))
     vols = sorted(catalog["volumes"], key=lambda v: int(v["cod"]))
@@ -359,11 +366,12 @@ def main() -> int:
     (OUT_DIR / "datapackage.json").write_text(json.dumps(datapackage, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # 5. CITATION.cff & .zenodo.json
-    citation_cff = """cff-version: 1.2.0
+    doi_line = f'doi: "{zenodo_doi}"\n' if zenodo_doi else ""
+    citation_cff = f"""cff-version: 1.2.0
 message: "If you use this HTR corpus, please cite both this dataset and the Austrian National Library (ÖNB) holding Cod. 8949–8975."
 title: "ÖNB Fuggerzeitungen (Cod. 8949–8975, 1568–1605): Full 27-Volume Diplomatic HTR Corpus (v1.0)"
 version: "1.0.0"
-date-released: "2026-12-28"
+{doi_line}date-released: "2026-12-28"
 license: "CC-BY-4.0"
 authors:
   - family-names: "Rohrweck"
@@ -378,6 +386,7 @@ keywords:
   - ÖNB
   - Digital Humanities
   - Historical Correspondence
+url: "https://huggingface.co/datasets/frohrweck/fuggerzeitungen-htr"
 repository-code: "https://github.com/Flokey82/rediscover"
 """
     (OUT_DIR / "CITATION.cff").write_text(citation_cff, encoding="utf-8")
@@ -460,6 +469,10 @@ configs:
 ---
 
 # ÖNB *Fuggerzeitungen* (`Cod. 8949–8975`, `1568–1605`) — Full 27-Volume Diplomatic HTR Corpus (`v1.0`)
+
+[![Zenodo DOI](https://zenodo.org/badge/DOI/{zenodo_doi}.svg)]({zenodo_url})
+
+> **Archival DOI (Zenodo):** [{zenodo_url}]({zenodo_url}) · **Companion Models:** [`frohrweck/rediscover-models`](https://huggingface.co/frohrweck/rediscover-models)
 
 > **Important Scientific Notice (`human_verified: false`):** This dataset contains **diplomatic machine-generated Handwritten Text Recognition (HTR)** transcripts produced by open-weight `CC-BY-4.0` Kraken 7 `PP-OCRv6` specialists ([`frohrweck/rediscover-models`](https://huggingface.co/frohrweck/rediscover-models)). It is designed as a **Layer 1 full-text discovery and research index**, not a substitute for human-verified critical editions. Always verify critical passages against the linked original ÖNB manuscript folios.
 

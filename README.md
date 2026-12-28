@@ -90,10 +90,11 @@ Print (or run) the reproducible WSL2 Kraken + open base-model installation steps
 python scripts/setup_reproduce.py --print-wsl-setup
 ```
 
-Download Rediscover's fine-tuned Kraken specialist weights from Hugging Face:
+Download Rediscover's fine-tuned Kraken specialist weights & open historical HTR datasets (dual-published on **Hugging Face** and **Zenodo**):
 - **Commercial-compatible models (`Apache-2.0` / `CC-BY-4.0` / `CC-BY-SA-4.0`):** https://huggingface.co/frohrweck/rediscover-models
 - **Non-commercial research specialists (`CC-BY-NC-4.0`: Armenian, Sanskrit, Hell-Date Greek Papyrus):** https://huggingface.co/frohrweck/rediscover-models-nc
 - **Cairo Genizah Hebrew / Judaeo-Arabic (`CC-BY-NC-SA-4.0`, optional):** https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc
+- **ÖNB *Fuggerzeitungen* Full 27-Volume Diplomatic HTR Corpus (`Cod. 8949–8975`, `1568–1605`, `39,457` canvases / `6.03M` words, `CC-BY-4.0`, zero ÖNB images):** [Zenodo DOI `10.5281/zenodo.25727828`](https://doi.org/10.5281/zenodo.25727828) · [Hugging Face `frohrweck/fuggerzeitungen-htr`](https://huggingface.co/datasets/frohrweck/fuggerzeitungen-htr)
 
 ```bash
 # Download fine-tuned Kraken specialists (add --include-synth for Wave 3 synthetic variants and --include-nc for CC-BY-NC models):
