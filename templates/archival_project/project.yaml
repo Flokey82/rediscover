@@ -66,16 +66,23 @@ publishing:
   layer2_enrichment:
     llm_model: "Gemma-4-12B-it-MTP-GGUF"
     disable_thinking: true
+    translation_passes:
+      - "en"   # Pass 1: Plain English (public Layer 2 release, dossiers & social graph)
+      - "de"   # Pass 2: Modern Standard German (Google Drive reading edition)
     max_pages_per_block: 2
     max_chars_per_block: 7500
     prompt_char_slice: 12000
     exports:
-      - "DISCOVERY_DIGEST.md"
+      - "DISCOVERY_DIGEST_EN.md"
+      - "DISCOVERY_DIGEST_DE.md"
       - "cases_or_correspondence.jsonl"
       - "social_graph.json"
       - "social_graph.graphml"
     zenodo_v2_doi: ""
     huggingface_config: "enrichment"
+    google_drive_de_folder_id: ""
+    local_private_contacts_file: "data/private/family_contacts.local.json"
+    always_ask_before_family_share: true
   courtesy_email_draft_created: false
   courtesy_email_sent: false
 

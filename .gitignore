@@ -84,7 +84,9 @@ data/**/*.pdf
 data/**/*.xml
 data/corpora/*_repo/
 
-# Environment & IDE
+# Environment, private local contacts & IDE (NEVER commit personal/family emails!)
+data/private/
+*.local.json
 .env
 .env.*
 !.env.example

@@ -79,13 +79,17 @@ Run **after** Layer 1 HTR is finalized and archived (reference: `scripts/run_fug
   - Never co-load two 26B–31B models simultaneously (`vk::Device::allocateMemory: ErrorOutOfDeviceMemory`).
   - For high-volume structured JSON extraction/triage: load **solo `Gemma-4-12B-it-MTP-GGUF`** (or solo `Gemma-4-31B-it-MTP-GGUF` for deep dossiers) with **`"chat_template_kwargs": {"enable_thinking": False}`** (`~4.5–5.5s`/block, `99.8%` valid JSON).
 - **Zero-Truncation Chunking Rule:** Split into `<= 2` pages (`<= 7,500` chars) with prompt slice `>= 12,000` chars so **0% of page text is silently truncated**.
+- **Two-Pass Bilingual Translation Preference (`EN` + `DE` — Mandatory for All Campaigns):**
+  - **Pass 1 — English (`en`):** `DISCOVERY_DIGEST_EN.md`, English translation fields in structured JSONL/CMIF/Social Graph, and international public Layer 2 releases.
+  - **Pass 2 — Modern Standard German (`de`):** Readable modern German translations (`*_uebersetzung_de.md` + `DISCOVERY_DIGEST_DE.md` / Highlights & Kuriositäten, matching the `Traunkirchensia` style) uploaded to a dedicated project folder on **Google Drive** via `gdrive mutate upload`.
+  - **Strict Privacy & Ask-Before-Sharing Rule:** Personal/family email addresses live **exclusively** in the gitignored local file `data/private/family_contacts.local.json` — **NEVER** write or echo them into git-tracked files, docs, commits, or public releases. After uploading the German edition to Google Drive, **ALWAYS ask the user explicitly if they want to share it with their mum** before running `gdrive mutate share`!
 - **Accessibility & Structure:** Every digest entry and card must expose:
-  1. **Plain-English translation / summary** (user does not natively read historical scripts/dialects)
-  2. **Modern-language normalization + original diplomatic quote**
+  1. **Plain-English (`EN`) AND Modern German (`DE`) translations / summaries**
+  2. **Original diplomatic quote**
   3. **Clickable archive viewer URL** (and cropped highlight images ONLY for `PDM 1.0`/`CC0` collections!)
   4. **Model attribution + `human_verified: false`**
-- **Standard Exports:** `cases.jsonl` / `correspondence.jsonl`, `cmif.xml` (for letter/newsletter corpora), `social_graph.json` + `social_graph.graphml` (actors, places, dated directed edges), and human-readable `DISCOVERY_DIGEST.md`.
-- **Publish Layer 2** as a separate config/version (`v2.0`) linked to Layer 1's concept DOI & HF dataset repo.
+- **Standard Exports:** `cases.jsonl` / `correspondence.jsonl`, `cmif.xml` (for letter/newsletter corpora), `social_graph.json` + `social_graph.graphml` (actors, places, dated directed edges), `DISCOVERY_DIGEST_EN.md`, and `DISCOVERY_DIGEST_DE.md` (+ per-volume `*_uebersetzung_de.md`).
+- **Publish Layer 2** as a separate config/version (`v2.0`) linked to Layer 1's concept DOI & HF dataset repo, and upload the German reading edition to Google Drive (asking before sharing!).
 
 ### Phase 6 — Archival Etiquette & Courtesy Outreach
 Whenever publishing a complete collection derived from an institutional library/archive (ÖNB, bavarikon/BSB, Stadtarchiv Wasserburg, e-codices, Wellcome, etc.):

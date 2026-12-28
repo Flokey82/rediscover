@@ -127,14 +127,16 @@ Every public Layer 1 release must pass automated QA gates before upload:
    - **Step 2 — Hugging Face (`frohrweck/<slug>`):** Re-run packager with `--zenodo-doi 10.5281/zenodo.<ID>` so the Dataset Card badge and `CITATION.cff` carry the minted DOI, then upload `data/*.parquet` + `volumes/*.jsonl.gz` + metadata files to Hugging Face (`repo_type="dataset"`).
    - **Step 3 — GitHub Sync:** Record both links in [`README.md`](../README.md) and [`docs/CORPUS_AND_LICENSE_ATLAS.md`](CORPUS_AND_LICENSE_ATLAS.md), and push reproducible pipeline scripts.
 
-### Phase 5: Layer 2 Local LLM Translation, Triage & Social Graph
+### Phase 5: Layer 2 Bilingual Local LLM Translations (`EN` + `DE`), Triage, Social Graph & Google Drive Edition
 - Run **solo dense MTP model** on local Lemonade (`Gemma-4-12B-it-MTP-GGUF` for high-throughput triage at `~5s`/block, or solo `Gemma-4-31B-it-MTP-GGUF` for deep dossiers — **never co-load two 26B–31B models** in Vulkan VRAM!).
 - Disable thinking (`"chat_template_kwargs": {"enable_thinking": False}`) for structured JSON stability.
 - **Zero-Truncation Chunking:** Keep blocks `<= 2` pages (`<= 7,500` chars) inside a `>= 12,000`-char prompt slice so zero lines are dropped.
-- **Required Outputs:**
-  - `DISCOVERY_DIGEST.md` with plain-English translations, modern-language summaries, verbatim diplomatic quotes, clickable archive viewer URLs, and (for `PDM 1.0`/`CC0` scans only!) cropped highlight images.
-  - Structured JSONL (`correspondence.jsonl` / `cases.jsonl`), `cmif.xml` (for correspondence), and `social_graph.json` + `social_graph.graphml`.
-- Publish Layer 2 as `v2.0` on Zenodo (same concept DOI) and a separate config (`enrichment`) in the same Hugging Face dataset repo.
+- **Mandatory Two-Pass Bilingual Translations:**
+  1. **Pass A — English (`en`):** `DISCOVERY_DIGEST_EN.md`, English translation/summary fields in `correspondence.jsonl` / `cases.jsonl`, `cmif.xml`, and `social_graph.{json,graphml}` (for international public `v2.0` releases on Zenodo & Hugging Face).
+  2. **Pass B — Modern Standard German (`de`):** Readable modern German reading edition (`DISCOVERY_DIGEST_DE.md` + per-book `*_uebersetzung_de.md`, preserving historical names, places, and charm) uploaded to a dedicated project folder on **Google Drive** via `gdrive mutate upload`.
+- **Strict Privacy & Ask-Before-Sharing Rule:** Personal/family contact details are stored **strictly locally** in gitignored `data/private/family_contacts.local.json` (never committed or echoed into tracked docs/releases). After uploading the German reading edition to Google Drive, **always ask the user explicitly whether to share the folder with their mum** before executing `gdrive mutate share`.
+- **Required Provenance:** Include original diplomatic quotes, clickable archive viewer URLs, LLM attribution, `human_verified: false`, and (for `PDM 1.0`/`CC0` scans only!) cropped highlight images.
+- Publish public Layer 2 as `v2.0` on Zenodo (same concept DOI) and a separate config (`enrichment`) in the same Hugging Face dataset repo.
 
 ### Phase 6: Courtesy Outreach to the Holding Institution
 - Look up the holding library's official Digital Labs and Manuscript/Archive department contacts.

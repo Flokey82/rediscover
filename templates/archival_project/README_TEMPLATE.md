@@ -17,7 +17,7 @@
 - [ ] **Phase 2:** Stratified 3-page/book A/B HTR benchmark & visual BLLA overlay QC passed (`data/eval/{{SLUG}}_qc/BENCHMARK_REPORT.md`)
 - [ ] **Phase 3:** Dual-GPU Layer 1 diplomatic HTR completed (`0` errors, `DONE.json` per volume)
 - [ ] **Phase 4:** QA audit (`zero_local_path_leakage`, `zero_raw_images` if restricted, `SHA256SUMS.txt`) → Zenodo DOI minted → Hugging Face pushed → GitHub docs synced
-- [ ] **Phase 5:** Layer 2 zero-truncation local LLM translation, `DISCOVERY_DIGEST.md`, CMIF & Social Graph generated and published
+- [ ] **Phase 5:** Layer 2 zero-truncation local LLM **two-pass bilingual translations (`EN` + `DE`)**, `DISCOVERY_DIGEST_EN.md`, `DISCOVERY_DIGEST_DE.md`, CMIF & Social Graph generated; German reading edition uploaded to Google Drive (ask user explicitly before sharing!)
 - [ ] **Phase 6:** Courtesy email drafted to holding archive & reviewed before sending
 
 ## Benchmark & Visual QC Notes
