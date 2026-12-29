@@ -191,6 +191,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--model-name", default="archival_page_masker_v1")
     ap.add_argument("--epochs", type=int, default=22)
     ap.add_argument("--batch-size", type=int, default=24)
     ap.add_argument("--lr", type=float, default=8e-4)
@@ -228,7 +229,7 @@ def main() -> int:
 
     best_miou = -1.0
     best_metrics: dict[str, Any] = {}
-    best_ckpt = out_dir / "archival_page_masker_v1.pt"
+    best_ckpt = out_dir / f"{args.model_name}.pt"
     t0 = time.time()
 
     for ep in range(1, args.epochs + 1):
@@ -278,7 +279,7 @@ def main() -> int:
     model_cpu.load_state_dict(ckpt["model_state"])
     model_cpu.eval()
 
-    onnx_path = out_dir / "archival_page_masker_v1.onnx"
+    onnx_path = out_dir / f"{args.model_name}.onnx"
     dummy = torch.randn(1, 3, args.size, args.size)
     try:
         torch.onnx.export(

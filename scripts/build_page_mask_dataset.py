@@ -398,6 +398,97 @@ def _apply_interior_fold_crease(canvas: np.ndarray, x0: int, y0: int, x1: int, y
     canvas[:] = np.clip(arr, 0, 255).astype(np.uint8)
 
 
+def _apply_ruled_margin_and_notebook_lines(
+    canvas: np.ndarray,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    rng: random.Random,
+) -> None:
+    """Draw medieval drypoint/ink margin rulings, modern lined notebook rules, or ledger columns.
+
+    All of these sit INSIDE `primary_page` (Class 1) so the masker learns NEVER to mistake
+    a vertical margin ruling, red notebook margin line, or ledger column divider for a book spine!
+    """
+    pw = x1 - x0
+    ph = y1 - y0
+    if pw < 60 or ph < 80:
+        return
+
+    # Keep squared_notebook out so it never collides with JTS 1x1 cm conservation graph paper mounts!
+    style = rng.choice(["medieval_drypoint", "medieval_2col_ruled", "notebook_lined", "ledger_columns"])
+    overlay = canvas.copy()
+
+    if style in ("medieval_drypoint", "medieval_2col_ruled"):
+        # Faint brown/gray parchment drypoint or plummet ruling lines (like St. Gallen & Cosmas!)
+        col = (rng.randint(110, 155), rng.randint(120, 165), rng.randint(135, 180))
+        alpha = rng.uniform(0.30, 0.65)
+        lx = x0 + int(pw * rng.uniform(0.08, 0.20))
+        rx = x0 + int(pw * rng.uniform(0.80, 0.92))
+        ty = y0 + int(ph * rng.uniform(0.06, 0.14))
+        by = y0 + int(ph * rng.uniform(0.84, 0.93))
+        # Vertical outer/inner frame rulings (single or double)
+        cv2.line(overlay, (lx, y0 + 2), (lx, y1 - 2), col, 1)
+        if rng.random() < 0.55:
+            cv2.line(overlay, (lx + rng.randint(3, 6), y0 + 2), (lx + rng.randint(3, 6), y1 - 2), col, 1)
+        cv2.line(overlay, (rx, y0 + 2), (rx, y1 - 2), col, 1)
+        if style == "medieval_2col_ruled":
+            mx1 = x0 + int(pw * rng.uniform(0.46, 0.49))
+            mx2 = mx1 + rng.randint(6, 14)
+            cv2.line(overlay, (mx1, y0 + 2), (mx1, y1 - 2), col, 1)
+            cv2.line(overlay, (mx2, y0 + 2), (mx2, y1 - 2), col, 1)
+        # Horizontal text ruling lines
+        step = rng.randint(9, 15)
+        for hy in range(ty, by, step):
+            cv2.line(overlay, (x0 + 2, hy), (x1 - 2, hy), col, 1)
+        cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, dst=canvas)
+        return
+
+    if style == "notebook_lined":
+        # Modern / 19th-20th c. ruled notebook: horizontal blue/gray lines + vertical red/pink margin!
+        h_col = (rng.randint(175, 225), rng.randint(155, 195), rng.randint(135, 175))  # light blue/gray BGR
+        m_col = (rng.randint(120, 170), rng.randint(115, 165), rng.randint(195, 235))  # soft red/pink margin BGR
+        alpha = rng.uniform(0.35, 0.65)
+        step = rng.randint(10, 17)
+        top_y = y0 + int(ph * rng.uniform(0.06, 0.14))
+        for hy in range(top_y, y1 - 6, step):
+            cv2.line(overlay, (x0 + 2, hy), (x1 - 2, hy), h_col, 1)
+        mx = x0 + int(pw * rng.uniform(0.10, 0.22))
+        cv2.line(overlay, (mx, y0 + 2), (mx, y1 - 2), m_col, 1)
+        if rng.random() < 0.35:
+            cv2.line(overlay, (mx + 3, y0 + 2), (mx + 3, y1 - 2), m_col, 1)
+        cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, dst=canvas)
+        return
+
+    if style == "ledger_columns":
+        # Accounting ledger / school exercise sheet: left date column + right money columns (£/s/d)
+        col = (rng.randint(115, 165), rng.randint(120, 165), rng.randint(145, 200))
+        alpha = rng.uniform(0.35, 0.68)
+        for frac in (rng.uniform(0.10, 0.18), rng.uniform(0.68, 0.76), rng.uniform(0.78, 0.84), rng.uniform(0.86, 0.92)):
+            vx = x0 + int(pw * frac)
+            cv2.line(overlay, (vx, y0 + 4), (vx, y1 - 4), col, 1)
+        if rng.random() < 0.65:
+            step = rng.randint(11, 17)
+            for hy in range(y0 + int(ph * 0.10), y1 - 6, step):
+                cv2.line(overlay, (x0 + 2, hy), (x1 - 2, hy), (170, 165, 160), 1)
+        cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, dst=canvas)
+        return
+
+    # squared_notebook: subtle millimeter/5mm grid inside a notebook page + vertical red margin
+    g_col = (rng.randint(175, 215), rng.randint(165, 200), rng.randint(155, 190))
+    alpha = rng.uniform(0.28, 0.55)
+    step = rng.randint(10, 16)
+    for gx in range(x0 + step, x1 - 4, step):
+        cv2.line(overlay, (gx, y0 + 2), (gx, y1 - 2), g_col, 1)
+    for gy in range(y0 + step, y1 - 4, step):
+        cv2.line(overlay, (x0 + 2, gy), (x1 - 2, gy), g_col, 1)
+    if rng.random() < 0.60:
+        mx = x0 + int(pw * rng.uniform(0.12, 0.22))
+        cv2.line(overlay, (mx, y0 + 2), (mx, y1 - 2), (130, 130, 215), 1)
+    cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, dst=canvas)
+
+
 def _make_spine_curve(h: int, base_x: float, rng: random.Random) -> np.ndarray:
     """Generate a straight, slightly slanted, or bowed codex spine x(y) profile."""
     ys = np.linspace(-1.0, 1.0, h, dtype=np.float32)
@@ -421,6 +512,7 @@ def _compose_sample(
         [
             "recto_left_bleed",
             "verso_right_bleed",
+            "tight_bound_page_no_bleed",
             "double_spread_50_50",
             "single_sheet_mat",
             "single_sheet_folded",
@@ -430,7 +522,7 @@ def _compose_sample(
             "genizah_graph_mount",
             "genizah_torn_bifolio_blue",
         ],
-        weights=[0.20, 0.18, 0.11, 0.08, 0.08, 0.04, 0.10, 0.08, 0.06, 0.07],
+        weights=[0.18, 0.17, 0.11, 0.10, 0.07, 0.06, 0.03, 0.09, 0.07, 0.06, 0.06],
         k=1,
     )[0]
 
@@ -590,21 +682,52 @@ def _compose_sample(
         elif ruler_kind in ("bottom_banner", "bottom_ruler"):
             bot_pad_min = rng.uniform(0.08, 0.13)
 
-    if scenario in ("recto_left_bleed", "verso_right_bleed"):
+    if scenario == "tight_bound_page_no_bleed":
+        # CRITICAL HARD NEGATIVE (prevents shortcut bias on St. Gallen / tightly-cropped bound codices!):
+        # Paper extends ALL the way to x=0 (recto) or x=W (verso), dark studio velvet sits on the opposite
+        # side, soft binding curvature shadows the inner 0..4% edge, AND a medieval drypoint or notebook
+        # vertical margin line sits at x=0.08..0.20 — yet 100% of the sheet is primary_page (ZERO bleed!).
+        py0 = int(h * rng.uniform(top_pad_min, top_pad_min + 0.05))
+        py1 = int(h * (1.0 - rng.uniform(bot_pad_min, bot_pad_min + 0.06)))
+        ph = max(64, py1 - py0)
+        is_left_flush = rng.random() < 0.50
+        if is_left_flush:
+            px0, px1 = 0, int(w * rng.uniform(0.84, 0.96))
+        else:
+            px0, px1 = int(w * rng.uniform(0.04, 0.16)), w
+        pw = max(64, px1 - px0)
+        sheet = cv2.resize(main_page, (pw, ph))
+        if rng.random() < 0.75:
+            _apply_ruled_margin_and_notebook_lines(sheet, 0, 0, pw, ph, rng)
+        # Subtle binding-edge curvature shadow right along the flush border (NOT a facing page!)
+        arr_s = sheet.astype(np.float32)
+        shad_w = rng.randint(10, 26)
+        strength = rng.uniform(0.10, 0.28)
+        for dx in range(min(shad_w, pw)):
+            atten = 1.0 - strength * math.exp(-((dx / max(2.0, shad_w * 0.35)) ** 1.3))
+            col_i = dx if is_left_flush else (pw - 1 - dx)
+            arr_s[:, col_i, :] *= atten
+        canvas[py0:py1, px0:px1] = np.clip(arr_s, 0, 255).astype(np.uint8)
+        mask[py0:py1, px0:px1] = 1
+
+    elif scenario in ("recto_left_bleed", "verso_right_bleed"):
         py0 = int(h * rng.uniform(top_pad_min, top_pad_min + 0.05))
         py1 = int(h * (1.0 - rng.uniform(bot_pad_min, bot_pad_min + 0.06)))
         ph = max(64, py1 - py0)
 
         if scenario == "recto_left_bleed":
-            spine_base = w * rng.uniform(0.11, 0.27)
+            # Include both narrow codex bleeds (4.5%-10%, like UB Graz Ms 1244!) and wide booklet bleeds (11%-27%, like TNA!)
+            spine_base = w * (rng.uniform(0.045, 0.10) if rng.random() < 0.30 else rng.uniform(0.11, 0.27))
             px1 = int(w * rng.uniform(0.87, 0.96))
             spine_xs = _make_spine_curve(h, spine_base, rng)
             bleed_crop = cv2.resize(bleed_page[:, -max(32, bleed_page.shape[1] // 3) :], (max(16, int(spine_base + 22)), ph))
             main_w = max(32, px1 - int(max(0, spine_base - 22)))
             main_crop = cv2.resize(main_page, (main_w, ph))
+            if rng.random() < 0.45:
+                _apply_ruled_margin_and_notebook_lines(main_crop, 0, 0, main_w, ph, rng)
             # Composite pixel-by-pixel along the (possibly curved) spine
             for y in range(py0, py1):
-                sx = int(np.clip(round(spine_xs[y]), 10, w - 30))
+                sx = int(np.clip(round(spine_xs[y]), 8, w - 30))
                 # Bleed on [0, sx)
                 bw_now = min(sx, bleed_crop.shape[1])
                 if bw_now > 0:
@@ -618,14 +741,16 @@ def _compose_sample(
                     canvas[y, sx : sx + mw_now] = main_crop[y - py0, :mw_now]
                     mask[y, sx : sx + mw_now] = 1
         else:
-            spine_base = w * rng.uniform(0.73, 0.89)
+            spine_base = w * (rng.uniform(0.90, 0.955) if rng.random() < 0.30 else rng.uniform(0.73, 0.89))
             px0 = int(w * rng.uniform(0.04, 0.13))
             spine_xs = _make_spine_curve(h, spine_base, rng)
             bleed_crop = cv2.resize(bleed_page[:, : max(32, bleed_page.shape[1] // 3)], (max(16, int(w - spine_base + 22)), ph))
             main_w = max(32, int(min(w, spine_base + 22)) - px0)
             main_crop = cv2.resize(main_page, (main_w, ph))
+            if rng.random() < 0.45:
+                _apply_ruled_margin_and_notebook_lines(main_crop, 0, 0, main_w, ph, rng)
             for y in range(py0, py1):
-                sx = int(np.clip(round(spine_xs[y]), 30, w - 10))
+                sx = int(np.clip(round(spine_xs[y]), 30, w - 8))
                 mw_now = min(sx - px0, main_crop.shape[1])
                 if mw_now > 0:
                     canvas[y, px0 : px0 + mw_now] = main_crop[y - py0, :mw_now]
@@ -659,6 +784,9 @@ def _compose_sample(
         spine_xs = _make_spine_curve(h, spine_base, rng)
         left_crop = cv2.resize(bleed_page, (max(32, int(spine_base - px0 + 18)), ph))
         right_crop = cv2.resize(main_page, (max(32, int(px1 - spine_base + 18)), ph))
+        if rng.random() < 0.35:
+            _apply_ruled_margin_and_notebook_lines(left_crop, 0, 0, left_crop.shape[1], ph, rng)
+            _apply_ruled_margin_and_notebook_lines(right_crop, 0, 0, right_crop.shape[1], ph, rng)
         for y in range(py0, py1):
             sx = int(np.clip(round(spine_xs[y]), px0 + 25, px1 - 25))
             lw = min(sx - px0, left_crop.shape[1])
@@ -688,6 +816,8 @@ def _compose_sample(
         px1 = int(w * rng.uniform(0.84, 0.95))
         ph, pw = max(64, py1 - py0), max(64, px1 - px0)
         sheet = cv2.resize(main_page, (pw, ph))
+        if rng.random() < 0.60:
+            _apply_ruled_margin_and_notebook_lines(sheet, 0, 0, pw, ph, rng)
         canvas[py0:py1, px0:px1] = sheet
         mask[py0:py1, px0:px1] = 1
         if scenario == "single_sheet_folded":
@@ -697,6 +827,8 @@ def _compose_sample(
 
     else:  # tight_crop
         sheet = cv2.resize(main_page, (w, h))
+        if rng.random() < 0.70:
+            _apply_ruled_margin_and_notebook_lines(sheet, 0, 0, w, h, rng)
         canvas[:] = sheet
         mask[:] = 1
         if rng.random() < 0.4:

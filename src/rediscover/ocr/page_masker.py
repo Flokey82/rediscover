@@ -34,7 +34,7 @@ CLASS_NAMES: tuple[str, ...] = (
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-DEFAULT_ONNX_PATH = Path(__file__).resolve().parents[3] / "data/models/archival_page_masker_v1.onnx"
+DEFAULT_ONNX_PATH = Path(__file__).resolve().parents[3] / "data/models/archival_page_masker_v3.onnx"
 
 
 @dataclass
@@ -122,7 +122,7 @@ class ArchivalPageMasker:
 
         # Classify high-level layout & spine location with strict "Do No Harm" gating!
         bleed_mask = (class_map == 2)
-        has_bleed = fracs["facing_bleed"] >= 0.025
+        has_bleed = fracs["facing_bleed"] >= 0.018
         has_artifact = fracs["archive_artifact"] >= 0.015
 
         bleed_side: str | None = None
@@ -179,8 +179,8 @@ class ArchivalPageMasker:
             spine_x_norm is not None
             and spine_h_frac >= 0.42
             and (
-                (bleed_side == "left" and 0.05 <= spine_x_norm <= 0.34)
-                or (bleed_side == "right" and 0.66 <= spine_x_norm <= 0.95)
+                (bleed_side == "left" and 0.03 <= spine_x_norm <= 0.34)
+                or (bleed_side == "right" and 0.66 <= spine_x_norm <= 0.97)
             )
         )
         safe_to_strip_bleed = bool(
