@@ -39,6 +39,13 @@ from rediscover.ocr.synthetic.presets import (
     TearProfile,
     get_preset,
 )
+from rediscover.ocr.synthetic.rubric_apothecary import (
+    APOTHECARY_SYMBOLS,
+    build_kanzlei_rubric_apothecary_dataset,
+    synthesize_apothecary_formula_line,
+    synthesize_rubric_heading_line,
+    synthesize_rubric_initial_line,
+)
 from rediscover.ocr.synthetic.xml_warp import ParsedAnnotation, load_xml_annotation, warp_and_save_xml
 
 __all__ = [

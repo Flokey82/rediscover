@@ -46,6 +46,15 @@ Rendered on **282 commercial-safe (`CC-BY-4.0`) real Hann-quilted parchment/rag/
 
 Automatically verifies font glyph coverage (zero tofu boxes) and right-margin auto-fitting to fill `gap_manifest` blind spots (`Ö Ä Ü Q X Y ¶ ¼ ½ ¾ § † ß ſ`, Bohairic Coptic 24 capitals `Ⲁ..Ⲱ` + `ϧ` + `ⳉ`, Polytonic Greek capitals `Α..Ω`).
 
+#### Rubricated Gothic Headings, Polychrome Initials & Apothecary Symbols (`rubric_apothecary.py`)
+
+![Rubricated Gothic Headings and Apothecary Symbols Gallery](showcase/qc_rubric_apothecary_gallery.jpg)
+
+Commercial-safe (`Apache-2.0` + `CC-BY-4.0` real paper swatches + OFL fonts) generator closing 15c–17c German/Latin medical, herbal, and alchemical HTR blind spots:
+1. **Giant & medium vermilion/madder-red Gothic *Textura* / *Fraktur* display headings** (`synthesize_rubric_heading_line`).
+2. **Cobalt-blue & vermilion-red rubricated/illuminated initial lines** sharing a baseline with iron-gall body text and faint table rulings (`synthesize_rubric_initial_line`, closing `Q/X/Y/Ä/Ö/Ü` uppercase gaps).
+3. **Early Modern apothecary & alchemical formulas (`synthesize_apothecary_formula_line`)** rendering **`℞`, `ʒ`, `℥`, `℈`, `℔`** via BOTH OFL bookhand glyphs (`Cardo`, `NotoSerif`, `EBGaramond`) AND **Chaikin-smoothed procedural quill-drawn cursive strokes** (`_draw_handwritten_apothecary_glyph`). Mixing 2,600 lines (`23%` synth) fresh from `pp-ocrv6-medium` produced **`german_kanzlei_commercial_ppocrv6_ft_synth_v1`** (`READ 2016 Bozen` OOD `6.66% → 6.50%`, `Ludwig V. Medical OOD` `9.58% → 7.50%` [`-2.08 pp`], zero-shot Unicode `ʒ` recovery on 1530s *Aurum potabile*!).
+
 ---
 
 ### 4. Technical & Notebook Paper Rulings (`operators_substrate.py`) + Dense Bleed-Through (`bleedthrough_dense.py`)
@@ -97,6 +106,7 @@ All **10 procedural `Apache-2.0` paper rulings (`NOTEBOOK_PAPER_STYLES`)** with 
 | [`presets.py`](presets.py) | 15 calibrated domain & notebook presets (`DOMAIN_PRESETS`) + tear profiles |
 | [`archival_artifacts.py`](archival_artifacts.py) | Torn/deckled folio edges, water tide-lines, quill droplets, wet-ink smears, cat paw prints, CA corner ink bleed |
 | [`illuminated_initials.py`](illuminated_initials.py) | 4 illuminated/*Kadelle*/*ekthetic* initial styles + rare-glyph line synth + real `CC-BY-4.0` swatch substrate quilting |
+| [`rubric_apothecary.py`](rubric_apothecary.py) | Red Gothic *Textura/Fraktur* display headings, cobalt/vermilion illuminated initials, and OFL + quill-drawn apothecary symbols (`℞ ʒ ℥ ℈ ℔`) |
 | [`bleedthrough_dense.py`](bleedthrough_dense.py) | High-density multi-column line packing + dual-component Beer-Lambert bleed-through + rule-snapped baselines |
 | [`operators_substrate.py`](operators_substrate.py) | Paper/parchment/papyrus fiber textures, stains, foxing, and all 10 procedural `NOTEBOOK_PAPER_STYLES` |
 | [`operators_ink.py`](operators_ink.py) | Ink washout, iron-gall corrosion, rubrication, and verso bleed-through physics |

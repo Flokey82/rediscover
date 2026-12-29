@@ -309,7 +309,7 @@ def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -
     return done
 
 
-def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -> dict[str, dict[str, Any]]:
+def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4, reverse: bool = False) -> dict[str, dict[str, Any]]:
     done: dict[str, dict[str, Any]] = {}
     if out_fp.exists():
         for ln in out_fp.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -321,7 +321,9 @@ def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -
                     pass
 
     todo = [b for b in blocks if b["block_id"] not in done]
-    print(f"[PASS 2 DE] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
+    if reverse:
+        todo.reverse()
+    print(f"[PASS 2 DE] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers} | reverse={reverse}", flush=True)
     if not todo:
         return done
     t0 = time.perf_counter()
@@ -690,12 +692,17 @@ def _export_all(
                 saved_crops[r["block_id"]] = crop_p
 
     # Write DISCOVERY_DIGEST_EN.md
+    en_models = sorted({str(v.get("model") or "") for v in en_map.values() if v.get("model")})
+    de_models = sorted({str(v.get("model") or "") for v in de_map.values() if v.get("model")})
+    en_attr = ", ".join(en_models) if en_models else MODEL_NAME
+    de_attr = ", ".join(de_models) if de_models else MODEL_NAME
+
     en_dig = [
         "# Small-Town Chaos & Rural Drama Digest (1598–1799)",
         "",
         f"**Corpus:** Bavarian–Austrian Border Rural Courts & Council Books (Wasserburg am Inn, Haag & Hofmark Brandstetten)  ",
         f"**Coverage:** `{len(merged_records)}` zero-truncation blocks across `{len(book_nums)}` books · **`{sg['n_actors']:,}` actors** · **`{sg['n_places']:,}` places** · **`{sg['n_edges']:,}` historical relations**  ",
-        f"**Model Attribution:** HTR via Rediscover Kraken 7 `PP-OCRv6` · Translation & Triage via `{MODEL_NAME}` (`human_verified: false`)",
+        f"**Model Attribution:** HTR via Rediscover Kraken 7 `PP-OCRv6` · Translation & Triage via `{en_attr}` (`human_verified: false`)",
         "",
         "## Most Frequent Themes & Offenses",
         "",
@@ -717,7 +724,7 @@ def _export_all(
         "",
         "**Kuriositäten, Raufereien, Beleidigungsprozesse & Bauernverhöre aus Wasserburg am Inn, Haag und der Hofmark Brandstetten**  ",
         f"**Umfang:** `{len(merged_records)}` Abschnitte aus `{len(book_nums)}` historischen Büchern · **`{sg['n_actors']:,}` genannte Personen** · **`{sg['n_places']:,}` Orte** · **`{sg['n_edges']:,}` dokumentierte Beziehungen**  ",
-        f"**Hinweis:** Maschinelle Handschriftenerkennung (Rediscover Kraken 7 `PP-OCRv6`) & moderne deutsche Übertragung (`{MODEL_NAME}`, `human_verified: false`). Jede Geschichte verlinkt direkt auf das kostenfreie Public-Domain-Original bei bavarikon.",
+        f"**Hinweis:** Maschinelle Handschriftenerkennung (Rediscover Kraken 7 `PP-OCRv6`) & moderne deutsche Übertragung (`{de_attr}`, `human_verified: false`). Jede Geschichte verlinkt direkt auf das kostenfreie Public-Domain-Original bei bavarikon.",
         "",
         "---",
         "",
@@ -790,6 +797,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4, help="Parallel continuous-batching HTTP workers")
     ap.add_argument("--model", type=str, default=MODEL_NAME, help="Lemonade model ID to use")
     ap.add_argument("--pass-only", choices=["both", "en", "de"], default="both", help="Run only EN, only DE, or both passes")
+    ap.add_argument("--reverse", action="store_true", help="Process Pass 2 DE in reverse order (for dual-GPU meet-in-the-middle)")
     ap.add_argument("--export-only", action="store_true")
     args = ap.parse_args()
     MODEL_NAME = args.model
@@ -829,7 +837,7 @@ def main() -> int:
         _run_pass_en(all_blocks, en_fp, workers=args.workers)
         return 0
     if args.pass_only == "de":
-        _run_pass_de(all_blocks, de_fp, workers=args.workers)
+        _run_pass_de(all_blocks, de_fp, workers=args.workers, reverse=args.reverse)
         return 0
 
     en_map = _run_pass_en(all_blocks, en_fp, workers=args.workers)
