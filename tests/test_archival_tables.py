@@ -288,3 +288,70 @@ def test_booklet_spine_bleed_stripped_and_bridged_quantities_recovered():
     assert by_item.get("Potts of Butter") == "25."
     assert by_item.get("Full & large flasks") == "18."
     assert by_item.get("Chests of Candles..") == "195."
+
+
+def test_upstream_filter_facing_page_bleed_lines_recto_verso_and_folded_letter():
+    """Verify upstream post-BLLA filter strips recto/verso bleed but NEVER cuts folded single sheets."""
+    from rediscover.ocr.preprocess import filter_facing_page_bleed_lines
+
+    page_w, page_h = 1600, 2000
+
+    # 1. Verso page with RIGHT facing-page bleed (paper to x=1600, dark mat x=0..120, spine at x=1312=0.82)
+    verso = np.full((page_h, page_w, 3), 215, dtype=np.uint8)
+    verso[:, :120] = 25
+    cv2.line(verso, (1312, 100), (1312, 1920), (90, 90, 90), 10)
+    verso_lines = [
+        {"text": f"Main verso line {i}", "bbox": [240, 220 + i * 90, 1180, 265 + i * 90]}
+        for i in range(8)
+    ] + [
+        {"text": f"Bleed {i}", "bbox": [1360, 250 + i * 110, 1570, 290 + i * 110]}
+        for i in range(5)
+    ]
+    kept, dropped, info = filter_facing_page_bleed_lines(verso, verso_lines)
+    assert info is not None and info["side"] == "right"
+    assert len(kept) == 8 and len(dropped) == 5
+
+    # 2. Folded single-sheet letter with dark mat on BOTH sides + vertical fold crease at x=300 (0.1875)
+    #    AND text lines running continuously across the fold -> MUST keep 100% of lines!
+    folded = np.full((page_h, page_w, 3), 215, dtype=np.uint8)
+    folded[:, :110] = 25
+    folded[:, 1490:] = 25
+    cv2.line(folded, (300, 100), (300, 1920), (95, 95, 95), 8)
+    folded_lines = [
+        {"text": f"Continuous folded letter line {i}", "bbox": [160, 220 + i * 95, 1400, 265 + i * 95]}
+        for i in range(10)
+    ]
+    kept_f, dropped_f, info_f = filter_facing_page_bleed_lines(folded, folded_lines)
+    assert info_f is None
+    assert len(kept_f) == 10 and len(dropped_f) == 0
+
+
+def test_archival_page_masker_onnx_do_no_harm_gates():
+    """If archival_page_masker_v1.onnx is present, verify Do-No-Harm gating on real zero-shot OOD scans."""
+    from rediscover.ocr.preprocess import get_archival_page_masker
+
+    masker = get_archival_page_masker()
+    if masker is None:
+        return
+
+    # 1. Bound booklet with left facing-page bleed -> safe_to_strip_bleed=True
+    p_book = Path("data/corpora_htr/prizepapers_hca_32_108_2/images/005_623412c1-f/p014.jpg")
+    if p_book.exists():
+        pr = masker.predict(cv2.imread(str(p_book)))
+        assert pr.layout_type == "recto_with_bleed"
+        assert pr.safe_to_strip_bleed is True
+        assert pr.has_artifact is True
+
+    # 2. 36-fragment Cairo Genizah grid -> multi_fragment & safe_to_strip_bleed=False (NEVER crop!)
+    p_grid = Path("data/scans/dent_med_pgp_18549/folio_0001.jpg")
+    if p_grid.exists():
+        pr = masker.predict(cv2.imread(str(p_grid)))
+        assert pr.layout_type == "multi_fragment"
+        assert pr.safe_to_strip_bleed is False
+        assert len(pr.fragment_bboxes) >= 25
+
+    # 3. Single-sheet account -> safe_to_strip_bleed=False
+    p_single = Path("data/corpora_htr/prizepapers_hca_32_108_2/images/026_8bb497dd-3/p001.jpg")
+    if p_single.exists():
+        pr = masker.predict(cv2.imread(str(p_single)))
+        assert pr.safe_to_strip_bleed is False

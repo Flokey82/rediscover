@@ -325,10 +325,93 @@ def _crop_ruler(im: Image.Image) -> tuple[Image.Image, int]:
             return im.crop((0, cut_y, w, h)), cut_y
     return im, 0
 
+def _filter_spine_bleed_seg(im_rot: Image.Image, seg):
+    """Post-BLLA / pre-recognition zero-crossing facing-page spine bleed filter (pure NumPy)."""
+    arr = np.array(im_rot)
+    h, w = arr.shape[:2]
+    if h < 200 or w < 200 or len(seg.lines) < 4:
+        return seg, None
+    gray = arr.mean(axis=2).astype(np.float32) if arr.ndim == 3 else arr.astype(np.float32)
+    step = max(1, w // 600)
+    small = gray[::step, ::step]
+    sh, sw = small.shape
+    y0, y1 = int(0.20 * sh), int(0.85 * sh)
+    crop = small[y0:y1, :]
+    main_med = float(np.median(crop[:, int(0.35 * sw) : int(0.65 * sw)]))
+    if main_med < 80.0:
+        return seg, None
+    col_med = np.median(crop, axis=0)
+    k = max(11, int(0.05 * sw) | 1)
+    pad = k // 2
+    padded = np.pad(col_med, (pad, pad), mode="edge")
+    bg = np.convolve(padded, np.ones(k, dtype=np.float32) / float(k), mode="valid")
+    dip = bg - col_med
+
+    spans = []
+    for ln in seg.lines:
+        pts = list(ln.boundary or []) or list(ln.baseline or [])
+        if pts:
+            xs = [float(pt[0]) for pt in pts]
+            spans.append((min(xs), max(xs), 0.5 * (min(xs) + max(xs))))
+        else:
+            spans.append(None)
+    valid_spans = [s for s in spans if s is not None]
+    if len(valid_spans) < 4:
+        return seg, None
+
+    best = None
+    for side in ("left", "right"):
+        if side == "left":
+            edge_med = float(np.median(crop[:, int(0.01 * sw) : int(0.10 * sw)]))
+            x_lo, x_hi = int(0.11 * sw), int(0.27 * sw)
+        else:
+            edge_med = float(np.median(crop[:, int(0.90 * sw) : int(0.99 * sw)]))
+            x_lo, x_hi = int(0.73 * sw), int(0.89 * sw)
+        if edge_med < 0.55 * main_med:
+            continue
+        search = dip[x_lo:x_hi]
+        if search.size == 0:
+            continue
+        bi = int(np.argmax(search))
+        bdip = float(search[bi])
+        sx = x_lo + bi
+        if bdip < 6.5:
+            continue
+        smin = crop[:, max(0, sx - 2) : min(sw, sx + 3)].min(axis=1)
+        lref = np.median(crop[:, max(0, sx - 18) : max(1, sx - 5)], axis=1)
+        rref = np.median(crop[:, min(sw - 1, sx + 5) : min(sw, sx + 18)], axis=1)
+        dfrac = float(((0.5 * (lref + rref) - smin) > 14.0).mean())
+        if dfrac < 0.60:
+            continue
+        snorm = sx / float(sw)
+        spx = snorm * float(w)
+        tol = 0.015 * float(w)
+        crossing = sum(1 for x0, x1, _ in valid_spans if x0 < (spx - tol) and x1 > (spx + tol))
+        if crossing / float(len(valid_spans)) > 0.10:
+            continue
+        bleed_cnt = sum(1 for _, _, cx in valid_spans if (cx < spx if side == "left" else cx > spx))
+        if bleed_cnt == 0 or (len(valid_spans) - bleed_cnt) < 4:
+            continue
+        cand = {"side": side, "spine_x_norm": round(snorm, 4), "dip": round(bdip, 1), "dark_frac": round(dfrac, 3), "bleed_lines": bleed_cnt}
+        if best is None or (cand["dark_frac"], cand["dip"]) > (best["dark_frac"], best["dip"]):
+            best = cand
+    if best is None:
+        return seg, None
+    spx = best["spine_x_norm"] * float(w)
+    kept_lines = [
+        ln for ln, sp in zip(seg.lines, spans)
+        if sp is None or (sp[2] >= spx if best["side"] == "left" else sp[2] <= spx)
+    ]
+    seg.lines = kept_lines
+    return seg, best
+
 def _run_one_orient(im_rot: Image.Image, net):
     seg = blla.segment(im_rot, model=seg_net, device="cpu")
     if not seg.lines:
-        return [], 0.0, 0
+        return [], 0.0, 0, None
+    seg, spine_info = _filter_spine_bleed_seg(im_rot, seg)
+    if not seg.lines:
+        return [], 0.0, 0, spine_info
     preds = list(net.predict(im_rot, seg))
     lines_det = []
     confs = []
@@ -349,7 +432,7 @@ def _run_one_orient(im_rot: Image.Image, net):
     confs.sort()
     med = confs[len(confs) // 2] if confs else 0.0
     n_words = sum(len(x["text"].split()) for x in lines_det)
-    return lines_det, med, n_words
+    return lines_det, med, n_words, spine_info
 
 by_model = defaultdict(list)
 for t in todo:
@@ -371,7 +454,7 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
         for t in mtasks:
             im0, cut_y = _crop_ruler(Image.open(t["image_path_wsl"]).convert("RGB"))
             best_deg = 0
-            best_lines, best_med, best_words = _run_one_orient(im0, net)
+            best_lines, best_med, best_words, best_spine = _run_one_orient(im0, net)
             best_score = best_words * (best_med ** 2)
             best_size = [im0.width, im0.height]
 
@@ -379,11 +462,11 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
             if (t["check_rotations"] and (best_med < 0.86 or best_words < 18)) or (best_med < 0.76 and len(best_lines) <= 25):
                 for deg in (90, 180, 270):
                     im_r = im0.rotate(-deg, expand=True)
-                    ld, md, nw = _run_one_orient(im_r, net)
+                    ld, md, nw, sp_r = _run_one_orient(im_r, net)
                     sc = nw * (md ** 2)
                     if sc > best_score * 1.15 and md >= max(0.65, best_med - 0.03):
                         best_deg = deg
-                        best_lines, best_med, best_words = ld, md, nw
+                        best_lines, best_med, best_words, best_spine = ld, md, nw, sp_r
                         best_score = sc
                         best_size = [im_r.width, im_r.height]
 
@@ -403,6 +486,7 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
                 "seg_model": Path(spec["seg_model"]).name,
                 "ruler_cut_y": cut_y,
                 "applied_rotation_deg": best_deg,
+                "spine_bleed": best_spine,
                 "image_size": best_size,
                 "n_lines": len(best_lines),
                 "n_words": best_words,

@@ -345,6 +345,190 @@ def detect_vertical_table_rules(
     return rules
 
 
+def _extract_x_span(item: Any) -> tuple[float, float, float] | None:
+    """Extract (x0, x1, cx) from a normalized line dict, bbox dict, or 4-tuple."""
+    if isinstance(item, dict):
+        if "x0" in item and "x1" in item:
+            x0, x1 = float(item["x0"]), float(item["x1"])
+        else:
+            bb = item.get("bbox")
+            if not bb or len(bb) != 4:
+                return None
+            x0, x1 = float(bb[0]), float(bb[2])
+    elif isinstance(item, (list, tuple)) and len(item) == 4:
+        x0, x1 = float(item[0]), float(item[2])
+    else:
+        bb = getattr(item, "bbox", None)
+        if not bb or len(bb) != 4:
+            return None
+        x0, x1 = float(bb[0]), float(bb[2])
+    if x1 <= x0:
+        return None
+    return x0, x1, 0.5 * (x0 + x1)
+
+
+def detect_facing_page_spine_bleed(
+    bgr: np.ndarray | None,
+    lines: list[Any],
+    *,
+    page_w: int | None = None,
+) -> dict[str, Any] | None:
+    """Detect an open-booklet facing-page sliver (left or right) separated by a binding spine crease.
+
+    Enforces four physical invariants so folded single-sheet letters are NEVER cut in half:
+      1. Clipped outer edge (`x=0` on recto, `x=W` on verso) is bright paper (not dark studio mat),
+      2. A dark vertical binding crease sits in `[0.11, 0.27]` (left) or `[0.73, 0.89]` (right)
+         with `dip >= 6.5` and vertical continuity `dark_frac >= 0.60`,
+      3. Zero-crossing text invariant: `<= 10%` of segmented text lines bridge across `spine_x`, AND
+      4. At least 1 bleed line sits on the bleed side and `>= 4` lines remain on the primary page.
+    """
+    if bgr is None or bgr.ndim < 2 or not lines:
+        return None
+    h, w = bgr.shape[:2]
+    if h < 200 or w < 200:
+        return None
+    pw = int(page_w or w)
+    if pw <= 0:
+        return None
+
+    spans = [sp for sp in (_extract_x_span(ln) for ln in lines) if sp is not None]
+    if len(spans) < 4:
+        return None
+
+    sw = min(w, 600)
+    sh = max(120, int(round(sw * h / float(w))))
+    small = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.ndim == 3 else small
+
+    # Inspect vertical middle 65% (avoids top archive ruler and bottom scan mat)
+    y0, y1 = int(0.20 * sh), int(0.85 * sh)
+    crop = gray[y0:y1, :].astype(np.float32)
+    main_med = float(np.median(crop[:, int(0.35 * sw) : int(0.65 * sw)]))
+    if main_med < 80.0:
+        return None
+
+    col_med = np.median(crop, axis=0)
+    k = max(11, int(0.05 * sw) | 1)
+    bg = cv2.blur(col_med.reshape(1, -1), (k, 1)).ravel()
+    dip = bg - col_med
+
+    def _check_side(side: str) -> dict[str, Any] | None:
+        if side == "left":
+            edge_med = float(np.median(crop[:, int(0.01 * sw) : int(0.10 * sw)]))
+            x_lo, x_hi = int(0.11 * sw), int(0.27 * sw)
+        else:
+            edge_med = float(np.median(crop[:, int(0.90 * sw) : int(0.99 * sw)]))
+            x_lo, x_hi = int(0.73 * sw), int(0.89 * sw)
+
+        if edge_med < 0.55 * main_med:
+            return None
+
+        search = dip[x_lo:x_hi]
+        if search.size == 0:
+            return None
+        best_i = int(np.argmax(search))
+        best_dip = float(search[best_i])
+        spine_x = x_lo + best_i
+        if best_dip < 6.5:
+            return None
+
+        strip_min = crop[:, max(0, spine_x - 2) : min(sw, spine_x + 3)].min(axis=1)
+        left_ref = np.median(crop[:, max(0, spine_x - 18) : max(1, spine_x - 5)], axis=1)
+        right_ref = np.median(crop[:, min(sw - 1, spine_x + 5) : min(sw, spine_x + 18)], axis=1)
+        local_ref = 0.5 * (left_ref + right_ref)
+        dark_frac = float(((local_ref - strip_min) > 14.0).mean())
+        if dark_frac < 0.60:
+            return None
+
+        spine_norm = spine_x / float(sw)
+        spine_px = spine_norm * float(pw)
+        tol_px = 0.015 * float(pw)
+
+        crossing = sum(
+            1 for x0, x1, _cx in spans if x0 < (spine_px - tol_px) and x1 > (spine_px + tol_px)
+        )
+        if crossing / float(len(spans)) > 0.10:
+            return None
+
+        if side == "left":
+            bleed_cnt = sum(1 for _x0, _x1, cx in spans if cx < spine_px)
+        else:
+            bleed_cnt = sum(1 for _x0, _x1, cx in spans if cx > spine_px)
+        main_cnt = len(spans) - bleed_cnt
+        if bleed_cnt == 0 or main_cnt < 4:
+            return None
+
+        return {
+            "side": side,
+            "spine_x_norm": round(spine_norm, 4),
+            "dip": round(best_dip, 1),
+            "dark_frac": round(dark_frac, 3),
+            "bleed_lines": bleed_cnt,
+        }
+
+    cands = [c for c in (_check_side("left"), _check_side("right")) if c is not None]
+    if not cands:
+        return None
+    cands.sort(key=lambda c: (c["dark_frac"], c["dip"]), reverse=True)
+    return cands[0]
+
+
+def filter_facing_page_bleed_lines(
+    bgr: np.ndarray | None,
+    lines: list[Any],
+    *,
+    page_w: int | None = None,
+) -> tuple[list[Any], list[Any], dict[str, Any] | None]:
+    """Split segmented lines into `(kept_primary_lines, dropped_bleed_lines, spine_info)`.
+
+    Safe upstream post-BLLA / pre-recognition filter: leaves the full scan untouched, verifies
+    the zero-crossing invariant, and non-destructively separates facing-page bleed scraps so
+    they never waste HTR compute or pollute Layer 1 transcripts, tables, or Layer 2 translations.
+    """
+    info = detect_facing_page_spine_bleed(bgr, lines, page_w=page_w)
+    if info is None or bgr is None:
+        return list(lines), [], None
+
+    pw = float(page_w or bgr.shape[1])
+    spine_px = info["spine_x_norm"] * pw
+    kept: list[Any] = []
+    dropped: list[Any] = []
+    for ln in lines:
+        sp = _extract_x_span(ln)
+        if sp is None:
+            kept.append(ln)
+            continue
+        _x0, _x1, cx = sp
+        is_bleed = (cx < spine_px) if info["side"] == "left" else (cx > spine_px)
+        if is_bleed:
+            dropped.append(ln)
+        else:
+            kept.append(ln)
+    return kept, dropped, info
+
+
+_PAGE_MASKER_SINGLETON: Any = None
+
+
+def get_archival_page_masker(onnx_path: Path | str | None = None) -> Any | None:
+    """Lazily load `ArchivalPageMasker` ONNX model if present on disk, else return None."""
+    global _PAGE_MASKER_SINGLETON
+    if onnx_path is None and _PAGE_MASKER_SINGLETON is not None:
+        return _PAGE_MASKER_SINGLETON
+    try:
+        from rediscover.ocr.page_masker import ArchivalPageMasker, DEFAULT_ONNX_PATH
+
+        target = Path(onnx_path) if onnx_path else DEFAULT_ONNX_PATH
+        if not target.exists():
+            return None
+        inst = ArchivalPageMasker(target)
+        if onnx_path is None:
+            _PAGE_MASKER_SINGLETON = inst
+        return inst
+    except Exception:
+        return None
+
+
 def detect_line_strikethrough(
     bgr: np.ndarray,
     bbox: list[int] | tuple[int, int, int, int] | None,
