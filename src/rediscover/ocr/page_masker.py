@@ -108,7 +108,10 @@ class ArchivalPageMasker:
         comp_infos.sort(key=lambda t: t[0], reverse=True)
         fragment_bboxes = [bb for _a, bb in comp_infos]
 
-        ys, xs = np.where(prim_mask > 0)
+        # Compute primary_bbox including spine_gutter (`class 1 | class 4`) so initial letters
+        # sitting right against a binding gutter or inner ruling line are NEVER clipped!
+        prim_with_guard = (class_map == 1) | (class_map == 4)
+        ys, xs = np.where(prim_with_guard)
         if len(xs) >= 100:
             px0 = max(0, int(round(float(xs.min()) * sx)))
             py0 = max(0, int(round(float(ys.min()) * sy)))
