@@ -106,34 +106,41 @@ def download_dossier(bundle: str, cache_dir: Path, max_docs: int = 0) -> dict[st
         all_items = all_items[:max_docs]
 
     print(f"[DOSSIER] Found {len(all_items)} digitized documents for bundle '{bundle}'", flush=True)
-    docs_meta: list[dict[str, Any]] = []
-    tot_pages = tot_ok = tot_fail = 0
+    import concurrent.futures
 
-    for d_idx, it in enumerate(all_items):
+    def _fetch_one_doc(args_tup: tuple[int, dict]) -> tuple[int, dict[str, Any] | None, int, int, int]:
+        d_idx, it = args_tup
         mf_url = str(it.get("@id") or "")
         rec_id = mf_url.rstrip("/").split("/")[-2]
         short_id = rec_id.replace("prizepapers_document_", "")[:10]
+        doc_dir = img_root / f"{d_idx:03d}_{short_id}"
+        doc_dir.mkdir(parents=True, exist_ok=True)
+        mf_cache = doc_dir / "_manifest.json"
+
         try:
-            mf = json.loads(_get_bytes(mf_url).decode("utf-8"))
-            time.sleep(0.15)
+            if mf_cache.exists() and mf_cache.stat().st_size > 100:
+                mf = json.loads(mf_cache.read_text(encoding="utf-8"))
+            else:
+                raw_mf = _get_bytes(mf_url)
+                mf = json.loads(raw_mf.decode("utf-8"))
+                mf_cache.write_bytes(raw_mf)
+                time.sleep(0.08)
         except Exception as e:
             print(f"  [WARN] manifest failed for {rec_id}: {e}", flush=True)
-            continue
+            return d_idx, None, 0, 0, 0
 
         md = _meta_dict(mf)
         ref = md.get("Reference number") or md.get("Shelfmark") or rec_id
-        # Verify ref truly belongs to this bundle prefix
         if bundle.lower() not in ref.lower() and bundle.lower() not in json.dumps(md).lower():
-            continue
+            return d_idx, None, 0, 0, 0
 
         seqs = mf.get("sequences") or []
         canvases = seqs[0].get("canvases", []) if seqs else []
         doc_pages: list[dict[str, Any]] = []
-        doc_dir = img_root / f"{d_idx:03d}_{short_id}"
-        doc_dir.mkdir(parents=True, exist_ok=True)
+        p_tot = p_ok = p_fail = 0
 
         for c_idx, c in enumerate(canvases):
-            tot_pages += 1
+            p_tot += 1
             imgs = c.get("images") or []
             res = imgs[0].get("resource") or {} if imgs else {}
             svc = res.get("service") or {}
@@ -144,25 +151,24 @@ def download_dossier(bundle: str, cache_dir: Path, max_docs: int = 0) -> dict[st
                 img_url = str(res.get("@id") or "")
             dst = doc_dir / f"p{c_idx + 1:03d}.jpg"
             if dst.exists() and dst.stat().st_size > 4000:
-                tot_ok += 1
+                p_ok += 1
             elif img_url:
                 try:
                     raw = _get_bytes(img_url, timeout=45)
                     dst.write_bytes(raw)
-                    tot_ok += 1
-                    time.sleep(0.15)
-                except Exception as e:
-                    # Fallback 1200px width
+                    p_ok += 1
+                    time.sleep(0.08)
+                except Exception:
                     if svc_id:
                         try:
                             raw = _get_bytes(f"{svc_id}/full/1200,/0/default.jpg", timeout=45)
                             dst.write_bytes(raw)
-                            tot_ok += 1
+                            p_ok += 1
                         except Exception:
-                            tot_fail += 1
+                            p_fail += 1
                             continue
                     else:
-                        tot_fail += 1
+                        p_fail += 1
                         continue
             doc_pages.append({
                 "page_num": c_idx + 1,
@@ -173,7 +179,7 @@ def download_dossier(bundle: str, cache_dir: Path, max_docs: int = 0) -> dict[st
                 "image_path_wsl": win_to_wsl(dst.resolve()),
             })
 
-        docs_meta.append({
+        meta_entry = {
             "doc_idx": d_idx,
             "doc_id": f"{d_idx:03d}_{short_id}",
             "record_id": rec_id,
@@ -186,9 +192,23 @@ def download_dossier(bundle: str, cache_dir: Path, max_docs: int = 0) -> dict[st
             "license": "https://portal.prizepapers.de/termsofuse/",
             "n_pages": len(doc_pages),
             "pages": doc_pages,
-        })
-        if (d_idx + 1) % 10 == 0 or (d_idx + 1) == len(all_items):
-            print(f"  [DL] {d_idx + 1}/{len(all_items)} docs | pages ok={tot_ok}/{tot_pages} fail={tot_fail}", flush=True)
+        }
+        return d_idx, meta_entry, p_tot, p_ok, p_fail
+
+    docs_by_idx: dict[int, dict[str, Any]] = {}
+    tot_pages = tot_ok = tot_fail = done_docs = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        for d_idx, entry, pt, po, pf in pool.map(_fetch_one_doc, list(enumerate(all_items))):
+            done_docs += 1
+            tot_pages += pt
+            tot_ok += po
+            tot_fail += pf
+            if entry is not None:
+                docs_by_idx[d_idx] = entry
+            if done_docs % 15 == 0 or done_docs == len(all_items):
+                print(f"  [DL] {done_docs}/{len(all_items)} docs | pages ok={tot_ok}/{tot_pages} fail={tot_fail}", flush=True)
+
+    docs_meta = [docs_by_idx[i] for i in sorted(docs_by_idx)]
 
     catalog = {
         "bundle": bundle,
