@@ -219,7 +219,15 @@ def _pick_model_tag(doc: dict[str, Any]) -> str:
     return "ppocrv6_0shot"
 
 
-def run_dossier_htr(bundle: str, cache_dir: Path, export_dir: Path, *, backend: str = "cuda", fr_model_wsl: str = "") -> int:
+def run_dossier_htr(
+    bundle: str,
+    cache_dir: Path,
+    export_dir: Path,
+    *,
+    backend: str = "cuda",
+    fr_model_wsl: str = "",
+    tables_only: bool = False,
+) -> int:
     catalog = json.loads((cache_dir / "dossier_catalog.json").read_text(encoding="utf-8"))
     export_dir.mkdir(parents=True, exist_ok=True)
     tables_dir = export_dir / "tables"
@@ -412,22 +420,27 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
                 print(f"  [HTR] {done_now}/{len(todo)} ({rate:.0f} pp/hr) | {t['doc_id']} p{t['page_num']}{rot_tag} | {best_words:3d}w conf={best_med:.3f} | {sample}", flush=True)
         del net
 '''
-    worker_py.write_text(worker_code.strip() + "\n", encoding="utf-8", newline="\n")
+    if not tables_only:
+        worker_py.write_text(worker_code.strip() + "\n", encoding="utf-8", newline="\n")
 
-    if backend == "cuda":
-        cmd = f"{CUDA_ENV}; PP_DOSSIER_SPEC={win_to_wsl(spec_path)!r} {CUDA_PY} {win_to_wsl(worker_py)!r}"
-    else:
-        cmd = (
-            "HSA_ENABLE_DXG_DETECTION=1 HSA_TOOLS_DISABLE_REGISTER=1 "
-            "MIOPEN_FIND_MODE=FAST TORCH_COMPILE_DISABLE=1 OMP_NUM_THREADS=3 "
-            f"PP_DOSSIER_SPEC={win_to_wsl(spec_path)!r} {ROCM_PY} {win_to_wsl(worker_py)!r}"
-        )
-    proc = subprocess.run(["wsl", "--", "bash", "-lc", cmd], check=False)
-    if proc.returncode != 0:
-        return int(proc.returncode)
+        if backend == "cuda":
+            cmd = f"{CUDA_ENV}; PP_DOSSIER_SPEC={win_to_wsl(spec_path)!r} {CUDA_PY} {win_to_wsl(worker_py)!r}"
+        else:
+            cmd = (
+                "HSA_ENABLE_DXG_DETECTION=1 HSA_TOOLS_DISABLE_REGISTER=1 "
+                "MIOPEN_FIND_MODE=FAST TORCH_COMPILE_DISABLE=1 OMP_NUM_THREADS=3 "
+                f"PP_DOSSIER_SPEC={win_to_wsl(spec_path)!r} {ROCM_PY} {win_to_wsl(worker_py)!r}"
+            )
+        proc = subprocess.run(["wsl", "--", "bash", "-lc", cmd], check=False)
+        if proc.returncode != 0:
+            return int(proc.returncode)
 
     # Post-pass: 2D Archival Table Reconstruction + Historical Currency Checksum on every page!
     print("\n[TABLES] Running 2D Archival Table Reconstruction + Currency Checksum across dossier...", flush=True)
+    # Remove any stale table exports from prior runs before regenerating
+    for stale in tables_dir.glob("*"):
+        if stale.is_file() and stale.suffix in (".json", ".csv", ".md"):
+            stale.unlink()
     img_lookup = {
         (doc["doc_id"], int(pg["page_num"])): pg["image_path"]
         for doc in catalog["docs"]
@@ -504,6 +517,7 @@ def main() -> int:
     ap.add_argument("--bundle", required=True, help="HCA ship capture bundle prefix, e.g. 'HCA 32/108/2'")
     ap.add_argument("--download-only", action="store_true")
     ap.add_argument("--htr", action="store_true")
+    ap.add_argument("--tables-only", action="store_true", help="Re-run CPU 2D table reconstruction on existing pages_ocr.jsonl")
     ap.add_argument("--backend", choices=("cuda", "rocm"), default="cuda")
     ap.add_argument("--fr-model", default="", help="Optional WSL path to 18c French model")
     ap.add_argument("--max-docs", type=int, default=0)
@@ -515,8 +529,15 @@ def main() -> int:
 
     if args.download_only or not (cache_dir / "dossier_catalog.json").exists():
         download_dossier(args.bundle, cache_dir, max_docs=args.max_docs)
-    if args.htr:
-        return run_dossier_htr(args.bundle, cache_dir, export_dir, backend=args.backend, fr_model_wsl=args.fr_model)
+    if args.htr or args.tables_only:
+        return run_dossier_htr(
+            args.bundle,
+            cache_dir,
+            export_dir,
+            backend=args.backend,
+            fr_model_wsl=args.fr_model,
+            tables_only=args.tables_only,
+        )
     return 0
 
 

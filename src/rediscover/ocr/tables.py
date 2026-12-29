@@ -72,6 +72,24 @@ _LEADER_RE = re.compile(
     r"(?P<left>.+?)\s*(?:(?:\.|,|·|•|_|-|…)\s*){4,}\s*(?P<right>\S.*)$"
 )
 
+# Historical invoice / ledger line with dot/space/ditto/currency leader before trailing amount
+_INVOICE_TAIL_RE = re.compile(
+    r"^(?P<left>.{5,}?)(?:\s{2,}(?:[.,·•_…\-'\"]+\s*)*|\s*(?:[.,·•_…\-]{2,}\s*)+)"
+    r"(?P<right>(?:(?:pr|fl|lt|lb|[\"'`f£#/])\s*){0,2}\d[\d.,/\s\-'\"]{0,14})$",
+    re.IGNORECASE,
+)
+
+# Simple trailing numeric quantity / amount for post-gutter bridged row recovery
+_TRAILING_NUM_RE = re.compile(
+    r"^(?P<left>.{4,}?)(?:\s{2,}|\s*[-.,]{2,}\s*|\s+)(?P<right>(?:[\"'`f£fl#]\s*)?\d[\d.,/\-]*\.?)$"
+)
+
+# Guard against splitting dates like "June 25. 1746." or "7br: 18. 1746."
+_DATE_TAIL_RE = re.compile(
+    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|7br|8br|9br|10br|anno|year)\w*[.,:\s]+\d{1,2}[.,:\s]+\d{4}\.?$",
+    re.IGNORECASE,
+)
+
 # Keywords indicating a declared summary / total row
 _TOTAL_ROW_RE = re.compile(
     r"\b(?:summa|summ[ae]|total|totaux|somme|montant|zusammen|zusam[m]?en|sa\.?|latus|transport|übertrag)\b",
@@ -337,9 +355,11 @@ def detect_spanning_braces(
 
         if h_frac < min_height_frac or w_frac > max_width_frac or cw < 3:
             continue
-        # Skip page-edge scan borders (within 3% of left or right edge)
+        # Spanning curly braces summing ledger rows sit in the right half of the page
+        # (never at x < 0.48, which catches left-side book binding spines on bound booklets,
+        # nor past 0.94, which catches right paper edges against dark archival backdrops).
         x_center_norm = (cx0 + 0.5 * cw) / float(sw)
-        if x_center_norm < 0.04 or x_center_norm > 0.97:
+        if x_center_norm < 0.48 or x_center_norm > 0.94:
             continue
 
         # Check continuous vertical row coverage inside the component bbox
@@ -373,6 +393,113 @@ def detect_spanning_braces(
 
     braces.sort(key=lambda b: b["height_frac"], reverse=True)
     return braces
+
+
+def detect_facing_page_spine_bleed(
+    bgr: np.ndarray | None,
+    norm_lines: list[dict[str, Any]],
+    *,
+    page_w: int,
+) -> dict[str, Any] | None:
+    """Detect an open-booklet facing-page sliver (left or right) separated by a binding spine crease.
+
+    When bound archival booklets (e.g. TNA HCA Prize Papers interrogations and invoices) are
+    photographed flat one page at a time, 12%–25% of the adjacent facing page commonly bleeds
+    across the outer edge (`x=0` on recto pages, or `x=W` on verso pages). Stripping fragments
+    on the bleed side of the spine prevents:
+      1. 1-column prose pages from looking like 2-column tables, and
+      2. genuine invoices/cargo manifests from polluting Column 1 with facing-page scraps.
+    """
+    if bgr is None or bgr.ndim < 2 or page_w <= 0 or len(norm_lines) < 4:
+        return None
+    import cv2
+
+    h, w = bgr.shape[:2]
+    if h < 200 or w < 200:
+        return None
+
+    sw = min(w, 600)
+    sh = max(120, int(round(sw * h / float(w))))
+    small = cv2.resize(bgr, (sw, sh), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY) if small.ndim == 3 else small
+
+    # Inspect vertical middle 65% (avoids top archive ruler and bottom scan mat)
+    y0, y1 = int(0.20 * sh), int(0.85 * sh)
+    crop = gray[y0:y1, :].astype(np.float32)
+    main_med = float(np.median(crop[:, int(0.35 * sw) : int(0.65 * sw)]))
+    if main_med < 80.0:
+        return None
+
+    col_med = np.median(crop, axis=0)
+    k = max(11, int(0.05 * sw) | 1)
+    bg = cv2.blur(col_med.reshape(1, -1), (k, 1)).ravel()
+    dip = bg - col_med
+
+    def _check_side(side: str) -> dict[str, Any] | None:
+        if side == "left":
+            edge_med = float(np.median(crop[:, int(0.01 * sw) : int(0.10 * sw)]))
+            x_lo, x_hi = int(0.11 * sw), int(0.27 * sw)
+        else:
+            edge_med = float(np.median(crop[:, int(0.90 * sw) : int(0.99 * sw)]))
+            x_lo, x_hi = int(0.73 * sw), int(0.89 * sw)
+
+        # Facing page paper MUST extend to the clipped outer border (not black velvet mat)
+        if edge_med < 0.55 * main_med:
+            return None
+
+        search = dip[x_lo:x_hi]
+        if search.size == 0:
+            return None
+        best_i = int(np.argmax(search))
+        best_dip = float(search[best_i])
+        spine_x = x_lo + best_i
+        if best_dip < 6.5:
+            return None
+
+        # Verify continuous vertical dark crease across >= 60% of the page body
+        strip_min = crop[:, max(0, spine_x - 2) : min(sw, spine_x + 3)].min(axis=1)
+        left_ref = np.median(crop[:, max(0, spine_x - 18) : max(1, spine_x - 5)], axis=1)
+        right_ref = np.median(crop[:, min(sw - 1, spine_x + 5) : min(sw, spine_x + 18)], axis=1)
+        local_ref = 0.5 * (left_ref + right_ref)
+        dark_frac = float(((local_ref - strip_min) > 14.0).mean())
+        if dark_frac < 0.60:
+            return None
+
+        spine_norm = spine_x / float(sw)
+        spine_px = spine_norm * float(page_w)
+        tol_px = 0.015 * float(page_w)
+
+        # Zero-crossing invariant: text on the facing page does NOT bridge across the binding spine
+        crossing = sum(
+            1 for f in norm_lines if f["x0"] < (spine_px - tol_px) and f["x1"] > (spine_px + tol_px)
+        )
+        if crossing / float(len(norm_lines)) > 0.10:
+            return None
+
+        if side == "left":
+            bleed_cnt = sum(1 for f in norm_lines if f["cx"] < spine_px)
+            main_cnt = len(norm_lines) - bleed_cnt
+        else:
+            bleed_cnt = sum(1 for f in norm_lines if f["cx"] > spine_px)
+            main_cnt = len(norm_lines) - bleed_cnt
+
+        if bleed_cnt == 0 or main_cnt < 4:
+            return None
+
+        return {
+            "side": side,
+            "spine_x_norm": round(spine_norm, 4),
+            "dip": round(best_dip, 1),
+            "dark_frac": round(dark_frac, 3),
+            "bleed_lines": bleed_cnt,
+        }
+
+    # Prefer whichever side has the clearer spine crease
+    cands = [c for c in (_check_side("left"), _check_side("right")) if c is not None]
+    if not cands:
+        return None
+    cands.sort(key=lambda c: (c["dark_frac"], c["dip"]), reverse=True)
+    return cands[0]
 
 
 # ---------------------------------------------------------------------------
@@ -427,12 +554,25 @@ def _strip_leader_dots(text: str) -> str:
     return t
 
 
+def _is_date_or_year_tail(full_text: str, right_text: str) -> bool:
+    """Return True when a trailing number looks like a calendar year/date rather than a price/qty."""
+    if _DATE_TAIL_RE.search(full_text.strip()):
+        return True
+    toks = re.findall(r"\d+", right_text)
+    if len(toks) == 1 and len(toks[0]) == 4 and 1400 <= int(toks[0]) <= 1999:
+        # Plain 4-digit year with no currency symbol
+        if not re.search(r"[f£fl#\"']", right_text, re.IGNORECASE):
+            return True
+    return False
+
+
 def split_bridged_ledger_line(
     frag: dict[str, Any],
     *,
     page_w: int,
     med_h: float,
     rule_px: list[float] | None = None,
+    allow_invoice_tail_split: bool = False,
 ) -> list[dict[str, Any]]:
     """Split a single wide OCR line into column fragments when BLLA bridged a gutter or dot leader."""
     text = frag["text"]
@@ -560,6 +700,63 @@ def split_bridged_ledger_line(
                 },
             ]
 
+    # Case C: Historical invoice line with dot/ditto/space leader before a trailing amount/qty
+    # (enabled only when the page shows repeated invoice-leader rows, preventing prose false splits)
+    if allow_invoice_tail_split and (frag["w"] >= 0.34 * float(page_w)):
+        m2 = _INVOICE_TAIL_RE.match(text.strip())
+        if m2:
+            left_txt = _strip_leader_dots(m2.group("left"))
+            right_txt = _strip_leader_dots(m2.group("right"))
+            if (
+                left_txt
+                and right_txt
+                and not _is_date_or_year_tail(text, right_txt)
+                and _is_numeric_cell(right_txt)
+            ):
+                # Place right price cleanly at the right end of the line and leave a real leader
+                # whitespace gap (~4% of page_w) between the item description and the amount so
+                # X-occupancy gutter inference sees a clear column valley.
+                right_w = min(0.22 * frag["w"], max(0.06 * float(page_w), frag["w"] * (len(right_txt) / float(max(1, len(text))))))
+                right_start = max(x0 + 0.52 * frag["w"], x1 - right_w)
+                gap_px = max(0.035 * float(page_w), 24.0)
+                left_end = max(x0 + 10.0, min(right_start - gap_px, x0 + 0.72 * frag["w"]))
+                if left_end >= right_start - 10.0:
+                    mid = 0.5 * (x0 + x1)
+                    left_end = max(x0 + 10.0, mid - 0.015 * float(page_w))
+                    right_start = min(x1 - 6.0, mid + 0.015 * float(page_w))
+                return [
+                    {
+                        "text": left_txt,
+                        "bbox": [int(round(x0)), int(round(y0)), int(round(left_end)), int(round(y1))],
+                        "x0": x0,
+                        "y0": y0,
+                        "x1": left_end,
+                        "y1": y1,
+                        "w": left_end - x0,
+                        "h": y1 - y0,
+                        "cx": 0.5 * (x0 + left_end),
+                        "cy": frag["cy"],
+                        "confidence": frag["confidence"],
+                        "words": [],
+                        "split_source": "invoice_tail",
+                    },
+                    {
+                        "text": right_txt,
+                        "bbox": [int(round(right_start)), int(round(y0)), int(round(x1)), int(round(y1))],
+                        "x0": right_start,
+                        "y0": y0,
+                        "x1": x1,
+                        "y1": y1,
+                        "w": x1 - right_start,
+                        "h": y1 - y0,
+                        "cx": 0.5 * (right_start + x1),
+                        "cy": frag["cy"],
+                        "confidence": frag["confidence"],
+                        "words": [],
+                        "split_source": "invoice_tail",
+                    },
+                ]
+
     # Otherwise keep single fragment (with leader dots cleanly trimmed)
     cleaned = _strip_leader_dots(text)
     if cleaned != text and cleaned:
@@ -582,12 +779,23 @@ def infer_column_gutters(
     if len(fragments) < 4 or page_w <= 0:
         return (rules, "ruled" if rules else "none")
 
-    # Build horizontal ink-interval occupancy histogram over normalized [0, 1]
+    # Build horizontal ink-interval occupancy histogram over normalized [0, 1].
+    # Measure actual text-block width (`content_w`) rather than raw scan width (`page_w`) so
+    # black photography borders or stripped left facing-page margins cannot distort the cutoff:
+    # full-width prose/attestation lines (>= 0.68 * content_w) are excluded so they cannot bridge
+    # and hide the real whitespace gutter between items & amounts.
+    xs0 = sorted(f["x0"] for f in fragments)
+    xs1 = sorted(f["x1"] for f in fragments)
+    p05_x0 = xs0[max(0, int(0.05 * len(xs0)))]
+    p95_x1 = xs1[min(len(xs1) - 1, int(0.95 * len(xs1)))]
+    content_w = max(0.35 * float(page_w), p95_x1 - p05_x0)
+
+    narrow = [f for f in fragments if f["w"] < 0.68 * content_w]
+    if len(narrow) < 6:
+        narrow = [f for f in fragments if f["w"] < 0.85 * content_w]
+
     hist = np.zeros(n_bins, dtype=np.float32)
-    for f in fragments:
-        # Ignore full-width title banners when hunting column valleys
-        if f["w"] >= 0.72 * float(page_w):
-            continue
+    for f in narrow:
         b0 = max(0, min(n_bins - 1, int(np.floor((f["x0"] / float(page_w)) * n_bins))))
         b1 = max(b0 + 1, min(n_bins, int(np.ceil((f["x1"] / float(page_w)) * n_bins))))
         hist[b0:b1] += 1.0
@@ -597,7 +805,7 @@ def infer_column_gutters(
         return (rules, "ruled" if rules else "none")
 
     # Find contiguous low-occupancy valleys separating real populated columns
-    low_thresh = max(1.0, 0.14 * peak)
+    low_thresh = max(1.0, 0.16 * peak)
     valley_mask = hist <= low_thresh
 
     gutters: list[float] = []
@@ -880,25 +1088,77 @@ def reconstruct_archival_table(
         page_w = page_w or int(max(f["x1"] for f in norm_lines) * 1.05)
         page_h = page_h or int(max(f["y1"] for f in norm_lines) * 1.05)
 
-    # Optional image-level vertical rules & curly-brace detection
+    # Optional image-level vertical rules, facing-page spine bleed, & curly-brace detection
     braces: list[dict[str, Any]] = []
+    spine_bleed: dict[str, Any] | None = None
     if bgr is not None:
         if rule_xs_norm is None:
             from rediscover.ocr.preprocess import detect_vertical_table_rules
 
             rule_xs_norm = detect_vertical_table_rules(bgr)
         braces = detect_spanning_braces(bgr)
+        spine_bleed = detect_facing_page_spine_bleed(bgr, norm_lines, page_w=page_w)
+        if spine_bleed is not None:
+            spine_px = spine_bleed["spine_x_norm"] * float(page_w)
+            if spine_bleed["side"] == "left":
+                norm_lines = [f for f in norm_lines if f["cx"] >= spine_px]
+            else:
+                norm_lines = [f for f in norm_lines if f["cx"] <= spine_px]
+            # Drop any detected rule sitting on/outside the stripped binding spine
+            if rule_xs_norm:
+                sx_n = spine_bleed["spine_x_norm"]
+                if spine_bleed["side"] == "left":
+                    rule_xs_norm = [r for r in rule_xs_norm if float(r) > sx_n + 0.03]
+                else:
+                    rule_xs_norm = [r for r in rule_xs_norm if float(r) < sx_n - 0.03]
+
+    # Filter out outer scan-border / paper-edge rules that have zero text outside them
+    if rule_xs_norm and norm_lines:
+        filtered_rules: list[float] = []
+        for r in rule_xs_norm:
+            rf = float(r)
+            if not (0.05 < rf < 0.95):
+                continue
+            rx = rf * float(page_w)
+            if rf >= 0.85 and not any(f["cx"] > rx for f in norm_lines):
+                continue
+            if rf <= 0.15 and not any(f["cx"] < rx for f in norm_lines):
+                continue
+            filtered_rules.append(rf)
+        rule_xs_norm = filtered_rules
+
+    if len(norm_lines) < 4:
+        return ArchivalTableResult(
+            is_table=False,
+            braces_detected=braces,
+            diagnostics={"reason": "too_few_lines_after_spine_strip", "spine_bleed": spine_bleed},
+        )
 
     rule_px = sorted(float(r) * float(page_w) for r in (rule_xs_norm or []) if 0.05 < float(r) < 0.95)
     med_h = float(statistics.median(f["h"] for f in norm_lines))
     med_h = max(10.0, med_h)
 
-    # Step 1: Split lines bridged across vertical rules, wide word gaps, or dotted leaders
+    # Pre-check whether this page exhibits repeated historical invoice-leader lines
+    invoice_tail_hits = 0
+    for f in norm_lines:
+        if f["w"] >= 0.34 * float(page_w):
+            m2 = _INVOICE_TAIL_RE.match(f["text"].strip())
+            if m2 and not _is_date_or_year_tail(f["text"], m2.group("right")) and _is_numeric_cell(m2.group("right")):
+                invoice_tail_hits += 1
+    allow_invoice_tail = invoice_tail_hits >= 3
+
+    # Step 1: Split lines bridged across vertical rules, wide word gaps, or dotted/invoice leaders
     frags: list[dict[str, Any]] = []
     leader_splits = 0
     for f in norm_lines:
-        parts = split_bridged_ledger_line(f, page_w=page_w, med_h=med_h, rule_px=rule_px)
-        if len(parts) > 1 and any(p.get("split_source") == "dotted_leader" for p in parts):
+        parts = split_bridged_ledger_line(
+            f,
+            page_w=page_w,
+            med_h=med_h,
+            rule_px=rule_px,
+            allow_invoice_tail_split=allow_invoice_tail,
+        )
+        if len(parts) > 1 and any(p.get("split_source") in ("dotted_leader", "invoice_tail") for p in parts):
             leader_splits += 1
         frags.extend(parts)
 
@@ -930,7 +1190,7 @@ def reconstruct_archival_table(
             is_table=False,
             header_lines=header_lines,
             braces_detected=braces,
-            diagnostics={"reason": "too_few_body_fragments"},
+            diagnostics={"reason": "too_few_body_fragments", "spine_bleed": spine_bleed},
         )
 
     # Step 3: Infer column boundaries (explicit rules + whitespace gutters)
@@ -942,7 +1202,7 @@ def reconstruct_archival_table(
             is_table=False,
             header_lines=header_lines,
             braces_detected=braces,
-            diagnostics={"reason": "no_column_gutters"},
+            diagnostics={"reason": "no_column_gutters", "spine_bleed": spine_bleed},
         )
 
     edges_px = [0.0] + [x * float(page_w) for x in col_xs_norm] + [float(page_w) + 1.0]
@@ -953,6 +1213,67 @@ def reconstruct_archival_table(
             if edges_px[ci] <= cx < edges_px[ci + 1]:
                 return ci
         return n_raw_cols - 1
+
+    # Post-gutter bridged row recovery: if the rightmost gutter separates an item column from a
+    # clearly numeric right-hand column (>= 60% numeric), split any wide line bridging that gutter
+    # that ends in a standalone numeric qty/amount (e.g. "Potts of Butter 25." on p014).
+    right_gx = col_xs_norm[-1] * float(page_w)
+    right_col_frags = [f for f in body_frags if f["cx"] >= right_gx]
+    if len(right_col_frags) >= 3:
+        r_num_frac = sum(1 for f in right_col_frags if _is_numeric_cell(f["text"])) / float(len(right_col_frags))
+        if r_num_frac >= 0.60:
+            recovered: list[dict[str, Any]] = []
+            for f in body_frags:
+                if f["x0"] < (right_gx - 0.10 * float(page_w)) and f["x1"] > (right_gx + 0.03 * float(page_w)):
+                    m3 = _TRAILING_NUM_RE.match(f["text"].strip())
+                    if m3:
+                        ltxt = _strip_leader_dots(m3.group("left"))
+                        rtxt = _strip_leader_dots(m3.group("right"))
+                        if (
+                            ltxt
+                            and rtxt
+                            and not _is_date_or_year_tail(f["text"], rtxt)
+                            and _is_numeric_cell(rtxt)
+                        ):
+                            lx1 = max(f["x0"] + 10.0, right_gx - 6.0)
+                            rx0 = min(f["x1"] - 6.0, right_gx + 6.0)
+                            recovered.append(
+                                {
+                                    "text": ltxt,
+                                    "bbox": [int(round(f["x0"])), int(round(f["y0"])), int(round(lx1)), int(round(f["y1"]))],
+                                    "x0": f["x0"],
+                                    "y0": f["y0"],
+                                    "x1": lx1,
+                                    "y1": f["y1"],
+                                    "w": lx1 - f["x0"],
+                                    "h": f["h"],
+                                    "cx": 0.5 * (f["x0"] + lx1),
+                                    "cy": f["cy"],
+                                    "confidence": f["confidence"],
+                                    "words": [],
+                                    "split_source": "post_gutter_num",
+                                }
+                            )
+                            recovered.append(
+                                {
+                                    "text": rtxt,
+                                    "bbox": [int(round(rx0)), int(round(f["y0"])), int(round(f["x1"])), int(round(f["y1"]))],
+                                    "x0": rx0,
+                                    "y0": f["y0"],
+                                    "x1": f["x1"],
+                                    "y1": f["y1"],
+                                    "w": f["x1"] - rx0,
+                                    "h": f["h"],
+                                    "cx": 0.5 * (rx0 + f["x1"]),
+                                    "cy": f["cy"],
+                                    "confidence": f["confidence"],
+                                    "words": [],
+                                    "split_source": "post_gutter_num",
+                                }
+                            )
+                            continue
+                recovered.append(f)
+            body_frags = recovered
 
     col_buckets: dict[int, list[dict[str, Any]]] = {ci: [] for ci in range(n_raw_cols)}
     for f in body_frags:
@@ -992,11 +1313,13 @@ def reconstruct_archival_table(
                     )
                 )
 
-    # Also catch brace-linked totals sitting to the right of any detected curly brace inside the last active column
+    # Also catch brace-linked totals sitting to the right of any detected curly brace inside the last active column.
+    # CRITICAL: A real curly brace points to 1-3 floating grand/section totals — NEVER >= 4 stacked rows
+    # (if >= 4 numeric items sit right of a vertical line, that line is a column divider, NOT a brace!).
     if braces:
         last_ci = max_active_col
         kept_last: list[dict[str, Any]] = []
-        extracted_any = False
+        pulled_br: list[tuple[dict[str, Any], dict[str, Any]]] = []
         for f in col_buckets[last_ci]:
             matched_br = None
             for br in braces:
@@ -1006,23 +1329,32 @@ def reconstruct_archival_table(
                     matched_br = br
                     break
             if matched_br is not None and _is_numeric_cell(f["text"]):
+                pulled_br.append((f, matched_br))
+            else:
+                kept_last.append(f)
+        if 1 <= len(pulled_br) <= 3 and len(kept_last) >= min_col_entries:
+            col_buckets[last_ci] = kept_last
+            for f, br in pulled_br:
                 summary_totals.append(
                     SpanningTotal(
                         text=f["text"],
                         bbox=f["bbox"],
                         confidence=f["confidence"],
-                        brace_bbox=matched_br["bbox"],
+                        brace_bbox=br["bbox"],
                     )
                 )
-                extracted_any = True
-            else:
-                kept_last.append(f)
-        if extracted_any and len(kept_last) >= min_col_entries:
-            col_buckets[last_ci] = kept_last
+
+    # Drop outer-edge facing-page bifolio bleed columns (e.g. left strip x_max <= 0.22*W behind a spine rule
+    # when >= 2 genuine interior columns remain on the main page!)
+    if len(active_cols) >= 3:
+        first_ci = active_cols[0]
+        first_x1_max = max(f["x1"] for f in col_buckets[first_ci])
+        if first_x1_max <= 0.22 * float(page_w) and rule_px and any(abs(rx - first_x1_max) <= 0.08 * float(page_w) for rx in rule_px):
+            active_cols = active_cols[1:]
 
     # Also catch isolated far-right spanning totals (even without brace image match) when a right-hand
     # fragment sits cleanly to the right of the main amount column's right edge (e.g. `154594` / `28139`)
-    last_ci = max_active_col
+    last_ci = max(active_cols)
     last_frags = col_buckets[last_ci]
     if len(last_frags) >= 5:
         x0s = sorted(f["x0"] for f in last_frags)
@@ -1180,26 +1512,28 @@ def reconstruct_archival_table(
             diagnostics={"reason": "sparse_margin_column", "col_stats": col_stats},
         )
 
-    # Reject bifolio facing-page prose spreads:
-    # A true archival table has at least one compact/numeric/structured column (not wrapped long-line prose).
-    # Specifically, reject 2-column layouts where Col 1 is flowing wrapped prose (avg >= 36 chars,
-    # avg >= 6.0 words, low numeric density < 0.25) AND Col 0 is also prose/edge-fragments (numeric < 0.30,
-    # high lowercase sentence-continuation starts >= 0.45 OR avg >= 28 chars).
-    if n_cols == 2:
-        c0s, c1s = col_stats[0], col_stats[1]
-        c1_is_flowing_prose = (c1s["avg_chars"] >= 36.0 and c1s["avg_words"] >= 6.0 and c1s["num_frac"] < 0.25)
-        c0_is_flowing_prose = (c0s["avg_chars"] >= 36.0 and c0s["avg_words"] >= 6.0 and c0s["num_frac"] < 0.25)
-        c0_is_facing_edge = (c0s["num_frac"] < 0.30 and c0s["lower_start_frac"] >= 0.40)
-        c1_is_facing_edge = (c1s["num_frac"] < 0.30 and c1s["lower_start_frac"] >= 0.40)
-        if (c1_is_flowing_prose and (c0_is_flowing_prose or c0_is_facing_edge)) or (
-            c0_is_flowing_prose and c1_is_facing_edge
-        ):
-            return ArchivalTableResult(
-                is_table=False,
-                header_lines=header_lines,
-                braces_detected=braces,
-                diagnostics={"reason": "bifolio_prose_spread_or_letter", "col_stats": col_stats},
-            )
+    # Reject bifolio facing-page prose spreads & legal translations (2-col, 3-col, etc.):
+    # A true archival table has at least one compact/numeric/structured column (amounts, quantities,
+    # item numbers like `No 44`, or dates). If any populated column is flowing wrapped prose
+    # (avg >= 36 chars, avg >= 4.5 words, numeric < 0.25) AND NO populated column is structured/numeric
+    # (max num_frac < 0.35), it is a prose document with marginalia or facing-page bleed, NOT a table!
+    pop_stats = [cs for cs in col_stats if cs["fill_frac"] >= 0.25]
+    has_flowing_prose = any(
+        cs["avg_chars"] >= 36.0 and cs["avg_words"] >= 4.5 and cs["num_frac"] < 0.25
+        for cs in pop_stats
+    )
+    has_clipped_edge_col = any(
+        cs["lower_start_frac"] >= 0.50 and cs["num_frac"] < 0.20 and cs["avg_chars"] <= 20.0
+        for cs in pop_stats
+    )
+    has_numeric_col = any(cs["num_frac"] >= 0.35 for cs in pop_stats)
+    if (has_flowing_prose or has_clipped_edge_col) and not has_numeric_col:
+        return ArchivalTableResult(
+            is_table=False,
+            header_lines=header_lines,
+            braces_detected=braces,
+            diagnostics={"reason": "bifolio_prose_spread_or_letter", "col_stats": col_stats},
+        )
 
     # Attach exact row spans to brace-linked summary totals
     for st in summary_totals:
@@ -1238,6 +1572,7 @@ def reconstruct_archival_table(
             "raw_cols": n_raw_cols,
             "active_cols": active_cols,
             "med_line_h": round(med_h, 1),
+            "spine_bleed": spine_bleed,
         },
     )
     result.markdown = table_to_markdown(result)

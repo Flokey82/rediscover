@@ -226,3 +226,65 @@ def test_detect_spanning_braces_synthetic_and_real_prizepapers():
         real_doc = real_bgr[int(h * 0.18) :, :]
         real_braces = detect_spanning_braces(real_doc)
         assert any(0.60 <= b["x_center_norm"] <= 0.86 and b["height_frac"] >= 0.45 for b in real_braces)
+
+
+def test_booklet_spine_bleed_stripped_and_bridged_quantities_recovered():
+    """Open-booklet cargo manifest with left facing-page bleed + dark spine crease + bridged rows.
+
+    Reproduces the exact geometry of HCA 32/108/2 CP69 p014 (De Eendraght cargo delivery list):
+      - Dark book-binding crease at x=0.18 with facing-page paper & text scraps on x < 0.18
+      - Must NOT mistake the left spine crease for a right-hand spanning curly brace
+      - Must strip left facing-page bleed so Col 1 = Item and Col 2 = Quantity
+      - Must recover wide bridged lines ("Potts of Butter 25.") into Col 2 with 0 fake spanning totals!
+    """
+    page_w, page_h = 1600, 2000
+    # Synthetic open-booklet scan: bright paper from x=0..1480, dark spine crease at x=288 (0.18),
+    # black photography mat on right border x=1480..1600
+    img = np.full((page_h, page_w, 3), 215, dtype=np.uint8)
+    img[:, 1480:] = 25
+    cv2.line(img, (288, 120), (288, 1920), (95, 95, 95), 10)
+
+    # Confirm left spine crease is NOT detected as a right-hand spanning curly brace
+    assert detect_spanning_braces(img) == []
+
+    lines = []
+    # Left facing-page bleed scraps (x < 288)
+    for i, scrap in enumerate(["80.", "40.", "C. Durbe.", "113.", "263.", "30.", "10.", "120."]):
+        y0 = 260 + i * 110
+        lines.append({"text": scrap, "bbox": [25, y0, 210, y0 + 42], "confidence": 0.90})
+
+    # Main recto cargo rows: separate item + right-hand quantity fragments
+    items = [
+        ("Chests of Candles..", "195."),
+        ("Barrils of Nail.", "14."),
+        ("Barrils of Bacon..", "8."),
+        ("Barrils of Butter", "20."),
+        ("4. Bottle Cases ..", "25."),
+        ("4. Barrils of Pitch", "3."),
+        ("4. Barrils of Tar..", "3."),
+        ("Hamms", "40."),
+    ]
+    for i, (desc, qty) in enumerate(items):
+        y0 = 220 + i * 95
+        lines.append({"text": desc, "bbox": [520, y0, 960, y0 + 42], "confidence": 0.96})
+        lines.append({"text": qty, "bbox": [1260, y0, 1360, y0 + 42], "confidence": 0.97})
+
+    # Plus 2 wide BLLA-bridged rows spanning across the right gutter (no word bboxes)
+    lines.append({"text": "Potts of Butter 25.", "bbox": [540, 1020, 1355, 1062], "confidence": 0.95})
+    lines.append({"text": "Full & large flasks           18.", "bbox": [540, 1115, 1355, 1157], "confidence": 0.95})
+
+    res = reconstruct_archival_table(lines, page_w=page_w, page_h=page_h, bgr=img)
+    assert res.is_table is True
+    assert res.n_cols == 2
+    assert len(res.summary_totals) == 0
+    assert res.diagnostics.get("spine_bleed") is not None
+    assert res.diagnostics["spine_bleed"]["side"] == "left"
+    # Facing-page scraps must be completely gone!
+    flat_text = " ".join(" ".join(r.cells) for r in res.rows)
+    assert "C. Durbe." not in flat_text
+    assert "263." not in flat_text
+    # Bridged rows must be cleanly split into Col 2!
+    by_item = {r.cells[0]: r.cells[1] for r in res.rows}
+    assert by_item.get("Potts of Butter") == "25."
+    assert by_item.get("Full & large flasks") == "18."
+    assert by_item.get("Chests of Candles..") == "195."
