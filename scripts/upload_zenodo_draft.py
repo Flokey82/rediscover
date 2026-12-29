@@ -57,12 +57,16 @@ def load_zenodo_token() -> str:
     )
 
 
-def _api_json(method: str, url: str, token: str, *, retries: int = 4) -> dict:
+def _api_json(method: str, url: str, token: str, *, payload: dict | None = None, retries: int = 4) -> dict:
     headers = {"Authorization": f"Bearer {token}", "User-Agent": "RediscoverZenodoUploader/2.0"}
+    data_bytes = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
-            req = urllib.request.Request(url, headers=headers, method=method)
+            req = urllib.request.Request(url, data=data_bytes, headers=headers, method=method)
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
@@ -77,6 +81,30 @@ def _api_json(method: str, url: str, token: str, *, retries: int = 4) -> dict:
             time.sleep(5 * attempt)
     assert last_err is not None
     raise last_err
+
+
+def create_draft_from_zenodo_json(meta_path: Path, token: str) -> str:
+    raw = json.loads(meta_path.read_text(encoding="utf-8"))
+    # Map .zenodo.json fields cleanly to Zenodo Legacy Deposit API metadata payload
+    meta = {
+        "title": raw["title"],
+        "upload_type": raw.get("upload_type", "dataset"),
+        "description": raw["description"],
+        "creators": raw["creators"],
+        "access_right": "open",
+        "license": raw.get("license", "cc-by-4.0").lower(),
+        "version": raw.get("version", "1.0.0"),
+        "publication_date": raw.get("publication_date", "2026-12-29"),
+        "keywords": raw.get("keywords", []),
+    }
+    if raw.get("language"):
+        meta["language"] = raw["language"]
+    if raw.get("related_identifiers"):
+        meta["related_identifiers"] = raw["related_identifiers"]
+    dep = _api_json("POST", f"{API_BASE}/deposit/depositions", token, payload={"metadata": meta})
+    draft_id = str(dep["id"])
+    print(f"[ZENODO] Created new draft {draft_id} -> https://zenodo.org/uploads/{draft_id}", flush=True)
+    return draft_id
 
 
 def _md5(path: Path) -> str:
@@ -159,13 +187,19 @@ def upload_to_draft(draft_id: str, file_path: Path, token: str, publish: bool = 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--draft-id", required=True, help="Existing Zenodo draft record ID")
+    ap.add_argument("--draft-id", default="", help="Existing Zenodo draft record ID")
+    ap.add_argument("--create-meta", default="", help="Path to .zenodo.json to create a brand-new Zenodo draft automatically")
     ap.add_argument("--file", required=True, help="Path to ZIP file to upload")
     ap.add_argument("--publish", action="store_true", help="Publish immediately after verified upload")
     args = ap.parse_args()
 
     token = load_zenodo_token()
-    upload_to_draft(args.draft_id.strip(), Path(args.file), token, publish=args.publish)
+    draft_id = args.draft_id.strip()
+    if not draft_id:
+        if not args.create_meta:
+            raise SystemExit("Pass either --draft-id <ID> or --create-meta <.zenodo.json>")
+        draft_id = create_draft_from_zenodo_json(Path(args.create_meta), token)
+    upload_to_draft(draft_id, Path(args.file), token, publish=args.publish)
     return 0
 
 
