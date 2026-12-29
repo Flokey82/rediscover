@@ -291,6 +291,19 @@ def main() -> int:
     ordered = [done_map[w["chunk_id"]] for w in work if w["chunk_id"] in done_map]
     graph_stats = _export_graph(ordered, out_dir, args.bundle)
 
+    def _clamp_drama(val: Any) -> int:
+        try:
+            return max(1, min(5, int(round(float(val)))))
+        except Exception:
+            return 1
+
+    def _fmt_pages(pnums: list[int] | None) -> str:
+        if not pnums:
+            return ""
+        if len(pnums) == 1:
+            return f"p. {pnums[0]}"
+        return f"pp. {min(pnums)}–{max(pnums)}"
+
     # 1. Complete Readable English Edition
     ed_md = [
         f"# Prize Papers Ship Dossier `{args.bundle}` — English Edition (Layer 2)\n",
@@ -300,14 +313,14 @@ def main() -> int:
     for rec in ordered:
         part_tag = f" (Part {rec['chunk_idx']}/{rec['n_chunks']})" if rec["n_chunks"] > 1 else ""
         ed_md.append(f"## `{rec['ref_number']}`{part_tag} — {rec['title']}")
-        ed_md.append(f"*Pages: {rec['page_nums']} | Date: {rec.get('date_mentioned') or rec['date']} | Category: `{rec.get('doc_category', '')}` | Languages: `{rec.get('original_languages', rec['languages_raw'])}` | Drama: `{rec.get('drama_score', 1)}/5`*\n")
+        ed_md.append(f"*Pages: {rec['page_nums']} | Date: {rec.get('date_mentioned') or rec['date']} | Category: `{rec.get('doc_category', '')}` | Languages: `{rec.get('original_languages', rec['languages_raw'])}` | Drama: `{_clamp_drama(rec.get('drama_score', 1))}/5`*\n")
         ed_md.append(f"> **Summary:** {rec.get('summary_en', '')}\n")
         ed_md.append(str(rec.get("english_translation") or "").strip())
         ed_md.append("\n---\n")
     (out_dir / "ENGLISH_EDITION.md").write_text("\n".join(ed_md) + "\n", encoding="utf-8")
 
     # 2. Maritime Capture & Intelligence Discovery Digest (English)
-    top_drama = sorted(ordered, key=lambda r: (int(r.get("drama_score") or 0), len(r.get("cargoes") or [])), reverse=True)
+    top_drama = sorted(ordered, key=lambda r: (_clamp_drama(r.get("drama_score", 0)), int(r.get("drama_score") or 0), len(r.get("cargoes") or [])), reverse=True)
     all_cargoes = []
     port_c = Counter()
     ship_c = Counter()
@@ -334,7 +347,9 @@ def main() -> int:
         "## Top Highlights & Revealing Testimonies\n",
     ]
     for r in top_drama[:10]:
-        dg.append(f"### `{r['ref_number']}` (Drama `{r.get('drama_score', 0)}/5`) — {r['title']}")
+        ptag = _fmt_pages(r.get("page_nums"))
+        ptag_str = f"{ptag} · " if ptag else ""
+        dg.append(f"### `{r['ref_number']}` ({ptag_str}Drama `{_clamp_drama(r.get('drama_score', 1))}/5`) — {r['title']}")
         dg.append(f"- **Summary:** {r.get('summary_en', '')}")
         if r.get("notable_quote_en"):
             dg.append(f"- **Notable Quote:** *\"{r['notable_quote_en']}\"*")
