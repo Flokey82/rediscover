@@ -241,6 +241,11 @@ def run_dossier_htr(
     }
 
     # Build flat page task list grouped by assigned model for zero model-reload overhead!
+    # Run archival_page_masker_v3.onnx on Windows CPU (~33ms/page) to supply Do-No-Harm spine-bleed
+    # guidance to the WSL2 worker before recognition!
+    from rediscover.ocr.preprocess import get_archival_page_masker
+    masker = None if tables_only else get_archival_page_masker()
+
     tasks: list[dict[str, Any]] = []
     for doc in catalog["docs"]:
         mtag = _pick_model_tag(doc)
@@ -248,6 +253,21 @@ def run_dossier_htr(
         for pg in doc["pages"]:
             if not Path(pg["image_path"]).exists():
                 continue
+            mask_meta: dict[str, Any] = {}
+            if masker is not None:
+                try:
+                    bgr_m = cv2.imread(pg["image_path"], cv2.IMREAD_COLOR)
+                    if bgr_m is not None:
+                        pr = masker.predict(bgr_m)
+                        mask_meta = {
+                            "mask_layout": pr.layout_type,
+                            "mask_safe_strip": bool(pr.safe_to_strip_bleed),
+                            "mask_spine_x": pr.spine_x_norm,
+                            "mask_bleed_side": pr.bleed_side,
+                            "mask_has_art": bool(pr.has_artifact),
+                        }
+                except Exception:
+                    mask_meta = {}
             tasks.append({
                 "doc_id": doc["doc_id"],
                 "ref_number": doc["ref_number"],
@@ -263,6 +283,7 @@ def run_dossier_htr(
                 "image_path_wsl": pg["image_path_wsl"],
                 "model_tag": mtag,
                 "check_rotations": is_wrapper_doc or (pg["page_num"] in (1, doc["n_pages"])),
+                **mask_meta,
             })
 
     spec_path = export_dir / "_htr_spec.json"
@@ -405,11 +426,45 @@ def _filter_spine_bleed_seg(im_rot: Image.Image, seg):
     seg.lines = kept_lines
     return seg, best
 
-def _run_one_orient(im_rot: Image.Image, net):
+def _run_one_orient(im_rot: Image.Image, net, mask_hint=None):
     seg = blla.segment(im_rot, model=seg_net, device="cpu")
     if not seg.lines:
         return [], 0.0, 0, None
-    seg, spine_info = _filter_spine_bleed_seg(im_rot, seg)
+    spine_info = None
+    if mask_hint is not None and "mask_safe_strip" in mask_hint:
+        # Trust ArchivalPageMasker v3 Do-No-Harm policy + verify zero-crossing text-line invariant!
+        if mask_hint.get("mask_safe_strip") and mask_hint.get("mask_spine_x") and mask_hint.get("mask_bleed_side"):
+            w = im_rot.width
+            spx = float(mask_hint["mask_spine_x"]) * float(w)
+            tol = 0.015 * float(w)
+            side = str(mask_hint["mask_bleed_side"])
+            spans = []
+            for ln in seg.lines:
+                pts = list(ln.boundary or []) or list(ln.baseline or [])
+                if pts:
+                    xs = [float(pt[0]) for pt in pts]
+                    spans.append((min(xs), max(xs), 0.5 * (min(xs) + max(xs))))
+                else:
+                    spans.append(None)
+            valid = [s for s in spans if s is not None]
+            crossing = sum(1 for x0, x1, _ in valid if x0 < (spx - tol) and x1 > (spx + tol))
+            if len(valid) >= 4 and (crossing / float(len(valid))) <= 0.12:
+                kept = [
+                    ln for ln, sp in zip(seg.lines, spans)
+                    if sp is None or (sp[2] >= spx if side == "left" else sp[2] <= spx)
+                ]
+                dropped_n = len(seg.lines) - len(kept)
+                if len(kept) >= 2 and dropped_n > 0:
+                    seg.lines = kept
+                    spine_info = {
+                        "source": "page_masker_v3",
+                        "layout": mask_hint.get("mask_layout"),
+                        "side": side,
+                        "spine_x_norm": round(float(mask_hint["mask_spine_x"]), 4),
+                        "bleed_lines": dropped_n,
+                    }
+    else:
+        seg, spine_info = _filter_spine_bleed_seg(im_rot, seg)
     if not seg.lines:
         return [], 0.0, 0, spine_info
     preds = list(net.predict(im_rot, seg))
@@ -447,14 +502,14 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
             mp = os.path.expanduser(spec["models_map"]["ppocrv6_0shot"])
         print(f"\n[LOAD MODEL] {mtag} -> {Path(mp).name} ({len(mtasks)} pages)", flush=True)
         net = load_models(mp, tasks=["recognition"])[0]
-        bs = 24 if spec["backend"] == "cuda" else 16
+        bs = 16 if spec["backend"] == "cuda" else 12
         cfg = RecognitionInferenceConfig(accelerator="cuda", device=1, precision="32-true", batch_size=bs)
         net.prepare_for_inference(cfg)
 
         for t in mtasks:
             im0, cut_y = _crop_ruler(Image.open(t["image_path_wsl"]).convert("RGB"))
             best_deg = 0
-            best_lines, best_med, best_words, best_spine = _run_one_orient(im0, net)
+            best_lines, best_med, best_words, best_spine = _run_one_orient(im0, net, mask_hint=t)
             best_score = best_words * (best_med ** 2)
             best_size = [im0.width, im0.height]
 
