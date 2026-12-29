@@ -170,6 +170,40 @@ def test_normal_prose_letter_not_misclassified_as_table():
     assert res.is_table is False
 
 
+def test_bifolio_facing_page_prose_spread_not_misclassified_as_table():
+    """Open-booklet Admiralty deposition with truncated left facing-page prose must NOT become a table."""
+    page_w, page_h = 1600, 2000
+    left_edge = [
+        "that there were eighteen",
+        "and belonged to the said",
+        "the rest of the said",
+        "seizure were the owners",
+        "other interest in the",
+        "ship at the time of",
+        "voyage wherein he was",
+        "goods were therein put",
+    ]
+    right_prose = [
+        "11. To this Interrogatory he saith that all the Lading on board the ship",
+        "at the Time of the said Capture was put on board at Hamburgh and Altona",
+        "in the Months of August and September last but the particular quantities",
+        "thereof and how much at each port he cannot set forth that part of the",
+        "goods was to have been delivered at Carthagena and some part at Valencia",
+        "and the residue thereof at Barcelona but who were the owners of the said",
+        "cargo or for whose account the same was to have been delivered he knows",
+        "not and further to this Interrogatory he cannot materially depose.",
+    ]
+    lines = []
+    for i, (l_txt, r_txt) in enumerate(zip(left_edge, right_prose)):
+        y0 = 150 + i * 65
+        lines.append({"text": l_txt, "bbox": [10, y0, 290, y0 + 38], "confidence": 0.91})
+        lines.append({"text": r_txt, "bbox": [430, y0, 1520, y0 + 38], "confidence": 0.95})
+    # Even if a dark bifolio spine triggers rule_xs_norm=[0.22], prose spread must still be rejected!
+    res = reconstruct_archival_table(lines, page_w=page_w, page_h=page_h, rule_xs_norm=[0.22])
+    assert res.is_table is False
+    assert res.diagnostics.get("reason") == "bifolio_prose_spread_or_letter"
+
+
 def test_detect_spanning_braces_synthetic_and_real_prizepapers():
     # 1. Synthetic white page with a tall right-side curly brace
     img = np.full((800, 600, 3), 240, dtype=np.uint8)

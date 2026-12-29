@@ -1131,9 +1131,9 @@ def reconstruct_archival_table(
             if last_amt is not None and prev_amts and last_amt.subunits_total >= 1.5 * max(prev_amts):
                 last_r.role = "total"
 
-    # Guard against prose false positives
+    # Guard against prose, sparse marginalia, and bifolio facing-page prose spreads!
     multi_frac = multi_col_rows / float(max(1, len(rows)))
-    if len(rows) < 2 or (not rule_px and multi_frac < min_multi_col_row_frac):
+    if len(rows) < 2 or multi_frac < min_multi_col_row_frac:
         return ArchivalTableResult(
             is_table=False,
             header_lines=header_lines,
@@ -1144,6 +1144,62 @@ def reconstruct_archival_table(
                 "n_rows": len(rows),
             },
         )
+
+    # Check per-column structural signature so 1-col letters with wide-margin notes OR open-booklet
+    # facing-page prose spreads (truncated left page edge + wrapped legal/letter paragraphs) are rejected!
+    col_stats: list[dict[str, float]] = []
+    for ci in range(n_cols):
+        vals = [r.cells[ci].strip() for r in rows if r.cells[ci].strip()]
+        fill_frac = len(vals) / float(max(1, len(rows)))
+        avg_chars = (sum(len(v) for v in vals) / float(len(vals))) if vals else 0.0
+        avg_words = (sum(len(v.split()) for v in vals) / float(len(vals))) if vals else 0.0
+        num_frac = (
+            sum(1 for v in vals if _is_numeric_cell(v) or bool(re.search(r"\d", v) and len(v) <= 22))
+            / float(len(vals))
+        ) if vals else 0.0
+        lower_start_frac = (
+            sum(1 for v in vals if v and v[0].islower()) / float(len(vals))
+        ) if vals else 0.0
+        col_stats.append(
+            {
+                "fill_frac": fill_frac,
+                "avg_chars": avg_chars,
+                "avg_words": avg_words,
+                "num_frac": num_frac,
+                "lower_start_frac": lower_start_frac,
+            }
+        )
+
+    # Require at least 2 columns with >= 35% row occupancy (rejects sparse margin stamps/indices)
+    populated_cols = sum(1 for cs in col_stats if cs["fill_frac"] >= 0.35)
+    if populated_cols < 2:
+        return ArchivalTableResult(
+            is_table=False,
+            header_lines=header_lines,
+            braces_detected=braces,
+            diagnostics={"reason": "sparse_margin_column", "col_stats": col_stats},
+        )
+
+    # Reject bifolio facing-page prose spreads:
+    # A true archival table has at least one compact/numeric/structured column (not wrapped long-line prose).
+    # Specifically, reject 2-column layouts where Col 1 is flowing wrapped prose (avg >= 36 chars,
+    # avg >= 6.0 words, low numeric density < 0.25) AND Col 0 is also prose/edge-fragments (numeric < 0.30,
+    # high lowercase sentence-continuation starts >= 0.45 OR avg >= 28 chars).
+    if n_cols == 2:
+        c0s, c1s = col_stats[0], col_stats[1]
+        c1_is_flowing_prose = (c1s["avg_chars"] >= 36.0 and c1s["avg_words"] >= 6.0 and c1s["num_frac"] < 0.25)
+        c0_is_flowing_prose = (c0s["avg_chars"] >= 36.0 and c0s["avg_words"] >= 6.0 and c0s["num_frac"] < 0.25)
+        c0_is_facing_edge = (c0s["num_frac"] < 0.30 and c0s["lower_start_frac"] >= 0.40)
+        c1_is_facing_edge = (c1s["num_frac"] < 0.30 and c1s["lower_start_frac"] >= 0.40)
+        if (c1_is_flowing_prose and (c0_is_flowing_prose or c0_is_facing_edge)) or (
+            c0_is_flowing_prose and c1_is_facing_edge
+        ):
+            return ArchivalTableResult(
+                is_table=False,
+                header_lines=header_lines,
+                braces_detected=braces,
+                diagnostics={"reason": "bifolio_prose_spread_or_letter", "col_stats": col_stats},
+            )
 
     # Attach exact row spans to brace-linked summary totals
     for st in summary_totals:
