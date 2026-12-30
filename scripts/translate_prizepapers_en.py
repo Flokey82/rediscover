@@ -43,7 +43,11 @@ SYS_MARITIME_EN = (
     "produce a clean, readable modernized English text fixing obvious HTR character slips ONLY where context is "
     "unambiguous, and mark genuinely illegible words as `[illegible]` — NEVER invent facts, dates, or names, "
     "and NEVER modernize 'United Provinces' / 'States of Holland' into 'United States' (this is 1739-1748)!\n"
-    "2. COVER EVERY PAGE & CARGO ITEM: Do not skip bills of lading, bale marks, witnesses, privateers, or dates.\n"
+    "2. COVER EVERY PAGE & CARGO ITEM: Do not skip bills of lading, bale marks, witnesses, privateers, or dates. "
+    "HISTORICAL CURRENCY & WEIGHT GLOSSARY: In 18th-c. French/Caribbean accounts, `lt.` / `tt` / `#` = livres tournois "
+    "(French currency, NEVER liters!), `s.` / `sols` = sous (20 per livre), `d.` = deniers (12 per sou), `bques` = barriques "
+    "(hogsheads/casks), `lb` / `#` next to goods = livres weight (pounds); in Dutch accounts `fl.` = gulden/florins, `st.` = stuivers; "
+    "in British accounts `£ / s / d` = pounds/shillings/pence.\n"
     "3. EXTRACT STRUCTURED MARITIME ENTITIES: Extract exact `actors` (people/firms with roles), `ships`, `ports` "
     "(origin/destination/capture port), and `cargoes` (commodity + quantity/bale marks + shipper/consignee).\n"
     "4. Return ONLY one valid JSON object matching this exact schema (no markdown fences):\n"
@@ -72,7 +76,7 @@ def _call_llm(
     model: str,
     user_prompt: str,
     tracker: UsageTracker,
-    max_tokens: int = 4096,
+    max_tokens: int = 8192,
 ) -> dict[str, Any]:
     return chat_completion_json(
         provider=provider,
@@ -267,22 +271,51 @@ def translate_one_bundle(
         }
 
     if todo:
-        with jsonl_out.open("a", encoding="utf-8") as fh:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-                futs = {ex.submit(_run_one, it): it for it in todo}
+        fail_fp = out_dir / "failed_en.jsonl"
+        max_in_flight = max(2, workers * 2)
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+        try:
+            with jsonl_out.open("a", encoding="utf-8") as fh:
+                it = iter(todo)
+                in_flight: dict[concurrent.futures.Future, dict[str, Any]] = {}
+                for _ in range(min(max_in_flight, len(todo))):
+                    it0 = next(it, None)
+                    if it0 is not None:
+                        in_flight[ex.submit(_run_one, it0)] = it0
                 n_ok = 0
-                for fut in concurrent.futures.as_completed(futs):
-                    rec = fut.result()
-                    done_map[rec["chunk_id"]] = rec
-                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    fh.flush()
-                    n_ok += 1
-                    if n_ok % 5 == 0 or n_ok == len(todo) or workers <= 2:
-                        print(
-                            f"  [EN {n_ok:3d}/{len(todo):3d}] {rec['ref_number']:22s} p{rec['page_nums']} | "
-                            f"drama={rec.get('drama_score', 0)} | {str(rec.get('summary_en', ''))[:66]}",
-                            flush=True,
-                        )
+                n_fail = 0
+                while in_flight:
+                    done_set, _ = concurrent.futures.wait(
+                        in_flight.keys(), return_when=concurrent.futures.FIRST_COMPLETED
+                    )
+                    for fut in done_set:
+                        item = in_flight.pop(fut)
+                        nxt = next(it, None)
+                        if nxt is not None:
+                            in_flight[ex.submit(_run_one, nxt)] = nxt
+                        try:
+                            rec = fut.result()
+                        except Exception as exc:
+                            if any(code in str(exc) for code in ("HTTP 401", "HTTP 402", "HTTP 403")):
+                                ex.shutdown(wait=False, cancel_futures=True)
+                                raise
+                            n_fail += 1
+                            with fail_fp.open("a", encoding="utf-8") as ff:
+                                ff.write(json.dumps({"chunk_id": item["chunk_id"], "error": str(exc)[:400]}) + "\n")
+                            print(f"  [EN ERR #{n_fail}] {item['chunk_id']}: {str(exc)[:140]}", flush=True)
+                            continue
+                        done_map[rec["chunk_id"]] = rec
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        n_ok += 1
+                        if n_ok % 5 == 0 or (n_ok + n_fail) == len(todo) or workers <= 2:
+                            print(
+                                f"  [EN {n_ok:3d}/{len(todo):3d} | ${tracker.total_cost_usd:.2f}] {rec['ref_number']:22s} p{rec['page_nums']} | "
+                                f"drama={rec.get('drama_score', 0)} | {str(rec.get('summary_en', ''))[:60]}",
+                                flush=True,
+                            )
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
 
     ordered = [done_map[w["chunk_id"]] for w in work if w["chunk_id"] in done_map]
     graph_stats = _export_graph(ordered, out_dir, bundle)

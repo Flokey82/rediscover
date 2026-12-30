@@ -293,7 +293,7 @@ def run_pass_en(
             system_prompt=SYS_LUDWIG_EN,
             user_prompt=user_p,
             required_any_keys=("page_summary_en", "english_translation"),
-            max_tokens=4096,
+            max_tokens=8192,
             temperature=0.15,
             disable_thinking=True,
             timeout=200,
@@ -315,30 +315,59 @@ def run_pass_en(
         }
 
     out_fp.parent.mkdir(parents=True, exist_ok=True)
-    with out_fp.open("a", encoding="utf-8") as fh:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-            futs = [ex.submit(_one, b) for b in todo]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                with wlock:
-                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    fh.flush()
-                    done[rec["block_id"]] = rec
-                    n_done += 1
-                    en = rec["en"]
-                    ctype = en.get("content_type", "?")
-                    n_rec = len(en.get("recipes") or [])
-                    n_glo = len(en.get("glossary_entries") or [])
-                    el = time.perf_counter() - t0
-                    rate = n_done / max(0.01, el)
-                    rem_m = (len(todo) - n_done) / max(0.001, rate) / 60.0
-                    if workers <= 2 or n_done % 10 == 0 or n_done == len(todo):
-                        print(
-                            f"  [EN {n_done:4d}/{len(todo):4d} | {rec['sec']:4.1f}s | ETA {rem_m:4.1f}m] "
-                            f"{rec['block_id']} ({rec['label_span']}) | {ctype:18s} | recipes={n_rec:2d} gloss={n_glo:2d} | "
-                            f"{str(en.get('page_summary_en') or '')[:64]}",
-                            flush=True,
-                        )
+    fail_fp = out_fp.parent / "failed_en.jsonl"
+    n_fail = 0
+    max_in_flight = max(2, workers * 2)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers))
+    try:
+        with out_fp.open("a", encoding="utf-8") as fh:
+            it = iter(todo)
+            in_flight: dict[concurrent.futures.Future, dict[str, Any]] = {}
+            for _ in range(min(max_in_flight, len(todo))):
+                b0 = next(it, None)
+                if b0 is not None:
+                    in_flight[ex.submit(_one, b0)] = b0
+            while in_flight:
+                done_set, _ = concurrent.futures.wait(
+                    in_flight.keys(), return_when=concurrent.futures.FIRST_COMPLETED
+                )
+                for fut in done_set:
+                    blk = in_flight.pop(fut)
+                    nxt = next(it, None)
+                    if nxt is not None:
+                        in_flight[ex.submit(_one, nxt)] = nxt
+                    try:
+                        rec = fut.result()
+                    except Exception as exc:
+                        if any(code in str(exc) for code in ("HTTP 401", "HTTP 402", "HTTP 403")):
+                            ex.shutdown(wait=False, cancel_futures=True)
+                            raise
+                        n_fail += 1
+                        with fail_fp.open("a", encoding="utf-8") as ff:
+                            ff.write(json.dumps({"block_id": blk["block_id"], "error": str(exc)[:400]}) + "\n")
+                        print(f"  [EN ERR #{n_fail}] {blk['block_id']} ({blk['label_span']}): {str(exc)[:140]}", flush=True)
+                        continue
+                    with wlock:
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        done[rec["block_id"]] = rec
+                        n_done += 1
+                        en = rec["en"]
+                        ctype = en.get("content_type", "?")
+                        n_rec = len(en.get("recipes") or [])
+                        n_glo = len(en.get("glossary_entries") or [])
+                        el = time.perf_counter() - t0
+                        rate = n_done / max(0.01, el)
+                        rem_m = (len(todo) - n_done - n_fail) / max(0.001, rate) / 60.0
+                        if workers <= 2 or n_done % 10 == 0 or (n_done + n_fail) == len(todo):
+                            print(
+                                f"  [EN {n_done:4d}/{len(todo):4d} | {rec['sec']:4.1f}s | ETA {rem_m:4.1f}m | ${tracker.total_cost_usd:.2f}] "
+                                f"{rec['block_id']} ({rec['label_span']}) | {ctype:18s} | recipes={n_rec:2d} gloss={n_glo:2d} | "
+                                f"{str(en.get('page_summary_en') or '')[:58]}",
+                                flush=True,
+                            )
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     return done
 
 
@@ -374,7 +403,7 @@ def run_pass_de(
             model=model,
             system_prompt=SYS_LUDWIG_DE,
             user_prompt=user_p,
-            max_tokens=3072,
+            max_tokens=6144,
             temperature=0.20,
             disable_thinking=True,
             timeout=200,
@@ -394,26 +423,55 @@ def run_pass_de(
         }
 
     out_fp.parent.mkdir(parents=True, exist_ok=True)
-    with out_fp.open("a", encoding="utf-8") as fh:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-            futs = [ex.submit(_one, b) for b in todo]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                with wlock:
-                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    fh.flush()
-                    done[rec["block_id"]] = rec
-                    n_done += 1
-                    el = time.perf_counter() - t0
-                    rate = n_done / max(0.01, el)
-                    rem_m = (len(todo) - n_done) / max(0.001, rate) / 60.0
-                    first_ln = (rec["translation_de"].splitlines()[0] if rec["translation_de"] else "")[:66]
-                    if workers <= 2 or n_done % 10 == 0 or n_done == len(todo):
-                        print(
-                            f"  [DE {n_done:4d}/{len(todo):4d} | {rec['sec']:4.1f}s | ETA {rem_m:4.1f}m] "
-                            f"{rec['block_id']} ({rec['label_span']}) | {first_ln}",
-                            flush=True,
-                        )
+    fail_fp = out_fp.parent / "failed_de.jsonl"
+    n_fail = 0
+    max_in_flight = max(2, workers * 2)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers))
+    try:
+        with out_fp.open("a", encoding="utf-8") as fh:
+            it = iter(todo)
+            in_flight: dict[concurrent.futures.Future, dict[str, Any]] = {}
+            for _ in range(min(max_in_flight, len(todo))):
+                b0 = next(it, None)
+                if b0 is not None:
+                    in_flight[ex.submit(_one, b0)] = b0
+            while in_flight:
+                done_set, _ = concurrent.futures.wait(
+                    in_flight.keys(), return_when=concurrent.futures.FIRST_COMPLETED
+                )
+                for fut in done_set:
+                    blk = in_flight.pop(fut)
+                    nxt = next(it, None)
+                    if nxt is not None:
+                        in_flight[ex.submit(_one, nxt)] = nxt
+                    try:
+                        rec = fut.result()
+                    except Exception as exc:
+                        if any(code in str(exc) for code in ("HTTP 401", "HTTP 402", "HTTP 403")):
+                            ex.shutdown(wait=False, cancel_futures=True)
+                            raise
+                        n_fail += 1
+                        with fail_fp.open("a", encoding="utf-8") as ff:
+                            ff.write(json.dumps({"block_id": blk["block_id"], "error": str(exc)[:400]}) + "\n")
+                        print(f"  [DE ERR #{n_fail}] {blk['block_id']} ({blk['label_span']}): {str(exc)[:140]}", flush=True)
+                        continue
+                    with wlock:
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        done[rec["block_id"]] = rec
+                        n_done += 1
+                        el = time.perf_counter() - t0
+                        rate = n_done / max(0.01, el)
+                        rem_m = (len(todo) - n_done - n_fail) / max(0.001, rate) / 60.0
+                        first_ln = (rec["translation_de"].splitlines()[0] if rec["translation_de"] else "")[:60]
+                        if workers <= 2 or n_done % 10 == 0 or (n_done + n_fail) == len(todo):
+                            print(
+                                f"  [DE {n_done:4d}/{len(todo):4d} | {rec['sec']:4.1f}s | ETA {rem_m:4.1f}m | ${tracker.total_cost_usd:.2f}] "
+                                f"{rec['block_id']} ({rec['label_span']}) | {first_ln}",
+                                flush=True,
+                            )
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     return done
 
 
