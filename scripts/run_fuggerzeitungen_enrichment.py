@@ -28,20 +28,29 @@ import argparse
 import concurrent.futures
 import json
 import re
+import sys
 import threading
 import time
-import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape as xml_esc
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from rediscover.core.llm_provider import (
+    UsageTracker,
+    chat_completion_text,
+    default_model_for_provider,
+)
+
 CORPUS_DIR = ROOT / "data/exports/fuggerzeitungen_corpus"
 CATALOG_FP = CORPUS_DIR / "fuggerzeitungen_27vol_catalog.json"
 ENR_ROOT = CORPUS_DIR / "enrichment_v2"
 
-LEMONADE_URL = "http://192.168.86.208:8000/api/v1/chat/completions"
+LLM_PROVIDER = "lemonade"
+USAGE_TRACKER = UsageTracker()
 
 BATCHES: dict[int, tuple[str, list[int]]] = {
     1: ("1568-1582 (Lepanto, St. Bartholomew, Dutch Revolt, 1577 Comet)", list(range(8949, 8956))),
@@ -93,30 +102,19 @@ SYS_DE = (
 
 
 def _call_llm(model: str, sys_p: str, user_p: str, max_tokens: int = 1800, temperature: float = 0.15) -> str:
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": sys_p},
-            {"role": "user", "content": user_p},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "chat_template_kwargs": {"enable_thinking": False},
-    }
-    data = json.dumps(payload).encode("utf-8")
-    last_err: Exception | None = None
-    for attempt in range(5):
-        try:
-            req = urllib.request.Request(
-                LEMONADE_URL, data=data, headers={"Content-Type": "application/json"}, method="POST"
-            )
-            with urllib.request.urlopen(req, timeout=240) as r:
-                resp = json.loads(r.read().decode("utf-8"))
-            return str(resp["choices"][0]["message"]["content"]).strip()
-        except Exception as exc:
-            last_err = exc
-            time.sleep(3.0 * (attempt + 1))
-    raise RuntimeError(f"Lemonade call failed ({model}): {last_err}")
+    txt, _ = chat_completion_text(
+        provider=LLM_PROVIDER,
+        model=model,
+        system_prompt=sys_p,
+        user_prompt=user_p,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        disable_thinking=True,
+        timeout=240,
+        max_retries=5,
+        tracker=USAGE_TRACKER,
+    )
+    return txt
 
 
 def _extract_json(raw: str) -> dict[str, Any]:
@@ -466,14 +464,19 @@ def _export_batch(batch_id: int, batch_title: str, blocks: list[dict[str, Any]],
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Dual-GPU 4-Batch Bilingual Fuggerzeitungen Enrichment")
+    global LLM_PROVIDER
+    ap = argparse.ArgumentParser(description="Bilingual (EN+DE) 4-Batch Fuggerzeitungen Enrichment (OpenRouter or Lemonade)")
     ap.add_argument("--batch", type=int, choices=[1, 2, 3, 4], required=True)
-    ap.add_argument("--model", type=str, default="Gemma-4-26B-A4B-it-MTP-GGUF")
-    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--provider", choices=("lemonade", "openrouter"), default="openrouter")
+    ap.add_argument("--model", type=str, default="")
+    ap.add_argument("--workers", type=int, default=0)
     ap.add_argument("--pass-only", choices=["both", "en", "de"], default="both")
     ap.add_argument("--export-only", action="store_true")
     ap.add_argument("--wait-for-bavarikon", action="store_true", help="Wait until bavarikon enrichment finishes")
     args = ap.parse_args()
+    LLM_PROVIDER = args.provider
+    model = args.model or default_model_for_provider(args.provider)
+    workers = args.workers or (12 if args.provider == "openrouter" else 2)
 
     if args.wait_for_bavarikon:
         bav_en = ROOT / "data/exports/bavarikon_rural_courts/enrichment/DISCOVERY_DIGEST_EN.md"
@@ -499,15 +502,18 @@ def main() -> int:
         _export_batch(args.batch, title, blocks, _load_jsonl_map(en_fp), _load_jsonl_map(de_fp))
         return 0
     if args.pass_only == "en":
-        _run_en(blocks, en_fp, args.model, args.workers)
+        _run_en(blocks, en_fp, model, workers)
+        print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
         return 0
     if args.pass_only == "de":
-        _run_de(blocks, de_fp, args.model, args.workers)
+        _run_de(blocks, de_fp, model, workers)
+        print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
         return 0
 
-    en_map = _run_en(blocks, en_fp, args.model, args.workers)
-    de_map = _run_de(blocks, de_fp, args.model, args.workers)
+    en_map = _run_en(blocks, en_fp, model, workers)
+    de_map = _run_de(blocks, de_fp, model, workers)
     _export_batch(args.batch, title, blocks, en_map, de_map)
+    print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
     return 0
 
 

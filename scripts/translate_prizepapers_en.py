@@ -16,15 +16,22 @@ import argparse
 import concurrent.futures
 import json
 import re
+import sys
 import time
-import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape as xml_esc
 
 ROOT = Path(__file__).resolve().parents[1]
-LEMONADE_CHAT = "http://192.168.86.208:8000/api/v1/chat/completions"
+sys.path.insert(0, str(ROOT / "src"))
+
+from rediscover.core.llm_provider import (
+    DEFAULT_OPENROUTER_MODEL,
+    UsageTracker,
+    chat_completion_json,
+    default_model_for_provider,
+)
 
 SYS_MARITIME_EN = (
     "You are an expert maritime historian specializing in 18th-century Prize Courts (High Court of Admiralty, "
@@ -60,44 +67,26 @@ def _slugify(bundle: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", bundle.lower()).strip("_")
 
 
-def _call_lemonade(model: str, user_prompt: str, max_tokens: int = 4096) -> dict[str, Any]:
-    # Note: omit `response_format: json_object` — Gemma-4 MTP GBNF grammar can emit empty `{}`!
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": SYS_MARITIME_EN},
-            {"role": "user", "content": user_prompt},
-        ],
-        "temperature": 0.15,
-        "max_tokens": max_tokens,
-        "chat_template_kwargs": {"enable_thinking": False},
-    }
-    last_err: Exception | None = None
-    for att in range(1, 4):
-        try:
-            req = urllib.request.Request(
-                LEMONADE_CHAT,
-                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=200) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-            content = str(body["choices"][0]["message"]["content"] or "").strip()
-            finish = body["choices"][0].get("finish_reason")
-            if content.startswith("```"):
-                content = re.sub(r"^```(?:json)?\s*", "", content)
-                content = re.sub(r"\s*```$", "", content)
-            m = re.search(r"\{.*\}", content, re.S)
-            parsed = json.loads(m.group(0) if m else content)
-            if not isinstance(parsed, dict) or not (parsed.get("summary_en") or parsed.get("english_translation")):
-                raise ValueError(f"Empty JSON fields returned (finish={finish}): {content[:160]}")
-            return parsed
-        except Exception as e:
-            last_err = e
-            print(f"    [RETRY {att}/3] {e}", flush=True)
-            time.sleep(2.0 * att)
-    raise RuntimeError(f"Lemonade JSON call failed after 3 attempts: {last_err}")
+def _call_llm(
+    provider: str,
+    model: str,
+    user_prompt: str,
+    tracker: UsageTracker,
+    max_tokens: int = 4096,
+) -> dict[str, Any]:
+    return chat_completion_json(
+        provider=provider,
+        model=model,
+        system_prompt=SYS_MARITIME_EN,
+        user_prompt=user_prompt,
+        required_any_keys=("summary_en", "english_translation"),
+        max_tokens=max_tokens,
+        temperature=0.15,
+        disable_thinking=True,
+        timeout=200,
+        max_retries=4,
+        tracker=tracker,
+    )
 
 
 def _chunk_pages(pages: list[dict[str, Any]], max_chars: int = 6500) -> list[list[dict[str, Any]]]:
@@ -189,15 +178,16 @@ def _export_graph(records: list[dict[str, Any]], out_dir: Path, bundle: str) -> 
     return {"n_nodes": len(nodes), "n_edges": len(edges)}
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--bundle", required=True, help="e.g. 'HCA 32/158/20'")
-    ap.add_argument("--model", default="Gemma-4-26B-A4B-it-IQ4_NL-MTP")
-    ap.add_argument("--workers", type=int, default=2)
-    args = ap.parse_args()
-
+def translate_one_bundle(
+    bundle: str,
+    *,
+    provider: str,
+    model: str,
+    workers: int,
+    tracker: UsageTracker,
+) -> dict[str, Any]:
     t0 = time.time()
-    slug = _slugify(args.bundle)
+    slug = _slugify(bundle)
     exp_dir = ROOT / f"data/exports/prizepapers_{slug}"
     out_dir = exp_dir / "enrichment_en"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -246,7 +236,11 @@ def main() -> int:
                     pass
 
     todo = [w for w in work if w["chunk_id"] not in done_map]
-    print(f"[EN TRANSLATION] Bundle '{args.bundle}' | {len(by_doc)} docs -> {len(work)} chunks (done={len(done_map)}, todo={len(todo)}) | model={args.model}", flush=True)
+    print(
+        f"[EN TRANSLATION | {provider}] Bundle '{bundle}' | {len(by_doc)} docs -> {len(work)} chunks "
+        f"(done={len(done_map)}, todo={len(todo)}) | model={model} | workers={workers}",
+        flush=True,
+    )
 
     def _run_one(item: dict[str, Any]) -> dict[str, Any]:
         prompt = (
@@ -255,7 +249,7 @@ def main() -> int:
             f"Date: {item['date']} | Languages: {item['languages_raw']} | Pages: {item['page_nums']} (Part {item['chunk_idx']}/{item['n_chunks']})\n\n"
             f"RAW LAYER-1 DIPLOMATIC HTR TEXT:\n{item['text_blob']}"
         )
-        res = _call_lemonade(args.model, prompt)
+        res = _call_llm(provider, model, prompt, tracker=tracker)
         return {
             "chunk_id": item["chunk_id"],
             "doc_id": item["doc_id"],
@@ -266,14 +260,15 @@ def main() -> int:
             "title": item["title"],
             "date": item["date"],
             "languages_raw": item["languages_raw"],
-            "model_used": args.model,
+            "provider_used": provider,
+            "model_used": model,
             "human_verified": False,
             **res,
         }
 
     if todo:
         with jsonl_out.open("a", encoding="utf-8") as fh:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as ex:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
                 futs = {ex.submit(_run_one, it): it for it in todo}
                 n_ok = 0
                 for fut in concurrent.futures.as_completed(futs):
@@ -282,14 +277,15 @@ def main() -> int:
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     fh.flush()
                     n_ok += 1
-                    print(
-                        f"  [EN {n_ok:2d}/{len(todo):2d}] {rec['ref_number']:22s} p{rec['page_nums']} | "
-                        f"drama={rec.get('drama_score', 0)} | {str(rec.get('summary_en', ''))[:72]}",
-                        flush=True,
-                    )
+                    if n_ok % 5 == 0 or n_ok == len(todo) or workers <= 2:
+                        print(
+                            f"  [EN {n_ok:3d}/{len(todo):3d}] {rec['ref_number']:22s} p{rec['page_nums']} | "
+                            f"drama={rec.get('drama_score', 0)} | {str(rec.get('summary_en', ''))[:66]}",
+                            flush=True,
+                        )
 
     ordered = [done_map[w["chunk_id"]] for w in work if w["chunk_id"] in done_map]
-    graph_stats = _export_graph(ordered, out_dir, args.bundle)
+    graph_stats = _export_graph(ordered, out_dir, bundle)
 
     def _clamp_drama(val: Any) -> int:
         try:
@@ -306,8 +302,8 @@ def main() -> int:
 
     # 1. Complete Readable English Edition
     ed_md = [
-        f"# Prize Papers Ship Dossier `{args.bundle}` — English Edition (Layer 2)\n",
-        f"- **Documents:** `{len(by_doc)}` (`{len(ordered)}` translated sections) · **Model:** `{args.model}` (`human_verified: false`, English-only pass)",
+        f"# Prize Papers Ship Dossier `{bundle}` — English Edition (Layer 2)\n",
+        f"- **Documents:** `{len(by_doc)}` (`{len(ordered)}` translated sections) · **Provider/Model:** `{provider}` / `{model}` (`human_verified: false`, English-only pass)",
         "- **Provenance:** Strictly separated from Layer 1 diplomatic HTR (`pages_ocr.jsonl`). Original scans © The National Archives, London.\n",
     ]
     for rec in ordered:
@@ -338,8 +334,8 @@ def main() -> int:
                 all_cargoes.append({**cg, "ref": r["ref_number"]})
 
     dg = [
-        f"# Maritime Capture Intelligence Digest — `{args.bundle}` (English)\n",
-        f"- **Bundle:** `{args.bundle}` · **Documents:** `{len(by_doc)}` · **Model:** `{args.model}` (`human_verified: false`)",
+        f"# Maritime Capture Intelligence Digest — `{bundle}` (English)\n",
+        f"- **Bundle:** `{bundle}` · **Documents:** `{len(by_doc)}` · **Provider/Model:** `{provider}` / `{model}` (`human_verified: false`)",
         f"- **Maritime Trade Graph:** `{graph_stats['n_nodes']}` nodes (actors, ships, ports) · `{graph_stats['n_edges']}` edges (`maritime_graph.json` / `.graphml`)",
         f"- **Top Ships Mentioned:** {', '.join(f'`{k}` ({v})' for k, v in ship_c.most_common(6))}",
         f"- **Top Ports Mentioned:** {', '.join(f'`{k}` ({v})' for k, v in port_c.most_common(10))}",
@@ -362,7 +358,59 @@ def main() -> int:
         dg.append(f"| `{cg['ref']}` | {cg.get('item', '')} | {cg.get('qty_or_marks', '')} | {cg.get('shipper', '')} | {cg.get('destination', '')} |")
 
     (out_dir / "DISCOVERY_DIGEST_EN.md").write_text("\n".join(dg) + "\n", encoding="utf-8")
-    print(f"\nDONE in {(time.time() - t0)/60:.1f}m -> {out_dir / 'DISCOVERY_DIGEST_EN.md'} & ENGLISH_EDITION.md ({graph_stats})", flush=True)
+    elapsed_m = (time.time() - t0) / 60.0
+    print(f"\nDONE {bundle} in {elapsed_m:.1f}m -> {out_dir / 'DISCOVERY_DIGEST_EN.md'} ({graph_stats}) | {tracker.summary()}", flush=True)
+    return {"bundle": bundle, "docs": len(by_doc), "chunks": len(ordered), "elapsed_m": round(elapsed_m, 2), **graph_stats}
+
+
+def _discover_missing_bundles() -> list[str]:
+    """Find all completed Layer-1 Prize Papers ship dossiers that lack a finished English Edition."""
+    bundles: list[str] = []
+    for p in sorted((ROOT / "data/exports").glob("prizepapers_hca_32_*")):
+        if not (p / "DOSSIER_SUMMARY.md").exists() or not (p / "pages_ocr.jsonl").exists():
+            continue
+        if (p / "enrichment_en" / "ENGLISH_EDITION.md").exists():
+            continue
+        m = re.match(r"prizepapers_hca_32_(\d+)_(\d+)$", p.name)
+        if m:
+            bundles.append(f"HCA 32/{m.group(1)}/{m.group(2)}")
+    return bundles
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="English-only Layer 2 Translation & Maritime Graph for Prize Papers")
+    ap.add_argument("--bundle", default="", help="Single bundle, e.g. 'HCA 32/158/20'")
+    ap.add_argument("--bundles", nargs="*", default=None, help="Multiple bundles to translate sequentially")
+    ap.add_argument("--all-missing", action="store_true", help="Translate every completed ship dossier lacking ENGLISH_EDITION.md")
+    ap.add_argument("--provider", choices=("lemonade", "openrouter"), default="openrouter")
+    ap.add_argument("--model", default="", help=f"Override model ID (default: '{DEFAULT_OPENROUTER_MODEL}' on openrouter)")
+    ap.add_argument("--workers", type=int, default=0, help="Concurrent API workers (default: 10 openrouter, 2 lemonade)")
+    args = ap.parse_args()
+
+    model = args.model or default_model_for_provider(args.provider)
+    workers = args.workers or (10 if args.provider == "openrouter" else 2)
+
+    targets: list[str] = []
+    if args.all_missing:
+        targets = _discover_missing_bundles()
+    elif args.bundles:
+        targets = list(args.bundles)
+    elif args.bundle:
+        targets = [args.bundle]
+    else:
+        ap.error("Specify --bundle, --bundles, or --all-missing")
+
+    if not targets:
+        print("[EN TRANSLATION] Nothing to translate (all completed dossiers already have ENGLISH_EDITION.md).", flush=True)
+        return 0
+
+    tracker = UsageTracker()
+    print(f"[BATCH EN TRANSLATION | {args.provider} | {model}] {len(targets)} ship(s): {targets}", flush=True)
+    for idx, b in enumerate(targets, 1):
+        print(f"\n{'=' * 72}\n[SHIP {idx}/{len(targets)}] {b}\n{'=' * 72}", flush=True)
+        translate_one_bundle(b, provider=args.provider, model=model, workers=workers, tracker=tracker)
+
+    print(f"\n[ALL SHIPS COMPLETE] {len(targets)} ship(s) | {tracker.summary()}", flush=True)
     return 0
 
 

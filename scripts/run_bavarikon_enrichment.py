@@ -19,9 +19,9 @@ import argparse
 import concurrent.futures
 import json
 import re
+import sys
 import threading
 import time
-import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -30,13 +30,22 @@ from xml.sax.saxutils import escape as xml_esc
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from rediscover.core.llm_provider import (
+    UsageTracker,
+    chat_completion_text,
+    default_model_for_provider,
+)
+
 OUT_ROOT = ROOT / "data/exports/bavarikon_rural_courts"
 SCAN_ROOT = ROOT / "data/scans/bavarikon_rural_courts"
 ENR_DIR = OUT_ROOT / "enrichment"
 HL_DIR = ENR_DIR / "highlights"
 
-LEMONADE_URL = "http://192.168.86.208:8000/api/v1/chat/completions"
+LLM_PROVIDER = "lemonade"
 MODEL_NAME = "Gemma-4-12B-it-MTP-GGUF"
+USAGE_TRACKER = UsageTracker()
 
 BOOK_META: dict[int, dict[str, Any]] = {
     4: {
@@ -109,33 +118,19 @@ BOOK_META: dict[int, dict[str, Any]] = {
 
 
 def _call_llm(system_prompt: str, user_prompt: str, max_tokens: int = 1600, temperature: float = 0.15) -> str:
-    payload = {
-        "model": MODEL_NAME,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "chat_template_kwargs": {"enable_thinking": False},
-    }
-    data = json.dumps(payload).encode("utf-8")
-    last_err: Exception | None = None
-    for attempt in range(4):
-        try:
-            req = urllib.request.Request(
-                LEMONADE_URL,
-                data=data,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=180) as r:
-                resp = json.loads(r.read().decode("utf-8"))
-            return str(resp["choices"][0]["message"]["content"]).strip()
-        except Exception as exc:
-            last_err = exc
-            time.sleep(3.0 * (attempt + 1))
-    raise RuntimeError(f"Lemonade call failed: {last_err}")
+    txt, _ = chat_completion_text(
+        provider=LLM_PROVIDER,
+        model=MODEL_NAME,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        disable_thinking=True,
+        timeout=180,
+        max_retries=4,
+        tracker=USAGE_TRACKER,
+    )
+    return txt
 
 
 def _extract_json(raw: str) -> dict[str, Any]:
@@ -791,16 +786,19 @@ def _export_all(
 
 
 def main() -> int:
-    global MODEL_NAME
+    global LLM_PROVIDER, MODEL_NAME
     ap = argparse.ArgumentParser(description="Two-Pass Bilingual (EN+DE) bavarikon Rural Courts Enrichment")
     ap.add_argument("--books", type=str, default="4,1,2,3", help="Comma-separated book numbers")
-    ap.add_argument("--workers", type=int, default=4, help="Parallel continuous-batching HTTP workers")
-    ap.add_argument("--model", type=str, default=MODEL_NAME, help="Lemonade model ID to use")
+    ap.add_argument("--provider", choices=("lemonade", "openrouter"), default="openrouter")
+    ap.add_argument("--workers", type=int, default=0, help="Parallel HTTP workers (default: 10 openrouter, 4 lemonade)")
+    ap.add_argument("--model", type=str, default="", help="Override model ID")
     ap.add_argument("--pass-only", choices=["both", "en", "de"], default="both", help="Run only EN, only DE, or both passes")
     ap.add_argument("--reverse", action="store_true", help="Process Pass 2 DE in reverse order (for dual-GPU meet-in-the-middle)")
     ap.add_argument("--export-only", action="store_true")
     args = ap.parse_args()
-    MODEL_NAME = args.model
+    LLM_PROVIDER = args.provider
+    MODEL_NAME = args.model or default_model_for_provider(args.provider)
+    workers = args.workers or (10 if args.provider == "openrouter" else 4)
 
     book_nums = [int(x.strip()) for x in args.books.split(",") if x.strip()]
     ENR_DIR.mkdir(parents=True, exist_ok=True)
@@ -834,15 +832,18 @@ def main() -> int:
         return 0
 
     if args.pass_only == "en":
-        _run_pass_en(all_blocks, en_fp, workers=args.workers)
+        _run_pass_en(all_blocks, en_fp, workers=workers)
+        print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
         return 0
     if args.pass_only == "de":
-        _run_pass_de(all_blocks, de_fp, workers=args.workers, reverse=args.reverse)
+        _run_pass_de(all_blocks, de_fp, workers=workers, reverse=args.reverse)
+        print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
         return 0
 
-    en_map = _run_pass_en(all_blocks, en_fp, workers=args.workers)
-    de_map = _run_pass_de(all_blocks, de_fp, workers=args.workers)
+    en_map = _run_pass_en(all_blocks, en_fp, workers=workers)
+    de_map = _run_pass_de(all_blocks, de_fp, workers=workers)
     _export_all(book_nums, all_blocks, en_map, de_map)
+    print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
     return 0
 
 
