@@ -353,6 +353,8 @@ if not todo:
     raise SystemExit(0)
 
 seg_net = vgsl.TorchVGSLModel.load_model(os.path.expanduser(spec["seg_model"]))
+seg_dev = "cuda:0" if spec["backend"] == "cuda" else "cpu"
+print(f"[SEG MODEL] {Path(spec['seg_model']).name} on {seg_dev}", flush=True)
 
 def _crop_ruler(im: Image.Image) -> tuple[Image.Image, int]:
     arr = np.array(im)
@@ -447,7 +449,7 @@ def _filter_spine_bleed_seg(im_rot: Image.Image, seg):
     return seg, best
 
 def _run_one_orient(im_rot: Image.Image, net, mask_hint=None):
-    seg = blla.segment(im_rot, model=seg_net, device="cpu")
+    seg = blla.segment(im_rot, model=seg_net, device=seg_dev)
     if not seg.lines:
         return [], 0.0, 0, None
     spine_info = None
@@ -522,7 +524,7 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
             mp = os.path.expanduser(spec["models_map"]["ppocrv6_0shot"])
         print(f"\n[LOAD MODEL] {mtag} -> {Path(mp).name} ({len(mtasks)} pages)", flush=True)
         net = load_models(mp, tasks=["recognition"])[0]
-        bs = 16 if spec["backend"] == "cuda" else 12
+        bs = 24 if spec["backend"] == "cuda" else 12
         cfg = RecognitionInferenceConfig(accelerator="cuda", device=1, precision="32-true", batch_size=bs)
         net.prepare_for_inference(cfg)
 
