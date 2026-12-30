@@ -245,6 +245,7 @@ def run_dossier_htr(
     export_dir: Path,
     *,
     backend: str = "cuda",
+    cuda_device: int = 0,
     fr_model_wsl: str = "",
     tables_only: bool = False,
 ) -> int:
@@ -585,7 +586,7 @@ with out_jsonl.open("a", encoding="utf-8") as out_f:
         worker_py.write_text(worker_code.strip() + "\n", encoding="utf-8", newline="\n")
 
         if backend == "cuda":
-            cmd = f"{CUDA_ENV}; PP_DOSSIER_SPEC={win_to_wsl(spec_path)!r} {CUDA_PY} {win_to_wsl(worker_py)!r}"
+            cmd = f"{CUDA_ENV}; CUDA_VISIBLE_DEVICES={int(cuda_device)} PP_DOSSIER_SPEC={win_to_wsl(spec_path)!r} {CUDA_PY} {win_to_wsl(worker_py)!r}"
         else:
             cmd = (
                 "HSA_ENABLE_DXG_DETECTION=1 HSA_TOOLS_DISABLE_REGISTER=1 "
@@ -680,6 +681,7 @@ def main() -> int:
     ap.add_argument("--htr", action="store_true")
     ap.add_argument("--tables-only", action="store_true", help="Re-run CPU 2D table reconstruction on existing pages_ocr.jsonl")
     ap.add_argument("--backend", choices=("cuda", "rocm"), default="cuda")
+    ap.add_argument("--cuda-device", type=int, default=0, help="CUDA GPU index (0 or 1 for dual-RTX-5060-Ti!)")
     ap.add_argument("--fr-model", default="", help="Optional WSL path to 18c French model")
     ap.add_argument("--max-docs", type=int, default=0)
     args = ap.parse_args()
@@ -696,6 +698,7 @@ def main() -> int:
             cache_dir,
             export_dir,
             backend=args.backend,
+            cuda_device=args.cuda_device,
             fr_model_wsl=args.fr_model,
             tables_only=args.tables_only,
         )
