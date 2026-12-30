@@ -45,7 +45,7 @@ UA = {"User-Agent": "RediscoverResearch/1.0 (historical-ocr-avvisi; polite-iiif-
 SUBPART_PROBES = (".pt.A", ".pt.B", ".pt.C", ".pt.1", ".pt.2", ".pt.3", ".pt.I", ".pt.II")
 
 
-def _http_get(url: str, *, timeout: int = 30, retries: int = 7) -> bytes:
+def _http_get(url: str, *, timeout: int = 30, retries: int = 8) -> bytes:
     last_err: Exception | None = None
     for att in range(1, retries + 1):
         try:
@@ -56,7 +56,12 @@ def _http_get(url: str, *, timeout: int = 30, retries: int = 7) -> bytes:
             if e.code in (400, 404, 410):
                 raise
             last_err = e
-            wait_s = min(60.0, 2.0 * (2 ** (att - 1)))
+            if e.code == 429:
+                ra = e.headers.get("Retry-After") if e.headers else None
+                wait_s = float(ra) if (ra and ra.replace(".", "", 1).isdigit()) else min(120.0, 20.0 * att)
+                print(f"    [429 BACKOFF] Cooling down {wait_s:.0f}s (attempt {att}/{retries})...", flush=True)
+            else:
+                wait_s = min(60.0, 2.0 * (2 ** (att - 1)))
             time.sleep(wait_s)
         except Exception as e:
             last_err = e
@@ -67,9 +72,15 @@ def _http_get(url: str, *, timeout: int = 30, retries: int = 7) -> bytes:
 
 
 def _fetch_manifest(shelf_id: str) -> dict[str, Any] | None:
+    local_mf = OUT_ROOT / shelf_id / "manifest.json"
+    if local_mf.exists() and local_mf.stat().st_size > 200:
+        try:
+            return json.loads(local_mf.read_text(encoding="utf-8"))
+        except Exception:
+            pass
     url = f"https://digi.vatlib.it/iiif/{shelf_id}/manifest.json"
     try:
-        raw = _http_get(url, timeout=25, retries=4)
+        raw = _http_get(url, timeout=25, retries=6)
         return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code in (400, 404, 410):
@@ -138,11 +149,18 @@ def discover_avvisi_catalog(start_num: int = 1038, end_num: int = 1113, force: b
     for num in range(start_num, end_num + 1):
         cands = list(scraped_ids.get(num) or [])
         if not cands:
+            if scraped_ids:
+                # Official DigiVatLib Urb.lat index already lists all digitized shelfmarks;
+                # skip blind 404 probing so we never trip DigiVatLib's per-minute 429 limit!
+                missing_nums.append(num)
+                continue
             cands = [f"MSS_Urb.lat.{num}"]
         found_for_num: list[str] = []
 
         for sid in cands:
-            time.sleep(0.12)
+            local_mf = OUT_ROOT / sid / "manifest.json"
+            if not local_mf.exists():
+                time.sleep(0.75)
             mf = _fetch_manifest(sid)
             if mf is not None:
                 found_for_num.append(sid)
@@ -344,7 +362,7 @@ def main() -> int:
     ap.add_argument("--force-discover", action="store_true")
     ap.add_argument("--width", type=int, default=1600, help="IIIF image width in px (default: 1600)")
     ap.add_argument("--workers", type=int, default=2, help="Polite concurrent workers (default: 2)")
-    ap.add_argument("--pace", type=float, default=0.20, help="Minimum seconds between HTTP requests (default: 0.20)")
+    ap.add_argument("--pace", type=float, default=0.55, help="Minimum seconds between HTTP requests (default: 0.55)")
     ap.add_argument("--min-free-gb", type=float, default=80.0)
     args = ap.parse_args()
 
