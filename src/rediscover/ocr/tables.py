@@ -67,21 +67,23 @@ CURRENCY_SYSTEMS: dict[str, dict[str, Any]] = {
     },
 }
 
-# Dotted / dashed / comma leader separator inside merged ledger lines
+# Dotted / dashed / comma leader separator inside merged ledger lines (disjoint classes -> O(N), ReDoS-safe)
 _LEADER_RE = re.compile(
-    r"(?P<left>.+?)\s*(?:(?:\.|,|·|•|_|-|…)\s*){4,}\s*(?P<right>\S.*)$"
+    r"^(?P<left>[^\r\n]*?[^\s.,·•_…\-])[ \t]*(?:[.,·•_…\-][ \t]*){4,}(?P<right>[^\s.,·•_…\-][^\r\n]*)$"
 )
 
 # Historical invoice / ledger line with dot/space/ditto/currency leader before trailing amount
+# (no nested quantifiers -> strictly polynomial/linear ReDoS-safe even on 100+ dot runs!)
 _INVOICE_TAIL_RE = re.compile(
-    r"^(?P<left>.{5,}?)(?:\s{2,}(?:[.,·•_…\-'\"]+\s*)*|\s*(?:[.,·•_…\-]{2,}\s*)+)"
-    r"(?P<right>(?:(?:pr|fl|lt|lb|[\"'`f£#/])\s*){0,2}\d[\d.,/\s\-'\"]{0,14})$",
+    r"^(?P<left>[^\r\n]{5,}?[^\s.,·•_…\-])"
+    r"(?:[ \t]{2,}|[ \t]*[.,·•_…\-]{2,})[.,·•_…\-'\" \t]*"
+    r"(?P<right>(?:(?:pr|fl|lt|lb|[\"'`f£#/])[ \t]*){0,2}\d[\d.,/\s\-'\"]{0,14})$",
     re.IGNORECASE,
 )
 
 # Simple trailing numeric quantity / amount for post-gutter bridged row recovery
 _TRAILING_NUM_RE = re.compile(
-    r"^(?P<left>.{4,}?)(?:\s{2,}|\s*[-.,]{2,}\s*|\s+)(?P<right>(?:[\"'`f£fl#]\s*)?\d[\d.,/\-]*\.?)$"
+    r"^(?P<left>[^\r\n]{4,}?[^\s.,\-])(?:[ \t]{2,}|[ \t]*[-.,]{2,}[ \t]*|[ \t]+)(?P<right>(?:[\"'`f£fl#][ \t]*)?\d[\d.,/\-]*\.?)$"
 )
 
 # Guard against splitting dates like "June 25. 1746." or "7br: 18. 1746."

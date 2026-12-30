@@ -355,3 +355,29 @@ def test_archival_page_masker_onnx_do_no_harm_gates():
     if p_single.exists():
         pr = masker.predict(cv2.imread(str(p_single)))
         assert pr.safe_to_strip_bleed is False
+
+
+def test_redos_safe_long_dotted_leaders():
+    """Long dotted/dashed leader runs without trailing digits must never trigger catastrophic regex backtracking."""
+    import time
+    from rediscover.ocr.tables import _INVOICE_TAIL_RE, _LEADER_RE, _TRAILING_NUM_RE, _strip_leader_dots
+
+    pathological = [
+        '" Pour La malle' + "." * 80,
+        "Item description" + " . " * 60 + "no-digit",
+        "Another entry   " + ".,-" * 50 + "!",
+        "." * 120,
+    ]
+    t0 = time.perf_counter()
+    for s in pathological:
+        _INVOICE_TAIL_RE.match(s)
+        _LEADER_RE.match(s)
+        _TRAILING_NUM_RE.match(s)
+        _strip_leader_dots(s)
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.05, f"Regex backtracking regression: took {elapsed:.3f}s"
+    # Verify valid invoice tail still matches cleanly
+    m = _INVOICE_TAIL_RE.match("306 bques vin Rouge.................. 67625")
+    assert m is not None
+    assert m.group("left") == "306 bques vin Rouge"
+    assert m.group("right") == "67625"
