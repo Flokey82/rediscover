@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from rediscover.core.llm_provider import (
     UsageTracker,
+    chat_completion_json,
     chat_completion_text,
     default_model_for_provider,
 )
@@ -206,24 +207,26 @@ def _load_jsonl_map(fp: Path) -> dict[str, dict[str, Any]]:
 def _run_en(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int) -> dict[str, dict[str, Any]]:
     done = _load_jsonl_map(out_fp)
     todo = [b for b in blocks if b["block_id"] not in done]
-    print(f"[FUGGER EN | {model}] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
+    print(f"[FUGGER EN | {LLM_PROVIDER} | {model}] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
     if not todo:
         return done
     t0 = time.perf_counter()
     wlock = threading.Lock()
     n_done = 0
+    n_fail = 0
+    fail_fp = out_fp.parent / "failed_en.jsonl"
 
     def _one(b: dict[str, Any]) -> dict[str, Any]:
         user_p = (
             f"Volume: ÖNB Fuggerzeitungen Cod. {b['cod']} ({b['date_raw']}), Pages {b['page_start']}–{b['page_end']}\n\n"
-            f"Diplomatic HTR text (human_verified=false):\n{b['text'][:12000]}\n\n"
+            f"Diplomatic HTR text (human_verified=false):\n{b['text'][:14000]}\n\n"
             "Return ONLY a single JSON object with keys:\n"
             '  "languages": list of ISO-639-3 codes present (e.g. ["deu"], ["ita", "deu"]),\n'
             '  "datelines": list of {"origin_place": str, "date_iso": str, "headline_en": str} for EVERY distinct newsletter in this block,\n'
             '  "primary_date_iso": string (YYYY-MM-DD or YYYY, else ""),\n'
             '  "primary_origin_place": string,\n'
             '  "headline_en": string (concise 10-16 word headline summarizing ALL major items in this block),\n'
-            '  "translation_en": string (faithful readable English rendering covering EVERY newsletter in the block, never dropping opening items!),\n'
+            '  "translation_en": string (complete, faithful readable Modern English translation covering EVERY newsletter in the block, never dropping opening items!),\n'
             '  "topics": list of lowercase tags (e.g. war, naval, diplomacy, trade, finance, religion, disaster, comet, plague, scandal, execution, court),\n'
             '  "actors": list of {"name": str, "role": str},\n'
             '  "places": list of place names,\n'
@@ -232,8 +235,19 @@ def _run_en(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int
             '  "key_quote_orig": string (exact short 1-2 line quote copied from the HTR text)\n'
         )
         tp = time.perf_counter()
-        raw = _call_llm(model, SYS_EN, user_p, max_tokens=1800, temperature=0.15)
-        parsed = _extract_json(raw)
+        parsed = chat_completion_json(
+            provider=LLM_PROVIDER,
+            model=model,
+            system_prompt=SYS_EN,
+            user_prompt=user_p,
+            required_any_keys=("headline_en", "translation_en"),
+            max_tokens=8192,
+            temperature=0.15,
+            disable_thinking=True,
+            timeout=240,
+            max_retries=4,
+            tracker=USAGE_TRACKER,
+        )
         return {
             "block_id": b["block_id"],
             "cod": b["cod"],
@@ -243,6 +257,7 @@ def _run_en(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int
             "viewer_url": b["viewer_url"],
             "mean_conf": b["mean_conf"],
             "n_words": b["n_words"],
+            "provider_used": LLM_PROVIDER,
             "llm_model": model,
             "human_verified": False,
             "sec": round(time.perf_counter() - tp, 2),
@@ -250,44 +265,77 @@ def _run_en(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int
         }
 
     out_fp.parent.mkdir(parents=True, exist_ok=True)
-    with out_fp.open("a", encoding="utf-8") as fh:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-            futs = [ex.submit(_one, b) for b in todo]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                with wlock:
-                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    fh.flush()
-                    done[rec["block_id"]] = rec
-                    n_done += 1
-                    if n_done % 20 == 0 or n_done == len(todo):
-                        el = time.perf_counter() - t0
-                        rate = n_done / max(0.1, el)
-                        rem = (len(todo) - n_done) / max(0.01, rate)
-                        en = rec["en"]
-                        hl = str(en.get("headline_en") or "(parse_err)")[:62]
-                        print(f"  [FUGGER EN {n_done}/{len(todo)} | {1.0/max(0.01,rate):.1f}s/blk | {rate*3600:.0f} blk/hr | ETA {rem/60:.1f}m] {rec['block_id']} d={en.get('discovery_score','?')} | {hl}", flush=True)
+    max_in_flight = max(2, workers * 2)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers))
+    try:
+        with out_fp.open("a", encoding="utf-8") as fh:
+            it = iter(todo)
+            in_flight: dict[concurrent.futures.Future, dict[str, Any]] = {}
+            for _ in range(min(max_in_flight, len(todo))):
+                b0 = next(it, None)
+                if b0 is not None:
+                    in_flight[ex.submit(_one, b0)] = b0
+            while in_flight:
+                done_set, _ = concurrent.futures.wait(
+                    in_flight.keys(), return_when=concurrent.futures.FIRST_COMPLETED
+                )
+                for fut in done_set:
+                    blk = in_flight.pop(fut)
+                    nxt = next(it, None)
+                    if nxt is not None:
+                        in_flight[ex.submit(_one, nxt)] = nxt
+                    try:
+                        rec = fut.result()
+                    except Exception as exc:
+                        if any(code in str(exc) for code in ("HTTP 401", "HTTP 402", "HTTP 403")):
+                            ex.shutdown(wait=False, cancel_futures=True)
+                            raise
+                        n_fail += 1
+                        with fail_fp.open("a", encoding="utf-8") as ff:
+                            ff.write(json.dumps({"block_id": blk["block_id"], "error": str(exc)[:400]}) + "\n")
+                        print(f"  [FUGGER EN ERR #{n_fail}] {blk['block_id']}: {str(exc)[:140]}", flush=True)
+                        continue
+                    with wlock:
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        done[rec["block_id"]] = rec
+                        n_done += 1
+                        if workers <= 2 or n_done % 15 == 0 or (n_done + n_fail) == len(todo):
+                            el = time.perf_counter() - t0
+                            rate = n_done / max(0.1, el)
+                            rem = (len(todo) - n_done - n_fail) / max(0.01, rate)
+                            en = rec["en"]
+                            hl = str(en.get("headline_en") or "(parse_err)")[:60]
+                            print(
+                                f"  [FUGGER EN {n_done:4d}/{len(todo):4d} | {rec['sec']:4.1f}s | ETA {rem/60:5.1f}m | ${USAGE_TRACKER.total_cost_usd:.2f}] "
+                                f"{rec['block_id']} d={en.get('discovery_score','?')} | {hl}",
+                                flush=True,
+                            )
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     return done
 
 
 def _run_de(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int) -> dict[str, dict[str, Any]]:
     done = _load_jsonl_map(out_fp)
     todo = [b for b in blocks if b["block_id"] not in done]
-    print(f"[FUGGER DE | {model}] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
+    print(f"[FUGGER DE | {LLM_PROVIDER} | {model}] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
     if not todo:
         return done
     t0 = time.perf_counter()
     wlock = threading.Lock()
     n_done = 0
+    n_fail = 0
+    fail_fp = out_fp.parent / "failed_de.jsonl"
 
     def _one(b: dict[str, Any]) -> dict[str, Any]:
         user_p = (
             f"Quelle: ÖNB Fuggerzeitungen Cod. {b['cod']} ({b['date_raw']}), Seiten {b['page_start']}–{b['page_end']}\n\n"
-            f"{b['text'][:12000]}\n\n"
+            f"{b['text'][:14000]}\n\n"
             "Übertrage JEDE Meldung auf diesen Seiten vollständig in klares, gut lesbares modernes Hochdeutsch."
         )
         tp = time.perf_counter()
-        de_txt = _call_llm(model, SYS_DE, user_p, max_tokens=1800, temperature=0.20)
+        de_txt = _call_llm(model, SYS_DE, user_p, max_tokens=6144, temperature=0.20)
         return {
             "block_id": b["block_id"],
             "cod": b["cod"],
@@ -295,6 +343,7 @@ def _run_de(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int
             "page_start": b["page_start"],
             "page_end": b["page_end"],
             "viewer_url": b["viewer_url"],
+            "provider_used": LLM_PROVIDER,
             "llm_model": model,
             "human_verified": False,
             "sec": round(time.perf_counter() - tp, 2),
@@ -302,22 +351,53 @@ def _run_de(blocks: list[dict[str, Any]], out_fp: Path, model: str, workers: int
         }
 
     out_fp.parent.mkdir(parents=True, exist_ok=True)
-    with out_fp.open("a", encoding="utf-8") as fh:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-            futs = [ex.submit(_one, b) for b in todo]
-            for fut in concurrent.futures.as_completed(futs):
-                rec = fut.result()
-                with wlock:
-                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                    fh.flush()
-                    done[rec["block_id"]] = rec
-                    n_done += 1
-                    if n_done % 20 == 0 or n_done == len(todo):
-                        el = time.perf_counter() - t0
-                        rate = n_done / max(0.1, el)
-                        rem = (len(todo) - n_done) / max(0.01, rate)
-                        head = rec["translation_de"].splitlines()[0][:62] if rec["translation_de"] else "(empty)"
-                        print(f"  [FUGGER DE {n_done}/{len(todo)} | {1.0/max(0.01,rate):.1f}s/blk | {rate*3600:.0f} blk/hr | ETA {rem/60:.1f}m] {rec['block_id']} | {head}", flush=True)
+    max_in_flight = max(2, workers * 2)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers))
+    try:
+        with out_fp.open("a", encoding="utf-8") as fh:
+            it = iter(todo)
+            in_flight: dict[concurrent.futures.Future, dict[str, Any]] = {}
+            for _ in range(min(max_in_flight, len(todo))):
+                b0 = next(it, None)
+                if b0 is not None:
+                    in_flight[ex.submit(_one, b0)] = b0
+            while in_flight:
+                done_set, _ = concurrent.futures.wait(
+                    in_flight.keys(), return_when=concurrent.futures.FIRST_COMPLETED
+                )
+                for fut in done_set:
+                    blk = in_flight.pop(fut)
+                    nxt = next(it, None)
+                    if nxt is not None:
+                        in_flight[ex.submit(_one, nxt)] = nxt
+                    try:
+                        rec = fut.result()
+                    except Exception as exc:
+                        if any(code in str(exc) for code in ("HTTP 401", "HTTP 402", "HTTP 403")):
+                            ex.shutdown(wait=False, cancel_futures=True)
+                            raise
+                        n_fail += 1
+                        with fail_fp.open("a", encoding="utf-8") as ff:
+                            ff.write(json.dumps({"block_id": blk["block_id"], "error": str(exc)[:400]}) + "\n")
+                        print(f"  [FUGGER DE ERR #{n_fail}] {blk['block_id']}: {str(exc)[:140]}", flush=True)
+                        continue
+                    with wlock:
+                        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        done[rec["block_id"]] = rec
+                        n_done += 1
+                        if workers <= 2 or n_done % 15 == 0 or (n_done + n_fail) == len(todo):
+                            el = time.perf_counter() - t0
+                            rate = n_done / max(0.1, el)
+                            rem = (len(todo) - n_done - n_fail) / max(0.01, rate)
+                            head = rec["translation_de"].splitlines()[0][:60] if rec["translation_de"] else "(empty)"
+                            print(
+                                f"  [FUGGER DE {n_done:4d}/{len(todo):4d} | {rec['sec']:4.1f}s | ETA {rem/60:5.1f}m | ${USAGE_TRACKER.total_cost_usd:.2f}] "
+                                f"{rec['block_id']} | {head}",
+                                flush=True,
+                            )
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     return done
 
 
@@ -463,10 +543,98 @@ def _export_batch(batch_id: int, batch_title: str, blocks: list[dict[str, Any]],
     print(f"=== FUGGER BATCH {batch_id} EXPORTED ({len(merged)} blocks, {len(nlist)} nodes, {len(edges)} edges) ===", flush=True)
 
 
+def _build_vol1_ab_sample(vol_8949: dict[str, Any]) -> list[dict[str, Any]]:
+    """Select 6 diverse stratified blocks from Volume 1 (Cod. 8949) across languages & topics."""
+    all_b = _build_volume_blocks(vol_8949)
+    # Pick 6 spread across early, Italian Da Roma/Venetia, Geux/Dutch Revolt, mid, Ottoman/Vienna, and late volume
+    target_indices = [
+        2,                      # Opening dispatches (often missed or clipped in 12B run!)
+        int(len(all_b) * 0.12), # Early Italian / German mix
+        int(len(all_b) * 0.28), # Sea Beggars / Low Countries / Antwerp
+        int(len(all_b) * 0.48), # Mid-volume diplomatic / Rome / Venice
+        int(len(all_b) * 0.70), # Ottoman / Vienna / Mediterranean
+        int(len(all_b) * 0.88), # Late-volume multi-newsletter block
+    ]
+    chosen: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for idx in target_indices:
+        b = all_b[min(idx, len(all_b) - 1)]
+        if b["block_id"] not in seen:
+            seen.add(b["block_id"])
+            chosen.append(b)
+    return chosen
+
+
+def _write_vol1_ab_report(
+    sample_blocks: list[dict[str, Any]],
+    en_map: dict[str, dict[str, Any]],
+    de_map: dict[str, dict[str, Any]],
+    out_dir: Path,
+    model: str,
+) -> Path:
+    """Compare new 31B dense (EN+DE) outputs side-by-side against old Cod. 8949 Gemma-4-12B triage."""
+    old_fp = ROOT / "data/exports/fuggerzeitungen_cod8949_full/dispatches_triaged.jsonl"
+    old_by_canvas: dict[int, dict[str, Any]] = {}
+    if old_fp.exists():
+        for ln in old_fp.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if not ln.strip():
+                continue
+            try:
+                rec = json.loads(ln)
+                for ci in (rec.get("canvas_indices") or []):
+                    old_by_canvas[int(ci)] = rec
+            except Exception:
+                pass
+
+    md = [
+        "# Fuggerzeitungen Volume 1 (`Cod. 8949`) — A/B Quality Comparison: Old `Gemma-4-12B` vs. New `Gemma-4-31B` Dense (`OpenRouter`)\n",
+        f"- **New Provider / Model:** `{LLM_PROVIDER}` / `{model}` (`human_verified: false`, zero-truncation 1–2p blocks, EN + DE)",
+        f"- **Usage:** `{USAGE_TRACKER.summary()}`\n",
+    ]
+    for i, b in enumerate(sample_blocks, 1):
+        bid = b["block_id"]
+        en_rec = (en_map.get(bid) or {}).get("en") or {}
+        de_txt = (de_map.get(bid) or {}).get("translation_de") or ""
+        old_rec = old_by_canvas.get(b["canvas_start"]) or old_by_canvas.get(b["canvas_end"]) or {}
+        old_tr = old_rec.get("triage") if isinstance(old_rec.get("triage"), dict) else {}
+        old_model = old_rec.get("llm_model") or "Gemma-4-12B-it-MTP-GGUF"
+        old_pages = old_rec.get("canvas_indices") or []
+
+        md.append(f"## Sample {i}: `{bid}` (Pages `{b['page_start']}–{b['page_end']}` · `{b['n_words']}` words · HTR conf `{b['mean_conf']}`)\n")
+        md.append("### Raw Diplomatic HTR Excerpt (first 500 chars)")
+        md.append("```text\n" + b["text"][:500].strip() + "\n```\n")
+
+        md.append(f"### A. Old Volume 1 (`{old_model}` · old block canvases `{old_pages}`)")
+        if old_tr:
+            md.append(f"- **Headline:** {old_tr.get('headline') or old_tr.get('headline_en') or '(none)'}")
+            md.append(f"- **Summary / English:** {str(old_tr.get('summary') or old_tr.get('summary_en') or old_tr.get('translation_en') or '')[:900]}")
+            md.append("- **German Edition:** *(not generated in old Volume 1 run)*\n")
+        else:
+            md.append("- *(No matching record found in old `dispatches_triaged.jsonl` — likely skipped or truncated!)*\n")
+
+        md.append(f"### B. New `{model}` (Zero-Truncation · Full `EN` + `DE`)")
+        md.append(f"- **Languages:** `{en_rec.get('languages')}` · **Datelines detected:** `{len(en_rec.get('datelines') or [])}` · **Discovery Score:** `{en_rec.get('discovery_score')}/10`")
+        md.append(f"- **Headline (EN):** {en_rec.get('headline_en') or ''}")
+        if en_rec.get("datelines"):
+            dl_str = " | ".join(f"`{d.get('origin_place', '')}` ({d.get('date_iso', '')}): {d.get('headline_en', '')}" for d in en_rec["datelines"][:5] if isinstance(d, dict))
+            md.append(f"- **Datelines:** {dl_str}")
+        md.append("\n**English Translation (`31B dense`):**\n")
+        md.append(str(en_rec.get("translation_en") or "").strip()[:1400])
+        md.append("\n**Modern German Translation (`31B dense` — for Google Drive):**\n")
+        md.append(de_txt.strip()[:1400])
+        md.append("\n---\n")
+
+    rep = out_dir / "VOL1_AB_COMPARISON.md"
+    rep.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return rep
+
+
 def main() -> int:
     global LLM_PROVIDER
     ap = argparse.ArgumentParser(description="Bilingual (EN+DE) 4-Batch Fuggerzeitungen Enrichment (OpenRouter or Lemonade)")
-    ap.add_argument("--batch", type=int, choices=[1, 2, 3, 4], required=True)
+    ap.add_argument("--batch", type=int, choices=[1, 2, 3, 4], default=0, help="Run full chronological batch 1..4")
+    ap.add_argument("--vols", type=str, default="", help="Optional specific Cod. range/list, e.g. '8949' or '8949-8955'")
+    ap.add_argument("--sample-vol1", action="store_true", help="Run 6-block stratified Volume 1 (Cod. 8949) A/B sample vs old 12B")
     ap.add_argument("--provider", choices=("lemonade", "openrouter"), default="openrouter")
     ap.add_argument("--model", type=str, default="")
     ap.add_argument("--workers", type=int, default=0)
@@ -476,7 +644,24 @@ def main() -> int:
     args = ap.parse_args()
     LLM_PROVIDER = args.provider
     model = args.model or default_model_for_provider(args.provider)
-    workers = args.workers or (12 if args.provider == "openrouter" else 2)
+    workers = args.workers or (10 if args.provider == "openrouter" else 2)
+
+    cat = json.loads(CATALOG_FP.read_text(encoding="utf-8"))
+    vol_by_cod = {int(v["cod"]): v for v in cat["volumes"]}
+
+    if args.sample_vol1:
+        sdir = ENR_ROOT / "vol1_ab_sample"
+        sdir.mkdir(parents=True, exist_ok=True)
+        sample_blocks = _build_vol1_ab_sample(vol_by_cod[8949])
+        print(f"[VOL 1 A/B SAMPLE] Selected {len(sample_blocks)} stratified blocks from Cod. 8949", flush=True)
+        en_map = _run_en(sample_blocks, sdir / "blocks_en.jsonl", model, workers)
+        de_map = _run_de(sample_blocks, sdir / "blocks_de.jsonl", model, workers)
+        rep = _write_vol1_ab_report(sample_blocks, en_map, de_map, sdir, model)
+        print(f"\n[VOL 1 A/B REPORT READY] -> {rep}\n[USAGE] {USAGE_TRACKER.summary()}", flush=True)
+        return 0
+
+    if not args.batch and not args.vols:
+        ap.error("Specify --batch 1..4, --vols 8949-8955, or --sample-vol1")
 
     if args.wait_for_bavarikon:
         bav_en = ROOT / "data/exports/bavarikon_rural_courts/enrichment/DISCOVERY_DIGEST_EN.md"
@@ -485,21 +670,34 @@ def main() -> int:
             time.sleep(30.0)
         print("[READY] Bavarikon enrichment complete! Starting Fuggerzeitungen batch...", flush=True)
 
-    title, cods = BATCHES[args.batch]
-    cat = json.loads(CATALOG_FP.read_text(encoding="utf-8"))
-    vol_by_cod = {int(v["cod"]): v for v in cat["volumes"]}
+    if args.vols:
+        cods = []
+        for part in args.vols.split(","):
+            p = part.strip()
+            if "-" in p:
+                a, b = p.split("-", 1)
+                cods.extend(range(int(a), int(b) + 1))
+            elif p:
+                cods.append(int(p))
+        cods = sorted(set(cods))
+        batch_id = args.batch or 1
+        title = f"Custom Volumes Cod. {cods[0]}–{cods[-1]}"
+    else:
+        batch_id = args.batch
+        title, cods = BATCHES[batch_id]
+
     blocks: list[dict[str, Any]] = []
     for c in cods:
         vb = _build_volume_blocks(vol_by_cod[c])
         print(f"[BLOCKS] Cod.{c} ({vol_by_cod[c]['date_raw']}): {len(vb)} zero-truncation blocks", flush=True)
         blocks.extend(vb)
 
-    bdir = ENR_ROOT / f"batch_{args.batch}"
+    bdir = ENR_ROOT / f"batch_{batch_id}"
     en_fp = bdir / "blocks_en.jsonl"
     de_fp = bdir / "blocks_de.jsonl"
 
     if args.export_only:
-        _export_batch(args.batch, title, blocks, _load_jsonl_map(en_fp), _load_jsonl_map(de_fp))
+        _export_batch(batch_id, title, blocks, _load_jsonl_map(en_fp), _load_jsonl_map(de_fp))
         return 0
     if args.pass_only == "en":
         _run_en(blocks, en_fp, model, workers)
@@ -512,7 +710,7 @@ def main() -> int:
 
     en_map = _run_en(blocks, en_fp, model, workers)
     de_map = _run_de(blocks, de_fp, model, workers)
-    _export_batch(args.batch, title, blocks, en_map, de_map)
+    _export_batch(batch_id, title, blocks, en_map, de_map)
     print(f"[USAGE] {USAGE_TRACKER.summary()}", flush=True)
     return 0
 
