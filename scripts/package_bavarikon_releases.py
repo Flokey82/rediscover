@@ -706,6 +706,7 @@ def _package_layer2(
     en_model_map: dict[str, str],
     de_model_map: dict[str, str],
     zenodo_doi: str = "",
+    postcorr_root: Path | None = None,
 ) -> dict[str, Any]:
     out_dir = RELEASES_ROOT / f"{release_slug}_v1"
     zip_path = RELEASES_ROOT / f"{release_slug}_v1.0_zenodo.zip"
@@ -874,6 +875,55 @@ def _package_layer2(
     (out_dir / "DISCOVERY_DIGEST_EN.md").write_text("\n".join(en_dig), encoding="utf-8")
     (out_dir / "DISCOVERY_DIGEST_DE.md").write_text("\n".join(de_dig), encoding="utf-8")
 
+    # Optional canonical postcorr_l2_v1 overlay (strictly matching POST_OCR_CORRECTION_ROADMAP §6 & Gwalther HF layout)
+    pc_manifest: dict[str, Any] | None = None
+    pc_configs_yaml = ""
+    pc_bullet_md = ""
+    pc_struct_md = ""
+    if postcorr_root is not None and (postcorr_root / "manifest.json").exists():
+        pc_dst = out_dir / "layer2_postcorr"
+        shutil.copytree(postcorr_root, pc_dst)
+        pc_manifest = json.loads((pc_dst / "manifest.json").read_text(encoding="utf-8"))
+        assert pc_manifest.get("schema_version") == "postcorr_l2_v1", "Invalid postcorr schema_version!"
+        assert pc_manifest.get("public_safe") is True, "postcorr bundle must be public_safe=True!"
+        assert pc_manifest.get("human_verified") is False, "postcorr bundle must have human_verified=False!"
+        pc_slug = str(pc_manifest.get("corpus") or release_slug.removesuffix("_enrichment"))
+        pages_pq_rel = f"layer2_postcorr/data/{pc_slug}_pages_patched.parquet"
+        spans_pq_rel = f"layer2_postcorr/data/{pc_slug}_postcorr_spans.parquet"
+        assert (out_dir / pages_pq_rel).exists(), f"Missing {pages_pq_rel}"
+        assert (out_dir / spans_pq_rel).exists(), f"Missing {spans_pq_rel}"
+        pc_configs_yaml = (
+            f"- config_name: layer2_postcorr_pages\n"
+            f"  data_files:\n"
+            f"  - split: train\n"
+            f"    path: {pages_pq_rel}\n"
+            f"- config_name: layer2_postcorr_spans\n"
+            f"  data_files:\n"
+            f"  - split: train\n"
+            f"    path: {spans_pq_rel}\n"
+        )
+        pc_pages = int(pc_manifest.get("pages_patched_rows") or 0)
+        pc_tok = int(pc_manifest.get("total_tokens") or 0)
+        pc_a = int(pc_manifest.get("tier_a_total") or 0)
+        pc_b = int(pc_manifest.get("tier_b_total") or 0)
+        pc_abbr = int(pc_manifest.get("abbrev_total") or 0)
+        pc_vols = int(pc_manifest.get("volumes_count") or len(book_nums))
+        pc_rate = 100.0 * pc_a / max(1, pc_tok)
+        pc_bullet_md = (
+            f"- **Canonical Layer 2 Post-OCR Overlay (`layer2_postcorr/`, `postcorr_l2_v1` · `postcorr v1.0`):** "
+            f"`{pc_pages:,}` aligned diplomatic↔patched pages (`layer2_postcorr_pages` config), "
+            f"`{pc_a:,}` Tier-A (`{pc_rate:.3f}%`) + `{pc_b:,}` Tier-B + `{pc_abbr:,}` scribal-abbreviation standoff spans "
+            f"(`layer2_postcorr_spans` config), plus all `{pc_vols}` canonical 9-file bundles "
+            f"(`manifest.json`, `postcorr_spans.jsonl`, `layer2_reading.txt`, `layer2_pages_patched.jsonl`, "
+            f"`layer2_choice.tei.xml`, `translator_hints.txt`, `search_aliases.json`, `confusion_radar.json`, `POSTCORR_REPORT.md`) "
+            f"and `CORPUS_CONFUSION_RADAR.json` (`human_verified: false`, zero local paths).\n"
+        )
+        pc_struct_md = (
+            f"- `layer2_postcorr/` — Canonical `postcorr_l2_v1` (`postcorr v1.0`) standoff post-OCR overlay: "
+            f"`manifest.json`, `CORPUS_CONFUSION_RADAR.json`, multi-volume zstd Parquets (`{pages_pq_rel}`, `{spans_pq_rel}`), "
+            f"and `volumes/<record_id>/` (9-file public-safe bundle per volume).\n"
+        )
+
     doi_line = f"https://doi.org/{zenodo_doi}" if zenodo_doi else "(Zenodo DOI pending upload)"
     l1_doi_str = l1_version_doi or l1_concept_doi
     tot_words = sum(int(c.get("n_words") or 0) for c in clean_cases)
@@ -904,6 +954,7 @@ tags:
 - translation
 - rediscover
 - layer2-enrichment
+- post-ocr-correction
 size_categories:
 - {("1K<n<10K" if len(clean_cases) >= 1000 else "n<1K")}
 configs:
@@ -911,7 +962,7 @@ configs:
   data_files:
   - split: train
     path: data/cases_en_de_v1.parquet
----
+{pc_configs_yaml}---
 
 # {title_en} — Layer 2 Bilingual Enrichment (`v1.0`)
 
@@ -923,9 +974,9 @@ configs:
 - **Model Provenance:** Dense **`{llm_attr}`** (`disable_thinking=True`, two-pass EN structured JSON + DE Modern Standard German prose, `human_verified: false`)
 - **Dataset License:** `{license_spdx}` · **ZERO raw archival scan images included** (every block links directly to its persistent bavarikon viewer URL).
 - **Totals:** **`{len(clean_cases):,}` zero-truncation blocks · `{tot_words:,}` source words · `{sg['n_actors']:,}` historical actors · `{sg['n_places']:,}` places · `{sg['n_edges']:,}` relations**
-
+{pc_bullet_md}
 > **Strict Two-Layer Epistemic Separation:**
-> This dataset contains **only Layer 2 AI translations, structured entity/event extractions, reading editions, and historical social graphs** (`human_verified: false`). Primary diplomatic transcriptions remain strictly separated in [`{l1_hf_repo}`](https://huggingface.co/datasets/{l1_hf_repo}). Never mix Layer 2 hypotheses back into primary corpus witness counts or HTR training loops.
+> This dataset contains **only Layer 2 AI translations, structured entity/event extractions, reading editions, historical social graphs, and semi-deterministic post-OCR standoff overlays** (`human_verified: false`). Primary diplomatic transcriptions remain strictly separated in [`{l1_hf_repo}`](https://huggingface.co/datasets/{l1_hf_repo}). Never mix Layer 2 hypotheses back into primary corpus witness counts or HTR training loops.
 
 ## Covered Volumes
 
@@ -936,7 +987,7 @@ configs:
 ## Package Structure
 
 - `data/cases_en_de_v1.parquet` — Unified zstd Parquet table of all bilingual blocks (`EN` headline, summary, full translation, `DE` Modern Standard German translation, tags, actors, places, relations, drama score, original diplomatic quote) for instant Hugging Face Dataset Viewer browsing.
-- `jsonl/cases_en_de.jsonl.gz` — Full nested gzipped JSONL records.
+{pc_struct_md}- `jsonl/cases_en_de.jsonl.gz` — Full nested gzipped JSONL records.
 - `graph/social_graph.json` & `graph/social_graph.graphml` — Gephi/Cytoscape-ready historical Actor–Place Social Graph (**{sg['n_actors']:,} actors · {sg['n_places']:,} places · {sg['n_edges']:,} relations**).
 - `DISCOVERY_DIGEST_EN.md` & `DISCOVERY_DIGEST_DE.md` — Top 30 ranked historical highlights in English and Modern Standard German.
 - `reader_en/*.md` & `reader_de/*.md` — Complete volume-by-volume reading editions in English and Modern Standard German.
@@ -944,7 +995,7 @@ configs:
 
 ## Attribution & Citation
 
-Generated by the open-source **Rediscover** historical manuscript HTR/OCR & research platform (`https://github.com/frohrweck/Rediscover`) using dense `{llm_attr}` on Layer 1 diplomatic transcripts derived from **{BOOK_META[book_nums[0]]['archive']}**.
+Generated by the open-source **Rediscover** historical manuscript HTR/OCR & research platform (`https://github.com/frohrweck/Rediscover`) using dense `{llm_attr}` and `postcorr v1.0` on Layer 1 diplomatic transcripts derived from **{BOOK_META[book_nums[0]]['archive']}**.
 """
     (out_dir / "README.md").write_text(readme, encoding="utf-8")
 
@@ -1019,6 +1070,20 @@ url: "https://huggingface.co/datasets/{hf_repo}"
         "n_raw_images_bundled": 0,
         "llm_models_en": dict(llm_models_en),
         "llm_models_de": dict(llm_models_de),
+        "postcorr_l2_v1": (
+            {
+                "schema_version": pc_manifest["schema_version"],
+                "postcorr_engine": pc_manifest["postcorr_engine"],
+                "public_safe": pc_manifest["public_safe"],
+                "pages_patched_rows": pc_manifest["pages_patched_rows"],
+                "spans_rows": pc_manifest["spans_rows"],
+                "tier_a_total": pc_manifest["tier_a_total"],
+                "tier_b_total": pc_manifest["tier_b_total"],
+                "abbrev_total": pc_manifest["abbrev_total"],
+            }
+            if pc_manifest
+            else None
+        ),
         "zero_path_or_pii_leaks_verified": True,
         "human_verified": False,
     }
@@ -1094,6 +1159,7 @@ def main() -> int:
         en_model_map=en_model_map,
         de_model_map=de_model_map,
         zenodo_doi=args.doi_rural_l2.strip(),
+        postcorr_root=SRC_ROOT / "layer2_postcorr_rural_courts",
     )
     print(f"[OK 2/4] RURAL COURTS L2 v1.0 (CC-BY-4.0): {r2['n_blocks']} blocks, {r2['social_graph']['actors']:,} actors, {r2['social_graph']['edges']:,} edges -> {r2['zenodo_zip']} ({r2['zenodo_zip_mb']} MB)", flush=True)
 
@@ -1133,6 +1199,7 @@ def main() -> int:
         en_model_map=en_model_map,
         de_model_map=de_model_map,
         zenodo_doi=args.doi_revolt_l2.strip(),
+        postcorr_root=SRC_ROOT / "layer2_postcorr_peasant_revolt",
     )
     print(f"[OK 4/4] PEASANT REVOLT L2 v1.0 (CC-BY-NC-SA-4.0): {r4['n_blocks']} blocks, {r4['social_graph']['actors']:,} actors, {r4['social_graph']['edges']:,} edges -> {r4['zenodo_zip']} ({r4['zenodo_zip_mb']} MB)", flush=True)
 
