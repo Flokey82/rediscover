@@ -366,6 +366,10 @@ language:
   - la
   - de
 pretty_name: Rudolf Gwalther Correspondence & ZB Zürich Reformation Archive (1535–1587+) — Layer 1 Diplomatic HTR
+task_categories:
+  - text-generation
+  - token-classification
+  - text-classification
 tags:
   - historical-manuscripts
   - htr
@@ -376,6 +380,13 @@ tags:
   - rudolf-gwalther
   - wickiana
   - digital-humanities
+size_categories:
+  - 10K<n<100K
+configs:
+  - config_name: default
+    data_files:
+      - split: train
+        path: data/gwalther_simler_zurich_htr_v1.parquet
 ---
 
 # Rudolf Gwalther Correspondence & ZB Zürich Reformation Archive — Layer 1 Diplomatic HTR (`v1.0`)
@@ -658,7 +669,12 @@ def package_layer2(vols: list[dict[str, Any]], *, allow_partial: bool, zenodo_do
         ],
     }, indent=2, ensure_ascii=False), encoding="utf-8")
     (L2_OUT_DIR / "README.md").write_text(
-        f"---\nlicense: cc-by-4.0\nlanguage:\n  - en\n  - de\n  - la\n---\n\n"
+        f"---\nlicense: cc-by-4.0\nlanguage:\n  - en\n  - de\n  - la\n"
+        f"pretty_name: Rudolf Gwalther Correspondence & ZB Zürich Reformation Archive (1535–1587+) — Layer 2 Bilingual Enrichment (EN + DE)\n"
+        f"task_categories:\n  - translation\n  - text-classification\n  - token-classification\n"
+        f"tags:\n  - historical-manuscripts\n  - reformation\n  - zurich\n  - rudolf-gwalther\n  - wickiana\n  - translation\n  - social-graph\n  - tei-cmif\n  - digital-humanities\n"
+        f"size_categories:\n  - 10K<n<100K\n"
+        f"configs:\n  - config_name: default\n    data_files:\n      - split: train\n        path: data/gwalther_simler_zurich_enrichment_v1.parquet\n---\n\n"
         f"# Rudolf Gwalther & ZB Zürich Reformation Archive — Layer 2 Bilingual Enrichment (`v1.0`)\n\n"
         f"- **Zenodo Archival DOI:** {f'[{zenodo_doi}](https://doi.org/{zenodo_doi})' if zenodo_doi else 'pending'} · **Sister Layer 1 Diplomatic HTR:** [`frohrweck/gwalther-simler-zurich-htr`](https://huggingface.co/datasets/frohrweck/gwalther-simler-zurich-htr)\n"
         f"- **Volumes:** `{n_vols}` · **EN Blocks:** `{tot_en:,}` · **DE Blocks:** `{tot_de:,}` · **Graph:** `{len(sorted_nodes):,}` nodes / `{len(sorted_edges):,}` edges · **CMIF:** `{len(cmif_items):,}`\n"
