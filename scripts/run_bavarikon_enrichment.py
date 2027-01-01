@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from rediscover.core.llm_provider import (
     UsageTracker,
+    chat_completion_json,
     chat_completion_text,
     default_model_for_provider,
 )
@@ -43,8 +44,9 @@ SCAN_ROOT = ROOT / "data/scans/bavarikon_rural_courts"
 ENR_DIR = OUT_ROOT / "enrichment"
 HL_DIR = ENR_DIR / "highlights"
 
-LLM_PROVIDER = "lemonade"
-MODEL_NAME = "Gemma-4-12B-it-MTP-GGUF"
+LLM_PROVIDER = "openrouter"
+MODEL_NAME = "google/gemma-4-31b-it"
+PROVIDER_SORT: str | None = "price"
 USAGE_TRACKER = UsageTracker()
 
 BOOK_META: dict[int, dict[str, Any]] = {
@@ -117,7 +119,7 @@ BOOK_META: dict[int, dict[str, Any]] = {
 }
 
 
-def _call_llm(system_prompt: str, user_prompt: str, max_tokens: int = 1600, temperature: float = 0.15) -> str:
+def _call_llm(system_prompt: str, user_prompt: str, max_tokens: int = 4096, temperature: float = 0.15) -> str:
     txt, _ = chat_completion_text(
         provider=LLM_PROVIDER,
         model=MODEL_NAME,
@@ -126,11 +128,36 @@ def _call_llm(system_prompt: str, user_prompt: str, max_tokens: int = 1600, temp
         max_tokens=max_tokens,
         temperature=temperature,
         disable_thinking=True,
-        timeout=180,
-        max_retries=4,
+        timeout=240,
+        max_retries=5,
         tracker=USAGE_TRACKER,
+        provider_sort=PROVIDER_SORT if LLM_PROVIDER == "openrouter" else None,
     )
     return txt
+
+
+def _call_llm_json(
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    required_any_keys: tuple[str, ...] = ("headline_en", "summary_en", "translation_en"),
+    max_tokens: int = 6144,
+    temperature: float = 0.15,
+) -> dict[str, Any]:
+    return chat_completion_json(
+        provider=LLM_PROVIDER,
+        model=MODEL_NAME,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        required_any_keys=required_any_keys,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        disable_thinking=True,
+        timeout=240,
+        max_retries=4,
+        tracker=USAGE_TRACKER,
+        provider_sort=PROVIDER_SORT if LLM_PROVIDER == "openrouter" else None,
+    )
 
 
 def _extract_json(raw: str) -> dict[str, Any]:
@@ -150,7 +177,7 @@ def _extract_json(raw: str) -> dict[str, Any]:
     return {"parse_error": True, "raw_excerpt": s[:400]}
 
 
-def _build_blocks(book_num: int, max_pages: int = 2, max_chars: int = 6200) -> list[dict[str, Any]]:
+def _build_blocks(book_num: int, max_pages: int = 2, max_chars: int = 4200) -> list[dict[str, Any]]:
     bm = BOOK_META[book_num]
     slug = bm["slug"]
     ocr_fp = OUT_ROOT / slug / "pages_ocr.jsonl"
@@ -225,6 +252,42 @@ SYS_DE = (
     "OHNE Vorwort, OHNE Glossar-Anhang, OHNE Meta-Kommentar oder Code-Blöcke)."
 )
 
+SYS_EN_REVOLT = (
+    "You are an expert historian of the 1705/06 Bavarian Peasant Revolt (Bairischer Bauernaufstand / "
+    "Oberländer Aufstand / Sendlinger Mordweihnacht / Battle of Aidenbach / Braunau Parliament) during the "
+    "War of the Spanish Succession and Habsburg imperial occupation of Electorate Bavaria. "
+    "You read diplomatic OCR of Riezler & Wallmenich's scholarly 1912–1915 edition of primary archival acts, "
+    "rebel manifestos, military dispatches, interrogation transcripts, and Habsburg administrative decrees. "
+    "Key glossary: Landesdefension = territorial defense / peasant militia; Kontribution = war levy/occupation tax; "
+    "Rekrutierung = forced conscription; Kaiserliche Administration = Imperial Habsburg Administration in Munich; "
+    "Kurbayern / Churbayern = Electorate of Bavaria; fl. = florins/Gulden; kr. = kreuzer; Verhör = interrogation. "
+    "Cover ALL documents, dispatches, interrogations, and editorial notes on these pages without skipping or inventing facts. "
+    "Return ONLY valid JSON (no markdown fences)."
+)
+
+SYS_DE_REVOLT = (
+    "Du bist ein erfahrener Historiker und Übersetzer für den Bairischen Bauernaufstand 1705/06 "
+    "(Oberländer Aufstand, Braunauer Parlament, Sendlinger Mordweihnacht, Schlacht bei Aidenbach, "
+    "kaiserliche Besatzung Kurbayerns im Spanischen Erbfolgekrieg). "
+    "Übertrage die diplomatische OCR-Transkription der Aktenedition (Riezler & Wallmenich, 1912–1915) "
+    "vollständig, präzise und sehr gut lesbar in flüssiges modernes Hochdeutsch — einschließlich aller "
+    "Aktenstücke, Briefe, Verhörprotokolle, Personennamen, Ortsnamen, Daten, militärischen Ränge und Geldbeträge. "
+    "Bei bereits relativ modernem Herausgebertext (1912–1915) glätte vorsichtig Rechtschreibung, OCR-Rauschen und "
+    "Kanzleisprache zu klarer heutiger Sprache, ohne Fakten auszulassen oder zu erfinden. "
+    "Gib NUR die saubere deutsche Übertragung aus (mit kurzer fetter Überschrift je Aktenstück/Abschnitt, "
+    "OHNE Vorwort, OHNE Meta-Kommentar oder Code-Blöcke)."
+)
+
+TAGS_RURAL = (
+    "[brawl, slander, cheating_weights, tavern, livestock_pig, farm_handover, debt, inheritance, "
+    "guild, council_order, marriage, curfew, theft, war_rumor, fine_summary, administration]"
+)
+TAGS_REVOLT = (
+    "[uprising, military_action, diplomacy, interrogation, occupation_tax, conscription, "
+    "proclamation, siege, atrocities, amnesty_trial, braunau_parliament, sendling, aidenbach, "
+    "administration, correspondence, editorial_note]"
+)
+
 
 def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -> dict[str, dict[str, Any]]:
     done: dict[str, dict[str, Any]] = {}
@@ -233,12 +296,13 @@ def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -
             if ln.strip():
                 try:
                     rec = json.loads(ln)
-                    done[rec["block_id"]] = rec
+                    if isinstance(rec.get("en"), dict) and not rec["en"].get("parse_error"):
+                        done[rec["block_id"]] = rec
                 except Exception:
                     pass
 
     todo = [b for b in blocks if b["block_id"] not in done]
-    print(f"[PASS 1 EN] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers}", flush=True)
+    print(f"[PASS 1 EN] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers} | model={MODEL_NAME} | sort={PROVIDER_SORT}", flush=True)
     if not todo:
         return done
     t0 = time.perf_counter()
@@ -247,26 +311,33 @@ def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -
 
     def _one_en(b: dict[str, Any]) -> dict[str, Any]:
         bm = BOOK_META[b["book_num"]]
+        is_revolt = b["book_num"] in (5, 6)
+        sys_p = SYS_EN_REVOLT if is_revolt else SYS_EN
+        tag_list = TAGS_REVOLT if is_revolt else TAGS_RURAL
+        drama_hint = (
+            "8-10 for dramatic uprising battles, Sendling/Aidenbach eyewitness accounts, rebel interrogations, manifestos, executions; 1-3 for title pages, indices, or routine headers"
+            if is_revolt
+            else "8-10 for vivid brawls, slander, cheating merchants, quirky village drama; 1-3 for routine headers/totals"
+        )
         user_prompt = (
             f"Book: {bm['short_en']} ({bm['place']}, {bm['years']})\n"
             f"Pages: {b['page_start']}–{b['page_end']}\n\n"
-            f"Diplomatic HTR text (human_verified=false):\n{b['text'][:10000]}\n\n"
+            f"Diplomatic HTR/OCR text (human_verified=false):\n{b['text'][:12000]}\n\n"
             "Return ONLY a single JSON object with keys:\n"
             '  "date_str": string (year or exact date if mentioned, else ""),\n'
-            '  "headline_en": string (vivid 8-14 word English headline of the main case/event),\n'
-            '  "summary_en": string (2-4 sentence plain-English summary covering ALL cases/entries on these pages),\n'
-            '  "translation_en": string (faithful readable English rendering of the key entries),\n'
-            '  "tags": list of short lowercase tags from [brawl, slander, cheating_weights, tavern, livestock_pig, farm_handover, debt, inheritance, guild, council_order, marriage, curfew, theft, war_rumor, fine_summary, administration],\n'
-            '  "fines_amounts": list of strings (monetary amounts or goods, e.g. "4 ßd.", "10 fl.", "2 eggs/week"),\n'
+            '  "headline_en": string (vivid 8-14 word English headline of the main case/document/event),\n'
+            '  "summary_en": string (2-4 sentence plain-English summary covering ALL cases/documents on these pages),\n'
+            '  "translation_en": string (complete, faithful, readable Modern English rendering of ALL entries/documents on these pages),\n'
+            f'  "tags": list of short lowercase tags from {tag_list},\n'
+            '  "fines_amounts": list of strings (monetary amounts, taxes, troop counts, or goods mentioned),\n'
             '  "actors": list of {"name": str, "role": str, "occupation": str, "place": str},\n'
-            '  "places": list of place/tavern/village names,\n'
+            '  "places": list of place/tavern/village/town names,\n'
             '  "relations": list of {"source": str, "target": str, "type": str, "detail": str},\n'
-            '  "drama_score": int (1-10; 8-10 for vivid brawls, slander, cheating merchants, quirky village drama; 1-3 for routine headers/totals),\n'
-            '  "highlight_quote_orig": string (exact short 1-2 line quote copied from the HTR text above)\n'
+            f'  "drama_score": int (1-10; {drama_hint}),\n'
+            '  "highlight_quote_orig": string (exact short 1-2 line quote copied from the diplomatic text above)\n'
         )
         tp = time.perf_counter()
-        raw = _call_llm(SYS_EN, user_prompt, max_tokens=1600, temperature=0.15)
-        parsed = _extract_json(raw)
+        parsed = _call_llm_json(sys_p, user_prompt, max_tokens=6144, temperature=0.15)
         return {
             "block_id": b["block_id"],
             "book_num": b["book_num"],
@@ -277,6 +348,7 @@ def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -
             "local_paths": b["local_paths"],
             "mean_conf": b["mean_conf"],
             "n_words": b["n_words"],
+            "llm_provider": LLM_PROVIDER,
             "llm_model": MODEL_NAME,
             "human_verified": False,
             "sec": round(time.perf_counter() - tp, 2),
@@ -293,7 +365,7 @@ def _run_pass_en(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4) -
                     fh.flush()
                     done[rec["block_id"]] = rec
                     n_done += 1
-                    if n_done % 15 == 0 or n_done == len(todo):
+                    if n_done % 20 == 0 or n_done == len(todo):
                         el = time.perf_counter() - t0
                         rate = n_done / max(0.1, el)
                         rem = (len(todo) - n_done) / max(0.01, rate)
@@ -311,14 +383,15 @@ def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4, r
             if ln.strip():
                 try:
                     rec = json.loads(ln)
-                    done[rec["block_id"]] = rec
+                    if str(rec.get("translation_de") or "").strip():
+                        done[rec["block_id"]] = rec
                 except Exception:
                     pass
 
     todo = [b for b in blocks if b["block_id"] not in done]
     if reverse:
         todo.reverse()
-    print(f"[PASS 2 DE] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers} | reverse={reverse}", flush=True)
+    print(f"[PASS 2 DE] Total={len(blocks)} | Done={len(done)} | Todo={len(todo)} | workers={workers} | reverse={reverse} | model={MODEL_NAME}", flush=True)
     if not todo:
         return done
     t0 = time.perf_counter()
@@ -327,15 +400,17 @@ def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4, r
 
     def _one_de(b: dict[str, Any]) -> dict[str, Any]:
         bm = BOOK_META[b["book_num"]]
+        is_revolt = b["book_num"] in (5, 6)
+        sys_p = SYS_DE_REVOLT if is_revolt else SYS_DE
         user_prompt = (
             f"Quelle: {bm['short_de']} ({bm['place']}, {bm['years']})\n"
-            f"Seiten {b['page_start']}–{b['page_end']} (diplomatische HTR-Transkription, ungeprüft):\n\n"
-            f"{b['text'][:10000]}\n\n"
+            f"Seiten {b['page_start']}–{b['page_end']} (diplomatische HTR/OCR-Transkription, ungeprüft):\n\n"
+            f"{b['text'][:12000]}\n\n"
             "Übertrage den gesamten Inhalt dieser Seiten klar, verständlich und vollständig in modernes Hochdeutsch "
-            "(mit einer prägnanten Überschrift je Fall/Eintrag, Bewahrung aller Namen, Orte und Geldbeträge)."
+            "(mit einer prägnanten fetten Überschrift je Fall/Aktenstück, Bewahrung aller Namen, Orte, Daten und Beträge)."
         )
         tp = time.perf_counter()
-        de_text = _call_llm(SYS_DE, user_prompt, max_tokens=1600, temperature=0.20)
+        de_text = _call_llm(sys_p, user_prompt, max_tokens=4096, temperature=0.20)
         return {
             "block_id": b["block_id"],
             "book_num": b["book_num"],
@@ -343,6 +418,7 @@ def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4, r
             "page_start": b["page_start"],
             "page_end": b["page_end"],
             "bavarikon_url": b["bavarikon_url"],
+            "llm_provider": LLM_PROVIDER,
             "llm_model": MODEL_NAME,
             "human_verified": False,
             "sec": round(time.perf_counter() - tp, 2),
@@ -359,7 +435,7 @@ def _run_pass_de(blocks: list[dict[str, Any]], out_fp: Path, workers: int = 4, r
                     fh.flush()
                     done[rec["block_id"]] = rec
                     n_done += 1
-                    if n_done % 15 == 0 or n_done == len(todo):
+                    if n_done % 20 == 0 or n_done == len(todo):
                         el = time.perf_counter() - t0
                         rate = n_done / max(0.1, el)
                         rem = (len(todo) - n_done) / max(0.01, rate)
@@ -687,8 +763,8 @@ def _export_all(
                 saved_crops[r["block_id"]] = crop_p
 
     # Write DISCOVERY_DIGEST_EN.md
-    en_models = sorted({str(v.get("model") or "") for v in en_map.values() if v.get("model")})
-    de_models = sorted({str(v.get("model") or "") for v in de_map.values() if v.get("model")})
+    en_models = sorted({str(v.get("llm_model") or v.get("model") or "") for v in en_map.values() if v.get("llm_model") or v.get("model")})
+    de_models = sorted({str(v.get("llm_model") or v.get("model") or "") for v in de_map.values() if v.get("llm_model") or v.get("model")})
     en_attr = ", ".join(en_models) if en_models else MODEL_NAME
     de_attr = ", ".join(de_models) if de_models else MODEL_NAME
 
@@ -786,19 +862,27 @@ def _export_all(
 
 
 def main() -> int:
-    global LLM_PROVIDER, MODEL_NAME
-    ap = argparse.ArgumentParser(description="Two-Pass Bilingual (EN+DE) bavarikon Rural Courts Enrichment")
-    ap.add_argument("--books", type=str, default="4,1,2,3", help="Comma-separated book numbers")
+    global LLM_PROVIDER, MODEL_NAME, PROVIDER_SORT, ENR_DIR, HL_DIR
+    ap = argparse.ArgumentParser(description="Two-Pass Bilingual (EN+DE) bavarikon Rural Courts & Peasant Revolt Enrichment")
+    ap.add_argument("--books", type=str, default="4,1,2,3,6,5", help="Comma-separated book numbers")
     ap.add_argument("--provider", choices=("lemonade", "openrouter"), default="openrouter")
-    ap.add_argument("--workers", type=int, default=0, help="Parallel HTTP workers (default: 10 openrouter, 4 lemonade)")
+    ap.add_argument("--provider-sort", type=str, default="price", help="OpenRouter provider routing sort (price, throughput, latency, or empty)")
+    ap.add_argument("--workers", type=int, default=0, help="Parallel HTTP workers (default: 12 openrouter, 4 lemonade)")
     ap.add_argument("--model", type=str, default="", help="Override model ID")
+    ap.add_argument("--out-dir", type=str, default="", help="Override output enrichment directory (default: data/exports/bavarikon_rural_courts/enrichment)")
     ap.add_argument("--pass-only", choices=["both", "en", "de"], default="both", help="Run only EN, only DE, or both passes")
     ap.add_argument("--reverse", action="store_true", help="Process Pass 2 DE in reverse order (for dual-GPU meet-in-the-middle)")
     ap.add_argument("--export-only", action="store_true")
     args = ap.parse_args()
     LLM_PROVIDER = args.provider
     MODEL_NAME = args.model or default_model_for_provider(args.provider)
-    workers = args.workers or (10 if args.provider == "openrouter" else 4)
+    PROVIDER_SORT = args.provider_sort.strip() or None
+    workers = args.workers or (12 if args.provider == "openrouter" else 4)
+    if args.out_dir.strip():
+        ENR_DIR = Path(args.out_dir.strip())
+        if not ENR_DIR.is_absolute():
+            ENR_DIR = ROOT / ENR_DIR
+        HL_DIR = ENR_DIR / "highlights"
 
     book_nums = [int(x.strip()) for x in args.books.split(",") if x.strip()]
     ENR_DIR.mkdir(parents=True, exist_ok=True)

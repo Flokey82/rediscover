@@ -68,7 +68,8 @@ def _api_json(method: str, url: str, token: str, *, payload: dict | None = None,
         try:
             req = urllib.request.Request(url, data=data_bytes, headers=headers, method=method)
             with urllib.request.urlopen(req, timeout=60) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+                raw_txt = resp.read().decode("utf-8").strip()
+                return json.loads(raw_txt) if raw_txt else {}
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", errors="ignore")
             last_err = RuntimeError(f"HTTP {e.code} {method} {url}: {body[:400]}")
@@ -83,9 +84,8 @@ def _api_json(method: str, url: str, token: str, *, payload: dict | None = None,
     raise last_err
 
 
-def create_draft_from_zenodo_json(meta_path: Path, token: str) -> str:
+def _build_deposit_metadata(meta_path: Path, *, prereserve_doi: bool = True) -> dict:
     raw = json.loads(meta_path.read_text(encoding="utf-8"))
-    # Map .zenodo.json fields cleanly to Zenodo Legacy Deposit API metadata payload
     meta = {
         "title": raw["title"],
         "upload_type": raw.get("upload_type", "dataset"),
@@ -94,17 +94,53 @@ def create_draft_from_zenodo_json(meta_path: Path, token: str) -> str:
         "access_right": "open",
         "license": raw.get("license", "cc-by-4.0").lower(),
         "version": raw.get("version", "1.0.0"),
-        "publication_date": raw.get("publication_date", "2026-12-29"),
+        "publication_date": raw.get("publication_date", "2027-01-01"),
         "keywords": raw.get("keywords", []),
     }
+    if prereserve_doi:
+        meta["prereserve_doi"] = True
     if raw.get("language"):
         meta["language"] = raw["language"]
     if raw.get("related_identifiers"):
         meta["related_identifiers"] = raw["related_identifiers"]
+    return meta
+
+
+def create_draft_from_zenodo_json(meta_path: Path, token: str) -> tuple[str, str]:
+    meta = _build_deposit_metadata(meta_path, prereserve_doi=True)
     dep = _api_json("POST", f"{API_BASE}/deposit/depositions", token, payload={"metadata": meta})
     draft_id = str(dep["id"])
-    print(f"[ZENODO] Created new draft {draft_id} -> https://zenodo.org/uploads/{draft_id}", flush=True)
-    return draft_id
+    rdoi = str(((dep.get("metadata") or {}).get("prereserve_doi") or {}).get("doi") or f"10.5281/zenodo.{draft_id}")
+    print(f"[ZENODO] Created new draft {draft_id} (reserved DOI: {rdoi}) -> https://zenodo.org/uploads/{draft_id}", flush=True)
+    return draft_id, rdoi
+
+
+def create_new_version_draft(published_id: str, token: str, meta_path: Path | None = None, clear_files: bool = True) -> tuple[str, str]:
+    """Create a new version draft under an existing Zenodo Concept DOI, optionally clearing old files."""
+    resp = _api_json("POST", f"{API_BASE}/deposit/depositions/{published_id}/actions/newversion", token)
+    latest_draft_url = (resp.get("links") or {}).get("latest_draft")
+    if not latest_draft_url:
+        raise RuntimeError(f"No latest_draft URL returned for newversion of {published_id}: {resp.get('links')}")
+    draft_id = latest_draft_url.rstrip("/").split("/")[-1]
+    dep = _api_json("GET", f"{API_BASE}/deposit/depositions/{draft_id}", token)
+    if clear_files:
+        for fobj in (dep.get("files") or []):
+            fid = fobj.get("id")
+            if fid:
+                _api_json("DELETE", f"{API_BASE}/deposit/depositions/{draft_id}/files/{fid}", token)
+                print(f"  [CLEAN] Removed inherited old file {fobj.get('filename')} from v2 draft {draft_id}", flush=True)
+    if meta_path is not None:
+        update_draft_metadata(draft_id, meta_path, token)
+        dep = _api_json("GET", f"{API_BASE}/deposit/depositions/{draft_id}", token)
+    rdoi = str(((dep.get("metadata") or {}).get("prereserve_doi") or {}).get("doi") or f"10.5281/zenodo.{draft_id}")
+    print(f"[ZENODO] Created new version draft {draft_id} of {published_id} (reserved DOI: {rdoi}) -> https://zenodo.org/uploads/{draft_id}", flush=True)
+    return draft_id, rdoi
+
+
+def update_draft_metadata(draft_id: str, meta_path: Path, token: str) -> None:
+    meta = _build_deposit_metadata(meta_path, prereserve_doi=True)
+    _api_json("PUT", f"{API_BASE}/deposit/depositions/{draft_id}", token, payload={"metadata": meta})
+    print(f"[ZENODO] Updated metadata on draft {draft_id} from {meta_path.name}", flush=True)
 
 
 def _md5(path: Path) -> str:
@@ -188,17 +224,33 @@ def upload_to_draft(draft_id: str, file_path: Path, token: str, publish: bool = 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft-id", default="", help="Existing Zenodo draft record ID")
+    ap.add_argument("--new-version-of", default="", help="Published Zenodo record ID to branch a new version from")
     ap.add_argument("--create-meta", default="", help="Path to .zenodo.json to create a brand-new Zenodo draft automatically")
-    ap.add_argument("--file", required=True, help="Path to ZIP file to upload")
+    ap.add_argument("--update-meta", default="", help="Path to .zenodo.json to update metadata on the draft before upload/publish")
+    ap.add_argument("--file", default="", help="Path to ZIP file to upload (omit if using --reserve-only)")
+    ap.add_argument("--reserve-only", action="store_true", help="Create/update draft and print reserved DOI without uploading")
     ap.add_argument("--publish", action="store_true", help="Publish immediately after verified upload")
     args = ap.parse_args()
 
     token = load_zenodo_token()
     draft_id = args.draft_id.strip()
     if not draft_id:
-        if not args.create_meta:
-            raise SystemExit("Pass either --draft-id <ID> or --create-meta <.zenodo.json>")
-        draft_id = create_draft_from_zenodo_json(Path(args.create_meta), token)
+        if args.new_version_of.strip():
+            meta_p = Path(args.update_meta) if args.update_meta else None
+            draft_id, rdoi = create_new_version_draft(args.new_version_of.strip(), token, meta_path=meta_p, clear_files=True)
+            print(f"[RESERVED_DOI] {draft_id} {rdoi}", flush=True)
+        elif args.create_meta:
+            draft_id, rdoi = create_draft_from_zenodo_json(Path(args.create_meta), token)
+            print(f"[RESERVED_DOI] {draft_id} {rdoi}", flush=True)
+        else:
+            raise SystemExit("Pass --draft-id <ID>, --new-version-of <ID>, or --create-meta <.zenodo.json>")
+    elif args.update_meta:
+        update_draft_metadata(draft_id, Path(args.update_meta), token)
+
+    if args.reserve_only:
+        return 0
+    if not args.file:
+        raise SystemExit("Pass --file <ZIP> or --reserve-only")
     upload_to_draft(draft_id, Path(args.file), token, publish=args.publish)
     return 0
 

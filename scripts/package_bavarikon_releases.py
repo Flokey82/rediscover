@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
-"""Package & QA-audit TWO strictly license-segregated bavarikon releases for Zenodo + Hugging Face:
+"""Package & QA-audit FOUR strictly layer-separated & license-segregated bavarikon releases
+for Zenodo + Hugging Face:
 
-  1. Release A (`CC-BY-4.0`, source images `PDM 1.0` + `CC0` metadata):
-     `data/releases/bavarian_rural_courts_htr_v1/` + `bavarian_rural_courts_htr_v1.0_zenodo.zip`
-     - Books #1-#4: Wasserburg am Inn Wendelbücher (1598-1612), Hofmark Brandstetten Verhörprotokoll
-       (1762-1799), Wasserburg Ratsprotokoll (1620), Streitsache Thum vs. Fröhlich (1620).
-     - 1,152 pages of previously untranscribed raw handwritten 16c-18c German Kanzlei/Kurrent MSS.
-     - Strict Layer 1 (`data/*.parquet`, `volumes/*.jsonl.gz`) vs. Layer 2 (`layer2_enrichment/`) separation,
-       plus 12 verified `PDM 1.0` open highlight crops.
+  GROUP A — Bavarian Rural Courts (`CC-BY-4.0`, source scans `PDM 1.0` + `CC0` metadata):
+    1. Layer 1 (`v2.0` — Diplomatic HTR ONLY, superseding `10.5281/zenodo.25756311` under Concept `25756310`):
+       `data/releases/bavarian_rural_courts_htr_v2/` + `bavarian_rural_courts_htr_v2.0_zenodo.zip`
+       -> HF `frohrweck/bavarian-rural-courts-htr`
+    2. Layer 2 (`v1.0` — Dense `google/gemma-4-31b-it` EN+DE Enrichment & Village Social Graph):
+       `data/releases/bavarian_rural_courts_enrichment_v1/` + `bavarian_rural_courts_enrichment_v1.0_zenodo.zip`
+       -> HF `frohrweck/bavarian-rural-courts-enrichment`
 
-  2. Release B (`CC-BY-NC-SA-4.0`, ZERO raw images!):
-     `data/releases/bavarian_peasant_revolt_1705_ocr_v1/` + `bavarian_peasant_revolt_1705_ocr_v1.0_zenodo.zip`
-     - Books #6 & #5: Complete 3-part Akten zur Geschichte des bairischen Bauernaufstandes 1705/06
-       (Part 1 1912 + Parts 2 & 3 1914-1915, BSB/MDZ bsb00125711 & bsb00125710).
-     - 876 pages, 505,879 words, 819 bilingual EN+DE blocks + dedicated Peasant Revolt Social Graph.
-     - ZERO raw scan images included.
+  GROUP B — Bavarian Peasant Revolt 1705/06 (`CC-BY-NC-SA-4.0`, ZERO raw images!):
+    3. Layer 1 (`v2.0` — Diplomatic OCR ONLY, superseding `10.5281/zenodo.25756368` under Concept `25756367`):
+       `data/releases/bavarian_peasant_revolt_1705_ocr_v2/` + `bavarian_peasant_revolt_1705_ocr_v2.0_zenodo.zip`
+       -> HF `frohrweck/bavarian-peasant-revolt-1705-ocr`
+    4. Layer 2 (`v1.0` — Dense `google/gemma-4-31b-it` EN+DE Enrichment & Peasant Revolt Social Graph):
+       `data/releases/bavarian_peasant_revolt_1705_enrichment_v1/` + `bavarian_peasant_revolt_1705_enrichment_v1.0_zenodo.zip`
+       -> HF `frohrweck/bavarian-peasant-revolt-1705-enrichment`
 
-Strict Invariants Enforced Automatically:
-  - Strips all `local_path` / `local_paths` fields and greps every text/JSON/MD file for forbidden
-    local paths (`C:\\Users`, `Flervius`, `/mnt/c/`) or email leaks.
-  - Strictly separates Layer 1 diplomatic HTR/OCR (`human_verified: false`) from Layer 2 LLM enrichments.
-  - Generates `README.md` (with HF YAML frontmatter), `CITATION.cff`, `.zenodo.json`, `datapackage.json`,
-    `QA_AUDIT_REPORT.json`, `SHA256SUMS.txt`, and 1-click Zenodo `.zip` archives.
+Strict Scientific Rigor & Zero-Leakage Invariants Enforced Automatically:
+  - Strict two-layer epistemic separation: Layer 1 releases contain ZERO LLM outputs; Layer 2 releases
+    contain ZERO raw scans and link back via `isDerivedFrom` to Layer 1 Concept & Version DOIs.
+  - Dynamic secret & path scanner against `data/private/*.json`, Windows/WSL paths, and email addresses.
+  - Explicit `human_verified: false` on 100% of machine HTR/OCR and Layer 2 LLM rows.
+  - Generates zstd Parquet tables (instant HF Dataset Viewer for BOTH Layer 1 & Layer 2!),
+    `README.md`, `CITATION.cff`, `.zenodo.json`, `datapackage.json`, `QA_AUDIT_REPORT.json`,
+    `SHA256SUMS.txt`, and 1-click Zenodo `.zip` archives.
 """
 from __future__ import annotations
 
@@ -34,17 +38,24 @@ import re
 import shutil
 import time
 import zipfile
-from collections import Counter, defaultdict
+from collections import Counter
+from datetime import date
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape as xesc
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_ROOT = ROOT / "data/exports/bavarikon_rural_courts"
-ENR_ROOT = SRC_ROOT / "enrichment"
 RELEASES_ROOT = ROOT / "data/releases"
+TODAY_ISO = date.today().isoformat()
+
+RURAL_CONCEPT_DOI = "10.5281/zenodo.25756310"
+RURAL_V1_DOI = "10.5281/zenodo.25756311"
+REVOLT_CONCEPT_DOI = "10.5281/zenodo.25756367"
+REVOLT_V1_DOI = "10.5281/zenodo.25756368"
 
 BOOK_META: dict[int, dict[str, Any]] = {
     1: {
@@ -61,6 +72,7 @@ BOOK_META: dict[int, dict[str, Any]] = {
         "image_license": "PDM 1.0",
         "metadata_license": "CC0-1.0",
         "de_file": "01_Wasserburg_Wendelbuecher_1598_1612_uebersetzung_de.md",
+        "en_file": "01_Wasserburg_Wendelbuecher_1598_1612_translation_en.md",
     },
     2: {
         "slug": "02_brandstetten_verhoer_1762_1799",
@@ -76,6 +88,7 @@ BOOK_META: dict[int, dict[str, Any]] = {
         "image_license": "PDM 1.0",
         "metadata_license": "CC0-1.0",
         "de_file": "02_Brandstetten_Verhoerprotokoll_1762_1799_uebersetzung_de.md",
+        "en_file": "02_Brandstetten_Verhoerprotokoll_1762_1799_translation_en.md",
     },
     3: {
         "slug": "03_wasserburg_ratsprotokoll_1620",
@@ -91,6 +104,7 @@ BOOK_META: dict[int, dict[str, Any]] = {
         "image_license": "PDM 1.0",
         "metadata_license": "CC0-1.0",
         "de_file": "03_Wasserburg_Ratsprotokoll_1620_uebersetzung_de.md",
+        "en_file": "03_Wasserburg_Ratsprotokoll_1620_translation_en.md",
     },
     4: {
         "slug": "04_thum_vs_froehlich_1620",
@@ -106,6 +120,7 @@ BOOK_META: dict[int, dict[str, Any]] = {
         "image_license": "PDM 1.0",
         "metadata_license": "CC0-1.0",
         "de_file": "04_Thum_gegen_Froehlich_1620_uebersetzung_de.md",
+        "en_file": "04_Thum_vs_Froehlich_1620_translation_en.md",
     },
     6: {
         "slug": "06_bauernaufstand_teil1_1705",
@@ -121,6 +136,7 @@ BOOK_META: dict[int, dict[str, Any]] = {
         "image_license": "CC-BY-NC-SA-4.0",
         "metadata_license": "CC0-1.0",
         "de_file": "06_Bauernaufstand_Teil1_1705_uebersetzung_de.md",
+        "en_file": "06_Bauernaufstand_Part1_1705_translation_en.md",
     },
     5: {
         "slug": "05_bauernaufstand_1705_1706",
@@ -136,26 +152,9 @@ BOOK_META: dict[int, dict[str, Any]] = {
         "image_license": "CC-BY-NC-SA-4.0",
         "metadata_license": "CC0-1.0",
         "de_file": "05_Bauernaufstand_Teile2_3_1705_1719_uebersetzung_de.md",
+        "en_file": "05_Bauernaufstand_Parts2_3_1705_1719_translation_en.md",
     },
 }
-
-FORBIDDEN_PATTERNS: list[str] = [
-    r"C:\\Users\\",
-    r"c:/Users/",
-    r"Flervius",
-    r"/mnt/c/",
-    r"192\.168\.",
-    r"[A-Za-z0-9._%+-]+@gmail\.com",
-]
-_PRIV_CONTACTS = ROOT / "data/private/family_contacts.local.json"
-if _PRIV_CONTACTS.exists():
-    try:
-        for _c in (json.loads(_PRIV_CONTACTS.read_text(encoding="utf-8")).get("contacts") or {}).values():
-            _em = str(_c.get("email") or "").strip()
-            if _em:
-                FORBIDDEN_PATTERNS.append(re.escape(_em.split("@")[0]))
-    except Exception:
-        pass
 
 
 def _sha256(path: Path) -> str:
@@ -166,11 +165,98 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _load_forbidden_patterns() -> list[str]:
+    pats = [
+        r"C:\\Users\\",
+        r"c:/Users/",
+        r"Flervius",
+        r"/mnt/c/",
+        r"192\.168\.",
+        r"sk-or-v1-",
+        r"[A-Za-z0-9._%+-]+@gmail\.com",
+    ]
+    secret_keys = {"api_key", "openrouter_api_key", "token", "zenodo_token", "email", "emails", "phone", "secret", "password"}
+    priv_dir = ROOT / "data/private"
+    if priv_dir.exists():
+        for jf in priv_dir.glob("*.json"):
+            try:
+                obj = json.loads(jf.read_text(encoding="utf-8"))
+
+                def _walk(x: Any, kname: str = "") -> None:
+                    if isinstance(x, str):
+                        s = x.strip()
+                        if len(s) >= 8 and (kname.lower() in secret_keys or "@" in s or s.startswith("sk-")):
+                            pats.append(re.escape(s))
+                            if "@" in s:
+                                pats.append(re.escape(s.split("@")[0]))
+                    elif isinstance(x, dict):
+                        for k, v in x.items():
+                            _walk(v, str(k))
+                    elif isinstance(x, list):
+                        for v in x:
+                            _walk(v, kname)
+
+                _walk(obj)
+            except Exception:
+                pass
+    return list(dict.fromkeys(pats))
+
+
+FORBIDDEN_PATTERNS = _load_forbidden_patterns()
+
+
+def _scan_zero_leaks(out_dir: Path, release_slug: str) -> None:
+    leaks: list[str] = []
+    for p in sorted(out_dir.rglob("*")):
+        if not p.is_file() or p.suffix.lower() in (".jpg", ".jpeg", ".png", ".parquet", ".gz", ".zip"):
+            continue
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+        for pat in FORBIDDEN_PATTERNS:
+            if re.search(pat, txt, flags=re.IGNORECASE):
+                leaks.append(f"{p.relative_to(out_dir)} matched forbidden pattern")
+                break
+    for gp in sorted(out_dir.rglob("*.jsonl.gz")):
+        with gzip.open(gp, "rt", encoding="utf-8") as fh:
+            sample_txt = fh.read()
+        for pat in FORBIDDEN_PATTERNS:
+            if re.search(pat, sample_txt, flags=re.IGNORECASE):
+                leaks.append(f"{gp.relative_to(out_dir)} matched forbidden pattern")
+                break
+    if leaks:
+        raise RuntimeError(f"ZERO-LEAKAGE QA FAILED for {release_slug}:\n" + "\n".join(leaks[:20]))
+
+
+def _finalize_package(out_dir: Path, zip_path: Path, release_slug: str, title_en: str, version: str, license_spdx: str) -> int:
+    files_for_dp = [p for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name not in ("SHA256SUMS.txt", "datapackage.json")]
+    dp = {
+        "profile": "data-package",
+        "name": release_slug.replace("_", "-"),
+        "title": title_en,
+        "version": version,
+        "licenses": [{"name": license_spdx}],
+        "resources": [
+            {"path": str(p.relative_to(out_dir)).replace("\\", "/"), "bytes": p.stat().st_size, "hash": f"sha256:{_sha256(p)}"}
+            for p in files_for_dp
+        ],
+    }
+    (out_dir / "datapackage.json").write_text(json.dumps(dp, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    all_files = [p for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name != "SHA256SUMS.txt"]
+    sums = [f"{_sha256(p)}  {str(p.relative_to(out_dir)).replace(chr(92), '/')}" for p in all_files]
+    (out_dir / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
+
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for p in sorted(out_dir.rglob("*")):
+            if p.is_file():
+                zf.write(p, arcname=str(p.relative_to(out_dir)).replace("\\", "/"))
+    return len(all_files) + 1
+
+
 def _norm_key(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w\säöüßÄÖÜ-]", "", s or "").strip().lower())
 
 
-def _build_subset_social_graph(cases: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
+def _build_subset_social_graph(cases: list[dict[str, Any]], title: str, llm_attr: str) -> tuple[dict[str, Any], str]:
     """Build a dedicated historical actor-place social graph strictly for one release group."""
     actors: dict[str, dict[str, Any]] = {}
     places: dict[str, dict[str, Any]] = {}
@@ -182,7 +268,7 @@ def _build_subset_social_graph(cases: list[dict[str, Any]]) -> tuple[dict[str, A
         loc_list = [str(p).strip() for p in (en.get("places") or []) if str(p).strip()]
         for pl in loc_list:
             pk = _norm_key(pl)
-            if not pk:
+            if not pk or len(pk) < 2:
                 continue
             if pk not in places:
                 places[pk] = {"id": f"place:{pk}", "kind": "place", "label": pl, "mentions": 0, "blocks": []}
@@ -237,7 +323,6 @@ def _build_subset_social_graph(cases: list[dict[str, Any]]) -> tuple[dict[str, A
                 if len(edges[ek]["blocks"]) < 15:
                     edges[ek]["blocks"].append(bid)
 
-        # Co-occurrence edges for actors in the same court case block
         uniq_a = sorted(set(block_actor_ids))[:12]
         for i in range(len(uniq_a)):
             for j in range(i + 1, len(uniq_a)):
@@ -265,6 +350,10 @@ def _build_subset_social_graph(cases: list[dict[str, Any]]) -> tuple[dict[str, A
 
     edges_out = sorted(edges.values(), key=lambda x: -x["weight"])
     sg = {
+        "title": title,
+        "llm_model": llm_attr,
+        "human_verified": False,
+        "n_nodes": len(nodes_out),
         "n_actors": len(actors),
         "n_places": len(places),
         "n_edges": len(edges_out),
@@ -272,8 +361,6 @@ def _build_subset_social_graph(cases: list[dict[str, Any]]) -> tuple[dict[str, A
         "edges": edges_out,
     }
 
-    # GraphML export
-    from xml.sax.saxutils import escape as xesc
     gml = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<graphml xmlns="http://graphml.graphdrawing.org/xmlns">',
@@ -299,10 +386,11 @@ def _build_subset_social_graph(cases: list[dict[str, Any]]) -> tuple[dict[str, A
     return sg, "\n".join(gml) + "\n"
 
 
-def _package_one(
+def _package_layer1(
     *,
     release_slug: str,
     hf_repo: str,
+    l2_hf_repo: str,
     title_en: str,
     subtitle_en: str,
     license_spdx: str,
@@ -310,19 +398,19 @@ def _package_one(
     zenodo_license: str,
     book_nums: list[int],
     include_pdm_highlights: bool,
-    all_cases: list[dict[str, Any]],
+    enr_root: Path,
     zenodo_doi: str = "",
+    concept_doi: str = "",
+    v1_doi: str = "",
+    l2_zenodo_doi: str = "",
 ) -> dict[str, Any]:
-    out_dir = RELEASES_ROOT / f"{release_slug}_v1"
-    zip_path = RELEASES_ROOT / f"{release_slug}_v1.0_zenodo.zip"
+    out_dir = RELEASES_ROOT / f"{release_slug}_v2"
+    zip_path = RELEASES_ROOT / f"{release_slug}_v2.0_zenodo.zip"
     if out_dir.exists():
         shutil.rmtree(out_dir)
     (out_dir / "data").mkdir(parents=True, exist_ok=True)
     (out_dir / "volumes").mkdir(parents=True, exist_ok=True)
-    (out_dir / "layer2_enrichment").mkdir(parents=True, exist_ok=True)
-    (out_dir / "layer2_enrichment/german_editions").mkdir(parents=True, exist_ok=True)
 
-    # 1. Layer 1 Diplomatic HTR/OCR (strip local_path, normalize schema)
     all_pages: list[dict[str, Any]] = []
     vol_summaries: list[dict[str, Any]] = []
     model_files: Counter[str] = Counter()
@@ -384,7 +472,6 @@ def _package_one(
             vol_clean.append(clean_row)
             all_pages.append(clean_row)
 
-        # Write compact per-volume .jsonl.gz
         gz_p = out_dir / "volumes" / f"{bm['slug']}.jsonl.gz"
         with gzip.open(gz_p, "wt", encoding="utf-8", compresslevel=9) as fh:
             for row in vol_clean:
@@ -409,66 +496,321 @@ def _package_one(
             "median_confidence": round(med_c, 4),
         })
 
-    # Write unified zstd Parquet (Layer 1 HTR/OCR ONLY — strict Layer 1 vs. Layer 2 separation!)
-    pq_path = out_dir / "data" / f"{release_slug}_v1.parquet"
-    tbl = pa.Table.from_pylist(all_pages)
-    pq.write_table(tbl, pq_path, compression="zstd", compression_level=9)
+    pq_path = out_dir / "data" / f"{release_slug}_v2.parquet"
+    pq.write_table(pa.Table.from_pylist(all_pages), pq_path, compression="zstd", compression_level=9)
 
-    (out_dir / "volumes_summary.json").write_text(json.dumps(vol_summaries, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "volumes_summary.json").write_text(json.dumps(vol_summaries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     with (out_dir / "volumes_summary.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(vol_summaries[0].keys()))
         w.writeheader()
         w.writerows(vol_summaries)
 
-    # 2. Layer 2 Enrichment (strictly isolated in layer2_enrichment/ with human_verified: false)
-    en_model_map = {}
-    for l in (ENR_ROOT / "blocks_en.jsonl").read_text(encoding="utf-8").splitlines():
-        if l.strip():
-            r0 = json.loads(l)
-            en_model_map[r0["block_id"]] = str(r0.get("llm_model") or "")
-    de_model_map = {}
-    for l in (ENR_ROOT / "blocks_de.jsonl").read_text(encoding="utf-8").splitlines():
-        if l.strip():
-            r0 = json.loads(l)
-            de_model_map[r0["block_id"]] = str(r0.get("llm_model") or "")
+    # Optional PDM 1.0 highlight images ONLY for Group A (ZERO images for Group B!)
+    n_images = 0
+    if include_pdm_highlights:
+        h_src = enr_root / "highlights"
+        if not h_src.exists() or not list(h_src.glob("*.jpg")):
+            h_src = SRC_ROOT / "enrichment/highlights"
+        if h_src.exists():
+            h_dst = out_dir / "highlights_pdm1"
+            h_dst.mkdir(parents=True, exist_ok=True)
+            allowed_prefixes = tuple(BOOK_META[b]["slug"] for b in book_nums)
+            for jp in sorted(h_src.glob("*.jpg")):
+                if jp.name.startswith(allowed_prefixes):
+                    shutil.copy2(jp, h_dst / jp.name)
+                    n_images += 1
+    else:
+        assert n_images == 0
+
+    tot_pages = sum(v["n_pages"] for v in vol_summaries)
+    tot_nonblank = sum(v["n_nonblank_pages"] for v in vol_summaries)
+    tot_lines = sum(v["n_lines"] for v in vol_summaries)
+    tot_words = sum(v["n_words"] for v in vol_summaries)
+    med_conf = sorted(r["confidence"] for r in all_pages if not r["is_blank"] and r["confidence"] > 0)
+    overall_med = med_conf[len(med_conf) // 2] if med_conf else 0.0
+
+    doi_line = f"https://doi.org/{zenodo_doi}" if zenodo_doi else "(Zenodo v2.0 DOI pending upload)"
+    cdoi_line = f"https://doi.org/{concept_doi}" if concept_doi else ""
+    l2_doi_md = f"[Zenodo `{l2_zenodo_doi}`](https://doi.org/{l2_zenodo_doi}) · " if l2_zenodo_doi else ""
+
+    vol_rows_md = "\n".join(
+        f"| {v['book_num']} | [{v['title_de']}]({v['bavarikon_url']}) | {v['years']} | {v['script']} | `{v['image_license']}` | {v['n_pages']:,} | {v['n_words']:,} | {v['median_confidence']:.4f} |"
+        for v in vol_summaries
+    )
+    img_policy = (
+        f"Includes **{n_images} verified `PDM 1.0` open highlight page crops** in `highlights_pdm1/`; full scan stacks are linked directly via bavarikon/MDZ IIIF URLs (`PDM 1.0`)."
+        if include_pdm_highlights
+        else "**Contains ZERO raw scan images.** All 876 BSB/MDZ scans (`CC-BY-NC-SA-4.0`) remain hosted at bavarikon/MDZ and are referenced strictly by persistent IIIF & viewer URLs."
+    )
+
+    readme = f"""---
+language:
+- de
+license: {hf_license}
+pretty_name: "{title_en} (Layer 1 Diplomatic HTR/OCR)"
+task_categories:
+- image-to-text
+tags:
+- historical-documents
+- htr
+- ocr
+- early-modern-german
+- bavaria
+- digital-humanities
+- kraken
+- rediscover
+- layer1-diplomatic-htr
+size_categories:
+- {("1K<n<10K" if tot_pages >= 1000 else "n<1K")}
+configs:
+- config_name: default
+  data_files:
+  - split: train
+    path: data/{release_slug}_v2.parquet
+---
+
+# {title_en} — Layer 1 Diplomatic HTR/OCR (`v2.0`)
+
+**{subtitle_en}**
+
+- **Permanent Zenodo DOI (`v2.0`):** {doi_line}{f" (Concept DOI — cite all versions: `{cdoi_line}`)" if cdoi_line else ""}
+- **Hugging Face Dataset (Layer 1):** [`{hf_repo}`](https://huggingface.co/datasets/{hf_repo})
+- **Companion Layer 2 Bilingual Enrichment (`EN` + `DE` + Social Graph, dense `google/gemma-4-31b-it`):** {l2_doi_md}[`{l2_hf_repo}`](https://huggingface.co/datasets/{l2_hf_repo})
+- **Dataset License:** `{license_spdx}`
+- **Scale:** **{len(vol_summaries)} volumes · {tot_pages:,} pages ({tot_nonblank:,} non-blank) · {tot_lines:,} lines · {tot_words:,} words** · median HTR/OCR confidence **`{overall_med:.4f}`**
+- **Image Rights Policy:** {img_policy}
+
+> **Strict Two-Layer Epistemic Separation (`v2.0` Update):**
+> - **This repository contains ONLY Layer 1 unedited diplomatic machine HTR/OCR** produced with open-weight Rediscover Kraken 7 `PP-OCRv6` models (`human_verified: false`, zero LLM rewriting).
+> - **What changed in `v2.0` (superseding `v1.0` `{v1_doi}`):** To match Rediscover's strict two-layer publishing standard across all flagship archival campaigns (*Fuggerzeitungen*, *Ludwig V.*, *Prize Papers*, *Vatican Avvisi*), the legacy lightweight `v1.0` Layer 2 folder was upgraded to dense `google/gemma-4-31b-it` and split into its own dedicated companion dataset: [`{l2_hf_repo}`](https://huggingface.co/datasets/{l2_hf_repo}){f" (`https://doi.org/{l2_zenodo_doi}`)" if l2_zenodo_doi else ""}. Layer 1 diplomatic text rows are unchanged from `v1.0`.
+
+## Included Volumes
+
+| # | Volume & Persistent bavarikon Link | Years | Script | Source Scan License | Pages | Words | Median Conf |
+|---:|---|---|---|---|---:|---:|---:|
+{vol_rows_md}
+
+## Package Structure
+
+- `data/{release_slug}_v2.parquet` — Unified zstd Parquet table of Layer 1 diplomatic page transcriptions (`human_verified: false`).
+- `volumes/*.jsonl.gz` — Per-volume gzipped JSONL transcripts with line-level baselines and confidences.
+- `volumes_summary.csv` & `volumes_summary.json` — Volume-level provenance & quality ledger.
+{"- `highlights_pdm1/` — " + str(n_images) + " open `PDM 1.0` highlight page crops.\n" if include_pdm_highlights else ""}- `CITATION.cff`, `.zenodo.json`, `datapackage.json`, `QA_AUDIT_REPORT.json`, `SHA256SUMS.txt` — Reproducible archival metadata & checksums.
+
+## Attribution & Citation
+
+Generated by the open-source **Rediscover** historical manuscript HTR/OCR & research platform (`https://github.com/frohrweck/Rediscover`) using local open-weight Kraken 7 models (`frohrweck/rediscover-models`). Original archival scans courtesy of **{vol_summaries[0]['archive']}**.
+"""
+    (out_dir / "README.md").write_text(readme, encoding="utf-8")
+
+    cff = f"""cff-version: 1.2.0
+message: "If you use this Layer 1 diplomatic HTR/OCR dataset, please cite it using the metadata below."
+title: "{title_en} — Layer 1 Diplomatic HTR/OCR (v2.0)"
+version: "2.0.0"
+date-released: "{TODAY_ISO}"
+license: "{license_spdx}"
+authors:
+  - family-names: "Rohrweck"
+    given-names: "Florian"
+repository-code: "https://github.com/frohrweck/Rediscover"
+url: "https://huggingface.co/datasets/{hf_repo}"
+{"doi: " + zenodo_doi + "\n" if zenodo_doi else ""}keywords:
+  - historical-htr
+  - ocr
+  - early-modern-german
+  - bavaria
+  - bavarikon
+  - digital-humanities
+  - kraken
+"""
+    (out_dir / "CITATION.cff").write_text(cff, encoding="utf-8")
+
+    rel_ids = [
+        {"identifier": f"https://huggingface.co/datasets/{hf_repo}", "relation": "isIdenticalTo", "scheme": "url"},
+        {"identifier": "https://github.com/frohrweck/Rediscover", "relation": "isSupplementTo", "scheme": "url"},
+        {"identifier": f"https://huggingface.co/datasets/{l2_hf_repo}", "relation": "isSourceOf", "scheme": "url"},
+    ]
+    if l2_zenodo_doi:
+        rel_ids.append({"identifier": l2_zenodo_doi, "relation": "isSourceOf", "scheme": "doi"})
+
+    zenodo_meta = {
+        "title": f"{title_en} — Layer 1 Diplomatic HTR/OCR (v2.0)",
+        "upload_type": "dataset",
+        "description": (
+            f"{subtitle_en}. Version 2.0 provides strictly isolated Layer 1 diplomatic HTR/OCR ONLY "
+            f"({tot_pages:,} pages, {tot_words:,} words, median confidence {overall_med:.4f}, human_verified: false, zero LLM rewriting). "
+            f"In v2.0, Layer 2 bilingual EN+DE translations and the extracted actor-place social graph were upgraded to dense "
+            f"google/gemma-4-31b-it and separated into a dedicated companion dataset "
+            f"(https://huggingface.co/datasets/{l2_hf_repo}"
+            + (f" / https://doi.org/{l2_zenodo_doi}" if l2_zenodo_doi else "")
+            + f"). {img_policy}"
+        ),
+        "creators": [{"name": "Rohrweck, Florian", "affiliation": "Rediscover Project"}],
+        "license": zenodo_license,
+        "version": "2.0.0",
+        "publication_date": TODAY_ISO,
+        "language": "deu",
+        "keywords": ["HTR", "OCR", "Early Modern German", "Bavaria", "bavarikon", "Digital Humanities", "Kraken", "Diplomatic Transcription"],
+        "related_identifiers": rel_ids,
+    }
+    (out_dir / ".zenodo.json").write_text(json.dumps(zenodo_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    # Hard Layer-1-Only assertion
+    assert not (out_dir / "layer2_enrichment").exists(), "Layer 1 release must NOT contain layer2_enrichment!"
+    if not include_pdm_highlights:
+        assert not list(out_dir.rglob("*.jpg")) and not list(out_dir.rglob("*.png")), "NC release must contain ZERO raw images!"
+    _scan_zero_leaks(out_dir, release_slug)
+
+    qa_report = {
+        "release_slug": release_slug,
+        "layer": "layer1_diplomatic_htr_only",
+        "version": "2.0.0",
+        "license": license_spdx,
+        "n_volumes": len(vol_summaries),
+        "n_pages": tot_pages,
+        "n_nonblank_pages": tot_nonblank,
+        "n_lines": tot_lines,
+        "n_words": tot_words,
+        "median_confidence": round(overall_med, 4),
+        "n_raw_images_bundled": n_images,
+        "layer2_bundled": False,
+        "htr_models_used": dict(model_files),
+        "zero_path_or_pii_leaks_verified": True,
+        "human_verified": False,
+    }
+    (out_dir / "QA_AUDIT_REPORT.json").write_text(json.dumps(qa_report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    n_files = _finalize_package(out_dir, zip_path, release_slug, f"{title_en} — Layer 1 Diplomatic HTR/OCR", "2.0.0", license_spdx)
+    qa_report["release_dir"] = str(out_dir)
+    qa_report["zenodo_zip"] = str(zip_path)
+    qa_report["zenodo_zip_mb"] = round(zip_path.stat().st_size / (1024 * 1024), 2)
+    qa_report["n_files_verified"] = n_files
+    return qa_report
+
+
+def _package_layer2(
+    *,
+    release_slug: str,
+    hf_repo: str,
+    l1_hf_repo: str,
+    l1_concept_doi: str,
+    l1_version_doi: str,
+    title_en: str,
+    subtitle_en: str,
+    license_spdx: str,
+    hf_license: str,
+    zenodo_license: str,
+    book_nums: list[int],
+    enr_root: Path,
+    all_cases: list[dict[str, Any]],
+    en_model_map: dict[str, str],
+    de_model_map: dict[str, str],
+    zenodo_doi: str = "",
+) -> dict[str, Any]:
+    out_dir = RELEASES_ROOT / f"{release_slug}_v1"
+    zip_path = RELEASES_ROOT / f"{release_slug}_v1.0_zenodo.zip"
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    for sub in ("data", "jsonl", "graph", "reader_en", "reader_de"):
+        (out_dir / sub).mkdir(parents=True, exist_ok=True)
 
     sub_cases = [c for c in all_cases if int(c["book_num"]) in book_nums]
-    clean_cases = []
-    llm_models_en = Counter()
-    llm_models_de = Counter()
-    tag_counts = Counter()
+    if not sub_cases:
+        raise RuntimeError(f"No Layer 2 cases found for {release_slug} (books {book_nums})")
+
+    clean_cases: list[dict[str, Any]] = []
+    pq_rows: list[dict[str, Any]] = []
+    llm_models_en: Counter[str] = Counter()
+    llm_models_de: Counter[str] = Counter()
+    tag_counts: Counter[str] = Counter()
+    n_parse_err = 0
+    n_empty_de = 0
+
     for c in sub_cases:
         cc = {k: v for k, v in c.items() if k not in ("local_path", "local_paths", "llm_model")}
         bid = cc["block_id"]
-        m_en = en_model_map.get(bid) or str(c.get("llm_model") or "")
-        m_de = de_model_map.get(bid) or ""
+        m_en = en_model_map.get(bid) or str(c.get("llm_model") or "google/gemma-4-31b-it")
+        m_de = de_model_map.get(bid) or str(c.get("llm_model") or "google/gemma-4-31b-it")
+        cc["llm_provider"] = "openrouter"
         cc["llm_model_en"] = m_en
         cc["llm_model_de"] = m_de
         cc["human_verified"] = False
         clean_cases.append(cc)
-        if m_en:
-            llm_models_en[m_en] += 1
-        if m_de:
-            llm_models_de[m_de] += 1
-        en = cc.get("en") if isinstance(cc.get("en"), dict) else {}
-        for t in (en.get("tags") or []):
-            tag_counts[str(t)] += 1
-    llm_models = Counter({**{f"EN:{k}": v for k, v in llm_models_en.items()}, **{f"DE:{k}": v for k, v in llm_models_de.items()}})
 
-    with gzip.open(out_dir / "layer2_enrichment/cases_en_de.jsonl.gz", "wt", encoding="utf-8", compresslevel=9) as fh:
+        llm_models_en[m_en] += 1
+        llm_models_de[m_de] += 1
+
+        en = cc.get("en") if isinstance(cc.get("en"), dict) else {}
+        if not en or en.get("parse_error"):
+            n_parse_err += 1
+        de_txt = str(cc.get("translation_de") or "").strip()
+        if not de_txt:
+            n_empty_de += 1
+
+        tags = [str(t) for t in (en.get("tags") or []) if str(t).strip()]
+        for t in tags:
+            tag_counts[t] += 1
+        fines = [str(f) for f in (en.get("fines_amounts") or []) if str(f).strip()]
+        places = [str(p) for p in (en.get("places") or []) if str(p).strip()]
+        try:
+            dscore = int(en.get("drama_score") or 0)
+        except Exception:
+            dscore = 0
+
+        pq_rows.append({
+            "block_id": str(bid),
+            "book_num": int(cc["book_num"]),
+            "volume_slug": str(cc["slug"]),
+            "book_title_en": str(cc.get("book_title_en") or ""),
+            "book_title_de": str(cc.get("book_title_de") or ""),
+            "image_license": str(cc.get("image_license") or ""),
+            "page_start": int(cc["page_start"]),
+            "page_end": int(cc["page_end"]),
+            "bavarikon_url": str(cc.get("bavarikon_url") or ""),
+            "mean_conf": float(cc.get("mean_conf") or 0.0),
+            "n_words": int(cc.get("n_words") or 0),
+            "date_str": str(en.get("date_str") or ""),
+            "headline_en": str(en.get("headline_en") or ""),
+            "summary_en": str(en.get("summary_en") or ""),
+            "translation_en": str(en.get("translation_en") or ""),
+            "translation_de": de_txt,
+            "tags": tags,
+            "fines_amounts": fines,
+            "places": places,
+            "drama_score": dscore,
+            "highlight_quote_orig": str(en.get("highlight_quote_orig") or ""),
+            "actors_json": json.dumps(en.get("actors") or [], ensure_ascii=False),
+            "relations_json": json.dumps(en.get("relations") or [], ensure_ascii=False),
+            "llm_provider": "openrouter",
+            "llm_model_en": m_en,
+            "llm_model_de": m_de,
+            "human_verified": False,
+        })
+
+    if n_parse_err > 0 or n_empty_de > 0:
+        raise RuntimeError(f"QA FAILED for {release_slug}: n_parse_err={n_parse_err}, n_empty_de={n_empty_de}")
+
+    pq.write_table(pa.Table.from_pylist(pq_rows), out_dir / "data/cases_en_de_v1.parquet", compression="zstd", compression_level=9)
+    with gzip.open(out_dir / "jsonl/cases_en_de.jsonl.gz", "wt", encoding="utf-8", compresslevel=9) as fh:
         for cc in clean_cases:
             fh.write(json.dumps(cc, ensure_ascii=False) + "\n")
 
-    sg, gml = _build_subset_social_graph(clean_cases)
-    (out_dir / "layer2_enrichment/social_graph.json").write_text(json.dumps(sg, indent=2, ensure_ascii=False), encoding="utf-8")
-    (out_dir / "layer2_enrichment/social_graph.graphml").write_text(gml, encoding="utf-8")
+    model_set = sorted(set(llm_models_en.keys()) | set(llm_models_de.keys()))
+    llm_attr = ", ".join(model_set) if model_set else "google/gemma-4-31b-it"
 
-    # Copy per-book Modern Standard German reader editions
+    sg, gml = _build_subset_social_graph(clean_cases, f"{title_en} — Historical Social Graph", llm_attr)
+    (out_dir / "graph/social_graph.json").write_text(json.dumps(sg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out_dir / "graph/social_graph.graphml").write_text(gml, encoding="utf-8")
+
+    # Copy complete per-book EN & DE reader editions
     for bnum in book_nums:
         bm = BOOK_META[bnum]
-        src_de = ENR_ROOT / "google_drive_de" / bm["de_file"]
+        src_de = enr_root / "google_drive_de" / bm["de_file"]
         if src_de.exists():
-            shutil.copy2(src_de, out_dir / "layer2_enrichment/german_editions" / bm["de_file"])
+            shutil.copy2(src_de, out_dir / "reader_de" / bm["de_file"])
+        src_en = enr_root / bm["en_file"]
+        if src_en.exists():
+            shutil.copy2(src_en, out_dir / "reader_en" / bm["en_file"])
 
     # Build group-specific EN & DE Discovery Digests
     highlights = sorted(
@@ -478,23 +820,37 @@ def _package_one(
             len(str((r.get("en") or {}).get("highlight_quote_orig") or "")) if isinstance(r.get("en"), dict) else 0,
         ),
         reverse=True,
-    )[:25]
-    llm_attr = ", ".join(sorted(llm_models.keys())) or "Gemma-4-26B-A4B-it-MTP"
+    )[:30]
+
     en_dig = [
-        f"# {title_en} — Discovery Digest (Layer 2 AI Enrichment)",
+        f"# {title_en} — Discovery Digest (Layer 2 Dense 31B Enrichment)",
         "",
-        f"> **Provenance & Model-Scale Notice (v1.0):** Layer 2 AI translation & structured triage (`{llm_attr}`, `human_verified: false`). Note that **this v1.0 release used a smaller / more lightweight local open-weight model** for rapid translation (`Gemma-4-26B-A4B-it-MTP` sparse MoE with ~4B active parameters; plus `Gemma-4-12B-it-MTP` on part of the printed Fraktur edition). **Later editions (`v2.0+`) may re-translate the corpus using a larger model to further improve philological nuance and accuracy.** Primary Layer 1 diplomatic transcripts live separately in `data/{release_slug}_v1.parquet` and `volumes/`.",
+        f"> **Provenance & Epistemic Notice (`v1.0`):** Strictly separated Layer 2 AI translation, structured extraction & historical network analysis produced with dense **`{llm_attr}`** (`human_verified: false`). Primary Layer 1 diplomatic transcripts live independently at [`{l1_hf_repo}`](https://huggingface.co/datasets/{l1_hf_repo}) (`https://doi.org/{l1_version_doi or l1_concept_doi}`).",
         "",
-        f"- **Blocks:** `{len(clean_cases)}` · **Actors:** `{sg['n_actors']:,}` · **Places:** `{sg['n_places']:,}` · **Relations:** `{sg['n_edges']:,}`",
-        "- **Top Themes:** " + ", ".join(f"`{k}` ({v})" for k, v in tag_counts.most_common(12)),
+        f"- **Blocks:** `{len(clean_cases):,}` · **Actors:** `{sg['n_actors']:,}` · **Places:** `{sg['n_places']:,}` · **Relations:** `{sg['n_edges']:,}`",
+        "- **Top Themes:** " + ", ".join(f"`{k}` ({v})" for k, v in tag_counts.most_common(15)),
         "",
-        "## Top Highlights",
+        "## Most Mentioned Figures in the Social Graph",
         "",
+        "| Name | Mentions | Roles / Occupations | Places |",
+        "|---|---:|---|---|",
     ]
+    for n in [x for x in sg["nodes"] if x["kind"] == "actor"][:20]:
+        ro = ", ".join(sorted(set(n.get("roles", []) + n.get("occupations", []))))[:65]
+        pl = ", ".join(n.get("places", []))[:50]
+        en_dig.append(f"| **{n['label']}** | {n['mentions']} | {ro} | {pl} |")
+    en_dig.extend(["", "---", "", "## Top 30 Highlights", ""])
+
     de_dig = [
-        f"# {title_en} — Highlights auf Deutsch (Layer 2 KI-Übertragung)",
+        f"# {title_en} — Highlights auf Deutsch (Layer 2 KI-Übertragung, Dense 31B)",
         "",
-        f"> **Hinweis (v1.0 — leichtgewichtiges Übersetzungsmodell):** Maschinelle Handschriftenerkennung + moderne deutsche KI-Übertragung (`{llm_attr}`, `human_verified: false`). Für diese erste Ausgabe (`v1.0`) wurde bewusst ein kleineres bzw. leichtgewichtigeres lokales Modell eingesetzt; **spätere Ausgaben (`v2.0+`) werden ggf. mit einem größeren Modell neu übersetzt**, um die sprachliche und historische Genauigkeit weiter zu steigern.",
+        f"> **Hinweis (`v1.0` — Dense `31B`-Übertragung):** Streng getrennte Layer-2-KI-Übertragung in modernes Hochdeutsch und strukturiertes Personen-/Ortsnetzwerk (erstellt mit **`{llm_attr}`**, `human_verified: false`). Die unveränderten diplomatischen Originaltranskriptionen (Layer 1) befinden sich separat unter [`{l1_hf_repo}`](https://huggingface.co/datasets/{l1_hf_repo}).",
+        "",
+        f"- **Abschnitte:** `{len(clean_cases):,}` · **Personen:** `{sg['n_actors']:,}` · **Orte:** `{sg['n_places']:,}` · **Beziehungen:** `{sg['n_edges']:,}`",
+        "",
+        "---",
+        "",
+        "## Top 30 Highlights",
         "",
     ]
     for i, r in enumerate(highlights, 1):
@@ -506,120 +862,97 @@ def _package_one(
         if en.get("summary_en"):
             en_dig.append(f"\n{str(en['summary_en']).strip()}")
         if en.get("highlight_quote_orig"):
-            en_dig.append(f"\n> *Diplomatic HTR:* {str(en['highlight_quote_orig']).strip()}")
+            en_dig.append(f"\n> *Diplomatic HTR/OCR:* {str(en['highlight_quote_orig']).strip()}")
         en_dig.append("")
 
         de_txt = str(r.get("translation_de") or "").strip()
         de_hl = de_txt.splitlines()[0].lstrip("#* ").rstrip("* ") if de_txt else hl
         de_dig.append(f"### {i}. {de_hl}")
         de_dig.append(f"- **Quelle:** {bm['title_de']} · S. `{r['page_start']}–{r['page_end']}` · [Original bei bavarikon]({r['bavarikon_url']})")
-        de_dig.append(f"\n{de_txt[:1400]}\n")
+        de_dig.append(f"\n{de_txt[:1800]}\n")
 
-    (out_dir / "layer2_enrichment/DISCOVERY_DIGEST_EN.md").write_text("\n".join(en_dig), encoding="utf-8")
-    (out_dir / "layer2_enrichment/DISCOVERY_DIGEST_DE.md").write_text("\n".join(de_dig), encoding="utf-8")
+    (out_dir / "DISCOVERY_DIGEST_EN.md").write_text("\n".join(en_dig), encoding="utf-8")
+    (out_dir / "DISCOVERY_DIGEST_DE.md").write_text("\n".join(de_dig), encoding="utf-8")
 
-    # 3. Optional PDM 1.0 highlight images ONLY for Group A (ZERO images for Group B!)
-    n_images = 0
-    if include_pdm_highlights:
-        h_src = ENR_ROOT / "highlights"
-        if h_src.exists():
-            h_dst = out_dir / "highlights_pdm1"
-            h_dst.mkdir(parents=True, exist_ok=True)
-            allowed_prefixes = tuple(BOOK_META[b]["slug"] for b in book_nums)
-            for jp in sorted(h_src.glob("*.jpg")):
-                if jp.name.startswith(allowed_prefixes):
-                    shutil.copy2(jp, h_dst / jp.name)
-                    n_images += 1
-
-    # Totals
-    tot_pages = sum(v["n_pages"] for v in vol_summaries)
-    tot_nonblank = sum(v["n_nonblank_pages"] for v in vol_summaries)
-    tot_lines = sum(v["n_lines"] for v in vol_summaries)
-    tot_words = sum(v["n_words"] for v in vol_summaries)
-    med_conf = sorted(r["confidence"] for r in all_pages if not r["is_blank"] and r["confidence"] > 0)
-    overall_med = med_conf[len(med_conf) // 2] if med_conf else 0.0
     doi_line = f"https://doi.org/{zenodo_doi}" if zenodo_doi else "(Zenodo DOI pending upload)"
+    l1_doi_str = l1_version_doi or l1_concept_doi
+    tot_words = sum(int(c.get("n_words") or 0) for c in clean_cases)
 
-    # 4. README.md (Hugging Face YAML Dataset Card + Scholarly Documentation)
-    vol_rows_md = "\n".join(
-        f"| {v['book_num']} | [{v['title_de']}]({v['bavarikon_url']}) | {v['years']} | {v['script']} | `{v['image_license']}` | {v['n_pages']:,} | {v['n_words']:,} | {v['median_confidence']:.4f} |"
-        for v in vol_summaries
-    )
-    img_policy = (
-        f"Includes **{n_images} verified `PDM 1.0` open highlight page crops** in `highlights_pdm1/`; full scan stacks are linked directly via bavarikon/MDZ IIIF URLs (`PDM 1.0`)."
-        if include_pdm_highlights
-        else "**Contains ZERO raw scan images.** All 876 BSB/MDZ scans (`CC-BY-NC-SA-4.0`) remain hosted at bavarikon/MDZ and are referenced strictly by persistent IIIF & viewer URLs."
-    )
+    vol_lines = []
+    for bnum in book_nums:
+        bm = BOOK_META[bnum]
+        b_cnt = sum(1 for c in clean_cases if int(c["book_num"]) == bnum)
+        vol_lines.append(f"| {bnum} | [{bm['title_de']}]({bm['bavarikon_url']}) | {bm['years']} | `{bm['image_license']}` | {b_cnt:,} |")
+    vol_rows_md = "\n".join(vol_lines)
+
     readme = f"""---
 language:
-- de
 - en
+- de
 license: {hf_license}
-pretty_name: "{title_en}"
+pretty_name: "{title_en} — Layer 2 Bilingual Enrichment (EN + DE + Social Graph)"
 task_categories:
-- image-to-text
-- text-generation
 - translation
+- text-generation
+- summarization
 tags:
 - historical-documents
-- htr
-- ocr
 - early-modern-german
 - bavaria
 - digital-humanities
 - social-network-analysis
-- kraken
+- translation
 - rediscover
+- layer2-enrichment
 size_categories:
-- {("1K<n<10K" if tot_pages >= 1000 else "n<1K")}
+- {("1K<n<10K" if len(clean_cases) >= 1000 else "n<1K")}
 configs:
 - config_name: default
   data_files:
   - split: train
-    path: data/{release_slug}_v1.parquet
+    path: data/cases_en_de_v1.parquet
 ---
 
-# {title_en} (v1.0)
+# {title_en} — Layer 2 Bilingual Enrichment (`v1.0`)
 
 **{subtitle_en}**
 
-- **Permanent Zenodo DOI:** {doi_line}
-- **Hugging Face Dataset:** [`{hf_repo}`](https://huggingface.co/datasets/{hf_repo})
-- **Dataset License:** `{license_spdx}`
-- **Scale:** **{len(vol_summaries)} volumes · {tot_pages:,} pages ({tot_nonblank:,} non-blank) · {tot_lines:,} lines · {tot_words:,} words** · median HTR/OCR confidence **`{overall_med:.4f}`**
-- **Image Rights Policy:** {img_policy}
+- **Permanent Zenodo DOI (`v1.0`):** {doi_line}
+- **Hugging Face Dataset (Layer 2):** [`{hf_repo}`](https://huggingface.co/datasets/{hf_repo})
+- **Derived From (Layer 1 Diplomatic HTR/OCR):** [Zenodo `{l1_doi_str}`](https://doi.org/{l1_doi_str}) (Concept: [`{l1_concept_doi}`](https://doi.org/{l1_concept_doi})) · [`{l1_hf_repo}`](https://huggingface.co/datasets/{l1_hf_repo})
+- **Model Provenance:** Dense **`{llm_attr}`** (`disable_thinking=True`, two-pass EN structured JSON + DE Modern Standard German prose, `human_verified: false`)
+- **Dataset License:** `{license_spdx}` · **ZERO raw archival scan images included** (every block links directly to its persistent bavarikon viewer URL).
+- **Totals:** **`{len(clean_cases):,}` zero-truncation blocks · `{tot_words:,}` source words · `{sg['n_actors']:,}` historical actors · `{sg['n_places']:,}` places · `{sg['n_edges']:,}` relations**
 
-> **Scientific Rigor, Layer Separation & Translation Model Scale Notice:**
-> - **Layer 1 (`data/{release_slug}_v1.parquet` & `volumes/*.jsonl.gz`):** Unedited diplomatic machine HTR/OCR produced with open-weight Rediscover Kraken 7 `PP-OCRv6` models (`human_verified: false`).
-> - **Layer 2 (`layer2_enrichment/`):** Strictly separated local open-weight LLM (`{llm_attr}`) bilingual English + Modern Standard German translations, highlights digests, and extracted Actor–Place Social Graph (**{sg['n_actors']:,} actors · {sg['n_places']:,} places · {sg['n_edges']:,} relations**, `human_verified: false`). Never mix Layer 2 hypotheses with Layer 1 primary text.
-> - **Lightweight Translation Model Notice (v1.0):** Please note that **for this v1.0 release, a smaller / more lightweight local model was used for the Layer 2 translations** (`Gemma-4-26B-A4B-it-MTP` sparse MoE ~4B active parameters; plus `Gemma-4-12B-it-MTP` on part of the printed edition). **Later editions (`v2.0+`) may use a larger model to ensure improved historical and linguistic accuracy.**
+> **Strict Two-Layer Epistemic Separation:**
+> This dataset contains **only Layer 2 AI translations, structured entity/event extractions, reading editions, and historical social graphs** (`human_verified: false`). Primary diplomatic transcriptions remain strictly separated in [`{l1_hf_repo}`](https://huggingface.co/datasets/{l1_hf_repo}). Never mix Layer 2 hypotheses back into primary corpus witness counts or HTR training loops.
 
-## Included Volumes
+## Covered Volumes
 
-| # | Volume & Persistent bavarikon Link | Years | Script | Source Scan License | Pages | Words | Median Conf |
-|---:|---|---|---|---|---:|---:|---:|
+| # | Volume & Persistent bavarikon Link | Years | Source Scan License | Layer 2 Blocks |
+|---:|---|---|---|---:|
 {vol_rows_md}
 
 ## Package Structure
 
-- `data/{release_slug}_v1.parquet` — Unified zstd Parquet table of Layer 1 diplomatic page transcriptions (`human_verified: false`).
-- `volumes/*.jsonl.gz` — Per-volume gzipped JSONL transcripts with line-level baselines and confidences.
-- `volumes_summary.csv` & `volumes_summary.json` — Volume-level provenance & quality ledger.
-- `layer2_enrichment/` — Strictly separated bilingual `EN` + `DE` structured translations (`cases_en_de.jsonl.gz`), `DISCOVERY_DIGEST_EN.md`, `DISCOVERY_DIGEST_DE.md`, `german_editions/*.md`, and `social_graph.{{json,graphml}}`.
-{"- `highlights_pdm1/` — " + str(n_images) + " open `PDM 1.0` highlight page crops.\n" if include_pdm_highlights else ""}- `CITATION.cff`, `.zenodo.json`, `datapackage.json`, `QA_AUDIT_REPORT.json`, `SHA256SUMS.txt` — Reproducible archival metadata & checksums.
+- `data/cases_en_de_v1.parquet` — Unified zstd Parquet table of all bilingual blocks (`EN` headline, summary, full translation, `DE` Modern Standard German translation, tags, actors, places, relations, drama score, original diplomatic quote) for instant Hugging Face Dataset Viewer browsing.
+- `jsonl/cases_en_de.jsonl.gz` — Full nested gzipped JSONL records.
+- `graph/social_graph.json` & `graph/social_graph.graphml` — Gephi/Cytoscape-ready historical Actor–Place Social Graph (**{sg['n_actors']:,} actors · {sg['n_places']:,} places · {sg['n_edges']:,} relations**).
+- `DISCOVERY_DIGEST_EN.md` & `DISCOVERY_DIGEST_DE.md` — Top 30 ranked historical highlights in English and Modern Standard German.
+- `reader_en/*.md` & `reader_de/*.md` — Complete volume-by-volume reading editions in English and Modern Standard German.
+- `CITATION.cff`, `.zenodo.json`, `datapackage.json`, `QA_AUDIT_REPORT.json`, `SHA256SUMS.txt` — Reproducible archival metadata & checksums.
 
 ## Attribution & Citation
 
-Generated by the open-source **Rediscover** historical manuscript HTR/OCR & research platform (`https://github.com/frohrweck/Rediscover`) using local open-weight models (`frohrweck/rediscover-models` & `Gemma-4-26B-A4B-it-MTP`). Original archival scans courtesy of **{vol_summaries[0]['archive']}**.
+Generated by the open-source **Rediscover** historical manuscript HTR/OCR & research platform (`https://github.com/frohrweck/Rediscover`) using dense `{llm_attr}` on Layer 1 diplomatic transcripts derived from **{BOOK_META[book_nums[0]]['archive']}**.
 """
     (out_dir / "README.md").write_text(readme, encoding="utf-8")
 
-    # 5. CITATION.cff, .zenodo.json, datapackage.json
     cff = f"""cff-version: 1.2.0
-message: "If you use this dataset, please cite it using the metadata below."
-title: "{title_en} (v1.0)"
+message: "If you use this Layer 2 bilingual enrichment dataset, please cite it alongside its Layer 1 HTR/OCR source."
+title: "{title_en} — Layer 2 Bilingual Enrichment (v1.0)"
 version: "1.0.0"
-date-released: "2026-12-29"
+date-released: "{TODAY_ISO}"
 license: "{license_spdx}"
 authors:
   - family-names: "Rohrweck"
@@ -627,148 +960,183 @@ authors:
 repository-code: "https://github.com/frohrweck/Rediscover"
 url: "https://huggingface.co/datasets/{hf_repo}"
 {"doi: " + zenodo_doi + "\n" if zenodo_doi else ""}keywords:
-  - historical-htr
+  - historical-translation
   - early-modern-german
   - bavaria
   - bavarikon
   - digital-humanities
-  - kraken
+  - social-network-analysis
+  - knowledge-graph
 """
     (out_dir / "CITATION.cff").write_text(cff, encoding="utf-8")
 
+    rel_ids = [
+        {"identifier": f"https://huggingface.co/datasets/{hf_repo}", "relation": "isIdenticalTo", "scheme": "url"},
+        {"identifier": l1_concept_doi, "relation": "isDerivedFrom", "scheme": "doi"},
+        {"identifier": f"https://huggingface.co/datasets/{l1_hf_repo}", "relation": "isDerivedFrom", "scheme": "url"},
+        {"identifier": "https://github.com/frohrweck/Rediscover", "relation": "isSupplementTo", "scheme": "url"},
+    ]
+    if l1_version_doi and l1_version_doi != l1_concept_doi:
+        rel_ids.append({"identifier": l1_version_doi, "relation": "isDerivedFrom", "scheme": "doi"})
+
     zenodo_meta = {
-        "title": f"{title_en} (v1.0)",
+        "title": f"{title_en} — Layer 2 Bilingual Enrichment (v1.0)",
         "upload_type": "dataset",
         "description": (
-            f"{subtitle_en}. Layer 1 diplomatic HTR/OCR ({tot_pages:,} pages, {tot_words:,} words, human_verified: false) "
-            f"strictly separated from Layer 2 bilingual EN+DE translations and extracted historical social graph "
-            f"({sg['n_actors']:,} actors, {sg['n_places']:,} places, {sg['n_edges']:,} relations). "
-            f"Note on Translation Model Scale (v1.0): For this v1.0 release, a smaller / more lightweight local open-weight model "
-            f"({llm_attr}) was used for the Layer 2 translations; later editions (v2.0+) may use a larger model to ensure improved accuracy. "
-            f"{img_policy}"
+            f"{subtitle_en}. Strictly separated Layer 2 bilingual English + Modern Standard German translations, "
+            f"structured case/event triage, reading editions, and extracted historical Actor-Place Social Graph "
+            f"({len(clean_cases):,} zero-truncation blocks, {sg['n_actors']:,} actors, {sg['n_places']:,} places, {sg['n_edges']:,} relations) "
+            f"generated with dense {llm_attr} (human_verified: false). Derived from Layer 1 diplomatic HTR/OCR "
+            f"(https://doi.org/{l1_doi_str} / https://huggingface.co/datasets/{l1_hf_repo}). Contains ZERO raw archival images."
         ),
         "creators": [{"name": "Rohrweck, Florian", "affiliation": "Rediscover Project"}],
         "license": zenodo_license,
         "version": "1.0.0",
-        "publication_date": "2026-12-29",
-        "language": "deu",
-        "keywords": ["HTR", "OCR", "Early Modern German", "Bavaria", "bavarikon", "Digital Humanities", "Kraken", "Social Network Analysis"],
-        "related_identifiers": [
-            {"identifier": f"https://huggingface.co/datasets/{hf_repo}", "relation": "isIdenticalTo", "scheme": "url"},
-            {"identifier": "https://github.com/frohrweck/Rediscover", "relation": "isSupplementTo", "scheme": "url"},
-        ],
+        "publication_date": TODAY_ISO,
+        "language": "eng",
+        "keywords": ["Digital Humanities", "Early Modern German", "Bavaria", "bavarikon", "Translation", "Social Network Analysis", "Knowledge Graph", "Layer 2 Enrichment"],
+        "related_identifiers": rel_ids,
     }
-    (out_dir / ".zenodo.json").write_text(json.dumps(zenodo_meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / ".zenodo.json").write_text(json.dumps(zenodo_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    # 6. Automated Zero-Leakage QA Audit
-    leaks: list[str] = []
-    for p in sorted(out_dir.rglob("*")):
-        if not p.is_file() or p.suffix in (".jpg", ".parquet", ".gz", ".zip"):
-            continue
-        txt = p.read_text(encoding="utf-8", errors="ignore")
-        for pat in FORBIDDEN_PATTERNS:
-            if re.search(pat, txt, flags=re.IGNORECASE):
-                leaks.append(f"{p.relative_to(out_dir)} matched {pat}")
-    # Also scan compressed JSONL & Parquet string representation for path leaks
-    for gp in sorted(out_dir.rglob("*.jsonl.gz")):
-        with gzip.open(gp, "rt", encoding="utf-8") as fh:
-            sample_txt = fh.read()
-        for pat in FORBIDDEN_PATTERNS:
-            if re.search(pat, sample_txt, flags=re.IGNORECASE):
-                leaks.append(f"{gp.relative_to(out_dir)} matched {pat}")
-    if leaks:
-        raise RuntimeError(f"ZERO-LEAKAGE QA FAILED for {release_slug}:\n" + "\n".join(leaks[:20]))
+    # Hard Layer-2-Only & Zero-Image assertions
+    assert not list(out_dir.rglob("*.jpg")) and not list(out_dir.rglob("*.png")), "Layer 2 release must contain ZERO raw images!"
+    _scan_zero_leaks(out_dir, release_slug)
 
     qa_report = {
         "release_slug": release_slug,
+        "layer": "layer2_bilingual_enrichment_only",
+        "version": "1.0.0",
         "license": license_spdx,
-        "n_volumes": len(vol_summaries),
-        "n_pages": tot_pages,
-        "n_nonblank_pages": tot_nonblank,
-        "n_lines": tot_lines,
-        "n_words": tot_words,
-        "median_confidence": round(overall_med, 4),
-        "n_layer2_blocks": len(clean_cases),
+        "derived_from_layer1_doi": l1_doi_str,
+        "derived_from_layer1_concept_doi": l1_concept_doi,
+        "n_volumes": len(book_nums),
+        "n_blocks": len(clean_cases),
+        "n_source_words": tot_words,
+        "n_parse_errors": n_parse_err,
+        "n_empty_de_blocks": n_empty_de,
         "social_graph": {"actors": sg["n_actors"], "places": sg["n_places"], "edges": sg["n_edges"]},
-        "n_raw_images_bundled": n_images,
-        "htr_models_used": dict(model_files),
-        "llm_models_used": dict(llm_models),
+        "n_raw_images_bundled": 0,
+        "llm_models_en": dict(llm_models_en),
+        "llm_models_de": dict(llm_models_de),
         "zero_path_or_pii_leaks_verified": True,
         "human_verified": False,
     }
-    (out_dir / "QA_AUDIT_REPORT.json").write_text(json.dumps(qa_report, indent=2, ensure_ascii=False), encoding="utf-8")
+    (out_dir / "QA_AUDIT_REPORT.json").write_text(json.dumps(qa_report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    # 7. datapackage.json + SHA256SUMS.txt
-    files_for_dp = [p for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name not in ("SHA256SUMS.txt", "datapackage.json")]
-    dp = {
-        "profile": "data-package",
-        "name": release_slug.replace("_", "-"),
-        "title": title_en,
-        "version": "1.0.0",
-        "licenses": [{"name": license_spdx}],
-        "resources": [
-            {"path": str(p.relative_to(out_dir)).replace("\\", "/"), "bytes": p.stat().st_size, "hash": f"sha256:{_sha256(p)}"}
-            for p in files_for_dp
-        ],
-    }
-    (out_dir / "datapackage.json").write_text(json.dumps(dp, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    all_files = [p for p in sorted(out_dir.rglob("*")) if p.is_file() and p.name != "SHA256SUMS.txt"]
-    sums = [f"{_sha256(p)}  {str(p.relative_to(out_dir)).replace(chr(92), '/')}" for p in all_files]
-    (out_dir / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
-
-    # 8. Build 1-click Zenodo ZIP archive
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for p in sorted(out_dir.rglob("*")):
-            if p.is_file():
-                zf.write(p, arcname=str(p.relative_to(out_dir)).replace("\\", "/"))
-
+    n_files = _finalize_package(out_dir, zip_path, release_slug, f"{title_en} — Layer 2 Bilingual Enrichment", "1.0.0", license_spdx)
     qa_report["release_dir"] = str(out_dir)
     qa_report["zenodo_zip"] = str(zip_path)
     qa_report["zenodo_zip_mb"] = round(zip_path.stat().st_size / (1024 * 1024), 2)
-    qa_report["n_files_verified"] = len(all_files) + 1
+    qa_report["n_files_verified"] = n_files
     return qa_report
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--doi-rural", default="", help="Zenodo DOI for Group A (bavarian-rural-courts-htr)")
-    ap.add_argument("--doi-revolt", default="", help="Zenodo DOI for Group B (bavarian-peasant-revolt-1705-ocr)")
+    ap = argparse.ArgumentParser(description="Package 4 strictly split Layer 1 (v2.0) + Layer 2 (v1.0, dense 31B) bavarikon releases")
+    ap.add_argument("--enr-dir", default="data/exports/bavarikon_rural_courts/enrichment_v2_31b", help="Source dense 31B enrichment directory")
+    ap.add_argument("--doi-rural-l1", default="", help="Reserved Zenodo v2.0 DOI for bavarian-rural-courts-htr")
+    ap.add_argument("--doi-rural-l2", default="", help="Reserved Zenodo v1.0 DOI for bavarian-rural-courts-enrichment")
+    ap.add_argument("--doi-revolt-l1", default="", help="Reserved Zenodo v2.0 DOI for bavarian-peasant-revolt-1705-ocr")
+    ap.add_argument("--doi-revolt-l2", default="", help="Reserved Zenodo v1.0 DOI for bavarian-peasant-revolt-1705-enrichment")
     args = ap.parse_args()
 
     t0 = time.time()
-    all_cases = [json.loads(l) for l in (ENR_ROOT / "cases.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    enr_root = Path(args.enr_dir)
+    if not enr_root.is_absolute():
+        enr_root = ROOT / enr_root
 
-    rep_a = _package_one(
+    all_cases = [json.loads(l) for l in (enr_root / "cases.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    en_model_map: dict[str, str] = {}
+    for l in (enr_root / "blocks_en.jsonl").read_text(encoding="utf-8").splitlines():
+        if l.strip():
+            r0 = json.loads(l)
+            en_model_map[r0["block_id"]] = str(r0.get("llm_model") or "google/gemma-4-31b-it")
+    de_model_map: dict[str, str] = {}
+    for l in (enr_root / "blocks_de.jsonl").read_text(encoding="utf-8").splitlines():
+        if l.strip():
+            r0 = json.loads(l)
+            de_model_map[r0["block_id"]] = str(r0.get("llm_model") or "google/gemma-4-31b-it")
+
+    r1 = _package_layer1(
         release_slug="bavarian_rural_courts_htr",
         hf_repo="frohrweck/bavarian-rural-courts-htr",
+        l2_hf_repo="frohrweck/bavarian-rural-courts-enrichment",
         title_en="Bavarian Rural Courts & Council Manuscripts HTR Corpus (Wasserburg am Inn & Hofmark Brandstetten, 1598–1799)",
-        subtitle_en="First machine-readable diplomatic HTR, bilingual EN+DE translations, and village social graph of 4 previously untranscribed Public Domain (PDM 1.0) Early Modern Bavarian archival court & council books",
+        subtitle_en="First machine-readable Layer 1 diplomatic HTR of 4 previously untranscribed Public Domain (PDM 1.0) Early Modern Bavarian archival court & council books",
         license_spdx="CC-BY-4.0",
         hf_license="cc-by-4.0",
         zenodo_license="cc-by-4.0",
         book_nums=[1, 2, 3, 4],
         include_pdm_highlights=True,
-        all_cases=all_cases,
-        zenodo_doi=args.doi_rural.strip(),
+        enr_root=enr_root,
+        zenodo_doi=args.doi_rural_l1.strip(),
+        concept_doi=RURAL_CONCEPT_DOI,
+        v1_doi=RURAL_V1_DOI,
+        l2_zenodo_doi=args.doi_rural_l2.strip(),
     )
-    print(f"[OK] GROUP A (CC-BY-4.0): {rep_a['n_pages']} pp, {rep_a['n_words']:,} words, {rep_a['n_raw_images_bundled']} PDM1 imgs -> {rep_a['zenodo_zip']} ({rep_a['zenodo_zip_mb']} MB)", flush=True)
+    print(f"[OK 1/4] RURAL COURTS L1 v2.0 (CC-BY-4.0): {r1['n_pages']} pp, {r1['n_words']:,} words, {r1['n_raw_images_bundled']} PDM1 imgs -> {r1['zenodo_zip']} ({r1['zenodo_zip_mb']} MB)", flush=True)
 
-    rep_b = _package_one(
+    r2 = _package_layer2(
+        release_slug="bavarian_rural_courts_enrichment",
+        hf_repo="frohrweck/bavarian-rural-courts-enrichment",
+        l1_hf_repo="frohrweck/bavarian-rural-courts-htr",
+        l1_concept_doi=RURAL_CONCEPT_DOI,
+        l1_version_doi=args.doi_rural_l1.strip() or RURAL_V1_DOI,
+        title_en="Bavarian Rural Courts & Council Manuscripts (Wasserburg am Inn & Hofmark Brandstetten, 1598–1799)",
+        subtitle_en="Dense google/gemma-4-31b-it bilingual EN+DE translations, small-town drama digests, and village Actor-Place Social Graph derived from 4 Early Modern Bavarian court & council books",
+        license_spdx="CC-BY-4.0",
+        hf_license="cc-by-4.0",
+        zenodo_license="cc-by-4.0",
+        book_nums=[1, 2, 3, 4],
+        enr_root=enr_root,
+        all_cases=all_cases,
+        en_model_map=en_model_map,
+        de_model_map=de_model_map,
+        zenodo_doi=args.doi_rural_l2.strip(),
+    )
+    print(f"[OK 2/4] RURAL COURTS L2 v1.0 (CC-BY-4.0): {r2['n_blocks']} blocks, {r2['social_graph']['actors']:,} actors, {r2['social_graph']['edges']:,} edges -> {r2['zenodo_zip']} ({r2['zenodo_zip_mb']} MB)", flush=True)
+
+    r3 = _package_layer1(
         release_slug="bavarian_peasant_revolt_1705_ocr",
         hf_repo="frohrweck/bavarian-peasant-revolt-1705-ocr",
-        title_en="Bavarian Peasant Revolt 1705/06 Complete 3-Part Acts OCR & Bilingual Edition (Riezler & Wallmenich, 1912–1915)",
-        subtitle_en="Complete 3-part historical source edition OCR, bilingual EN+DE translations, and historical actor-place social graph of the 1705/06 Bavarian Peasant Revolt against Habsburg occupation (zero raw images)",
+        l2_hf_repo="frohrweck/bavarian-peasant-revolt-1705-enrichment",
+        title_en="Bavarian Peasant Revolt 1705/06 Complete 3-Part Acts OCR Corpus (Riezler & Wallmenich, 1912–1915)",
+        subtitle_en="Complete 3-part historical source edition Layer 1 diplomatic OCR of the 1705/06 Bavarian Peasant Revolt against Habsburg occupation (zero raw images)",
         license_spdx="CC-BY-NC-SA-4.0",
         hf_license="cc-by-nc-sa-4.0",
         zenodo_license="cc-by-nc-sa-4.0",
         book_nums=[6, 5],
         include_pdm_highlights=False,
-        all_cases=all_cases,
-        zenodo_doi=args.doi_revolt.strip(),
+        enr_root=enr_root,
+        zenodo_doi=args.doi_revolt_l1.strip(),
+        concept_doi=REVOLT_CONCEPT_DOI,
+        v1_doi=REVOLT_V1_DOI,
+        l2_zenodo_doi=args.doi_revolt_l2.strip(),
     )
-    print(f"[OK] GROUP B (CC-BY-NC-SA-4.0): {rep_b['n_pages']} pp, {rep_b['n_words']:,} words, {rep_b['n_raw_images_bundled']} imgs -> {rep_b['zenodo_zip']} ({rep_b['zenodo_zip_mb']} MB)", flush=True)
-    print(f"\nBOTH RELEASES PACKAGED & ZERO-LEAKAGE AUDITED in {time.time() - t0:.1f}s!", flush=True)
+    print(f"[OK 3/4] PEASANT REVOLT L1 v2.0 (CC-BY-NC-SA-4.0): {r3['n_pages']} pp, {r3['n_words']:,} words, {r3['n_raw_images_bundled']} imgs -> {r3['zenodo_zip']} ({r3['zenodo_zip_mb']} MB)", flush=True)
+
+    r4 = _package_layer2(
+        release_slug="bavarian_peasant_revolt_1705_enrichment",
+        hf_repo="frohrweck/bavarian-peasant-revolt-1705-enrichment",
+        l1_hf_repo="frohrweck/bavarian-peasant-revolt-1705-ocr",
+        l1_concept_doi=REVOLT_CONCEPT_DOI,
+        l1_version_doi=args.doi_revolt_l1.strip() or REVOLT_V1_DOI,
+        title_en="Bavarian Peasant Revolt 1705/06 Complete 3-Part Acts (Riezler & Wallmenich, 1912–1915)",
+        subtitle_en="Dense google/gemma-4-31b-it bilingual EN+DE translations, uprising highlights digests, and historical Actor-Place Social Graph of the 1705/06 Bavarian Peasant Revolt (zero raw images)",
+        license_spdx="CC-BY-NC-SA-4.0",
+        hf_license="cc-by-nc-sa-4.0",
+        zenodo_license="cc-by-nc-sa-4.0",
+        book_nums=[6, 5],
+        enr_root=enr_root,
+        all_cases=all_cases,
+        en_model_map=en_model_map,
+        de_model_map=de_model_map,
+        zenodo_doi=args.doi_revolt_l2.strip(),
+    )
+    print(f"[OK 4/4] PEASANT REVOLT L2 v1.0 (CC-BY-NC-SA-4.0): {r4['n_blocks']} blocks, {r4['social_graph']['actors']:,} actors, {r4['social_graph']['edges']:,} edges -> {r4['zenodo_zip']} ({r4['zenodo_zip_mb']} MB)", flush=True)
+
+    print(f"\nALL 4 SPLIT RELEASES PACKAGED & ZERO-LEAKAGE AUDITED in {time.time() - t0:.1f}s!", flush=True)
     return 0
 
 

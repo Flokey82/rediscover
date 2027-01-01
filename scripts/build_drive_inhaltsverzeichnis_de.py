@@ -85,11 +85,14 @@ def _extract_de_heading_and_snippet(text: str, max_snippet: int = 190) -> tuple[
     return heading, body
 
 
-def build_bavarikon_index() -> Path:
-    base = ROOT / "data/exports/bavarikon_rural_courts/enrichment"
+def build_bavarikon_index(enr_subdir: str = "enrichment_v2_31b") -> Path:
+    base = ROOT / "data/exports/bavarikon_rural_courts" / enr_subdir
+    if not base.exists():
+        base = ROOT / "data/exports/bavarikon_rural_courts/enrichment"
     gd_dir = base / "google_drive_de"
     cases_fp = base / "cases.jsonl"
     rows = [json.loads(ln) for ln in cases_fp.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    n_rows_de = f"{len(rows):,}".replace(",", ".")
 
     BOOK_META = {
         1: (
@@ -145,7 +148,7 @@ def build_bavarikon_index() -> Path:
         "# Inhaltsverzeichnis & Lese-Wegweiser",
         "## Bayerische Dorfgerichte, Ratsprotokolle & Bauernaufstand (1598–1799)",
         "",
-        "Willkommen! Dieses Inhaltsverzeichnis gibt dir einen schnellen Überblick über **alle 6 Bände** in diesem Ordner (insgesamt **1.327 übersetzte Abschnitte** aus über **2.000 historischen Seiten**), damit du direkt dort einsteigen kannst, was dich am meisten interessiert — ohne alle Dateien einzeln durchsuchen zu müssen.",
+        f"Willkommen! Dieses Inhaltsverzeichnis gibt dir einen schnellen Überblick über **alle 6 Bände** in diesem Ordner (insgesamt **{n_rows_de} übersetzte Abschnitte** aus über **2.000 historischen Seiten**, neu übertragen mit dem großen dichten Sprachmodell `google/gemma-4-31b-it`), damit du direkt dort einsteigen kannst, was dich am meisten interessiert — ohne alle Dateien einzeln durchsuchen zu müssen.",
         "",
         "> **Tipp für den Einstieg:** Wenn du erst einmal gemütlich schmökern willst, öffne zuerst **`00_Kleinstadt_Chaos_Highlights_DE.md`** — dort sind die spannendsten und kuriosesten Geschichten aus allen 6 Bänden schon handverlesen gesammelt.",
         "> **Original-Handschriften:** Im Unterordner **`Original_Transkriptionen_Diplomatisch/`** findest du zu jedem Band auch die ungekürzte diplomatische Original-Transkription (genau wie es in der Handschrift steht), und jeder Eintrag enthält einen direkten Link zum kostenlosen Scan bei *bavarikon*.",
