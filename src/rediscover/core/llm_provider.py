@@ -153,6 +153,7 @@ def build_chat_request(
     disable_thinking: bool = True,
     api_key: str | None = None,
     lemonade_url: str = LEMONADE_CHAT_URL,
+    provider_sort: str | None = None,
 ) -> tuple[str, dict[str, str], dict[str, Any]]:
     """Build (url, headers, JSON payload) for either local Lemonade or OpenRouter."""
     prov = provider.lower().strip()
@@ -182,6 +183,9 @@ def build_chat_request(
         if disable_thinking:
             # OpenRouter standard reasoning control (prevents Gemma-4 / reasoning models from burning tokens)
             payload["reasoning"] = {"effort": "none", "exclude": True}
+        if provider_sort:
+            # OpenRouter provider routing preference (e.g. "price", "throughput", "latency")
+            payload["provider"] = {"sort": provider_sort}
         return OPENROUTER_CHAT_URL, headers, payload
 
     if prov == "lemonade":
@@ -190,6 +194,24 @@ def build_chat_request(
         return lemonade_url, headers, payload
 
     raise ValueError(f"Unsupported LLM provider: {provider!r} (expected 'lemonade' or 'openrouter')")
+
+
+_REP_LOOP_RE = re.compile(r"(\b\w{2,15}\b)(?:[\s,;:.]+\1){8,}", re.IGNORECASE)
+
+
+def is_degenerate_repetition_loop(text: str) -> bool:
+    """Detect quantized-provider degenerate repetition loops (e.g. 'our our our our...')."""
+    s = (text or "").strip()
+    if not s:
+        return False
+    if _REP_LOOP_RE.search(s):
+        return True
+    toks = re.findall(r"\b\w{2,15}\b", s.lower())
+    if len(toks) >= 24:
+        top_cnt = max((toks.count(w) for w in set(toks[:20])), default=0)
+        if (top_cnt / float(len(toks))) >= 0.65:
+            return True
+    return False
 
 
 def chat_completion_text(
@@ -205,22 +227,31 @@ def chat_completion_text(
     max_retries: int = 5,
     tracker: UsageTracker | None = None,
     api_key: str | None = None,
+    provider_sort: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Send a chat completion request with robust retries and return (content_text, raw_response)."""
-    url, headers, payload = build_chat_request(
-        provider=provider,
-        model=model,
-        system_prompt=system_prompt,
-        user_prompt=user_prompt,
-        max_tokens=max_tokens,
-        temperature=temperature,
-        disable_thinking=disable_thinking,
-        api_key=api_key,
-    )
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    """Send a chat completion request with robust retries and return (content_text, raw_response).
+
+    If a cheap price-sorted OpenRouter endpoint triggers a degenerate repetition loop
+    (e.g. 'our our our...'), retries automatically drop `provider_sort` and nudge temperature
+    so OpenRouter routes to a different healthy backend and breaks the loop immediately.
+    """
     last_err: Exception | None = None
+    cur_sort = provider_sort
+    cur_temp = temperature
 
     for attempt in range(1, max_retries + 1):
+        url, headers, payload = build_chat_request(
+            provider=provider,
+            model=model,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            max_tokens=max_tokens,
+            temperature=cur_temp,
+            disable_thinking=disable_thinking,
+            api_key=api_key,
+            provider_sort=cur_sort,
+        )
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         try:
             req = urllib.request.Request(url, data=data, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -233,6 +264,11 @@ def chat_completion_text(
             if not content:
                 finish = choice.get("finish_reason")
                 raise ValueError(f"Empty completion content returned (finish_reason={finish})")
+            if is_degenerate_repetition_loop(content):
+                # Switch off cheapest provider & bump temperature so next attempt breaks the loop
+                cur_sort = None
+                cur_temp = max(cur_temp, 0.35)
+                raise ValueError(f"Degenerate repetition loop detected: {content[:120]}")
             if tracker is not None:
                 tracker.record(body.get("usage"), model=model, provider=provider)
             return content, body
@@ -250,14 +286,19 @@ def chat_completion_text(
             wait_s = float(retry_after) if (retry_after and retry_after.replace(".", "", 1).isdigit()) else min(30.0, 2.5 * (2 ** (attempt - 1)))
             if tracker is not None:
                 tracker.record_retry()
+            if attempt >= 2:
+                cur_sort = None
             if attempt < max_retries:
                 time.sleep(wait_s)
         except Exception as exc:
             last_err = exc
             if tracker is not None:
                 tracker.record_retry()
+            if attempt >= 2:
+                cur_sort = None
+                cur_temp = max(cur_temp, 0.35)
             if attempt < max_retries:
-                time.sleep(min(20.0, 2.5 * attempt))
+                time.sleep(min(20.0, 2.0 * attempt))
 
     raise RuntimeError(f"{provider} call failed ({model}) after {max_retries} attempts: {last_err}")
 
@@ -296,10 +337,14 @@ def chat_completion_json(
     max_retries: int = 4,
     tracker: UsageTracker | None = None,
     api_key: str | None = None,
+    provider_sort: str | None = None,
 ) -> dict[str, Any]:
     """Call chat completion and return a validated JSON dict (retrying on malformed JSON)."""
     last_err: Exception | None = None
     for attempt in range(1, max_retries + 1):
+        # On retry, drop cheapest-provider pinning and nudge temperature to escape quantized loops
+        eff_sort = provider_sort if attempt == 1 else None
+        eff_temp = temperature if attempt == 1 else max(temperature, 0.35)
         try:
             text, _ = chat_completion_text(
                 provider=provider,
@@ -307,12 +352,13 @@ def chat_completion_json(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 max_tokens=max_tokens,
-                temperature=temperature,
+                temperature=eff_temp,
                 disable_thinking=disable_thinking,
                 timeout=timeout,
                 max_retries=2,
                 tracker=tracker,
                 api_key=api_key,
+                provider_sort=eff_sort,
             )
             parsed = extract_json_object(text)
             if required_any_keys and not any(parsed.get(k) for k in required_any_keys):

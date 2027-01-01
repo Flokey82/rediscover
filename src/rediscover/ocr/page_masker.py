@@ -125,21 +125,6 @@ class ArchivalPageMasker:
         has_bleed = fracs["facing_bleed"] >= 0.018
         has_artifact = fracs["archive_artifact"] >= 0.015
 
-        bleed_side: str | None = None
-        bleed_touches_outer_edge = False
-        bleed_width_norm = 0.0
-        if has_bleed:
-            b_xs = np.where(bleed_mask)[1]
-            bleed_cx = float(b_xs.mean()) / float(self.input_size)
-            bleed_side = "left" if bleed_cx < 0.5 else "right"
-            bleed_width_norm = (float(b_xs.max() - b_xs.min() + 1)) / float(self.input_size)
-            # Require continuous bleed contact along >= 35% of the clipped outer border height
-            # (prevents an interior margin patch that grazes 1 corner pixel from triggering!)
-            edge_w = max(4, int(0.03 * self.input_size))
-            edge_strip = bleed_mask[:, :edge_w] if bleed_side == "left" else bleed_mask[:, -edge_w:]
-            edge_row_frac = float(edge_strip.any(axis=1).mean())
-            bleed_touches_outer_edge = edge_row_frac >= 0.35
-
         spine_x_norm: float | None = None
         spine_h_frac = 0.0
         spine_ys, spine_xs = np.where(class_map == 4)
@@ -147,6 +132,43 @@ class ArchivalPageMasker:
             spine_x_norm = round(float(np.median(spine_xs)) / float(self.input_size), 4)
             # Use true vertical row coverage (not max-min span) so two disconnected dots cannot spoof a spine!
             spine_h_frac = float(len(np.unique(spine_ys))) / float(self.input_size)
+
+        bleed_side: str | None = None
+        bleed_touches_outer_edge = False
+        bleed_width_norm = 0.0
+        if has_bleed:
+            # Thick bound codices (e.g., DigiVatLib) can exhibit a thin fore-edge block on the
+            # opposite border alongside real facing-page bleed outside the spine. Anchor side
+            # measurement to the detected tall spine when present so opposite-edge pixels never
+            # flip `bleed_side` or inflate `bleed_width_norm` to ~1.0!
+            s_w = self.input_size
+            side_mask = bleed_mask
+            if spine_x_norm is not None and spine_h_frac >= 0.42:
+                if 0.03 <= spine_x_norm <= 0.34:
+                    left_sub = bleed_mask.copy()
+                    left_sub[:, int(round(min(1.0, spine_x_norm + 0.06) * s_w)) :] = False
+                    if int(left_sub.sum()) >= int(0.010 * total_px):
+                        bleed_side = "left"
+                        side_mask = left_sub
+                elif 0.66 <= spine_x_norm <= 0.97:
+                    right_sub = bleed_mask.copy()
+                    right_sub[:, : int(round(max(0.0, spine_x_norm - 0.06) * s_w))] = False
+                    if int(right_sub.sum()) >= int(0.010 * total_px):
+                        bleed_side = "right"
+                        side_mask = right_sub
+
+            b_xs = np.where(side_mask)[1]
+            if len(b_xs) > 0:
+                if bleed_side is None:
+                    bleed_cx = float(b_xs.mean()) / float(s_w)
+                    bleed_side = "left" if bleed_cx < 0.5 else "right"
+                bleed_width_norm = (float(b_xs.max() - b_xs.min() + 1)) / float(s_w)
+                # Require continuous bleed contact along >= 35% of the clipped outer border height
+                # (prevents an interior margin patch that grazes 1 corner pixel from triggering!)
+                edge_w = max(4, int(0.03 * s_w))
+                edge_strip = side_mask[:, :edge_w] if bleed_side == "left" else side_mask[:, -edge_w:]
+                edge_row_frac = float(edge_strip.any(axis=1).mean())
+                bleed_touches_outer_edge = edge_row_frac >= 0.35
 
         # Check whether this is a multi-fragment conservation sheet (>= 3 pieces, or >= 2 pieces with
         # no central double-spread spine!) vs. a ragged single scrap vs. a proper bound codex page.
