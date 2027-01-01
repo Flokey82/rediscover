@@ -1,0 +1,1949 @@
+{
+  "original_18_routes": {
+    "n_eval_folios": 185,
+    "overall_route_top1_acc": 0.8108,
+    "overall_route_top2_acc": 0.9027,
+    "overall_script_acc": 0.9405,
+    "overall_region_acc": 0.8541,
+    "century_mae": 1.19,
+    "mean_latency_ms_per_page": 227.6,
+    "tiebreaker_enabled": false,
+    "tiebreaker_triggered": 0,
+    "tiebreaker_flipped": 0,
+    "per_route": {
+      "arabic_documentary": {
+        "n": 10,
+        "route_ok": 8,
+        "top2_ok": 9,
+        "script_ok": 9,
+        "region_ok": 10,
+        "route_acc": 0.8,
+        "top2_acc": 0.9,
+        "script_acc": 0.9
+      },
+      "arabic_maghrebi": {
+        "n": 10,
+        "route_ok": 9,
+        "top2_ok": 10,
+        "script_ok": 10,
+        "region_ok": 8,
+        "route_acc": 0.9,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      },
+      "arabic_naskh": {
+        "n": 12,
+        "route_ok": 6,
+        "top2_ok": 10,
+        "script_ok": 12,
+        "region_ok": 10,
+        "route_acc": 0.5,
+        "top2_acc": 0.833,
+        "script_acc": 1.0
+      },
+      "armenian_bolorgir": {
+        "n": 10,
+        "route_ok": 7,
+        "top2_ok": 7,
+        "script_ok": 7,
+        "region_ok": 6,
+        "route_acc": 0.7,
+        "top2_acc": 0.7,
+        "script_acc": 0.7
+      },
+      "coptic_codex": {
+        "n": 10,
+        "route_ok": 10,
+        "top2_ok": 10,
+        "script_ok": 10,
+        "region_ok": 10,
+        "route_acc": 1.0,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      },
+      "ethiopic_geez": {
+        "n": 8,
+        "route_ok": 7,
+        "top2_ok": 7,
+        "script_ok": 7,
+        "region_ok": 6,
+        "route_acc": 0.875,
+        "top2_acc": 0.875,
+        "script_acc": 0.875
+      },
+      "european_early_modern": {
+        "n": 9,
+        "route_ok": 6,
+        "top2_ok": 7,
+        "script_ok": 9,
+        "region_ok": 5,
+        "route_acc": 0.667,
+        "top2_acc": 0.778,
+        "script_acc": 1.0
+      },
+      "german_kanzlei": {
+        "n": 12,
+        "route_ok": 11,
+        "top2_ok": 12,
+        "script_ok": 12,
+        "region_ok": 11,
+        "route_acc": 0.917,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      },
+      "german_kurrent": {
+        "n": 12,
+        "route_ok": 11,
+        "top2_ok": 11,
+        "script_ok": 12,
+        "region_ok": 11,
+        "route_acc": 0.917,
+        "top2_acc": 0.917,
+        "script_acc": 1.0
+      },
+      "greek_byzantine": {
+        "n": 5,
+        "route_ok": 3,
+        "top2_ok": 5,
+        "script_ok": 4,
+        "region_ok": 4,
+        "route_acc": 0.6,
+        "top2_acc": 1.0,
+        "script_acc": 0.8
+      },
+      "greek_papyrus": {
+        "n": 4,
+        "route_ok": 3,
+        "top2_ok": 3,
+        "script_ok": 3,
+        "region_ok": 4,
+        "route_acc": 0.75,
+        "top2_acc": 0.75,
+        "script_acc": 0.75
+      },
+      "greek_uncial": {
+        "n": 5,
+        "route_ok": 2,
+        "top2_ok": 5,
+        "script_ok": 4,
+        "region_ok": 2,
+        "route_acc": 0.4,
+        "top2_acc": 1.0,
+        "script_acc": 0.8
+      },
+      "hebrew_genizah": {
+        "n": 20,
+        "route_ok": 15,
+        "top2_ok": 17,
+        "script_ok": 17,
+        "region_ok": 18,
+        "route_acc": 0.75,
+        "top2_acc": 0.85,
+        "script_acc": 0.85
+      },
+      "latin_medieval": {
+        "n": 20,
+        "route_ok": 15,
+        "top2_ok": 16,
+        "script_ok": 20,
+        "region_ok": 16,
+        "route_acc": 0.75,
+        "top2_acc": 0.8,
+        "script_acc": 1.0
+      },
+      "sanskrit_devanagari": {
+        "n": 8,
+        "route_ok": 8,
+        "top2_ok": 8,
+        "script_ok": 8,
+        "region_ok": 8,
+        "route_acc": 1.0,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      },
+      "slavonic_cyrillic": {
+        "n": 6,
+        "route_ok": 5,
+        "top2_ok": 6,
+        "script_ok": 6,
+        "region_ok": 5,
+        "route_acc": 0.833,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      },
+      "syriac_codex": {
+        "n": 12,
+        "route_ok": 12,
+        "top2_ok": 12,
+        "script_ok": 12,
+        "region_ok": 12,
+        "route_acc": 1.0,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      },
+      "western_humanist_16c": {
+        "n": 12,
+        "route_ok": 12,
+        "top2_ok": 12,
+        "script_ok": 12,
+        "region_ok": 12,
+        "route_acc": 1.0,
+        "top2_acc": 1.0,
+        "script_acc": 1.0
+      }
+    },
+    "confusion": {
+      "arabic_documentary": {
+        "arabic_documentary": 8,
+        "hebrew_genizah": 1,
+        "arabic_naskh": 1
+      },
+      "arabic_maghrebi": {
+        "arabic_maghrebi": 9,
+        "syriac_codex": 1
+      },
+      "arabic_naskh": {
+        "arabic_naskh": 6,
+        "arabic_maghrebi": 1,
+        "arabic_documentary": 4,
+        "persian_nastaliq": 1
+      },
+      "armenian_bolorgir": {
+        "armenian_bolorgir": 7,
+        "hebrew_genizah": 2,
+        "syriac_codex": 1
+      },
+      "coptic_codex": {
+        "coptic_codex": 10
+      },
+      "ethiopic_geez": {
+        "ethiopic_geez": 7,
+        "sanskrit_devanagari": 1
+      },
+      "european_early_modern": {
+        "european_early_modern": 6,
+        "german_kurrent": 2,
+        "western_humanist_16c": 1
+      },
+      "german_kanzlei": {
+        "german_kanzlei": 11,
+        "latin_medieval": 1
+      },
+      "german_kurrent": {
+        "german_kurrent": 11,
+        "modern_typewriter_print": 1
+      },
+      "greek_byzantine": {
+        "greek_byzantine": 3,
+        "german_kanzlei": 1,
+        "latin_medieval": 1
+      },
+      "greek_papyrus": {
+        "armenian_bolorgir": 1,
+        "greek_papyrus": 3
+      },
+      "greek_uncial": {
+        "greek_uncial": 2,
+        "coptic_codex": 3
+      },
+      "hebrew_genizah": {
+        "german_kurrent": 1,
+        "arabic_documentary": 3,
+        "hebrew_genizah": 15,
+        "european_early_modern": 1
+      },
+      "latin_medieval": {
+        "latin_medieval": 15,
+        "western_humanist_16c": 2,
+        "german_kanzlei": 3
+      },
+      "sanskrit_devanagari": {
+        "sanskrit_devanagari": 8
+      },
+      "slavonic_cyrillic": {
+        "slavonic_cyrillic": 5,
+        "coptic_codex": 1
+      },
+      "syriac_codex": {
+        "syriac_codex": 12
+      },
+      "western_humanist_16c": {
+        "western_humanist_16c": 12
+      }
+    },
+    "bilingual_psalter_tests": [
+      {
+        "folio": "phase5_bilingual_basel_a_vii_3_f015",
+        "has_two_columns": false,
+        "two_column_script_split": false,
+        "is_mixed_script": false,
+        "scripts_detected": [
+          "latin"
+        ],
+        "script_probs": {
+          "hebrew": 0.065,
+          "arabic": 0.007,
+          "greek": 0.022,
+          "latin": 0.958,
+          "syriac": 0.015,
+          "coptic": 0.004,
+          "ethiopic": 0.0,
+          "armenian": 0.004,
+          "cyrillic": 0.002,
+          "devanagari": 0.001,
+          "tibetan": 0.007,
+          "glagolitic": 0.001
+        },
+        "top_routes": [
+          {
+            "route": "latin_medieval",
+            "prob": 0.9123
+          },
+          {
+            "route": "hebrew_genizah",
+            "prob": 0.0305
+          },
+          {
+            "route": "german_fraktur_print",
+            "prob": 0.0121
+          }
+        ]
+      },
+      {
+        "folio": "phase5_bilingual_basel_a_vii_3_f035",
+        "has_two_columns": false,
+        "two_column_script_split": false,
+        "is_mixed_script": false,
+        "scripts_detected": [
+          "latin"
+        ],
+        "script_probs": {
+          "hebrew": 0.257,
+          "arabic": 0.013,
+          "greek": 0.075,
+          "latin": 0.9,
+          "syriac": 0.007,
+          "coptic": 0.016,
+          "ethiopic": 0.0,
+          "armenian": 0.003,
+          "cyrillic": 0.003,
+          "devanagari": 0.001,
+          "tibetan": 0.021,
+          "glagolitic": 0.002
+        },
+        "top_routes": [
+          {
+            "route": "latin_medieval",
+            "prob": 0.7556
+          },
+          {
+            "route": "hebrew_genizah",
+            "prob": 0.0983
+          },
+          {
+            "route": "hebrew_square_rashi_print",
+            "prob": 0.0253
+          }
+        ]
+      }
+    ],
+    "text_sorter_probes": [
+      {
+        "probe": "judaeo_arabic",
+        "valid": true,
+        "script_profile": {
+          "total_alpha": 47,
+          "dominant_script": "hebrew",
+          "shares": {
+            "hebrew": 1.0
+          },
+          "counts": {
+            "hebrew": 47
+          },
+          "scripts": [
+            "hebrew"
+          ],
+          "is_mixed_script": false
+        },
+        "dominant_language": "judaeo_arabic",
+        "language_probs": {
+          "judaeo_arabic": 0.9954,
+          "hebrew": 0.0046
+        },
+        "is_mixed_script": false,
+        "is_mixed_language": false,
+        "is_transliterated": true,
+        "transliteration_type": "allographic_judaeo_arabic",
+        "code_switches": []
+      },
+      {
+        "probe": "pure_hebrew",
+        "valid": true,
+        "script_profile": {
+          "total_alpha": 50,
+          "dominant_script": "hebrew",
+          "shares": {
+            "hebrew": 1.0
+          },
+          "counts": {
+            "hebrew": 50
+          },
+          "scripts": [
+            "hebrew"
+          ],
+          "is_mixed_script": false
+        },
+        "dominant_language": "hebrew",
+        "language_probs": {
+          "hebrew": 0.9273,
+          "judaeo_arabic": 0.0727
+        },
+        "is_mixed_script": false,
+        "is_mixed_language": false,
+        "is_transliterated": false,
+        "transliteration_type": null,
+        "code_switches": []
+      },
+      {
+        "probe": "mixed_script_ar_heb",
+        "valid": true,
+        "script_profile": {
+          "total_alpha": 56,
+          "dominant_script": "arabic",
+          "shares": {
+            "arabic": 0.6429,
+            "hebrew": 0.3571
+          },
+          "counts": {
+            "arabic": 36,
+            "hebrew": 20
+          },
+          "scripts": [
+            "arabic",
+            "hebrew"
+          ],
+          "is_mixed_script": true
+        },
+        "dominant_language": "arabic",
+        "language_probs": {
+          "arabic": 0.9241,
+          "judaeo_arabic": 0.0534,
+          "hebrew": 0.0226
+        },
+        "is_mixed_script": true,
+        "is_mixed_language": true,
+        "is_transliterated": false,
+        "transliteration_type": null,
+        "code_switches": []
+      },
+      {
+        "probe": "mixed_lang_de_lat",
+        "valid": true,
+        "script_profile": {
+          "total_alpha": 71,
+          "dominant_script": "latin",
+          "shares": {
+            "latin": 1.0
+          },
+          "counts": {
+            "latin": 71
+          },
+          "scripts": [
+            "latin"
+          ],
+          "is_mixed_script": false
+        },
+        "dominant_language": "german_enhg",
+        "language_probs": {
+          "german_enhg": 0.5645,
+          "german_modern": 0.2479,
+          "latin": 0.1406,
+          "french": 0.0367,
+          "english": 0.0103
+        },
+        "is_mixed_script": false,
+        "is_mixed_language": true,
+        "is_transliterated": false,
+        "transliteration_type": null,
+        "code_switches": [
+          {
+            "token_span": [
+              6,
+              11
+            ],
+            "language": "latin",
+            "script": "latin",
+            "prob": 0.9148,
+            "snippet": "nos dedimus privilegium in perpetuum"
+          }
+        ]
+      },
+      {
+        "probe": "latin_translit_ar",
+        "valid": true,
+        "script_profile": {
+          "total_alpha": 59,
+          "dominant_script": "latin",
+          "shares": {
+            "latin": 1.0
+          },
+          "counts": {
+            "latin": 59
+          },
+          "scripts": [
+            "latin"
+          ],
+          "is_mixed_script": false
+        },
+        "dominant_language": "german_modern",
+        "language_probs": {
+          "german_modern": 0.3134,
+          "german_enhg": 0.2443,
+          "english": 0.2183,
+          "french": 0.1233,
+          "latin": 0.1007
+        },
+        "is_mixed_script": false,
+        "is_mixed_language": false,
+        "is_transliterated": true,
+        "transliteration_type": "latin_scientific_transliteration",
+        "code_switches": []
+      }
+    ],
+    "sample_failures": [
+      {
+        "id": "gold20_genizah_hebrew:pgp_694",
+        "true_route": "hebrew_genizah",
+        "pred_route": "german_kurrent",
+        "conf": 0.1836,
+        "top_routes": [
+          {
+            "route": "german_kurrent",
+            "prob": 0.1836
+          },
+          {
+            "route": "latin_medieval",
+            "prob": 0.1775
+          },
+          {
+            "route": "western_humanist_16c",
+            "prob": 0.1634
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_genizah_hebrew:pgp_711",
+        "true_route": "hebrew_genizah",
+        "pred_route": "arabic_documentary",
+        "conf": 0.4568,
+        "top_routes": [
+          {
+            "route": "arabic_documentary",
+            "prob": 0.4568
+          },
+          {
+            "route": "hebrew_genizah",
+            "prob": 0.36
+          },
+          {
+            "route": "greek_papyrus",
+            "prob": 0.0461
+          }
+        ],
+        "scripts": [
+          "hebrew",
+          "arabic"
+        ]
+      },
+      {
+        "id": "gold20_genizah_hebrew:pgp_705",
+        "true_route": "hebrew_genizah",
+        "pred_route": "arabic_documentary",
+        "conf": 0.7074,
+        "top_routes": [
+          {
+            "route": "arabic_documentary",
+            "prob": 0.7074
+          },
+          {
+            "route": "hebrew_genizah",
+            "prob": 0.1395
+          },
+          {
+            "route": "ottoman_riqah",
+            "prob": 0.0356
+          }
+        ],
+        "scripts": [
+          "arabic",
+          "hebrew"
+        ]
+      },
+      {
+        "id": "gold20_genizah_hebrew:pgp_5233",
+        "true_route": "hebrew_genizah",
+        "pred_route": "arabic_documentary",
+        "conf": 0.5766,
+        "top_routes": [
+          {
+            "route": "arabic_documentary",
+            "prob": 0.5766
+          },
+          {
+            "route": "german_kanzlei",
+            "prob": 0.1645
+          },
+          {
+            "route": "hebrew_genizah",
+            "prob": 0.0909
+          }
+        ],
+        "scripts": [
+          "arabic"
+        ]
+      },
+      {
+        "id": "gold20_genizah_hebrew:pgp_4738",
+        "true_route": "hebrew_genizah",
+        "pred_route": "european_early_modern",
+        "conf": 0.5333,
+        "top_routes": [
+          {
+            "route": "european_early_modern",
+            "prob": 0.5333
+          },
+          {
+            "route": "ethiopic_geez",
+            "prob": 0.1734
+          },
+          {
+            "route": "german_kanzlei",
+            "prob": 0.055
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_arabic_regional:pgp_4442",
+        "true_route": "arabic_documentary",
+        "pred_route": "hebrew_genizah",
+        "conf": 0.6525,
+        "top_routes": [
+          {
+            "route": "hebrew_genizah",
+            "prob": 0.6525
+          },
+          {
+            "route": "arabic_documentary",
+            "prob": 0.2335
+          },
+          {
+            "route": "armenian_bolorgir",
+            "prob": 0.0833
+          }
+        ],
+        "scripts": [
+          "hebrew"
+        ]
+      },
+      {
+        "id": "gold20_arabic_regional:pgp_5468",
+        "true_route": "arabic_documentary",
+        "pred_route": "arabic_naskh",
+        "conf": 0.9009,
+        "top_routes": [
+          {
+            "route": "arabic_naskh",
+            "prob": 0.9009
+          },
+          {
+            "route": "greek_papyrus",
+            "prob": 0.0296
+          },
+          {
+            "route": "arabic_documentary",
+            "prob": 0.0182
+          }
+        ],
+        "scripts": [
+          "arabic"
+        ]
+      },
+      {
+        "id": "gold20_arabic_regional:rasam_BULAC_MS_ARA_1947_178606",
+        "true_route": "arabic_maghrebi",
+        "pred_route": "syriac_codex",
+        "conf": 0.4336,
+        "top_routes": [
+          {
+            "route": "syriac_codex",
+            "prob": 0.4336
+          },
+          {
+            "route": "arabic_maghrebi",
+            "prob": 0.1953
+          },
+          {
+            "route": "arabic_naskh",
+            "prob": 0.1405
+          }
+        ],
+        "scripts": [
+          "arabic",
+          "syriac"
+        ]
+      },
+      {
+        "id": "gold20_greek_byz_pap:zen6565706_P.Cair.Zen.II.59263r",
+        "true_route": "greek_papyrus",
+        "pred_route": "armenian_bolorgir",
+        "conf": 0.2301,
+        "top_routes": [
+          {
+            "route": "armenian_bolorgir",
+            "prob": 0.2301
+          },
+          {
+            "route": "latin_medieval",
+            "prob": 0.2215
+          },
+          {
+            "route": "arabic_documentary",
+            "prob": 0.1892
+          }
+        ],
+        "scripts": [
+          "armenian",
+          "latin",
+          "arabic"
+        ]
+      },
+      {
+        "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_f142",
+        "true_route": "latin_medieval",
+        "pred_route": "western_humanist_16c",
+        "conf": 0.3615,
+        "top_routes": [
+          {
+            "route": "western_humanist_16c",
+            "prob": 0.3615
+          },
+          {
+            "route": "latin_medieval",
+            "prob": 0.2223
+          },
+          {
+            "route": "german_kurrent",
+            "prob": 0.1125
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_40r",
+        "true_route": "latin_medieval",
+        "pred_route": "german_kanzlei",
+        "conf": 0.7183,
+        "top_routes": [
+          {
+            "route": "german_kanzlei",
+            "prob": 0.7183
+          },
+          {
+            "route": "german_kurrent",
+            "prob": 0.0625
+          },
+          {
+            "route": "hebrew_square_rashi_print",
+            "prob": 0.0496
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_23v-24r",
+        "true_route": "latin_medieval",
+        "pred_route": "german_kanzlei",
+        "conf": 0.4744,
+        "top_routes": [
+          {
+            "route": "german_kanzlei",
+            "prob": 0.4744
+          },
+          {
+            "route": "greek_uncial",
+            "prob": 0.2081
+          },
+          {
+            "route": "latin_medieval",
+            "prob": 0.171
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_29",
+        "true_route": "latin_medieval",
+        "pred_route": "western_humanist_16c",
+        "conf": 0.4093,
+        "top_routes": [
+          {
+            "route": "western_humanist_16c",
+            "prob": 0.4093
+          },
+          {
+            "route": "german_kurrent",
+            "prob": 0.3308
+          },
+          {
+            "route": "latin_medieval",
+            "prob": 0.0899
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_medieval_latin:CREMMA-Medieval-LAT_SBB_PK_Mgo511_025v",
+        "true_route": "latin_medieval",
+        "pred_route": "german_kanzlei",
+        "conf": 0.5159,
+        "top_routes": [
+          {
+            "route": "german_kanzlei",
+            "prob": 0.5159
+          },
+          {
+            "route": "german_kurrent",
+            "prob": 0.1985
+          },
+          {
+            "route": "latin_medieval",
+            "prob": 0.1377
+          }
+        ],
+        "scripts": [
+          "latin"
+        ]
+      },
+      {
+        "id": "gold20_early_modern:CREMMA-MSS-17_1_80df3_default",
+        "true_route": "european_early_modern",
+        "pred_route": "german_kurrent",
+        "conf": 0.2885,
+        "top_routes": [
+          {
+            "route": "german_kurrent",
+            "prob": 0.2885
+          },
+          {
+            "route": "german_kanzlei",
+            "prob": 0.1743
+          },
+          {
+            "route": "greek_byzantine",
+            "prob": 0.1555
+          }
+        ],
+        "scripts": [
+          "latin",
+          "arabic"
+        ]
+      }
+    ]
+  },
+  "v2_6_routes": {
+    "n_new_eval": 103,
+    "new_routes_top1_acc": 0.8738,
+    "new_routes_top2_acc": 0.932,
+    "new_routes_script_acc": 0.4563,
+    "per_route": {
+      "glagolitic": {
+        "n": 5,
+        "top1": 1.0,
+        "top2": 1.0,
+        "script": 0.0
+      },
+      "hebrew_square_rashi_print": {
+        "n": 14,
+        "top1": 0.5714,
+        "top2": 0.8571,
+        "script": 0.0
+      },
+      "modern_cursive_19_20c": {
+        "n": 24,
+        "top1": 0.9583,
+        "top2": 0.9583,
+        "script": 1.0
+      },
+      "ottoman_riqah": {
+        "n": 24,
+        "top1": 0.875,
+        "top2": 0.9583,
+        "script": 0.9583
+      },
+      "persian_nastaliq": {
+        "n": 16,
+        "top1": 0.9375,
+        "top2": 0.9375,
+        "script": 0.0
+      },
+      "tibetan_uchen": {
+        "n": 20,
+        "top1": 0.9,
+        "top2": 0.9,
+        "script": 0.0
+      }
+    }
+  },
+  "v3_fraktur_heldout": {
+    "n": 6,
+    "ok1": 6,
+    "top1_acc": 1.0,
+    "top2_acc": 1.0,
+    "rows": [
+      {
+        "file": "wbr_fraktur_2311575.jpg",
+        "pred": "german_fraktur_print",
+        "conf": 0.845,
+        "top2": [
+          "german_fraktur_print",
+          "german_kanzlei"
+        ],
+        "hit1": true
+      },
+      {
+        "file": "wbr_fraktur_2311579.jpg",
+        "pred": "german_fraktur_print",
+        "conf": 0.933,
+        "top2": [
+          "german_fraktur_print",
+          "latin_medieval"
+        ],
+        "hit1": true
+      },
+      {
+        "file": "wbr_fraktur_2311583.jpg",
+        "pred": "german_fraktur_print",
+        "conf": 0.954,
+        "top2": [
+          "german_fraktur_print",
+          "german_kanzlei"
+        ],
+        "hit1": true
+      },
+      {
+        "file": "wbr_fraktur_2311587.jpg",
+        "pred": "german_fraktur_print",
+        "conf": 0.743,
+        "top2": [
+          "german_fraktur_print",
+          "arabic_documentary"
+        ],
+        "hit1": true
+      },
+      {
+        "file": "wbr_fraktur_2311591.jpg",
+        "pred": "german_fraktur_print",
+        "conf": 0.959,
+        "top2": [
+          "german_fraktur_print",
+          "german_kurrent"
+        ],
+        "hit1": true
+      },
+      {
+        "file": "wbr_fraktur_2311595.jpg",
+        "pred": "german_fraktur_print",
+        "conf": 0.88,
+        "top2": [
+          "german_fraktur_print",
+          "european_early_modern"
+        ],
+        "hit1": true
+      }
+    ]
+  },
+  "wild_w1_w2_v3": {
+    "n": 20,
+    "top1_acc": 0.8,
+    "top2_acc": 0.85,
+    "script_acc": 0.0,
+    "ok1": 16,
+    "ok2": 17,
+    "rows": [
+      {
+        "id": "w1_ecodices_csg758",
+        "expected": "latin_medieval",
+        "pred": "latin_medieval",
+        "conf": 0.718,
+        "top2": [
+          "latin_medieval",
+          "german_kanzlei"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_heidelberg_cpg226",
+        "expected": "german_kanzlei",
+        "pred": "german_kanzlei",
+        "conf": 0.484,
+        "top2": [
+          "german_kanzlei",
+          "western_humanist_16c"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_onb_fugger_1580",
+        "expected": "german_kanzlei",
+        "pred": "german_kurrent",
+        "conf": 0.562,
+        "top2": [
+          "german_kurrent",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_arm1",
+        "expected": "armenian_bolorgir",
+        "pred": "armenian_bolorgir",
+        "conf": 0.993,
+        "top2": [
+          "armenian_bolorgir",
+          "syriac_codex"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_copt61",
+        "expected": "coptic_codex",
+        "pred": "coptic_codex",
+        "conf": 0.987,
+        "top2": [
+          "coptic_codex",
+          "slavonic_cyrillic"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_glagolitic",
+        "expected": "glagolitic",
+        "pred": "glagolitic",
+        "conf": 0.892,
+        "top2": [
+          "glagolitic",
+          "german_kurrent"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_syriac_sir112",
+        "expected": "syriac_codex",
+        "pred": "syriac_codex",
+        "conf": 0.892,
+        "top2": [
+          "syriac_codex",
+          "hebrew_genizah"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wbr_3010393_dachs",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.435,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wbr_3590753_diveky",
+        "expected": "german_kurrent",
+        "pred": "greek_papyrus",
+        "conf": 0.321,
+        "top2": [
+          "greek_papyrus",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wbr_5089481_papier",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.784,
+        "top2": [
+          "german_kurrent",
+          "modern_cursive_19_20c"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wellcome_b20295339",
+        "expected": "persian_nastaliq",
+        "pred": "persian_nastaliq",
+        "conf": 0.64,
+        "top2": [
+          "persian_nastaliq",
+          "arabic_naskh"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_basel_catena_greek",
+        "expected": "greek_byzantine",
+        "pred": "greek_byzantine",
+        "conf": 0.964,
+        "top2": [
+          "greek_byzantine",
+          "greek_uncial"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_basel_uncial_greek",
+        "expected": "greek_uncial",
+        "pred": "latin_medieval",
+        "conf": 0.888,
+        "top2": [
+          "latin_medieval",
+          "hebrew_genizah"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "w2_vat_ethiopic_et30",
+        "expected": "ethiopic_geez",
+        "pred": "sanskrit_devanagari",
+        "conf": 0.554,
+        "top2": [
+          "sanskrit_devanagari",
+          "arabic_maghrebi"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "w2_vat_slavonic_slav5",
+        "expected": "slavonic_cyrillic",
+        "pred": "slavonic_cyrillic",
+        "conf": 0.91,
+        "top2": [
+          "slavonic_cyrillic",
+          "greek_byzantine"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_wbr_3965511_biedermeier",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.747,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_wbr_2311366_fraktur",
+        "expected": "german_fraktur_print",
+        "pred": "german_fraktur_print",
+        "conf": 0.587,
+        "top2": [
+          "german_fraktur_print",
+          "german_kanzlei"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "au_wbr_2043130_strauss",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.806,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "au_wbr_1861226_schiele",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.264,
+        "top2": [
+          "german_kurrent",
+          "german_kanzlei"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "au_wbr_1861236_schiele2",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.282,
+        "top2": [
+          "german_kurrent",
+          "greek_uncial"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      }
+    ]
+  },
+  "wild_w1_w2_v5b": {
+    "n": 20,
+    "top1_acc": 0.85,
+    "top2_acc": 0.9,
+    "script_acc": 0.0,
+    "ok1": 17,
+    "ok2": 18,
+    "rows": [
+      {
+        "id": "w1_ecodices_csg758",
+        "expected": "latin_medieval",
+        "pred": "latin_medieval",
+        "conf": 0.737,
+        "top2": [
+          "latin_medieval",
+          "german_kanzlei"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_heidelberg_cpg226",
+        "expected": "german_kanzlei",
+        "pred": "german_kanzlei",
+        "conf": 0.583,
+        "top2": [
+          "german_kanzlei",
+          "latin_medieval"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_onb_fugger_1580",
+        "expected": "german_kanzlei",
+        "pred": "german_kurrent",
+        "conf": 0.874,
+        "top2": [
+          "german_kurrent",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_arm1",
+        "expected": "armenian_bolorgir",
+        "pred": "armenian_bolorgir",
+        "conf": 0.992,
+        "top2": [
+          "armenian_bolorgir",
+          "slavonic_cyrillic"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_copt61",
+        "expected": "coptic_codex",
+        "pred": "coptic_codex",
+        "conf": 0.942,
+        "top2": [
+          "coptic_codex",
+          "greek_uncial"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_glagolitic",
+        "expected": "glagolitic",
+        "pred": "glagolitic",
+        "conf": 0.889,
+        "top2": [
+          "glagolitic",
+          "persian_nastaliq"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_vat_syriac_sir112",
+        "expected": "syriac_codex",
+        "pred": "syriac_codex",
+        "conf": 0.828,
+        "top2": [
+          "syriac_codex",
+          "hebrew_genizah"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wbr_3010393_dachs",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.502,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wbr_3590753_diveky",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.545,
+        "top2": [
+          "german_kurrent",
+          "german_kanzlei"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wbr_5089481_papier",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.382,
+        "top2": [
+          "german_kurrent",
+          "modern_cursive_19_20c"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w1_wellcome_b20295339",
+        "expected": "persian_nastaliq",
+        "pred": "persian_nastaliq",
+        "conf": 0.823,
+        "top2": [
+          "persian_nastaliq",
+          "arabic_naskh"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_basel_catena_greek",
+        "expected": "greek_byzantine",
+        "pred": "greek_byzantine",
+        "conf": 0.952,
+        "top2": [
+          "greek_byzantine",
+          "greek_uncial"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_basel_uncial_greek",
+        "expected": "greek_uncial",
+        "pred": "latin_medieval",
+        "conf": 0.922,
+        "top2": [
+          "latin_medieval",
+          "german_fraktur_print"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "w2_vat_ethiopic_et30",
+        "expected": "ethiopic_geez",
+        "pred": "sanskrit_devanagari",
+        "conf": 0.454,
+        "top2": [
+          "sanskrit_devanagari",
+          "modern_cursive_19_20c"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "w2_vat_slavonic_slav5",
+        "expected": "slavonic_cyrillic",
+        "pred": "slavonic_cyrillic",
+        "conf": 0.692,
+        "top2": [
+          "slavonic_cyrillic",
+          "coptic_codex"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_wbr_3965511_biedermeier",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.85,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "w2_wbr_2311366_fraktur",
+        "expected": "german_fraktur_print",
+        "pred": "german_fraktur_print",
+        "conf": 0.51,
+        "top2": [
+          "german_fraktur_print",
+          "latin_medieval"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "au_wbr_2043130_strauss",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.698,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "au_wbr_1861226_schiele",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.298,
+        "top2": [
+          "german_kurrent",
+          "modern_typewriter_print"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "au_wbr_1861236_schiele2",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.305,
+        "top2": [
+          "german_kurrent",
+          "greek_uncial"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      }
+    ]
+  },
+  "wild_w3_v3": {
+    "n": 7,
+    "ok1": 5,
+    "ok2": 6,
+    "ok_script": 0,
+    "top1_acc": 0.7143,
+    "top2_acc": 0.8571,
+    "rows": [
+      {
+        "id": "wellcome_eng_recipes_b19287355",
+        "expected": "modern_cursive_19_20c",
+        "pred": "german_kurrent",
+        "conf": 0.526,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "wellcome_ara_med_b20297336",
+        "expected": "arabic_naskh",
+        "pred": "arabic_naskh",
+        "conf": 0.402,
+        "top2": [
+          "arabic_naskh",
+          "ottoman_riqah"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "vat_hebrew_30",
+        "expected": "hebrew_square_rashi_print",
+        "pred": "hebrew_genizah",
+        "conf": 0.769,
+        "top2": [
+          "hebrew_genizah",
+          "hebrew_square_rashi_print"
+        ],
+        "hit1": false,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "vat_petrarch_lat3195",
+        "expected": "latin_medieval",
+        "pred": "latin_medieval",
+        "conf": 0.687,
+        "top2": [
+          "latin_medieval",
+          "german_fraktur_print"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "ecodices_csg_0751",
+        "expected": "latin_medieval",
+        "pred": "latin_medieval",
+        "conf": 0.942,
+        "top2": [
+          "latin_medieval",
+          "glagolitic"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "onb_kochbuch_132219E8",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.468,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "vat_codex_vaticanus_gr1209",
+        "expected": "greek_byzantine",
+        "pred": "greek_byzantine",
+        "conf": 0.263,
+        "top2": [
+          "greek_byzantine",
+          "greek_uncial"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      }
+    ]
+  },
+  "wild_w3_v5b": {
+    "n": 7,
+    "ok1": 4,
+    "ok2": 5,
+    "ok_script": 0,
+    "top1_acc": 0.5714,
+    "top2_acc": 0.7143,
+    "rows": [
+      {
+        "id": "wellcome_eng_recipes_b19287355",
+        "expected": "modern_cursive_19_20c",
+        "pred": "german_kurrent",
+        "conf": 0.712,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "wellcome_ara_med_b20297336",
+        "expected": "arabic_naskh",
+        "pred": "arabic_naskh",
+        "conf": 0.605,
+        "top2": [
+          "arabic_naskh",
+          "ottoman_riqah"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "vat_hebrew_30",
+        "expected": "hebrew_square_rashi_print",
+        "pred": "hebrew_genizah",
+        "conf": 0.726,
+        "top2": [
+          "hebrew_genizah",
+          "hebrew_square_rashi_print"
+        ],
+        "hit1": false,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "vat_petrarch_lat3195",
+        "expected": "latin_medieval",
+        "pred": "latin_medieval",
+        "conf": 0.684,
+        "top2": [
+          "latin_medieval",
+          "german_fraktur_print"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "ecodices_csg_0751",
+        "expected": "latin_medieval",
+        "pred": "latin_medieval",
+        "conf": 0.91,
+        "top2": [
+          "latin_medieval",
+          "glagolitic"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "onb_kochbuch_132219E8",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.614,
+        "top2": [
+          "german_kurrent",
+          "european_early_modern"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "vat_codex_vaticanus_gr1209",
+        "expected": "greek_byzantine",
+        "pred": "greek_uncial",
+        "conf": 0.394,
+        "top2": [
+          "greek_uncial",
+          "greek_papyrus"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      }
+    ]
+  },
+  "round1_8_stress_v3": {
+    "n": 8,
+    "ok1": 1,
+    "ok2": 2,
+    "ok_script": 0,
+    "top1_acc": 0.125,
+    "top2_acc": 0.25,
+    "rows": [
+      {
+        "id": "onb_1321BF2E_allcaps_tw",
+        "expected": "modern_typewriter_print",
+        "pred": "glagolitic",
+        "conf": 0.824,
+        "top2": [
+          "glagolitic",
+          "coptic_codex"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_131D09F1_muller_tw",
+        "expected": "modern_typewriter_print",
+        "pred": "german_kurrent",
+        "conf": 0.242,
+        "top2": [
+          "german_kurrent",
+          "persian_nastaliq"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "wbr_4912421_violet_en",
+        "expected": "modern_cursive_19_20c",
+        "pred": "german_kurrent",
+        "conf": 0.742,
+        "top2": [
+          "german_kurrent",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_13219A12_pencil_uphill",
+        "expected": "modern_cursive_19_20c",
+        "pred": "arabic_documentary",
+        "conf": 0.329,
+        "top2": [
+          "arabic_documentary",
+          "hebrew_genizah"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_13254892_rosenbaum_kur",
+        "expected": "german_kurrent",
+        "pred": "western_humanist_16c",
+        "conf": 0.584,
+        "top2": [
+          "western_humanist_16c",
+          "german_kurrent"
+        ],
+        "hit1": false,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "onb_131BC783_coptic_pap",
+        "expected": "coptic_codex",
+        "pred": "arabic_documentary",
+        "conf": 0.502,
+        "top2": [
+          "arabic_documentary",
+          "persian_nastaliq"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_1322C052_coptic_pap",
+        "expected": "coptic_codex",
+        "pred": "greek_papyrus",
+        "conf": 0.461,
+        "top2": [
+          "greek_papyrus",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_131AA948_arabic_pap",
+        "expected": "arabic_documentary",
+        "pred": "arabic_documentary",
+        "conf": 0.835,
+        "top2": [
+          "arabic_documentary",
+          "armenian_bolorgir"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      }
+    ]
+  },
+  "round1_8_stress_v5b": {
+    "n": 8,
+    "ok1": 3,
+    "ok2": 4,
+    "ok_script": 0,
+    "top1_acc": 0.375,
+    "top2_acc": 0.5,
+    "rows": [
+      {
+        "id": "onb_1321BF2E_allcaps_tw",
+        "expected": "modern_typewriter_print",
+        "pred": "glagolitic",
+        "conf": 0.463,
+        "top2": [
+          "glagolitic",
+          "modern_typewriter_print"
+        ],
+        "hit1": false,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "onb_131D09F1_muller_tw",
+        "expected": "modern_typewriter_print",
+        "pred": "modern_typewriter_print",
+        "conf": 0.381,
+        "top2": [
+          "modern_typewriter_print",
+          "persian_nastaliq"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "wbr_4912421_violet_en",
+        "expected": "modern_cursive_19_20c",
+        "pred": "german_kurrent",
+        "conf": 0.654,
+        "top2": [
+          "german_kurrent",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_13219A12_pencil_uphill",
+        "expected": "modern_cursive_19_20c",
+        "pred": "arabic_documentary",
+        "conf": 0.304,
+        "top2": [
+          "arabic_documentary",
+          "european_early_modern"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_13254892_rosenbaum_kur",
+        "expected": "german_kurrent",
+        "pred": "german_kurrent",
+        "conf": 0.73,
+        "top2": [
+          "german_kurrent",
+          "western_humanist_16c"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      },
+      {
+        "id": "onb_131BC783_coptic_pap",
+        "expected": "coptic_codex",
+        "pred": "arabic_documentary",
+        "conf": 0.456,
+        "top2": [
+          "arabic_documentary",
+          "european_early_modern"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_1322C052_coptic_pap",
+        "expected": "coptic_codex",
+        "pred": "greek_papyrus",
+        "conf": 0.305,
+        "top2": [
+          "greek_papyrus",
+          "german_kanzlei"
+        ],
+        "hit1": false,
+        "hit2": false,
+        "hit_script": false
+      },
+      {
+        "id": "onb_131AA948_arabic_pap",
+        "expected": "arabic_documentary",
+        "pred": "arabic_documentary",
+        "conf": 0.727,
+        "top2": [
+          "arabic_documentary",
+          "armenian_bolorgir"
+        ],
+        "hit1": true,
+        "hit2": true,
+        "hit_script": false
+      }
+    ]
+  }
+}
