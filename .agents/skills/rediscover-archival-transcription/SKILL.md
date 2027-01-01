@@ -93,7 +93,7 @@ Run **after** Layer 1 HTR is finalized and archived (reference: `scripts/run_fug
   2. **Original diplomatic quote**
   3. **Clickable archive viewer URL** (and cropped highlight images ONLY for `PDM 1.0`/`CC0` collections!)
   4. **Model attribution + `human_verified: false`**
-- **Standard Exports:** `cases.jsonl` / `correspondence.jsonl`, `cmif.xml` (for letter/newsletter corpora), `social_graph.json` + `social_graph.graphml` (actors, places, dated directed edges), `DISCOVERY_DIGEST_EN.md`, and `DISCOVERY_DIGEST_DE.md` (+ per-volume `*_uebersetzung_de.md`).
+- **Standard Exports:** `cases.jsonl` / `correspondence.jsonl`, `cmif.xml` (for letter/newsletter corpora), `social_graph.json` + `social_graph.graphml` (actors, places, dated directed edges), `DISCOVERY_DIGEST_EN.md`, `DISCOVERY_DIGEST_DE.md` (+ per-volume `*_uebersetzung_de.md`), and optional **`layer2_postcorr/`** standoff overlay (`scripts/run_postcorr_layer2.py` → `postcorr_spans.jsonl`, `layer2_choice.tei.xml`, `translator_hints.txt`, `search_aliases.json`, `confusion_radar.json`, strictly `human_verified: false` and never overwriting Layer 1).
 - **Publish Layer 2** as a separate config/version (`v2.0`) linked to Layer 1's concept DOI & HF dataset repo, and upload the German reading edition to Google Drive (asking before sharing!).
 
 ### Phase 6 — Archival Etiquette & Courtesy Outreach

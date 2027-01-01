@@ -15,6 +15,7 @@ class OcrChar:
     char: str
     confidence: float = 1.0
     bbox: list[int] | None = None  # [x0, y0, x1, y1] in image pixels
+    alts: list[tuple[str, float]] | None = None  # optional CTC top-k runner-up (char, prob) pairs
 
 
 @dataclass
@@ -96,6 +97,11 @@ class OcrDocument:
                             char=str(c.get("char", c.get("c", ""))),
                             confidence=float(c.get("confidence", c.get("conf", 1.0))),
                             bbox=c.get("bbox"),
+                            alts=(
+                                [(str(a[0]), float(a[1])) for a in c["alts"] if isinstance(a, (list, tuple)) and len(a) >= 2]
+                                if c.get("alts")
+                                else None
+                            ),
                         )
                         for c in ln.get("chars", [])
                         if c.get("char") or c.get("c")

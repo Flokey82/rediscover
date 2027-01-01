@@ -84,6 +84,7 @@
       <button class="tab" data-tab="eval">📊 Eval Matrix &amp; Triage</button>
       <button class="tab" data-tab="arena">🥊 Line-Crop Arena</button>
       <button class="tab" data-tab="atlas">🗺️ Script Atlas</button>
+      <button class="tab" data-tab="postcorr">🩹 Layer 2 Post-OCR</button>
     </div>
     <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
       <select id="ocrEngineSel" title="OCR Engine / Script Specialist" style="max-width:225px">
@@ -425,6 +426,62 @@
       <div class="card">
         <b style="font-size:0.92rem;color:#ffd866">🗂️ Discovered Script × Epoch Clusters &amp; Specimen Strips</b>
         <div id="atlasClustersBox" class="muted" style="margin-top:0.5rem">Loading clusters...</div>
+      </div>
+    </section>
+
+    <!-- TAB 7: EXPERIMENTAL LAYER 2 POST-OCR REVIEW & FAILURE RADAR -->
+    <section id="tab-postcorr" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+          <div>
+            <b style="font-size:0.98rem;color:#fff">🩹 Experimental Layer 2 Semi-Deterministic Post-OCR Review</b>
+            <div class="muted">Inspect standoff Layer 2 proposals (`human_verified: false`), HTR Failure Radar diagnostics, and approve/reject recurring patterns to update empirical confusion tables strictly from verified human feedback. Layer 1 diplomatic text is never altered.</div>
+          </div>
+          <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+            <select id="pcPilotSel" style="min-width:220px"></select>
+            <button class="btn" id="pcRefreshBtn">↻ Refresh</button>
+            <span id="pcHumanVaultBadge" class="badge-high">0 Human Verified</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid var(--border)">
+          <span class="muted">Run New Scan:</span>
+          <select id="pcOcrFileSel" style="max-width:340px"></select>
+          <select id="pcScriptSel">
+            <option value="arabic">Arabic</option>
+            <option value="german">German (ENHG/Kurrent)</option>
+            <option value="latin">Latin</option>
+            <option value="greek">Greek</option>
+            <option value="hebrew">Hebrew / Judaeo-Arabic</option>
+            <option value="syriac">Syriac</option>
+            <option value="french">French</option>
+            <option value="italian">Italian</option>
+            <option value="european">Early Modern European</option>
+          </select>
+          <label class="muted" style="display:flex;align-items:center;gap:0.25rem"><input type="checkbox" id="pcAutoRouteChk" /> Auto-Route Languages</label>
+          <button class="btn primary" id="pcRunScanBtn">▶ Scan Layer 2</button>
+          <span id="pcScanStatus" class="muted"></span>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card" style="margin-bottom:0">
+          <b style="font-size:0.9rem;color:#ffd866">📡 HTR Failure Radar</b>
+          <div id="pcStatsBox" class="muted" style="margin:0.35rem 0 0.5rem">Select a pilot bundle.</div>
+          <div id="pcExportsBox" style="display:flex;flex-wrap:wrap;gap:0.3rem;margin-bottom:0.6rem"></div>
+          <div id="pcRadarBox" class="muted">No radar loaded.</div>
+          <div style="margin-top:0.75rem;padding-top:0.6rem;border-top:1px solid var(--border)">
+            <b style="font-size:0.84rem;color:#7ee787">🌐 Translator Glossary Hints Preview</b>
+            <pre id="pcHintsBox" class="muted" style="white-space:pre-wrap;font-size:0.72rem;max-height:220px;overflow:auto;background:#090d14;padding:0.45rem;border-radius:6px;border:1px solid var(--border)"></pre>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.5rem">
+            <b style="font-size:0.92rem;color:#fff">🔎 Grouped Recurring Proposals (1-Click Bulk Verification)</b>
+            <span id="pcGroupCountBadge" class="chip">0 groups</span>
+          </div>
+          <div id="pcGroupsBox" class="muted">Select a Layer 2 pilot to inspect proposals.</div>
+        </div>
       </div>
     </section>
   </main>

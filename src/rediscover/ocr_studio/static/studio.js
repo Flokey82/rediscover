@@ -117,11 +117,11 @@ function syncUrlParams(patch, { push = true } = {}) {
 }
 
 function switchTab(t, { push = true, runId = null } = {}) {
-  const valid = ["ocr", "joins", "stylo", "eval", "arena", "atlas"].includes(t) ? t : "ocr";
+  const valid = ["ocr", "joins", "stylo", "eval", "arena", "atlas", "postcorr"].includes(t) ? t : "ocr";
   document.querySelectorAll(".tab[data-tab]").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === valid);
   });
-  ["ocr", "joins", "stylo", "eval", "arena", "atlas"].forEach(id => {
+  ["ocr", "joins", "stylo", "eval", "arena", "atlas", "postcorr"].forEach(id => {
     const el = document.getElementById(`tab-${id}`);
     if (el) el.style.display = id === valid ? "block" : "none";
   });
@@ -137,6 +137,8 @@ function switchTab(t, { push = true, runId = null } = {}) {
     loadArenaDashboard();
   } else if (valid === "atlas") {
     loadScriptAtlas();
+  } else if (valid === "postcorr") {
+    loadPostCorrDashboard();
   }
 }
 
@@ -2441,6 +2443,177 @@ function showAtlasMsDetail(msId) {
   if (engSel) {
     engSel.addEventListener("change", () => {
       if (activeScan) runStage0DamageProbe();
+    });
+  }
+})();
+
+// --- TAB 7: Experimental Layer 2 Post-OCR Review & Human Feedback Vault ---
+let activePostCorrPilot = "";
+
+async function loadPostCorrDashboard() {
+  const sel = document.getElementById("pcPilotSel");
+  const fileSel = document.getElementById("pcOcrFileSel");
+  const badge = document.getElementById("pcHumanVaultBadge");
+  if (!sel) return;
+  try {
+    const d = await apiJson("/api/studio/postcorr/pilots");
+    if (badge) badge.textContent = `${d.human_review_count || 0} Human Verified`;
+    const pilots = d.pilots || [];
+    sel.innerHTML = pilots.length
+      ? pilots.map(p => `<option value="${esc(p.pilot_id)}">${esc(p.pilot_id)} (${esc(p.profile)} · ${(p.stats && p.stats.total_tokens) || 0} tok)</option>`).join("")
+      : `<option value="">(No Layer 2 pilots yet)</option>`;
+    if (fileSel) {
+      const files = d.available_ocr_files || [];
+      fileSel.innerHTML = files.length
+        ? files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join("")
+        : `<option value="">(No .ocr.json files)</option>`;
+    }
+    if (pilots.length) {
+      const target = activePostCorrPilot && pilots.some(p => p.pilot_id === activePostCorrPilot)
+        ? activePostCorrPilot
+        : pilots[0].pilot_id;
+      sel.value = target;
+      await loadPostCorrPilotDetail(target);
+    }
+  } catch (e) {
+    const gbox = document.getElementById("pcGroupsBox");
+    if (gbox) gbox.innerHTML = `<span style="color:var(--red)">Could not load Post-OCR pilots: ${esc(e.message)}</span>`;
+  }
+}
+
+async function loadPostCorrPilotDetail(pilotId) {
+  if (!pilotId) return;
+  activePostCorrPilot = pilotId;
+  const statsBox = document.getElementById("pcStatsBox");
+  const expBox = document.getElementById("pcExportsBox");
+  const radarBox = document.getElementById("pcRadarBox");
+  const hintsBox = document.getElementById("pcHintsBox");
+  const gbox = document.getElementById("pcGroupsBox");
+  const cntBadge = document.getElementById("pcGroupCountBadge");
+  try {
+    const d = await apiJson(`/api/studio/postcorr/pilot/${encodeURIComponent(pilotId)}`);
+    const meta = d.meta || {};
+    const st = meta.stats || {};
+    if (statsBox) {
+      statsBox.innerHTML = `Profile: <b>${esc(meta.profile || "")}</b> (${esc(meta.language || "")}) · Pages: <b>${st.pages_scanned || "—"}</b> · Tokens: <b>${(st.total_tokens || 0).toLocaleString()}</b> · Tier-A: <b style="color:#7ee787">${st.tier_auto_high || 0}</b> · AI-Verified: <b style="color:#bc8cff">${st.tier_auto_high_ai_verified || 0}</b> · Tier-B: <b style="color:#ffd866">${st.tier_proposed || 0}</b>`;
+    }
+    if (expBox) {
+      expBox.innerHTML = ["jsonl", "tei", "reading", "hints", "aliases"].map(k =>
+        `<a class="btn" style="font-size:0.72rem;padding:0.2rem 0.5rem" href="/api/studio/postcorr/export/${encodeURIComponent(pilotId)}/${k}" target="_blank">⬇ ${k.toUpperCase()}</a>`
+      ).join("");
+    }
+    const radar = meta.confusion_radar || [];
+    const maxC = radar.length ? Math.max(...radar.map(r => r.count || 1)) : 1;
+    if (radarBox) {
+      radarBox.innerHTML = radar.length
+        ? radar.slice(0, 14).map(r => `
+            <div style="display:flex;align-items:center;gap:0.45rem;margin:0.22rem 0;font-size:0.75rem">
+              <code style="min-width:84px;color:#ffd866">${esc(r.op)}</code>
+              <div style="flex:1;background:#090d14;border-radius:4px;height:10px;overflow:hidden">
+                <div style="width:${Math.max(6, Math.round((r.count / maxC) * 100))}%;height:100%;background:#388bfd"></div>
+              </div>
+              <b style="min-width:26px;text-align:right">${r.count}</b>
+            </div>`).join("")
+        : `<span class="muted">No recurring edit ops recorded.</span>`;
+    }
+    if (hintsBox) hintsBox.textContent = d.translator_hints || "(No Tier-A / high-prob translator hints in this pilot)";
+    const groups = d.groups || [];
+    if (cntBadge) cntBadge.textContent = `${groups.length} groups`;
+    if (gbox) {
+      if (!groups.length) {
+        gbox.innerHTML = `<span class="muted">No proposals surfaced in this pilot (strict abstention active).</span>`;
+      } else {
+        gbox.innerHTML = groups.map((g, idx) => {
+          const isAuto = (g.tiers || []).some(t => t === "auto_high" || t === "auto_high_ai_verified");
+          const badgeCls = isAuto ? "badge-high" : "badge-med";
+          const samp = (g.samples || []).find(s => s.bbox && s.page_image_path) || (g.samples || [])[0] || {};
+          const cropUrl = (samp.bbox && samp.page_image_path)
+            ? `/api/studio/postcorr/crop?image_path=${encodeURIComponent(samp.page_image_path)}&x0=${samp.bbox[0]}&y0=${samp.bbox[1]}&x1=${samp.bbox[2]}&y1=${samp.bbox[3]}`
+            : "";
+          const rev = g.human_review;
+          const revTag = rev
+            ? `<span class="badge-high">✓ Human ${esc(rev.verdict)}: ${esc(rev.human_gt)}</span>`
+            : `<button class="btn green pc-rev-btn" data-idx="${idx}" data-verdict="accept" style="font-size:0.72rem;padding:0.2rem 0.55rem">✓ Accept (${g.count}×)</button>
+               <button class="btn pc-rev-btn" data-idx="${idx}" data-verdict="reject" style="font-size:0.72rem;padding:0.2rem 0.55rem;border-color:#f8514988;color:#ff9492">✗ Reject</button>`;
+          return `
+            <div style="background:#0d131d;border:1px solid var(--border);border-radius:7px;padding:0.55rem;margin-bottom:0.45rem">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                  <span class="${badgeCls}">${esc((g.tiers || []).join("/"))}</span>
+                  <span class="chip">${esc(g.action)}</span>
+                  <code style="font-size:0.9rem;color:#ffa657">${esc(g.original)}</code>
+                  <span class="muted">→</span>
+                  <code style="font-size:0.92rem;color:#7ee787;font-weight:700">${esc(g.best_text)}</code>
+                  <span class="chip">p=${Number(g.max_probability || 0).toFixed(2)} · ${g.count}×</span>
+                  ${g.ops && g.ops.length ? `<span class="muted" style="font-size:0.72rem">ops: ${esc(g.ops.join(", "))}</span>` : ""}
+                </div>
+                <div style="display:flex;gap:0.35rem;align-items:center">${revTag}</div>
+              </div>
+              ${cropUrl ? `<div style="margin-top:0.35rem"><img src="${esc(cropUrl)}" class="zoomable" data-lb-title="p.${samp.page_num || "?"}: ${esc(g.original)} -> ${esc(g.best_text)}" style="max-height:54px;border-radius:4px;border:1px solid #243248;background:#05080d" /></div>` : ""}
+            </div>`;
+        }).join("");
+        gbox.querySelectorAll(".pc-rev-btn").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const g = groups[Number(btn.dataset.idx)];
+            const verdict = btn.dataset.verdict;
+            btn.disabled = true;
+            try {
+              await apiJson("/api/studio/postcorr/review", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  pilot_id: pilotId,
+                  original: g.original,
+                  proposed: g.best_text,
+                  verdict,
+                  profile: g.profile || meta.profile || "european",
+                  action: g.action || "sub",
+                  count: g.count || 1,
+                }),
+              });
+              await loadPostCorrDashboard();
+            } catch (err) {
+              alert(`Review failed: ${err.message}`);
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+    }
+  } catch (e) {
+    if (gbox) gbox.innerHTML = `<span style="color:var(--red)">Failed to load pilot detail: ${esc(e.message)}</span>`;
+  }
+}
+
+(function initPostCorrControls() {
+  const sel = document.getElementById("pcPilotSel");
+  if (sel) sel.addEventListener("change", () => loadPostCorrPilotDetail(sel.value));
+  const ref = document.getElementById("pcRefreshBtn");
+  if (ref) ref.addEventListener("click", loadPostCorrDashboard);
+  const runBtn = document.getElementById("pcRunScanBtn");
+  if (runBtn) {
+    runBtn.addEventListener("click", async () => {
+      const f = (document.getElementById("pcOcrFileSel") || {}).value || "";
+      const sc = (document.getElementById("pcScriptSel") || {}).value || "arabic";
+      const autoRoute = Boolean((document.getElementById("pcAutoRouteChk") || {}).checked);
+      const stEl = document.getElementById("pcScanStatus");
+      if (!f) return;
+      runBtn.disabled = true;
+      if (stEl) stEl.textContent = "Scanning Layer 2...";
+      try {
+        const r = await apiJson("/api/studio/postcorr/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input_path: f, script: sc, auto_route_multilingual: autoRoute }),
+        });
+        activePostCorrPilot = r.pilot_id;
+        if (stEl) stEl.textContent = `Done (${r.summary.elapsed_sec}s)`;
+        await loadPostCorrDashboard();
+      } catch (e) {
+        if (stEl) stEl.textContent = `Error: ${e.message}`;
+      } finally {
+        runBtn.disabled = false;
+      }
     });
   }
 })();

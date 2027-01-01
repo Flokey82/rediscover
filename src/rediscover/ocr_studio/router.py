@@ -127,6 +127,27 @@ class CrossImportSocialReq(BaseModel):
     local_path: str = ""
 
 
+class PostCorrScanReq(BaseModel):
+    input_path: str
+    pilot_id: str = ""
+    script: str = "arabic"
+    language: str = ""
+    auto_route_multilingual: bool = False
+    max_pages: int | None = None
+
+
+class PostCorrReviewReq(BaseModel):
+    pilot_id: str
+    original: str
+    proposed: str
+    verdict: str  # accept | reject | edit
+    profile: str
+    human_text: str = ""
+    action: str = "sub"
+    count: int = 1
+    notes: str = ""
+
+
 class ClinicalTranslateReq(BaseModel):
     text: str
     shelfmark: str = ""
@@ -1935,5 +1956,217 @@ def create_ocr_studio_app(
 
         p = _resolve_scan(req.local_path)
         return auto_route_manuscript_image(p, data_root=data_root)
+
+    # --- Experimental Layer 2 Post-OCR Review, Failure Radar & Human Feedback Vault ---
+    @app.get("/api/studio/postcorr/pilots")
+    def api_postcorr_pilots() -> dict[str, Any]:
+        from rediscover.ocr.postcorr_bridge import load_human_reviews
+
+        pilots_dir = data_root / "eval" / "postcorr_pilots"
+        pilots: list[dict[str, Any]] = []
+        if pilots_dir.exists():
+            for d in sorted(pilots_dir.iterdir()):
+                if not d.is_dir():
+                    continue
+                rad_fp = d / "confusion_radar.json"
+                if rad_fp.exists():
+                    try:
+                        meta = json.loads(rad_fp.read_text(encoding="utf-8"))
+                        pilots.append(
+                            {
+                                "pilot_id": d.name,
+                                "input": meta.get("input", ""),
+                                "profile": meta.get("profile", ""),
+                                "language": meta.get("language", ""),
+                                "stats": meta.get("stats", {}),
+                                "human_verified": False,
+                            }
+                        )
+                    except Exception:
+                        pass
+
+        ocr_dir = data_root / "ocr"
+        ocr_files = (
+            [str(p.relative_to(data_root.parent)).replace("\\", "/") for p in sorted(ocr_dir.glob("*.ocr.json"))]
+            if ocr_dir.exists()
+            else []
+        )
+        reviews = load_human_reviews(data_root=data_root)
+        return {
+            "pilots": pilots,
+            "available_ocr_files": ocr_files,
+            "human_review_count": len(reviews),
+        }
+
+    @app.get("/api/studio/postcorr/pilot/{pilot_id}")
+    def api_postcorr_pilot_detail(pilot_id: str) -> dict[str, Any]:
+        from rediscover.ocr.postcorr_bridge import group_recurring_spans, load_human_reviews
+
+        safe_id = Path(pilot_id).name
+        pdir = data_root / "eval" / "postcorr_pilots" / safe_id
+        if not pdir.exists():
+            raise HTTPException(status_code=404, detail=f"Pilot not found: {safe_id}")
+        meta = json.loads((pdir / "confusion_radar.json").read_text(encoding="utf-8"))
+        spans_fp = pdir / "postcorr_spans.jsonl"
+        raw_spans: list[dict[str, Any]] = []
+        if spans_fp.exists():
+            for ln in spans_fp.read_text(encoding="utf-8").splitlines():
+                if ln.strip():
+                    try:
+                        raw_spans.append(json.loads(ln))
+                    except Exception:
+                        pass
+        groups = group_recurring_spans(raw_spans, limit=120)
+        reviews = load_human_reviews(data_root=data_root, pilot_id=safe_id)
+        reviewed_map = {
+            f"{r.get('action', 'sub')}|{r.get('original', '')}|{r.get('proposed', '')}": r for r in reviews
+        }
+        for g in groups:
+            rev = reviewed_map.get(g["group_id"])
+            g["human_review"] = rev
+        hints_fp = pdir / "translator_hints.txt"
+        hints_txt = hints_fp.read_text(encoding="utf-8") if hints_fp.exists() else ""
+        return {
+            "pilot_id": safe_id,
+            "meta": meta,
+            "groups": groups,
+            "reviews": reviews,
+            "translator_hints": hints_txt,
+        }
+
+    @app.post("/api/studio/postcorr/scan")
+    def api_postcorr_scan(req: PostCorrScanReq) -> dict[str, Any]:
+        from rediscover.ocr.postcorr import (
+            ConfusionModel,
+            HistoricalLexicon,
+            MultiLanguagePostCorrector,
+            PostCorrConfig,
+            PostCorrector,
+        )
+        from rediscover.ocr.postcorr_bridge import (
+            build_search_alias_map,
+            build_translator_glossary_hint,
+        )
+
+        # Resolve safely inside workspace data root
+        cand_p = Path(req.input_path)
+        if not cand_p.is_absolute():
+            cand_p = (data_root.parent / cand_p).resolve()
+        else:
+            cand_p = cand_p.resolve()
+        data_res = data_root.resolve()
+        if data_res not in cand_p.parents and cand_p != data_res:
+            raise HTTPException(status_code=400, detail="Input path must reside under data/")
+        if not cand_p.exists():
+            raise HTTPException(status_code=404, detail=f"Input file not found: {req.input_path}")
+
+        safe_pid = re.sub(r"[^A-Za-z0-9_.-]+", "_", req.pilot_id or cand_p.stem).strip("_") or "pilot"
+        out_dir = data_root / "eval" / "postcorr_pilots" / safe_pid
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        t0 = time.perf_counter()
+        if req.auto_route_multilingual and cand_p.name.lower().endswith(".jsonl"):
+            ml = MultiLanguagePostCorrector(default_profile=req.script, data_root=data_root)
+            res = ml.scan_pages_jsonl(cand_p, max_pages=req.max_pages)
+            vocab_sz = 0
+        else:
+            lex = HistoricalLexicon.for_profile(req.script, req.language, data_root=data_root)
+            cm_hv = data_root / "eval" / "postcorr_confusions" / f"human_verified_{lex.profile}.json"
+            cm = ConfusionModel.load(cm_hv) if cm_hv.exists() else ConfusionModel.with_priors(req.script, req.language)
+            pc = PostCorrector(lex, cm, PostCorrConfig())
+            if cand_p.name.lower().endswith(".json"):
+                res = pc.scan_ocr_json(cand_p, max_pages=req.max_pages)
+            elif cand_p.name.lower().endswith(".jsonl"):
+                res = pc.scan_pages_jsonl(cand_p, max_pages=req.max_pages)
+            else:
+                res = pc.scan_text(cand_p.read_text(encoding="utf-8", errors="replace"))
+            vocab_sz = len(lex.word_freq) + len(lex.dict_forms)
+
+        (out_dir / "postcorr_spans.jsonl").write_text(res.to_jsonl() + "\n", encoding="utf-8")
+        (out_dir / "layer2_reading.txt").write_text(res.layer2_reading_text, encoding="utf-8")
+        (out_dir / "layer2_choice.tei.xml").write_text(
+            "<text><body><p>\n" + res.to_tei_choice_lines(include_proposed=True) + "\n</p></body></text>\n",
+            encoding="utf-8",
+        )
+        (out_dir / "translator_hints.txt").write_text(build_translator_glossary_hint(res), encoding="utf-8")
+        (out_dir / "search_aliases.json").write_text(
+            json.dumps(build_search_alias_map(res, include_proposed=False), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        summary = {
+            "input": str(cand_p),
+            "profile": res.profile,
+            "language": res.language,
+            "model_id": res.model_id,
+            "human_verified": False,
+            "elapsed_sec": round(time.perf_counter() - t0, 2),
+            "lexicon_vocab": vocab_sz,
+            "stats": res.stats,
+            "confusion_radar": res.confusion_radar(limit=25),
+        }
+        (out_dir / "confusion_radar.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"ok": True, "pilot_id": safe_pid, "summary": summary}
+
+    @app.post("/api/studio/postcorr/review")
+    def api_postcorr_review(req: PostCorrReviewReq) -> dict[str, Any]:
+        from rediscover.ocr.postcorr_bridge import record_human_review
+
+        return record_human_review(
+            pilot_id=req.pilot_id,
+            original=req.original,
+            proposed=req.proposed,
+            verdict=req.verdict,
+            profile=req.profile,
+            human_text=req.human_text,
+            action=req.action,
+            count=req.count,
+            notes=req.notes,
+            data_root=data_root,
+        )
+
+    @app.get("/api/studio/postcorr/crop")
+    def api_postcorr_crop(
+        image_path: str = Query(...),
+        x0: int = Query(...),
+        y0: int = Query(...),
+        x1: int = Query(...),
+        y1: int = Query(...),
+    ) -> HTMLResponse:
+        from fastapi.responses import Response
+        from rediscover.ocr.postcorr_tiebreaker import crop_span_image_b64
+
+        cand_p = Path(image_path)
+        if not cand_p.is_absolute():
+            cand_p = (data_root.parent / cand_p).resolve()
+        else:
+            cand_p = cand_p.resolve()
+        if data_root.resolve() not in cand_p.parents or not cand_p.exists():
+            raise HTTPException(status_code=404, detail="Scan image not found under data/")
+        b64_url = crop_span_image_b64(cand_p, [x0, y0, x1, y1], pad_x=70, pad_y=22)
+        if not b64_url:
+            raise HTTPException(status_code=404, detail="Could not crop bbox")
+        import base64
+
+        raw = base64.b64decode(b64_url.split(",", 1)[1])
+        return Response(content=raw, media_type="image/jpeg")  # type: ignore[return-value]
+
+    @app.get("/api/studio/postcorr/export/{pilot_id}/{kind}")
+    def api_postcorr_export(pilot_id: str, kind: str) -> FileResponse:
+        safe_id = Path(pilot_id).name
+        file_map = {
+            "jsonl": ("postcorr_spans.jsonl", "application/x-ndjson"),
+            "tei": ("layer2_choice.tei.xml", "application/xml"),
+            "reading": ("layer2_reading.txt", "text/plain"),
+            "hints": ("translator_hints.txt", "text/plain"),
+            "aliases": ("search_aliases.json", "application/json"),
+            "radar": ("confusion_radar.json", "application/json"),
+        }
+        if kind not in file_map:
+            raise HTTPException(status_code=400, detail=f"Unknown export kind: {kind}")
+        fname, mtype = file_map[kind]
+        fp = data_root / "eval" / "postcorr_pilots" / safe_id / fname
+        if not fp.exists():
+            raise HTTPException(status_code=404, detail=f"Export file not found: {fname}")
+        return FileResponse(fp, media_type=mtype, filename=f"{safe_id}_{fname}")
 
     return app
