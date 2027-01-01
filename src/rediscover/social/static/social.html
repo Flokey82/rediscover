@@ -55,6 +55,62 @@
       <button class="btn" id="relayoutSocialGraphBtn">Relayout</button>
       <span id="graphMetaLabel" style="margin-left:auto;font-size:0.74rem;color:var(--muted)"></span>
     </div>
+    <div id="timelineBar" class="timeline-bar">
+      <div class="tl-head">
+        <button type="button" class="tl-toggle" id="tlCollapseBtn" title="Collapse or expand correspondence timeline">
+          <span id="tlChevron">▾</span> 📊 Timeline
+        </button>
+        <span id="tlRangeReadout" class="tl-range-pill">All periods</span>
+        <span id="tlResBadge" class="tl-res-badge" title="Current bar bin width"></span>
+        <div class="tl-inputs">
+          <label class="tl-field" title="Start year CE (negative for BCE, e.g. -715)">
+            <span>From</span>
+            <input id="tlFromIn" type="number" step="1" placeholder="min" />
+          </label>
+          <span class="tl-dash">–</span>
+          <label class="tl-field" title="End year CE (negative for BCE, e.g. -670)">
+            <span>To</span>
+            <input id="tlToIn" type="number" step="1" placeholder="max" />
+          </label>
+        </div>
+        <label class="tb-opt tl-undated-wrap" id="tlUndatedWrap" style="display:none" title="Include letters without a recorded date alongside the selected period">
+          <input type="checkbox" id="tlUndatedCb" />
+          <span>+ Undated (<span id="tlUndatedCnt">0</span>)</span>
+        </label>
+        <div class="tl-head-right">
+          <span id="tlCountBadge" class="tl-count-badge"></span>
+          <div class="tl-seg" title="Switch bar height scale between Linear and Sqrt (boosts smaller bars next to large spikes)">
+            <button type="button" class="tl-seg-btn active" data-tl-scale="linear">Linear</button>
+            <button type="button" class="tl-seg-btn" data-tl-scale="sqrt">Sqrt</button>
+          </div>
+          <button type="button" class="btn tl-reset-btn" id="tlResetBtn" style="display:none" title="Reset zoom back to full timeline">↺ Reset Zoom</button>
+        </div>
+      </div>
+      <div id="tlBody" class="tl-body">
+        <div class="tl-main-wrap" id="tlMainWrap">
+          <svg id="tlMainSvg" class="tl-main-svg" role="img" aria-label="Letters over time bar chart"></svg>
+          <div id="tlBrushOverlay" class="tl-brush-overlay" style="display:none"></div>
+          <div id="tlTooltip" class="tl-tooltip" style="display:none"></div>
+          <div class="tl-chart-legend">
+            <span class="tl-leg-item"><i class="tl-dot all"></i>Letters</span>
+            <span class="tl-leg-item"><i class="tl-dot ext"></i>Extracted</span>
+            <span class="tl-leg-hint">Drag chart to zoom</span>
+          </div>
+        </div>
+        <div class="tl-nav-row">
+          <div class="tl-nav-wrap" id="tlNavWrap">
+            <svg id="tlNavSvg" class="tl-nav-svg" role="img" aria-label="Timeline overview navigator"></svg>
+            <div id="tlNavMaskL" class="tl-nav-mask left"></div>
+            <div id="tlNavMaskR" class="tl-nav-mask right"></div>
+            <div id="tlNavWin" class="tl-nav-win" title="Drag to pan selected period across the full timeline">
+              <button type="button" class="tl-grip left" id="tlGripL" aria-label="Resize period start" title="Drag to adjust start year"><span></span></button>
+              <button type="button" class="tl-grip right" id="tlGripR" aria-label="Resize period end" title="Drag to adjust end year"><span></span></button>
+            </div>
+          </div>
+          <div class="tl-nav-axis" id="tlNavAxis"></div>
+        </div>
+      </div>
+    </div>
     <div id="socialCy"></div>
     <div id="edgeCallout" class="edge-callout" style="display:none"></div>
     <div id="viewPane" class="view-pane" style="display:none"></div>

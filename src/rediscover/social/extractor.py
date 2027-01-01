@@ -13,7 +13,7 @@ from collections import defaultdict
 from difflib import SequenceMatcher
 from typing import Any
 
-from rediscover.social.store import SocialStore
+from rediscover.social.store import SocialStore, build_date_filter_sql
 
 
 LETTER_EXTRACTION_SYSTEM_PROMPT = """You are an expert social historian, papyrologist, and philologist analyzing ancient and medieval personal letters, merchant correspondence, and everyday documents.
@@ -375,26 +375,106 @@ def build_signed_social_graph(
     sign_filter: str = "",
     min_mentions: int = 1,
     limit_nodes: int = 110,
+    date_from: int | None = None,
+    date_to: int | None = None,
+    include_undated: bool = False,
 ) -> dict[str, Any]:
     """Build Cytoscape-ready signed social network (trust/grudge/gossip edges + Leiden factions)."""
-    actors = store.list_actors(archive=archive, sort="mentions", limit=limit_nodes)
-    actors = [a for a in actors if int(a.get("mention_count", 0)) >= min_mentions]
+    has_date_filter = date_from is not None or date_to is not None
+    l_where = ["1=1"]
+    l_params: list[Any] = []
+    if archive and archive != "all":
+        l_where.append("l.archive = ?")
+        l_params.append(archive)
+    date_sql, date_params = build_date_filter_sql("l.date_ce", date_from, date_to, include_undated)
+    if date_sql:
+        l_where.append(date_sql)
+        l_params.extend(date_params)
+    l_where_sql = " AND ".join(l_where)
+
+    with store._lock:
+        p_tot, p_ext = store.conn.execute(
+            f"SELECT COUNT(*), COALESCE(SUM(CASE WHEN l.extracted=1 THEN 1 ELSE 0 END), 0) FROM letters l WHERE {l_where_sql}",
+            l_params,
+        ).fetchone()
+    period_letters = int(p_tot or 0)
+    period_extracted = int(p_ext or 0)
+
+    if has_date_filter:
+        with store._lock:
+            actor_rows = store.conn.execute(
+                f"""
+                SELECT a.*,
+                       COUNT(am.mention_id) AS period_mentions,
+                       COUNT(DISTINCT am.letter_id) AS period_letters
+                FROM actor_mentions am
+                JOIN letters l ON l.letter_id = am.letter_id
+                JOIN actors a ON a.actor_id = am.actor_id
+                WHERE {l_where_sql}
+                GROUP BY a.actor_id
+                HAVING COUNT(am.mention_id) >= ?
+                ORDER BY period_mentions DESC, period_letters DESC
+                LIMIT ?
+                """,
+                [*l_params, min_mentions, limit_nodes],
+            ).fetchall()
+        actors = [dict(r) for r in actor_rows]
+    else:
+        actors = store.list_actors(archive=archive, sort="mentions", limit=limit_nodes)
+        actors = [a for a in actors if int(a.get("mention_count", 0)) >= min_mentions]
+
     actor_ids = {int(a["actor_id"]) for a in actors}
     if not actor_ids:
-        return {"nodes": [], "edges": [], "community_count": 0}
+        return {
+            "nodes": [],
+            "edges": [],
+            "community_count": 0,
+            "period_letters": period_letters,
+            "period_extracted_letters": period_extracted,
+        }
 
     ph = ",".join("?" for _ in actor_ids)
     a_params = list(actor_ids)
 
     with store._lock:
-        i_rows = store.conn.execute(
-            f"SELECT * FROM interactions WHERE src_actor_id IN ({ph}) AND dst_actor_id IN ({ph})",
-            [*a_params, *a_params],
-        ).fetchall()
-        o_rows = store.conn.execute(
-            f"SELECT * FROM opinions WHERE speaker_actor_id IN ({ph}) AND target_actor_id IN ({ph})",
-            [*a_params, *a_params],
-        ).fetchall()
+        if has_date_filter:
+            i_rows = store.conn.execute(
+                f"""
+                SELECT i.*, l.date_display
+                FROM interactions i
+                JOIN letters l ON l.letter_id = i.letter_id
+                WHERE i.src_actor_id IN ({ph}) AND i.dst_actor_id IN ({ph}) AND {l_where_sql}
+                """,
+                [*a_params, *a_params, *l_params],
+            ).fetchall()
+            o_rows = store.conn.execute(
+                f"""
+                SELECT o.*, l.date_display
+                FROM opinions o
+                JOIN letters l ON l.letter_id = o.letter_id
+                WHERE o.speaker_actor_id IN ({ph}) AND o.target_actor_id IN ({ph}) AND {l_where_sql}
+                """,
+                [*a_params, *a_params, *l_params],
+            ).fetchall()
+        else:
+            i_rows = store.conn.execute(
+                f"""
+                SELECT i.*, l.date_display
+                FROM interactions i
+                LEFT JOIN letters l ON l.letter_id = i.letter_id
+                WHERE i.src_actor_id IN ({ph}) AND i.dst_actor_id IN ({ph})
+                """,
+                [*a_params, *a_params],
+            ).fetchall()
+            o_rows = store.conn.execute(
+                f"""
+                SELECT o.*, l.date_display
+                FROM opinions o
+                LEFT JOIN letters l ON l.letter_id = o.letter_id
+                WHERE o.speaker_actor_id IN ({ph}) AND o.target_actor_id IN ({ph})
+                """,
+                [*a_params, *a_params],
+            ).fetchall()
 
     # Aggregate directed edges by (src, dst, edge_channel) where channel is 'direct' or 'gossip'
     agg: dict[tuple[int, int, str], dict[str, Any]] = {}
@@ -417,7 +497,17 @@ def build_signed_social_graph(
         if r["kind"] not in e["kinds"]:
             e["kinds"].append(str(r["kind"]))
         if len(e["samples"]) < 4:
-            e["samples"].append({"letter_id": r["letter_id"], "kind": r["kind"], "summary": r["summary"], "quote": r["quote"], "polarity": pol})
+            e["samples"].append(
+                {
+                    "letter_id": r["letter_id"],
+                    "kind": r["kind"],
+                    "summary": r["summary"],
+                    "quote": r["quote"],
+                    "polarity": pol,
+                    "date_ce": r["date_ce"],
+                    "date_display": r["date_display"] or "",
+                }
+            )
         e["letters"].add(str(r["letter_id"]))
 
     for r in o_rows:
@@ -441,7 +531,17 @@ def build_signed_social_graph(
         if st not in e["kinds"]:
             e["kinds"].append(st)
         if len(e["samples"]) < 4:
-            e["samples"].append({"letter_id": r["letter_id"], "kind": st, "summary": r["claim"], "quote": r["quote"], "polarity": pol})
+            e["samples"].append(
+                {
+                    "letter_id": r["letter_id"],
+                    "kind": st,
+                    "summary": r["claim"],
+                    "quote": r["quote"],
+                    "polarity": pol,
+                    "date_ce": r["date_ce"],
+                    "date_display": r["date_display"] or "",
+                }
+            )
         e["letters"].add(str(r["letter_id"]))
 
     edges_out: list[dict[str, Any]] = []
@@ -496,6 +596,10 @@ def build_signed_social_graph(
         # Keep nodes that have edges (or all if graph has no edges yet)
         if edges_out and aid not in connected_ids and len(actors) > 25:
             continue
+        if has_date_filter and not edges_out and sign_filter:
+            continue
+        m_cnt = int(a.get("period_mentions") if has_date_filter else (a.get("mention_count") or 0))
+        l_cnt = int(a.get("period_letters") if has_date_filter else (a.get("letter_count") or 0))
         nodes_out.append(
             {
                 "id": str(aid),
@@ -503,8 +607,9 @@ def build_signed_social_graph(
                 "label": a["canonical_name"],
                 "archive": a["archive"],
                 "role": a.get("patronymic_or_role") or "",
-                "mentions": int(a.get("mention_count") or 0),
-                "letters": int(a.get("letter_count") or 0),
+                "mentions": m_cnt,
+                "letters": l_cnt,
+                "total_mentions": int(a.get("mention_count") or 0),
                 "reputation": float(a.get("reputation_score") or 0.0),
                 "gossip_about": int(a.get("gossip_about_count") or 0),
                 "community_id": comm_map.get(aid, 0),
@@ -518,6 +623,8 @@ def build_signed_social_graph(
         "nodes": nodes_out,
         "edges": edges_out,
         "community_count": len(set(comm_map.values())) if comm_map else 0,
+        "period_letters": period_letters,
+        "period_extracted_letters": period_extracted,
     }
 
 

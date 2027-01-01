@@ -9,6 +9,23 @@ let socialModels = [];
 let socialJobsMap = {};
 let socialSse = null;
 
+// Shared Timeline Chart & Scrubber State (synced between Signed Graph & Letter Inbox)
+let timeFilterFrom = null;
+let timeFilterTo = null;
+let timeIncludeUndated = false;
+let timelineCollapsed = false;
+let timelineScale = "linear"; // "linear" | "sqrt"
+let timelineData = null;       // Full-range overview histogram
+let timelineDetailData = null; // Zoomed high-resolution histogram for main bar chart
+let timelineRespectInbox = false;
+let timelineDebounceTimer = null;
+let timelineDetailTimer = null;
+let timelineReqSeq = 0;
+let timelineDetailReqSeq = 0;
+let timelineMainGeom = null;   // Cached plot geometry { W, H, padL, padR, padT, padB, plotW, plotH }
+let graphReqSeq = 0;
+let inboxReqSeq = 0;
+
 function esc(s) {
   return String(s ?? "")
     .replace(/&/g, "&amp;")
@@ -123,35 +140,989 @@ async function loadActorsSidebar() {
   });
 }
 
+// ------------------------------------------------------------------ URL State & Timeline Scrubber
+function hasActiveTimeFilter() {
+  return timeFilterFrom !== null || timeFilterTo !== null;
+}
+
+function getNormalizedTimeRange() {
+  let lo = timeFilterFrom;
+  let hi = timeFilterTo;
+  if (lo !== null && hi !== null && lo > hi) {
+    const tmp = lo;
+    lo = hi;
+    hi = tmp;
+  }
+  return { lo, hi };
+}
+
+function appendTimeParams(qs) {
+  const { lo, hi } = getNormalizedTimeRange();
+  if (lo !== null) qs.set("date_from", String(lo));
+  if (hi !== null) qs.set("date_to", String(hi));
+  if ((lo !== null || hi !== null) && timeIncludeUndated) {
+    qs.set("include_undated", "true");
+  }
+}
+
+function fmtPeriodRange(lo, hi) {
+  if (lo === null && hi === null) {
+    if (timelineData && timelineData.min_ce != null && timelineData.max_ce != null) {
+      if (timelineData.min_ce === timelineData.max_ce) return `All (${fmtYear(timelineData.min_ce)})`;
+      return `All (${fmtYear(timelineData.min_ce)} – ${fmtYear(timelineData.max_ce)})`;
+    }
+    return "All periods";
+  }
+  if (lo !== null && hi !== null) {
+    return lo === hi ? fmtYear(lo) : `${fmtYear(lo)} – ${fmtYear(hi)}`;
+  }
+  if (lo !== null) return `From ${fmtYear(lo)}`;
+  return `Up to ${fmtYear(hi)}`;
+}
+
+function readSocialUrlState() {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    const v = qs.get("view");
+    if (["graph", "opinions", "letters", "actors", "queue"].includes(v)) {
+      socialView = v;
+    }
+    const arch = qs.get("archive");
+    if (arch) activeArchive = arch;
+    const f = qs.get("from");
+    if (f !== null && f !== "" && !Number.isNaN(Number(f))) {
+      timeFilterFrom = Math.round(Number(f));
+    }
+    const t = qs.get("to");
+    if (t !== null && t !== "" && !Number.isNaN(Number(t))) {
+      timeFilterTo = Math.round(Number(t));
+    }
+    const u = qs.get("undated");
+    if (u === "1" || u === "true") timeIncludeUndated = true;
+  } catch {}
+}
+
+function syncSocialUrlState() {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    if (socialView && socialView !== "graph") qs.set("view", socialView);
+    else qs.delete("view");
+    if (activeArchive && activeArchive !== "all") qs.set("archive", activeArchive);
+    else qs.delete("archive");
+    const { lo, hi } = getNormalizedTimeRange();
+    if (lo !== null) qs.set("from", String(lo));
+    else qs.delete("from");
+    if (hi !== null) qs.set("to", String(hi));
+    else qs.delete("to");
+    if ((lo !== null || hi !== null) && timeIncludeUndated) qs.set("undated", "1");
+    else qs.delete("undated");
+    const qstr = qs.toString();
+    const nextUrl = window.location.pathname + (qstr ? `?${qstr}` : "") + window.location.hash;
+    window.history.replaceState(null, "", nextUrl);
+  } catch {}
+}
+
+function niceYAxis(maxVal) {
+  const m = Math.max(1, Number(maxVal || 1));
+  if (m <= 4) {
+    const ticks = [];
+    for (let i = 0; i <= m; i++) ticks.push(i);
+    return { yMax: m, ticks };
+  }
+  const rawStep = m / 4;
+  const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / pow;
+  const step = (norm <= 1 ? 1 : (norm <= 2 ? 2 : (norm <= 5 ? 5 : 10))) * pow;
+  const yMax = Math.ceil(m / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= yMax; v += step) ticks.push(v);
+  return { yMax, ticks };
+}
+
+function fmtCompactNum(n) {
+  const v = Number(n || 0);
+  if (v >= 10000) return `${(v / 1000).toFixed(0)}k`;
+  if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(v);
+}
+
+function resetTimeFilter(triggerRefresh = true) {
+  timeFilterFrom = null;
+  timeFilterTo = null;
+  timeIncludeUndated = false;
+  syncSocialUrlState();
+  timelineDetailData = timelineData;
+  updateTimelineVisuals();
+  renderMainBarChart();
+  if (triggerRefresh) {
+    if (socialView === "graph") renderSignedGraph();
+    else if (socialView === "letters") {
+      letPage = 0;
+      renderLetterInbox();
+    }
+  }
+}
+
+function applyTimelineFilter({ immediate = false, skipInputSync = false, autoClearFull = false } = {}) {
+  if (autoClearFull && timelineData && timelineData.axis_min != null && timelineData.axis_max != null) {
+    const { lo, hi } = getNormalizedTimeRange();
+    if (lo !== null && hi !== null && lo <= timelineData.axis_min && hi >= timelineData.axis_max) {
+      timeFilterFrom = null;
+      timeFilterTo = null;
+    }
+  }
+  syncSocialUrlState();
+  updateTimelineVisuals({ skipInputSync });
+
+  if (timelineDetailTimer) {
+    clearTimeout(timelineDetailTimer);
+    timelineDetailTimer = null;
+  }
+  if (!hasActiveTimeFilter()) {
+    timelineDetailData = timelineData;
+    renderMainBarChart();
+  } else {
+    const runDetail = () => loadTimelineDetail();
+    if (immediate) runDetail();
+    else timelineDetailTimer = setTimeout(runDetail, 90);
+  }
+
+  if (timelineDebounceTimer) {
+    clearTimeout(timelineDebounceTimer);
+    timelineDebounceTimer = null;
+  }
+  const runView = () => {
+    if (socialView === "graph") renderSignedGraph();
+    else if (socialView === "letters") {
+      letPage = 0;
+      renderLetterInbox();
+    }
+  };
+  if (immediate) runView();
+  else timelineDebounceTimer = setTimeout(runView, 170);
+}
+
+async function loadTimelineHistogram({ respectInboxFilters = false } = {}) {
+  timelineRespectInbox = Boolean(respectInboxFilters);
+  const reqId = ++timelineReqSeq;
+  const qs = new URLSearchParams({ archive: activeArchive, bins: "84" });
+  if (timelineRespectInbox) {
+    if (letExtFilter) qs.set("extracted", letExtFilter);
+    if (letTransFilter) qs.set("has_translation", letTransFilter);
+    if (letSearch.trim()) qs.set("q", letSearch.trim());
+  }
+  try {
+    const data = await fetchJSON(`/api/social/timeline?${qs}`);
+    if (reqId !== timelineReqSeq) return;
+    timelineData = data;
+    if (!hasActiveTimeFilter()) {
+      timelineDetailData = data;
+    }
+    renderTimelineOverview();
+    if (hasActiveTimeFilter()) {
+      loadTimelineDetail();
+    } else {
+      renderMainBarChart();
+    }
+  } catch (err) {
+    if (reqId !== timelineReqSeq) return;
+    const svg = document.getElementById("tlMainSvg");
+    if (svg) svg.innerHTML = `<text x="50%" y="55%" text-anchor="middle" fill="#8b9bb4" font-size="11">Timeline unavailable: ${esc(err.message)}</text>`;
+  }
+}
+
+async function loadTimelineDetail() {
+  if (!hasActiveTimeFilter()) {
+    timelineDetailData = timelineData;
+    renderMainBarChart();
+    return;
+  }
+  const reqId = ++timelineDetailReqSeq;
+  const { lo, hi } = getNormalizedTimeRange();
+  const qs = new URLSearchParams({ archive: activeArchive, bins: "56" });
+  if (lo !== null) qs.set("date_from", String(lo));
+  if (hi !== null) qs.set("date_to", String(hi));
+  if (timelineRespectInbox) {
+    if (letExtFilter) qs.set("extracted", letExtFilter);
+    if (letTransFilter) qs.set("has_translation", letTransFilter);
+    if (letSearch.trim()) qs.set("q", letSearch.trim());
+  }
+  try {
+    const data = await fetchJSON(`/api/social/timeline?${qs}`);
+    if (reqId !== timelineDetailReqSeq) return;
+    timelineDetailData = data;
+    renderMainBarChart();
+    updateTimelineCountBadge();
+  } catch {}
+}
+
+function renderMainBarChart() {
+  const wrap = document.getElementById("tlMainWrap");
+  const svg = document.getElementById("tlMainSvg");
+  const resBadge = document.getElementById("tlResBadge");
+  if (!wrap || !svg) return;
+
+  const data = timelineDetailData || timelineData;
+  const W = Math.max(260, Math.round(wrap.clientWidth || 640));
+  const H = Math.max(96, Math.round(wrap.clientHeight || 118));
+  const padL = 44;
+  const padR = 12;
+  const padT = 10;
+  const padB = 22;
+  const plotW = Math.max(40, W - padL - padR);
+  const plotH = Math.max(30, H - padT - padB);
+  timelineMainGeom = { W, H, padL, padR, padT, padB, plotW, plotH };
+
+  svg.setAttribute("width", String(W));
+  svg.setAttribute("height", String(H));
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  if (!data || !data.bins || !data.bins.length || data.axis_min == null || data.axis_max == null) {
+    if (resBadge) resBadge.textContent = "";
+    const msg = data && data.undated_count
+      ? `No dated letters in this window (${Number(data.undated_count).toLocaleString()} undated)`
+      : "No dated letters in this period";
+    svg.innerHTML = `<text x="${(W / 2).toFixed(1)}" y="${(H / 2 + 3).toFixed(1)}" text-anchor="middle" fill="#7c90ad" font-size="11.5">${esc(msg)}</text>`;
+    return;
+  }
+
+  const bins = data.bins;
+  const bw = Number(data.bin_width || 1);
+  if (resBadge) {
+    resBadge.textContent = bw === 1 ? "1y bars" : `${bw}y bins`;
+  }
+
+  const maxTotal = Math.max(1, Number(data.max_bin_total || 1));
+  const { yMax, ticks: yTicks } = niceYAxis(maxTotal);
+  const useSqrt = timelineScale === "sqrt";
+  const yBase = padT + plotH;
+
+  const yPos = (val) => {
+    if (val <= 0) return yBase;
+    const frac = useSqrt
+      ? (Math.sqrt(val) / Math.sqrt(yMax))
+      : (val / yMax);
+    return Math.min(yBase - 2, padT + (1 - Math.min(1, frac)) * plotH);
+  };
+
+  const parts = [];
+  parts.push(`
+    <defs>
+      <linearGradient id="tlBarGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.95" />
+        <stop offset="100%" stop-color="#2563eb" stop-opacity="0.72" />
+      </linearGradient>
+      <linearGradient id="tlExtGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4ade80" stop-opacity="0.98" />
+        <stop offset="100%" stop-color="#16a34a" stop-opacity="0.88" />
+      </linearGradient>
+    </defs>
+  `);
+
+  // Horizontal dashed gridlines & Y-axis tick labels
+  for (let i = 0; i < yTicks.length; i++) {
+    const v = yTicks[i];
+    const y = v === 0 ? yBase : (padT + (1 - (useSqrt ? Math.sqrt(v) / Math.sqrt(yMax) : v / yMax)) * plotH);
+    const stroke = v === 0 ? "#2b3b55" : "#182438";
+    const dash = v === 0 ? "" : ` stroke-dasharray="3,3"`;
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${stroke}" stroke-width="1"${dash} />`);
+    parts.push(`<text x="${padL - 6}" y="${(y + 3.2).toFixed(1)}" text-anchor="end" fill="#6f83a0" font-size="9.5">${esc(fmtCompactNum(v))}</text>`);
+  }
+
+  // Hover column spotlight & crosshair (updated dynamically on pointermove)
+  parts.push(`<rect id="tlHoverBand" x="0" y="${padT}" width="0" height="${plotH}" fill="rgba(88,166,255,0.12)" style="display:none" />`);
+  parts.push(`<line id="tlCrosshair" x1="0" y1="${padT}" x2="0" y2="${yBase}" stroke="#79c0ff" stroke-width="1" stroke-dasharray="2,2" opacity="0.75" style="display:none" />`);
+
+  // Vertical bars
+  const n = bins.length;
+  const slotW = plotW / n;
+  const gap = slotW > 12 ? 2.5 : (slotW > 6 ? 1.4 : 0.6);
+  const barW = Math.max(1.5, Math.min(34, slotW - gap));
+
+  for (let i = 0; i < n; i++) {
+    const b = bins[i];
+    const tot = Number(b.total || 0);
+    if (tot <= 0) continue;
+    const ext = Number(b.extracted || 0);
+    const x = padL + i * slotW + (slotW - barW) / 2;
+    const yTop = yPos(tot);
+    const barH = Math.max(2, yBase - yTop);
+    const rx = barW >= 4 ? 1.5 : 0.5;
+    parts.push(`<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="${rx}" fill="url(#tlBarGrad)" />`);
+    if (ext > 0) {
+      const yExt = yPos(ext);
+      const extH = Math.max(2, Math.min(barH, yBase - yExt));
+      parts.push(`<rect x="${x.toFixed(1)}" y="${(yBase - extH).toFixed(1)}" width="${barW.toFixed(1)}" height="${extH.toFixed(1)}" rx="${Math.min(1.2, rx)}" fill="url(#tlExtGrad)" />`);
+    }
+  }
+
+  // X-axis ticks & year labels
+  const aMin = Number(data.axis_min);
+  const aMax = Number(data.axis_max);
+  if (aMin === aMax) {
+    const cx = padL + plotW / 2;
+    parts.push(`<line x1="${cx.toFixed(1)}" y1="${yBase}" x2="${cx.toFixed(1)}" y2="${yBase + 4}" stroke="#334766" stroke-width="1" />`);
+    parts.push(`<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#8b9bb4" font-size="10">${esc(fmtYear(aMin))}</text>`);
+  } else {
+    const tickCount = Math.max(3, Math.min(7, Math.floor(plotW / 95) + 1));
+    for (let i = 0; i < tickCount; i++) {
+      const frac = i / (tickCount - 1);
+      const x = padL + frac * plotW;
+      const yVal = Math.round(aMin + frac * (aMax - aMin));
+      const anchor = i === 0 ? "start" : (i === tickCount - 1 ? "end" : "middle");
+      parts.push(`<line x1="${x.toFixed(1)}" y1="${yBase}" x2="${x.toFixed(1)}" y2="${yBase + 4}" stroke="#334766" stroke-width="1" />`);
+      parts.push(`<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" fill="#8b9bb4" font-size="9.5">${esc(fmtYear(yVal))}</text>`);
+    }
+  }
+
+  svg.innerHTML = parts.join("");
+}
+
+function renderTimelineOverview() {
+  const navWrap = document.getElementById("tlNavWrap");
+  const navSvg = document.getElementById("tlNavSvg");
+  const navAxis = document.getElementById("tlNavAxis");
+  const navWin = document.getElementById("tlNavWin");
+  const maskL = document.getElementById("tlNavMaskL");
+  const maskR = document.getElementById("tlNavMaskR");
+  const fromIn = document.getElementById("tlFromIn");
+  const toIn = document.getElementById("tlToIn");
+  const undatedWrap = document.getElementById("tlUndatedWrap");
+  const undatedCnt = document.getElementById("tlUndatedCnt");
+  const undatedCb = document.getElementById("tlUndatedCb");
+  if (!timelineData) return;
+
+  const bins = timelineData.bins || [];
+  const undatedTotal = Number(timelineData.undated_count || 0);
+  if (undatedWrap) {
+    undatedWrap.style.display = undatedTotal > 0 ? "inline-flex" : "none";
+    if (undatedCnt) undatedCnt.textContent = undatedTotal.toLocaleString();
+    if (undatedCb) undatedCb.checked = Boolean(timeIncludeUndated);
+  }
+  if (fromIn) fromIn.placeholder = timelineData.min_ce != null ? String(timelineData.min_ce) : "min";
+  if (toIn) toIn.placeholder = timelineData.max_ce != null ? String(timelineData.max_ce) : "max";
+
+  if (!bins.length || timelineData.axis_min == null || timelineData.axis_max == null) {
+    if (navSvg) navSvg.innerHTML = "";
+    if (navAxis) navAxis.innerHTML = "";
+    if (navWin) navWin.style.display = "none";
+    if (maskL) maskL.style.display = "none";
+    if (maskR) maskR.style.display = "none";
+    updateTimelineVisuals();
+    return;
+  }
+
+  if (navWin) navWin.style.display = "block";
+  if (maskL) maskL.style.display = "block";
+  if (maskR) maskR.style.display = "block";
+
+  if (navWrap && navSvg) {
+    const W = Math.max(200, Math.round(navWrap.clientWidth || 580));
+    const H = Math.max(26, Math.round(navWrap.clientHeight || 34));
+    navSvg.setAttribute("width", String(W));
+    navSvg.setAttribute("height", String(H));
+    navSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+    const maxT = Math.max(1, Number(timelineData.max_bin_total || 1));
+    const n = bins.length;
+    const slotW = W / n;
+    const barW = Math.max(1, slotW - (slotW > 5 ? 1 : 0.3));
+    const padTop = 4;
+    const usableH = H - padTop - 2;
+    const rects = [];
+    for (let i = 0; i < n; i++) {
+      const b = bins[i];
+      const tot = Number(b.total || 0);
+      if (tot <= 0) continue;
+      const ext = Number(b.extracted || 0);
+      const x = i * slotW + (slotW - barW) / 2;
+      const bh = Math.max(2, Math.sqrt(tot / maxT) * usableH);
+      rects.push(`<rect x="${x.toFixed(1)}" y="${(H - 1 - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="#3e78c2" opacity="0.88" />`);
+      if (ext > 0) {
+        const eh = Math.max(1.5, (ext / tot) * bh);
+        rects.push(`<rect x="${x.toFixed(1)}" y="${(H - 1 - eh).toFixed(1)}" width="${barW.toFixed(1)}" height="${eh.toFixed(1)}" fill="#3fb950" />`);
+      }
+    }
+    navSvg.innerHTML = rects.join("");
+  }
+
+  if (navAxis) {
+    const aMin = Number(timelineData.axis_min);
+    const aMax = Number(timelineData.axis_max);
+    if (aMin === aMax) {
+      navAxis.innerHTML = `<span>${esc(fmtYear(aMin))}</span>`;
+    } else {
+      const ticks = [];
+      for (let i = 0; i < 5; i++) {
+        const y = Math.round(aMin + ((aMax - aMin) * i) / 4);
+        ticks.push(`<span>${esc(fmtYear(y))}</span>`);
+      }
+      navAxis.innerHTML = ticks.join("");
+    }
+  }
+
+  updateTimelineVisuals();
+}
+
+function updateTimelineCountBadge() {
+  const countEl = document.getElementById("tlCountBadge");
+  if (!countEl || !timelineData) return;
+  const active = hasActiveTimeFilter();
+  if (active && timelineDetailData) {
+    let tot = Number(timelineDetailData.dated_count || 0);
+    let ext = Number(timelineDetailData.extracted_dated_count || 0);
+    if (timeIncludeUndated) {
+      tot += Number(timelineData.undated_count || 0);
+      ext += Number(timelineData.extracted_undated_count || 0);
+    }
+    countEl.textContent = `${tot.toLocaleString()} letters (${ext.toLocaleString()} extracted)`;
+    return;
+  }
+  const tot = Number(timelineData.dated_count || 0) + Number(timelineData.undated_count || 0);
+  const ext = Number(timelineData.extracted_dated_count || 0) + Number(timelineData.extracted_undated_count || 0);
+  countEl.textContent = `${tot.toLocaleString()} letters (${ext.toLocaleString()} extracted)`;
+}
+
+function updateTimelineVisuals({ skipInputSync = false } = {}) {
+  const rangeEl = document.getElementById("tlRangeReadout");
+  const resetBtn = document.getElementById("tlResetBtn");
+  const fromIn = document.getElementById("tlFromIn");
+  const toIn = document.getElementById("tlToIn");
+  const undatedWrap = document.getElementById("tlUndatedWrap");
+  const undatedCb = document.getElementById("tlUndatedCb");
+  const navWin = document.getElementById("tlNavWin");
+  const maskL = document.getElementById("tlNavMaskL");
+  const maskR = document.getElementById("tlNavMaskR");
+  const gripL = document.getElementById("tlGripL");
+  const gripR = document.getElementById("tlGripR");
+
+  const active = hasActiveTimeFilter();
+  const { lo, hi } = getNormalizedTimeRange();
+
+  if (rangeEl) {
+    rangeEl.textContent = fmtPeriodRange(lo, hi);
+    rangeEl.classList.toggle("active", active);
+  }
+  if (resetBtn) resetBtn.style.display = active ? "inline-flex" : "none";
+  if (undatedWrap) undatedWrap.classList.toggle("dimmed", !active);
+  if (undatedCb) undatedCb.checked = Boolean(timeIncludeUndated);
+
+  if (!skipInputSync) {
+    if (fromIn) fromIn.value = lo !== null ? String(lo) : "";
+    if (toIn) toIn.value = hi !== null ? String(hi) : "";
+  }
+
+  updateTimelineCountBadge();
+
+  if (!timelineData || !timelineData.bins || !timelineData.bins.length || timelineData.axis_min == null) {
+    return;
+  }
+
+  const aMin = Number(timelineData.axis_min);
+  const aMax = Number(timelineData.axis_max);
+  const totalYears = Math.max(1, aMax - aMin + 1);
+  const singleYear = aMin === aMax;
+
+  const effLo = lo !== null ? Math.max(aMin, Math.min(aMax, lo)) : aMin;
+  const effHi = hi !== null ? Math.max(aMin, Math.min(aMax, hi)) : aMax;
+  const clampedLo = Math.min(effLo, effHi);
+  const clampedHi = Math.max(effLo, effHi);
+
+  const leftPct = singleYear ? 0 : ((clampedLo - aMin) / totalYears) * 100;
+  const rightPct = singleYear ? 100 : ((clampedHi - aMin + 1) / totalYears) * 100;
+  const widthPct = Math.max(0.8, rightPct - leftPct);
+
+  if (maskL) maskL.style.width = `${leftPct}%`;
+  if (maskR) maskR.style.width = `${Math.max(0, 100 - rightPct)}%`;
+  if (navWin) {
+    navWin.style.left = `${leftPct}%`;
+    navWin.style.width = `${widthPct}%`;
+    navWin.classList.toggle("full-range", !active || singleYear);
+  }
+  if (gripL) gripL.disabled = singleYear;
+  if (gripR) gripR.disabled = singleYear;
+}
+
+function initTimelineScrubberEvents() {
+  const collapseBtn = document.getElementById("tlCollapseBtn");
+  const fromIn = document.getElementById("tlFromIn");
+  const toIn = document.getElementById("tlToIn");
+  const undatedCb = document.getElementById("tlUndatedCb");
+  const resetBtn = document.getElementById("tlResetBtn");
+  const mainWrap = document.getElementById("tlMainWrap");
+  const brushEl = document.getElementById("tlBrushOverlay");
+  const tooltipEl = document.getElementById("tlTooltip");
+  const navWrap = document.getElementById("tlNavWrap");
+  const navWin = document.getElementById("tlNavWin");
+  const gripL = document.getElementById("tlGripL");
+  const gripR = document.getElementById("tlGripR");
+
+  // Linear / Sqrt scale toggle
+  document.querySelectorAll("[data-tl-scale]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      timelineScale = btn.dataset.tlScale || "linear";
+      document.querySelectorAll("[data-tl-scale]").forEach(b => b.classList.toggle("active", b.dataset.tlScale === timelineScale));
+      renderMainBarChart();
+    });
+  });
+
+  if (collapseBtn) {
+    collapseBtn.addEventListener("click", () => {
+      timelineCollapsed = !timelineCollapsed;
+      const bar = document.getElementById("timelineBar");
+      const body = document.getElementById("tlBody");
+      const chev = document.getElementById("tlChevron");
+      if (bar) bar.classList.toggle("collapsed", timelineCollapsed);
+      if (body) body.style.display = timelineCollapsed ? "none" : "flex";
+      if (chev) chev.textContent = timelineCollapsed ? "▸" : "▾";
+      if (!timelineCollapsed) {
+        requestAnimationFrame(() => {
+          renderTimelineOverview();
+          renderMainBarChart();
+        });
+      }
+      if (socialCy) {
+        setTimeout(() => { if (socialCy) socialCy.resize(); }, 30);
+      }
+    });
+  }
+
+  function _commitInputs() {
+    const rawF = fromIn ? fromIn.value.trim() : "";
+    const rawT = toIn ? toIn.value.trim() : "";
+    const parsedF = rawF === "" ? null : Math.round(Number(rawF));
+    const parsedT = rawT === "" ? null : Math.round(Number(rawT));
+    timeFilterFrom = parsedF !== null && !Number.isNaN(parsedF) ? parsedF : null;
+    timeFilterTo = parsedT !== null && !Number.isNaN(parsedT) ? parsedT : null;
+    if (timeFilterFrom !== null && timeFilterTo !== null && timeFilterFrom > timeFilterTo) {
+      const tmp = timeFilterFrom;
+      timeFilterFrom = timeFilterTo;
+      timeFilterTo = tmp;
+    }
+    applyTimelineFilter({ immediate: true });
+  }
+
+  [fromIn, toIn].forEach(inp => {
+    if (!inp) return;
+    inp.addEventListener("change", _commitInputs);
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter") _commitInputs();
+    });
+  });
+
+  if (undatedCb) {
+    undatedCb.addEventListener("change", () => {
+      timeIncludeUndated = Boolean(undatedCb.checked);
+      if (hasActiveTimeFilter()) applyTimelineFilter({ immediate: true });
+      else syncSocialUrlState();
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => resetTimeFilter(true));
+  }
+
+  // ---- Tier 1: Main Bar Chart hover crosshair, floating tooltip & brush-to-zoom ----
+  let isMainBrushing = false;
+
+  function _hideMainHover() {
+    if (tooltipEl) tooltipEl.style.display = "none";
+    const band = document.getElementById("tlHoverBand");
+    const cross = document.getElementById("tlCrosshair");
+    if (band) band.style.display = "none";
+    if (cross) cross.style.display = "none";
+  }
+
+  if (mainWrap) {
+    mainWrap.addEventListener("pointermove", (e) => {
+      if (isMainBrushing) return;
+      const data = timelineDetailData || timelineData;
+      if (!data || !data.bins || !data.bins.length || !timelineMainGeom) return;
+      const rect = mainWrap.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const { padL, plotW, W } = timelineMainGeom;
+      if (relX < padL || relX > padL + plotW) {
+        _hideMainHover();
+        return;
+      }
+      const bins = data.bins;
+      const frac = Math.max(0, Math.min(0.9999, (relX - padL) / plotW));
+      const idx = Math.floor(frac * bins.length);
+      const b = bins[idx];
+      if (!b) return;
+
+      const slotW = plotW / bins.length;
+      const slotX = padL + idx * slotW;
+      const centerX = slotX + slotW / 2;
+
+      const band = document.getElementById("tlHoverBand");
+      const cross = document.getElementById("tlCrosshair");
+      if (band) {
+        band.setAttribute("x", slotX.toFixed(1));
+        band.setAttribute("width", Math.max(2, slotW).toFixed(1));
+        band.style.display = "block";
+      }
+      if (cross) {
+        cross.setAttribute("x1", centerX.toFixed(1));
+        cross.setAttribute("x2", centerX.toFixed(1));
+        cross.style.display = "block";
+      }
+
+      if (tooltipEl) {
+        const lbl = b.start_ce === b.end_ce ? fmtYear(b.start_ce) : `${fmtYear(b.start_ce)} – ${fmtYear(b.end_ce)}`;
+        const tot = Number(b.total || 0);
+        const ext = Number(b.extracted || 0);
+        const pct = tot > 0 ? Math.round((ext / tot) * 100) : 0;
+        tooltipEl.innerHTML = `
+          <div class="tl-tt-title">${esc(lbl)}</div>
+          <div class="tl-tt-row"><span><i class="tl-dot all" style="margin-right:4px"></i>Letters</span><b>${tot.toLocaleString()}</b></div>
+          <div class="tl-tt-row"><span><i class="tl-dot ext" style="margin-right:4px"></i>Extracted</span><b>${ext.toLocaleString()}${tot > 0 ? ` (${pct}%)` : ""}</b></div>
+          <div class="tl-tt-hint">Click bar to isolate · Drag to zoom</div>
+        `;
+        tooltipEl.style.display = "block";
+        const ttW = tooltipEl.offsetWidth || 160;
+        const placeLeft = centerX > W * 0.55;
+        const leftPx = placeLeft
+          ? Math.max(padL + 4, centerX - ttW - 12)
+          : Math.min(W - ttW - 8, centerX + 12);
+        tooltipEl.style.left = `${leftPx.toFixed(0)}px`;
+      }
+    });
+
+    mainWrap.addEventListener("pointerleave", () => {
+      if (!isMainBrushing) _hideMainHover();
+    });
+
+    mainWrap.addEventListener("pointerdown", (e) => {
+      const data = timelineDetailData || timelineData;
+      if (!data || !data.bins || !data.bins.length || !timelineMainGeom) return;
+      if (data.axis_min === data.axis_max) return;
+      const rect = mainWrap.getBoundingClientRect();
+      const { padL, plotW } = timelineMainGeom;
+      const startRelX = e.clientX - rect.left;
+      if (startRelX < padL || startRelX > padL + plotW) return;
+
+      e.preventDefault();
+      mainWrap.setPointerCapture(e.pointerId);
+      isMainBrushing = true;
+      _hideMainHover();
+
+      const bins = data.bins;
+      const xToBin = (clientX) => {
+        const rx = Math.max(padL, Math.min(padL + plotW - 0.01, clientX - rect.left));
+        return Math.floor(((rx - padL) / plotW) * bins.length);
+      };
+      const anchorIdx = xToBin(e.clientX);
+      let dragged = false;
+
+      const onMove = (ev) => {
+        const curRelX = Math.max(padL, Math.min(padL + plotW, ev.clientX - rect.left));
+        if (Math.abs(curRelX - startRelX) > 5) dragged = true;
+        if (dragged && brushEl) {
+          const lx = Math.min(startRelX, curRelX);
+          const rx = Math.max(startRelX, curRelX);
+          brushEl.style.display = "block";
+          brushEl.style.left = `${lx}px`;
+          brushEl.style.width = `${Math.max(3, rx - lx)}px`;
+        }
+      };
+
+      const onUp = (ev) => {
+        isMainBrushing = false;
+        if (brushEl) brushEl.style.display = "none";
+        try { mainWrap.releasePointerCapture(ev.pointerId); } catch {}
+        mainWrap.removeEventListener("pointermove", onMove);
+        mainWrap.removeEventListener("pointerup", onUp);
+        mainWrap.removeEventListener("pointercancel", onUp);
+
+        if (dragged) {
+          const endIdx = xToBin(ev.clientX);
+          const loIdx = Math.min(anchorIdx, endIdx);
+          const hiIdx = Math.max(anchorIdx, endIdx);
+          timeFilterFrom = bins[loIdx].start_ce;
+          timeFilterTo = bins[hiIdx].end_ce;
+        } else {
+          const b = bins[anchorIdx];
+          if (b) {
+            const { lo, hi } = getNormalizedTimeRange();
+            if (ev.shiftKey && hasActiveTimeFilter()) {
+              timeFilterFrom = lo !== null ? Math.min(lo, b.start_ce) : b.start_ce;
+              timeFilterTo = hi !== null ? Math.max(hi, b.end_ce) : b.end_ce;
+            } else if (lo === b.start_ce && hi === b.end_ce) {
+              timeFilterFrom = null;
+              timeFilterTo = null;
+            } else {
+              timeFilterFrom = b.start_ce;
+              timeFilterTo = b.end_ce;
+            }
+          }
+        }
+        applyTimelineFilter({ immediate: true });
+      };
+
+      mainWrap.addEventListener("pointermove", onMove);
+      mainWrap.addEventListener("pointerup", onUp);
+      mainWrap.addEventListener("pointercancel", onUp);
+    });
+  }
+
+  // ---- Tier 2: Bottom Overview Navigator grips, window pan & brush ----
+  function _attachGripDrag(gripEl, side) {
+    if (!gripEl || !navWrap) return;
+    gripEl.addEventListener("pointerdown", (e) => {
+      if (!timelineData || timelineData.axis_min == null || timelineData.axis_min === timelineData.axis_max) return;
+      e.preventDefault();
+      e.stopPropagation();
+      gripEl.setPointerCapture(e.pointerId);
+      gripEl.classList.add("active");
+      const aMin = Number(timelineData.axis_min);
+      const aMax = Number(timelineData.axis_max);
+      const totalYears = Math.max(1, aMax - aMin + 1);
+
+      const onMove = (ev) => {
+        const rect = navWrap.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        const { lo, hi } = getNormalizedTimeRange();
+        const curLo = lo !== null ? lo : aMin;
+        const curHi = hi !== null ? hi : aMax;
+        if (side === "left") {
+          timeFilterFrom = Math.min(curHi, Math.max(aMin, Math.floor(aMin + frac * totalYears)));
+          if (timeFilterTo === null) timeFilterTo = aMax;
+        } else {
+          timeFilterTo = Math.max(curLo, Math.min(aMax, Math.ceil(aMin + frac * totalYears) - 1));
+          if (timeFilterFrom === null) timeFilterFrom = aMin;
+        }
+        applyTimelineFilter({ immediate: false });
+      };
+
+      const onUp = (ev) => {
+        gripEl.classList.remove("active");
+        try { gripEl.releasePointerCapture(ev.pointerId); } catch {}
+        gripEl.removeEventListener("pointermove", onMove);
+        gripEl.removeEventListener("pointerup", onUp);
+        gripEl.removeEventListener("pointercancel", onUp);
+        applyTimelineFilter({ immediate: true, autoClearFull: true });
+      };
+
+      gripEl.addEventListener("pointermove", onMove);
+      gripEl.addEventListener("pointerup", onUp);
+      gripEl.addEventListener("pointercancel", onUp);
+    });
+
+    gripEl.addEventListener("keydown", (e) => {
+      if (!timelineData || timelineData.axis_min == null || timelineData.axis_min === timelineData.axis_max) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const step = Math.max(1, Number(timelineData.bin_width || 1)) * (e.shiftKey ? 5 : 1);
+      const delta = e.key === "ArrowRight" ? step : -step;
+      const aMin = Number(timelineData.axis_min);
+      const aMax = Number(timelineData.axis_max);
+      const { lo, hi } = getNormalizedTimeRange();
+      const curLo = lo !== null ? lo : aMin;
+      const curHi = hi !== null ? hi : aMax;
+      if (side === "left") {
+        timeFilterFrom = Math.min(curHi, Math.max(aMin, curLo + delta));
+        if (timeFilterTo === null) timeFilterTo = aMax;
+      } else {
+        timeFilterTo = Math.max(curLo, Math.min(aMax, curHi + delta));
+        if (timeFilterFrom === null) timeFilterFrom = aMin;
+      }
+      applyTimelineFilter({ immediate: true, autoClearFull: true });
+    });
+  }
+  _attachGripDrag(gripL, "left");
+  _attachGripDrag(gripR, "right");
+
+  if (navWrap) {
+    navWrap.addEventListener("pointerdown", (e) => {
+      if (e.target === gripL || e.target === gripR || (e.target && e.target.closest && e.target.closest(".tl-grip"))) return;
+      if (!timelineData || !timelineData.bins || !timelineData.bins.length) return;
+      const aMin = Number(timelineData.axis_min);
+      const aMax = Number(timelineData.axis_max);
+      if (aMin === aMax) return;
+      e.preventDefault();
+      const rect = navWrap.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      const isPan = (e.target === navWin) && hasActiveTimeFilter();
+      navWrap.setPointerCapture(e.pointerId);
+
+      if (isPan) {
+        const startX = e.clientX;
+        const { lo, hi } = getNormalizedTimeRange();
+        const origLo = lo !== null ? lo : aMin;
+        const origHi = hi !== null ? hi : aMax;
+        const span = origHi - origLo;
+        const totalYears = Math.max(1, aMax - aMin + 1);
+        navWin.classList.add("dragging");
+
+        const onMove = (ev) => {
+          const dYears = Math.round(((ev.clientX - startX) / rect.width) * totalYears);
+          let nextLo = origLo + dYears;
+          let nextHi = origHi + dYears;
+          if (nextLo < aMin) { nextLo = aMin; nextHi = aMin + span; }
+          if (nextHi > aMax) { nextHi = aMax; nextLo = aMax - span; }
+          timeFilterFrom = nextLo;
+          timeFilterTo = nextHi;
+          applyTimelineFilter({ immediate: false });
+        };
+        const onUp = (ev) => {
+          navWin.classList.remove("dragging");
+          try { navWrap.releasePointerCapture(ev.pointerId); } catch {}
+          navWrap.removeEventListener("pointermove", onMove);
+          navWrap.removeEventListener("pointerup", onUp);
+          navWrap.removeEventListener("pointercancel", onUp);
+          applyTimelineFilter({ immediate: true });
+        };
+        navWrap.addEventListener("pointermove", onMove);
+        navWrap.addEventListener("pointerup", onUp);
+        navWrap.addEventListener("pointercancel", onUp);
+        return;
+      }
+
+      // Brush or click-jump on overview navigator
+      const bins = timelineData.bins;
+      const startX = e.clientX;
+      const xToIdx = (clientX) => {
+        const f = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+        return Math.floor(f * bins.length);
+      };
+      const anchorIdx = xToIdx(startX);
+      let dragged = false;
+
+      const onMove = (ev) => {
+        if (Math.abs(ev.clientX - startX) > 4) dragged = true;
+        if (!dragged) return;
+        const curIdx = xToIdx(ev.clientX);
+        timeFilterFrom = bins[Math.min(anchorIdx, curIdx)].start_ce;
+        timeFilterTo = bins[Math.max(anchorIdx, curIdx)].end_ce;
+        applyTimelineFilter({ immediate: false });
+      };
+      const onUp = (ev) => {
+        try { navWrap.releasePointerCapture(ev.pointerId); } catch {}
+        navWrap.removeEventListener("pointermove", onMove);
+        navWrap.removeEventListener("pointerup", onUp);
+        navWrap.removeEventListener("pointercancel", onUp);
+        if (!dragged) {
+          const b = bins[anchorIdx];
+          if (b) {
+            if (hasActiveTimeFilter()) {
+              // Center current window on clicked point
+              const { lo, hi } = getNormalizedTimeRange();
+              const span = (hi !== null ? hi : aMax) - (lo !== null ? lo : aMin);
+              const mid = Math.round((b.start_ce + b.end_ce) / 2);
+              let nextLo = Math.round(mid - span / 2);
+              let nextHi = nextLo + span;
+              if (nextLo < aMin) { nextLo = aMin; nextHi = aMin + span; }
+              if (nextHi > aMax) { nextHi = aMax; nextLo = aMax - span; }
+              timeFilterFrom = nextLo;
+              timeFilterTo = nextHi;
+            } else {
+              timeFilterFrom = b.start_ce;
+              timeFilterTo = b.end_ce;
+            }
+          }
+        }
+        applyTimelineFilter({ immediate: true });
+      };
+      navWrap.addEventListener("pointermove", onMove);
+      navWrap.addEventListener("pointerup", onUp);
+      navWrap.addEventListener("pointercancel", onUp);
+    });
+  }
+
+  // Keep SVG axes and bars razor-sharp across window/CRD resizes
+  if (typeof ResizeObserver !== "undefined" && mainWrap) {
+    let rafId = null;
+    const ro = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (timelineData && !timelineCollapsed) {
+          renderTimelineOverview();
+          renderMainBarChart();
+        }
+      });
+    });
+    ro.observe(mainWrap);
+  }
+}
+
 // ------------------------------------------------------------------ View Switcher
 function switchSocialView(v) {
   socialView = v;
+  syncSocialUrlState();
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === v));
   const isGraph = v === "graph";
+  const showTimeline = isGraph || v === "letters";
   document.getElementById("graphToolbar").style.display = isGraph ? "flex" : "none";
+  const tlBar = document.getElementById("timelineBar");
+  if (tlBar) tlBar.style.display = showTimeline ? "block" : "none";
   document.getElementById("socialCy").style.display = isGraph ? "block" : "none";
   document.getElementById("edgeCallout").style.display = "none";
   document.getElementById("viewPane").style.display = isGraph ? "none" : "block";
 
-  if (v === "graph") renderSignedGraph();
-  else if (v === "opinions") renderOpinionsFeed();
-  else if (v === "letters") renderLetterInbox();
-  else if (v === "actors") renderActorsDirectory();
-  else if (v === "queue") renderArchivesAndQueue();
+  if (v === "graph") {
+    loadTimelineHistogram({ respectInboxFilters: false });
+    renderSignedGraph();
+  } else if (v === "opinions") {
+    renderOpinionsFeed();
+  } else if (v === "letters") {
+    loadTimelineHistogram({ respectInboxFilters: true });
+    renderLetterInbox();
+  } else if (v === "actors") {
+    renderActorsDirectory();
+  } else if (v === "queue") {
+    renderArchivesAndQueue();
+  }
 }
 
 // ------------------------------------------------------------------ 1. Signed Social Graph
 async function renderSignedGraph() {
+  const reqId = ++graphReqSeq;
   const minM = Number(document.getElementById("minMentionsIn").value || 1);
-  const data = await fetchJSON(`/api/social/graph?archive=${encodeURIComponent(activeArchive)}&sign=${encodeURIComponent(graphSignFilter)}&min_mentions=${minM}&limit_nodes=120`);
+  const qs = new URLSearchParams({
+    archive: activeArchive,
+    sign: graphSignFilter,
+    min_mentions: String(minM),
+    limit_nodes: "120",
+  });
+  appendTimeParams(qs);
+  const data = await fetchJSON(`/api/social/graph?${qs}`);
+  if (reqId !== graphReqSeq) return;
   const nodes = data.nodes || [];
   const edges = data.edges || [];
   const meta = document.getElementById("graphMetaLabel");
-  meta.textContent = `${nodes.length} people · ${edges.length} signed edges · ${data.community_count || 0} factions`;
+  const periodActive = hasActiveTimeFilter();
+  const { lo, hi } = getNormalizedTimeRange();
+  const periodSuffix = periodActive
+    ? ` · ${fmtPeriodRange(lo, hi)} (${data.period_extracted_letters || 0}/${data.period_letters || 0} letters extracted)`
+    : "";
+  meta.textContent = `${nodes.length} people · ${edges.length} signed edges · ${data.community_count || 0} factions${periodSuffix}`;
 
   const container = document.getElementById("socialCy");
   if (!nodes.length) {
     if (socialCy) { socialCy.destroy(); socialCy = null; }
+    if (periodActive) {
+      const pTot = Number(data.period_letters || 0);
+      const pExt = Number(data.period_extracted_letters || 0);
+      container.innerHTML = `
+        <div class="empty-state" style="padding-top:3.5rem">
+          <div style="font-size:0.9rem;color:#fff;margin-bottom:0.35rem">No signed social graph edges in <b>${esc(fmtPeriodRange(lo, hi))}</b></div>
+          <div>${pTot > 0
+            ? `${pTot.toLocaleString()} letter(s) exist in this period (${pExt.toLocaleString()} extracted).`
+            : "No dated letters fall inside this period."}</div>
+          <div style="display:flex;gap:0.45rem;justify-content:center;margin-top:0.85rem;flex-wrap:wrap">
+            ${pTot > 0 ? `<button class="btn primary" id="emptyPeriodOpenInboxBtn">✉️ Open ${pTot.toLocaleString()} Letters in Inbox</button>` : ""}
+            <button class="btn" id="emptyPeriodResetBtn">↺ Reset Period Filter</button>
+          </div>
+        </div>`;
+      const openBtn = document.getElementById("emptyPeriodOpenInboxBtn");
+      if (openBtn) openBtn.addEventListener("click", () => switchSocialView("letters"));
+      const rstBtn = document.getElementById("emptyPeriodResetBtn");
+      if (rstBtn) rstBtn.addEventListener("click", () => resetTimeFilter(true));
+      return;
+    }
     container.innerHTML = `<div class="empty-state" style="padding-top:4rem">No signed social graph edges yet for this filter.<br/>Switch to <b>⚙️ Archives &amp; Queue</b> (or <b>✉️ Letter Inbox</b>) to extract letters with Lemonade!</div>`;
     return;
   }
@@ -240,7 +1211,7 @@ async function renderSignedGraph() {
       <div style="font-size:0.72rem;color:var(--muted);margin:0.25rem 0">${d.count} event(s) · ${esc((d.kinds || []).join(", "))}</div>
       ${(d.samples || []).map(s => `
         <div style="margin-top:0.35rem;border-top:1px solid var(--border);padding-top:0.3rem">
-          <div style="color:#fff">${esc(s.summary || s.kind)}</div>
+          <div style="color:#fff">${esc(s.summary || s.kind)} ${s.date_display || s.date_ce != null ? `<span class="badge" style="margin-left:0.2rem">${esc(s.date_display || fmtYear(s.date_ce))}</span>` : ""}</div>
           ${s.quote ? `<div class="quote-box">"${esc(s.quote)}"</div>` : ""}
           <button class="btn" data-edge-letter="${esc(s.letter_id)}" style="margin-top:0.25rem;padding:0.12rem 0.45rem;font-size:0.69rem">✉️ Open Letter</button>
         </div>
@@ -414,6 +1385,7 @@ function updateInboxQueueBanner() {
 }
 
 async function renderLetterInbox() {
+  const reqId = ++inboxReqSeq;
   const pane = document.getElementById("viewPane");
   pane.innerHTML = `<div class="empty-state">Loading letter inbox...</div>`;
   const offset = letPage * LET_PAGE_SIZE;
@@ -421,7 +1393,9 @@ async function renderLetterInbox() {
   if (letExtFilter) qs.set("extracted", letExtFilter);
   if (letTransFilter) qs.set("has_translation", letTransFilter);
   if (letSearch.trim()) qs.set("q", letSearch.trim());
+  appendTimeParams(qs);
   const res = await fetchJSON(`/api/social/letters?${qs}`);
+  if (reqId !== inboxReqSeq) return;
   const items = res.items || [];
   const total = Number(res.total || 0);
   const totalPages = Math.max(1, Math.ceil(total / LET_PAGE_SIZE));
@@ -432,11 +1406,14 @@ async function renderLetterInbox() {
   const selCount = Array.from(selectedLetterIds).filter(id => visibleIds.includes(id)).length;
   const startN = total ? offset + 1 : 0;
   const endN = Math.min(total, offset + items.length);
+  const periodActive = hasActiveTimeFilter();
+  const { lo, hi } = getNormalizedTimeRange();
 
   pane.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem">
       <div>
         <b style="color:#fff;font-size:1.02rem">✉️ Ancient Letter Inbox (${total.toLocaleString()})</b>
+        ${periodActive ? `<span class="badge" style="margin-left:0.35rem;color:#a5d6ff;border-color:#58a6ff66">📅 ${esc(fmtPeriodRange(lo, hi))}${timeIncludeUndated ? " + undated" : ""}</span>` : ""}
         <div style="font-size:0.76rem;color:var(--muted)">Showing ${startN.toLocaleString()}–${endN.toLocaleString()} of ${total.toLocaleString()} · Select specific letters or queue batches for background Lemonade extraction.</div>
       </div>
       <button class="btn primary" id="toggleCustomLetterBtn">+ Paste Custom Letter</button>
@@ -446,7 +1423,7 @@ async function renderLetterInbox() {
 
     <div class="card" style="border-color:#e3b34155;margin-bottom:0.75rem;padding:0.55rem 0.7rem">
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
-        <b style="color:#ffd866;font-size:0.78rem;margin-right:0.2rem">⚡ Queue Extraction:</b>
+        <b style="color:#ffd866;font-size:0.78rem;margin-right:0.2rem">⚡ Queue Extraction${periodActive ? ` (${esc(fmtPeriodRange(lo, hi))})` : ""}:</b>
         <button class="btn primary" data-inbox-q="10" style="padding:0.2rem 0.55rem;font-size:0.73rem">🚀 Next 10 Unextracted</button>
         <button class="btn primary" data-inbox-q="25" style="padding:0.2rem 0.55rem;font-size:0.73rem">🚀 Next 25</button>
         <button class="btn" data-inbox-q="0" style="padding:0.2rem 0.55rem;font-size:0.73rem;border-color:#ffd86688;color:#ffd866">⚡ Queue ALL Unextracted</button>
@@ -521,10 +1498,17 @@ async function renderLetterInbox() {
         ${(l.topics || []).length ? `<div class="chips" style="margin-top:0.35rem">${l.topics.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
       </div>
     `;
-    }).join("") : `<div class="empty-state">No letters loaded yet. Open <b>⚙️ Archives &amp; Queue</b> to ingest Cairo Genizah, Vindolanda, Zenon, or Oxyrhynchus letters — or paste a custom letter above!</div>`}
+    }).join("") : (periodActive
+      ? `<div class="empty-state">No letters match <b>${esc(fmtPeriodRange(lo, hi))}</b>${letSearch.trim() ? ` for "${esc(letSearch.trim())}"` : ""}.<br/><button class="btn" id="inboxEmptyResetPeriodBtn" style="margin-top:0.65rem">↺ Reset Period Filter</button></div>`
+      : `<div class="empty-state">No letters loaded yet. Open <b>⚙️ Archives &amp; Queue</b> to ingest Cairo Genizah, Vindolanda, Zenon, or Oxyrhynchus letters — or paste a custom letter above!</div>`)}
   `;
 
   updateInboxQueueBanner();
+
+  const inboxEmptyResetBtn = document.getElementById("inboxEmptyResetPeriodBtn");
+  if (inboxEmptyResetBtn) {
+    inboxEmptyResetBtn.addEventListener("click", () => resetTimeFilter(true));
+  }
 
   function _syncSelectionButtons() {
     const cnt = Array.from(selectedLetterIds).filter(id => visibleIds.includes(id)).length;
@@ -578,7 +1562,12 @@ async function renderLetterInbox() {
       btn.disabled = true;
       btn.textContent = "Queuing...";
       try {
-        await enqueueSocialExtract({ archive: activeArchive, limit: lim, model });
+        const { lo, hi } = getNormalizedTimeRange();
+        const payload = { archive: activeArchive, limit: lim, model };
+        if (lo !== null) payload.date_from = lo;
+        if (hi !== null) payload.date_to = hi;
+        if (lo !== null || hi !== null) payload.include_undated = Boolean(timeIncludeUndated);
+        await enqueueSocialExtract(payload);
         btn.textContent = "Queued ✓";
       } catch (err) {
         alert("Queue failed: " + err.message);
@@ -622,6 +1611,7 @@ async function renderLetterInbox() {
       });
       await loadSocialStats();
       await loadActorsSidebar();
+      loadTimelineHistogram({ respectInboxFilters: true });
       renderLetterInbox();
       if (out.letter_id) openLetterDrawer(out.letter_id);
     } catch (err) {
@@ -632,9 +1622,26 @@ async function renderLetterInbox() {
   });
 
   const sIn = document.getElementById("letSearchIn");
-  sIn.addEventListener("keydown", e => { if (e.key === "Enter") { letSearch = sIn.value; letPage = 0; renderLetterInbox(); } });
-  document.getElementById("letExtSel").addEventListener("change", e => { letExtFilter = e.target.value; letPage = 0; renderLetterInbox(); });
-  document.getElementById("letTransSel").addEventListener("change", e => { letTransFilter = e.target.value; letPage = 0; renderLetterInbox(); });
+  sIn.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      letSearch = sIn.value;
+      letPage = 0;
+      loadTimelineHistogram({ respectInboxFilters: true });
+      renderLetterInbox();
+    }
+  });
+  document.getElementById("letExtSel").addEventListener("change", e => {
+    letExtFilter = e.target.value;
+    letPage = 0;
+    loadTimelineHistogram({ respectInboxFilters: true });
+    renderLetterInbox();
+  });
+  document.getElementById("letTransSel").addEventListener("change", e => {
+    letTransFilter = e.target.value;
+    letPage = 0;
+    loadTimelineHistogram({ respectInboxFilters: true });
+    renderLetterInbox();
+  });
   document.getElementById("letPrevBtn").addEventListener("click", () => { if (letPage > 0) { letPage -= 1; renderLetterInbox(); } });
   document.getElementById("letNextBtn").addEventListener("click", () => { if (letPage + 1 < totalPages) { letPage += 1; renderLetterInbox(); } });
   pane.querySelectorAll("[data-open-lid]").forEach(b => b.addEventListener("click", () => openLetterDrawer(b.dataset.openLid)));
@@ -1046,8 +2053,14 @@ function ensureSocialPollFallback() {
       if (anyFinished) {
         loadSocialStats();
         loadActorsSidebar();
-        if (socialView === "letters") renderLetterInbox();
-        if (socialView === "graph") renderSignedGraph();
+        if (socialView === "letters") {
+          loadTimelineHistogram({ respectInboxFilters: true });
+          renderLetterInbox();
+        }
+        if (socialView === "graph") {
+          loadTimelineHistogram({ respectInboxFilters: false });
+          renderSignedGraph();
+        }
         if (socialView === "opinions") renderOpinionsFeed();
         if (socialView === "actors") renderActorsDirectory();
         if (openLetterDrawerId) openLetterDrawer(openLetterDrawerId);
@@ -1073,8 +2086,14 @@ function ensureSocialJobsStream() {
         if (msg.job.status === "done" || (msg.job.status === "running" && String(msg.job.message || "").includes("✓"))) {
           loadSocialStats();
           loadActorsSidebar();
-          if (msg.job.status === "done" && socialView === "letters") renderLetterInbox();
-          if (msg.job.status === "done" && socialView === "graph") renderSignedGraph();
+          if (msg.job.status === "done" && socialView === "letters") {
+            loadTimelineHistogram({ respectInboxFilters: true });
+            renderLetterInbox();
+          }
+          if (msg.job.status === "done" && socialView === "graph") {
+            loadTimelineHistogram({ respectInboxFilters: false });
+            renderSignedGraph();
+          }
           if (msg.job.status === "done" && socialView === "opinions") renderOpinionsFeed();
           if (msg.job.status === "done" && socialView === "actors") renderActorsDirectory();
           if (msg.job.status === "done" && openLetterDrawerId) openLetterDrawer(openLetterDrawerId);
@@ -1455,6 +2474,8 @@ async function openLetterDrawer(letterId) {
 }
 
 // ------------------------------------------------------------------ Event Wiring & Boot
+readSocialUrlState();
+initTimelineScrubberEvents();
 document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => switchSocialView(t.dataset.view)));
 document.querySelectorAll("[data-sign]").forEach(p => {
   p.addEventListener("click", () => {
@@ -1470,6 +2491,12 @@ document.getElementById("actorSearch").addEventListener("input", () => loadActor
 document.getElementById("actorSort").addEventListener("change", () => loadActorsSidebar());
 document.getElementById("archiveSelect").addEventListener("change", async (e) => {
   activeArchive = e.target.value;
+  timeFilterFrom = null;
+  timeFilterTo = null;
+  timeIncludeUndated = false;
+  timelineDetailData = null;
+  letPage = 0;
+  syncSocialUrlState();
   await loadSocialStats();
   await loadActorsSidebar();
   switchSocialView(socialView);
@@ -1482,5 +2509,5 @@ Promise.all([loadSocialStats(), loadSocialModels(), loadActorsSidebar()]).then(a
     initJobs.forEach(j => { socialJobsMap[j.job_id] = j; });
     updateQueueHeaderBadge();
   } catch {}
-  switchSocialView("graph");
+  switchSocialView(socialView);
 });

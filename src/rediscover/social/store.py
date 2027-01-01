@@ -181,6 +181,32 @@ CREATE TABLE IF NOT EXISTS doppelganger_audits (
 """
 
 
+def build_date_filter_sql(
+    col: str,
+    date_from: int | None = None,
+    date_to: int | None = None,
+    include_undated: bool = False,
+) -> tuple[str | None, list[Any]]:
+    """Build a parameterized SQL predicate for `[date_from, date_to]` CE filtering."""
+    if date_from is None and date_to is None:
+        return None, []
+    lo, hi = date_from, date_to
+    if lo is not None and hi is not None and lo > hi:
+        lo, hi = hi, lo
+    parts: list[str] = []
+    params: list[Any] = []
+    if lo is not None:
+        parts.append(f"{col} >= ?")
+        params.append(int(lo))
+    if hi is not None:
+        parts.append(f"{col} <= ?")
+        params.append(int(hi))
+    inner = " AND ".join(parts)
+    if include_undated:
+        return f"({col} IS NULL OR ({inner}))", params
+    return f"({col} IS NOT NULL AND {inner})", params
+
+
 def normalize_actor_key(name: str, patronymic_or_role: str = "", bucket_century: int | None = None) -> str:
     """Normalize a personal name into a conservative collision-resistant key."""
     s = unicodedata.normalize("NFKD", (name or "").strip().lower())
@@ -336,12 +362,182 @@ class SocialStore:
                 "archives": self.list_archives(),
             }
 
+    def get_timeline_histogram(
+        self,
+        archive: str | None = None,
+        bins: int = 68,
+        extracted: str = "",
+        has_translation: str = "",
+        q: str = "",
+        date_from: int | None = None,
+        date_to: int | None = None,
+    ) -> dict[str, Any]:
+        """Compute a date-binned histogram of letters (total & extracted) for the timeline chart & navigator.
+
+        When `date_from`/`date_to` are supplied, automatically re-bins at higher temporal resolution
+        across that zoomed window (e.g. down to 1-year bars).
+        """
+        with self._lock:
+            where = ["1=1"]
+            params: list[Any] = []
+            if archive and archive != "all":
+                where.append("l.archive = ?")
+                params.append(archive)
+            if extracted == "yes":
+                where.append("l.extracted = 1")
+            elif extracted == "no":
+                where.append("l.extracted = 0")
+            if has_translation == "yes":
+                where.append("LENGTH(COALESCE(l.english_text, '')) > 20")
+            elif has_translation == "no":
+                where.append("LENGTH(COALESCE(l.english_text, '')) <= 20")
+            ql = q.strip()
+            if ql:
+                like = f"%{ql}%"
+                where.append(
+                    "(l.title LIKE ? OR l.sender_raw LIKE ? OR l.recipient_raw LIKE ? "
+                    "OR l.raw_text LIKE ? OR l.english_text LIKE ? OR l.english_summary LIKE ?)"
+                )
+                params.extend([like, like, like, like, like, like])
+
+            rows = self.conn.execute(
+                f"SELECT l.date_ce, l.extracted FROM letters l WHERE {' AND '.join(where)}",
+                params,
+            ).fetchall()
+
+        zoom_lo, zoom_hi = date_from, date_to
+        if zoom_lo is not None and zoom_hi is not None and zoom_lo > zoom_hi:
+            zoom_lo, zoom_hi = zoom_hi, zoom_lo
+        has_zoom = zoom_lo is not None or zoom_hi is not None
+
+        dated: list[tuple[int, int]] = []
+        undated_total = 0
+        undated_extracted = 0
+        for r in rows:
+            d = r["date_ce"]
+            ex = 1 if int(r["extracted"] or 0) == 1 else 0
+            if d is None:
+                undated_total += 1
+                undated_extracted += ex
+            else:
+                di = int(d)
+                if zoom_lo is not None and di < zoom_lo:
+                    continue
+                if zoom_hi is not None and di > zoom_hi:
+                    continue
+                dated.append((di, ex))
+
+        if not dated and not has_zoom:
+            return {
+                "archive": archive or "all",
+                "min_ce": None,
+                "max_ce": None,
+                "axis_min": None,
+                "axis_max": None,
+                "bin_width": 1,
+                "dated_count": 0,
+                "undated_count": undated_total,
+                "extracted_dated_count": 0,
+                "extracted_undated_count": undated_extracted,
+                "max_bin_total": 0,
+                "bins": [],
+            }
+
+        min_ce = min((d for d, _ in dated), default=None)
+        max_ce = max((d for d, _ in dated), default=None)
+        extracted_dated = sum(ex for _, ex in dated)
+
+        bound_lo = zoom_lo if zoom_lo is not None else min_ce
+        bound_hi = zoom_hi if zoom_hi is not None else max_ce
+        if bound_lo is None or bound_hi is None:
+            return {
+                "archive": archive or "all",
+                "min_ce": min_ce,
+                "max_ce": max_ce,
+                "axis_min": bound_lo,
+                "axis_max": bound_hi,
+                "bin_width": 1,
+                "dated_count": len(dated),
+                "undated_count": undated_total,
+                "extracted_dated_count": extracted_dated,
+                "extracted_undated_count": undated_extracted,
+                "max_bin_total": 0,
+                "bins": [],
+            }
+        if bound_lo > bound_hi:
+            bound_lo, bound_hi = bound_hi, bound_lo
+
+        span = bound_hi - bound_lo
+        target_bins = max(12, min(120, int(bins)))
+
+        if span == 0:
+            bin_width = 1
+            axis_min = bound_lo
+            axis_max = bound_hi
+            bin_list = [
+                {
+                    "start_ce": bound_lo,
+                    "end_ce": bound_hi,
+                    "total": len(dated),
+                    "extracted": extracted_dated,
+                }
+            ]
+        else:
+            nice_steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
+            bin_width = nice_steps[-1]
+            for step in nice_steps:
+                a_min = (bound_lo // step) * step
+                a_max = (bound_hi // step) * step + step - 1
+                if (a_max - a_min + 1) // step <= target_bins:
+                    bin_width = step
+                    break
+            else:
+                bin_width = max(1, ((span + 1) + target_bins - 1) // target_bins)
+
+            axis_min = (bound_lo // bin_width) * bin_width
+            axis_max = (bound_hi // bin_width) * bin_width + bin_width - 1
+            n_bins = max(1, (axis_max - axis_min + 1) // bin_width)
+            totals = [0] * n_bins
+            exts = [0] * n_bins
+            for d, ex in dated:
+                idx = min(n_bins - 1, max(0, (d - axis_min) // bin_width))
+                totals[idx] += 1
+                exts[idx] += ex
+
+            bin_list = [
+                {
+                    "start_ce": axis_min + i * bin_width,
+                    "end_ce": axis_min + (i + 1) * bin_width - 1,
+                    "total": totals[i],
+                    "extracted": exts[i],
+                }
+                for i in range(n_bins)
+            ]
+
+        return {
+            "archive": archive or "all",
+            "min_ce": min_ce,
+            "max_ce": max_ce,
+            "axis_min": axis_min,
+            "axis_max": axis_max,
+            "bin_width": bin_width,
+            "dated_count": len(dated),
+            "undated_count": undated_total,
+            "extracted_dated_count": extracted_dated,
+            "extracted_undated_count": undated_extracted,
+            "max_bin_total": max((b["total"] for b in bin_list), default=0),
+            "bins": bin_list,
+        }
+
     def list_letters(
         self,
         archive: str | None = None,
         extracted: str = "",
         has_translation: str = "",
         q: str = "",
+        date_from: int | None = None,
+        date_to: int | None = None,
+        include_undated: bool = False,
         limit: int = 80,
         offset: int = 0,
     ) -> dict[str, Any]:
@@ -359,6 +555,10 @@ class SocialStore:
                 where.append("LENGTH(COALESCE(l.english_text, '')) > 20")
             elif has_translation == "no":
                 where.append("LENGTH(COALESCE(l.english_text, '')) <= 20")
+            date_sql, date_params = build_date_filter_sql("l.date_ce", date_from, date_to, include_undated)
+            if date_sql:
+                where.append(date_sql)
+                params.extend(date_params)
             ql = q.strip()
             if ql:
                 like = f"%{ql}%"

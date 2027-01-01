@@ -66,6 +66,9 @@ class SocialBatchExtractRequest(BaseModel):
     model: str | None = None
     reextract: bool = False
     letter_ids: list[str] = []
+    date_from: int | None = None
+    date_to: int | None = None
+    include_undated: bool = False
 
 
 class SocialIngestArchiveRequest(BaseModel):
@@ -170,7 +173,17 @@ def register_social_routes(
                         targets.append(det)
             else:
                 ext_filter = "" if reextract else "no"
-                listed = local_store.list_letters(archive=arch, extracted=ext_filter, limit=limit)
+                d_from = payload.get("date_from")
+                d_to = payload.get("date_to")
+                inc_und = bool(payload.get("include_undated", False))
+                listed = local_store.list_letters(
+                    archive=arch,
+                    extracted=ext_filter,
+                    date_from=int(d_from) if d_from is not None else None,
+                    date_to=int(d_to) if d_to is not None else None,
+                    include_undated=inc_und,
+                    limit=limit,
+                )
                 targets = listed.get("items") or []
             total = len(targets)
             done = 0
@@ -283,15 +296,48 @@ def register_social_routes(
         except Exception as exc:
             return {"online": False, "models": [], "default_model": "", "error": str(exc)}
 
+    @api.get("/api/social/timeline")
+    def api_social_timeline(
+        archive: str | None = Query(None),
+        bins: int = Query(68, ge=12, le=120),
+        extracted: str = Query(""),
+        has_translation: str = Query(""),
+        q: str = Query(""),
+        date_from: int | None = Query(None),
+        date_to: int | None = Query(None),
+    ) -> dict[str, Any]:
+        arch = None if archive in (None, "", "all") else archive
+        return s_store.get_timeline_histogram(
+            archive=arch,
+            bins=bins,
+            extracted=extracted,
+            has_translation=has_translation,
+            q=q,
+            date_from=date_from,
+            date_to=date_to,
+        )
+
     @api.get("/api/social/graph")
     def api_social_graph(
         archive: str | None = Query(None),
         sign: str = Query(""),
         min_mentions: int = Query(1, ge=1, le=50),
         limit_nodes: int = Query(110, ge=10, le=300),
+        date_from: int | None = Query(None),
+        date_to: int | None = Query(None),
+        include_undated: bool = Query(False),
     ) -> dict[str, Any]:
         arch = None if archive in (None, "", "all") else archive
-        return build_signed_social_graph(s_store, archive=arch, sign_filter=sign, min_mentions=min_mentions, limit_nodes=limit_nodes)
+        return build_signed_social_graph(
+            s_store,
+            archive=arch,
+            sign_filter=sign,
+            min_mentions=min_mentions,
+            limit_nodes=limit_nodes,
+            date_from=date_from,
+            date_to=date_to,
+            include_undated=include_undated,
+        )
 
     @api.get("/api/social/letters")
     def api_social_letters(
@@ -299,6 +345,9 @@ def register_social_routes(
         extracted: str = Query(""),
         has_translation: str = Query(""),
         q: str = Query(""),
+        date_from: int | None = Query(None),
+        date_to: int | None = Query(None),
+        include_undated: bool = Query(False),
         limit: int = Query(80, ge=5, le=250),
         offset: int = Query(0, ge=0),
     ) -> dict[str, Any]:
@@ -308,6 +357,9 @@ def register_social_routes(
             extracted=extracted,
             has_translation=has_translation,
             q=q,
+            date_from=date_from,
+            date_to=date_to,
+            include_undated=include_undated,
             limit=limit,
             offset=offset,
         )
@@ -468,7 +520,12 @@ def register_social_routes(
             title = f"Social Extract: {lbl}{(' · ' + req.model) if req.model else ''}"
         else:
             lbl = "ALL" if req.limit <= 0 else str(req.limit)
-            title = f"Social Graph Extract: {lbl} letters ({req.archive}{(' · ' + req.model) if req.model else ''})"
+            period_lbl = ""
+            if req.date_from is not None or req.date_to is not None:
+                p_lo = str(req.date_from) if req.date_from is not None else "…"
+                p_hi = str(req.date_to) if req.date_to is not None else "…"
+                period_lbl = f" · {p_lo}..{p_hi}"
+            title = f"Social Graph Extract: {lbl} letters ({req.archive}{period_lbl}{(' · ' + req.model) if req.model else ''})"
         return jm.enqueue(
             job_type="social_extract_batch",
             title=title,
@@ -478,6 +535,9 @@ def register_social_routes(
                 "model": req.model,
                 "reextract": req.reextract,
                 "letter_ids": explicit,
+                "date_from": req.date_from,
+                "date_to": req.date_to,
+                "include_undated": req.include_undated,
             },
             domain=req.archive,
         )
