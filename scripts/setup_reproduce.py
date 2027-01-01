@@ -90,6 +90,7 @@ KRAKEN_COMMERCIAL_SAFE_SYNTH_MODELS: tuple[tuple[str, str], ...] = (
     ("arabic_naskh_ppocrv6_ft_synth_v2.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_naskh_ppocrv6_ft_synth_v2.safetensors"),
     ("arabic_naskh_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/arabic_naskh_ppocrv6_ft_synth_v1.safetensors"),
     ("western_humanist_16c_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/western_humanist_16c_ppocrv6_ft_synth_v1.safetensors"),
+    ("zurich_reformation_16c_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/zurich_reformation_16c_ppocrv6_ft_synth_v1.safetensors"),
     ("latin_medieval_onb_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/latin_medieval_onb_ppocrv6_ft_synth_v1.safetensors"),
     ("greek_byz_ren_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/greek_byz_ren_ppocrv6_ft_synth_v1.safetensors"),
     ("ethiopic_geez_ppocrv6_ft_synth_v1.safetensors", f"https://huggingface.co/{HF_MODELS_REPO}/resolve/main/kraken/ethiopic_geez_ppocrv6_ft_synth_v1.safetensors"),

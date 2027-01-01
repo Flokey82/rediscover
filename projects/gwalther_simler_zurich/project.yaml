@@ -1,0 +1,115 @@
+# Rediscover End-to-End Archival Transcription Project Manifest
+# Phase 0 Discovery & Rights Audit completed 2026-12-31.
+
+project:
+  slug: "gwalther_simler_zurich"
+  title: "Rudolf Gwalther Correspondence & ZB Zurich Reformation Archive (Thesaurus Hottingerianus Ms F 37-57, Direct Gwalther Letters & Wickiana Ms F 18-35)"
+  research_path: "intelligence_correspondence"
+  version: "1.0.0"
+  created_date: "2026-12-31"
+  author: "Florian Rohrweck"
+  license_transcripts: "CC-BY-4.0"
+  human_verified: false
+  series_status: "partial"
+  known_untranscribed_siblings:
+    - "ZB Zurich Simlersche Sammlung (Ms S 1-196) — not yet bulk-digitized on e-manuscripta.ch; 4-vol 19c Index (Ms E 128-131, 1,924 pp) staged for Wave 2"
+    - "ZB Zurich Wickiana early volumes (Ms F 12-17, 1560-1566, 3,288 pp) — staged for Wave 2"
+    - "ZB Zurich Thesaurus Hottingerianus Ms F 62 (Bullinger Digital overlap) & Ms F 63-87 (not yet digitized on e-manuscripta.ch)"
+    - "ZB Zurich Ms A 72 (Wiedertaeuferakten, 1,734 pp) & Ms C 50a (Conrad Gessner, 881 pp) — staged for Wave 2"
+
+holding_institution:
+  name: "Zentralbibliothek Zurich (e-manuscripta.ch) + Swiss Reformed partner archives (Bern, Schaffhausen, Basel)"
+  country: "Switzerland"
+  portal_url: "https://www.e-manuscripta.ch"
+  iiif_version: "v2"
+  courtesy_contacts:
+    - role: "Manuscripts Department (Handschriftenabteilung, ZB Zurich)"
+      email: "handschriften@zb.uzh.ch"
+    - role: "e-manuscripta.ch Portal / Digital Services"
+      email: "info@e-manuscripta.ch"
+
+rights_audit:
+  image_license: "PDM 1.0 (verified per volume via e-manuscripta.ch OAI-PMH dc:rights; 6 non-PDM Basel Sonderlesesaal items excluded)"
+  metadata_license: "CC0 1.0 / Open OAI-PMH & SRU"
+  redistribute_images_allowed: true
+  zero_image_release_enforced: false
+  zero_leakage_exclusions:
+    - "Ms D 152 (Rudolf Gwalther Lateinische Gedichte, Zenodo 4780947 — trained western_humanist_16c)"
+  bullinger_dedup_exclusions:
+    - "Ms F 62 (Briefe von/an Heinrich Bullinger)"
+    - "Ms A 63 (Briefe von Theologen u.a. Bullinger)"
+    - "Ms F 24 (textstate=10)"
+    - "Ms B 316 (textstate=10)"
+
+benchmark_gate:
+  per_book_stratified_pages: 16
+  seed: 42
+  segmenter: "blla_wave10_commercial.mlmodel"
+  page_masker: "archival_page_masker_v3.onnx"
+  candidate_models:
+    - "western_humanist_16c_ppocrv6_ft.safetensors"
+    - "western_humanist_16c_ppocrv6_ft_synth_v1.safetensors"
+    - "german_kanzlei_commercial_ppocrv6_ft.safetensors"
+    - "german_kanzlei_commercial_ppocrv6_ft_synth_v1.safetensors"
+    - "german_kurrent_ppocrv6_ft.safetensors"
+    - "german_kurrent_ppocrv6_ft_synth_v2.safetensors"
+  visual_qc_passed: true
+  visual_cer_estimate: "PENDING_PHASE2_AB_BENCHMARK"
+  chosen_models: {}
+  logged_model_gaps: []
+
+compute_plan:
+  download_mutex_enabled: true
+  download_max_workers: 2
+  download_polite_sleep_sec: 0.65
+  min_free_disk_gb: 80
+  dual_rtx_5060_ti:
+    gpu0_direction: "forward"
+    gpu1_direction: "reverse"
+    batch_size: 12
+    blla_device: "cuda:0"
+    empty_cache_every_pages: 25
+
+publishing:
+  layer1_htr:
+    zenodo_doi: ""
+    huggingface_dataset: "frohrweck/gwalther-simler-zurich-htr"
+    github_commit: ""
+  layer2_enrichment:
+    llm_provider: "openrouter"
+    llm_model: "google/gemma-4-31b-it"
+    provider_sort: "price"
+    disable_thinking: true
+    translation_passes:
+      - "en"
+      - "de"
+    max_words_per_block: 380
+    max_pages_per_block: 2
+    max_chars_per_block: 2900
+    exports:
+      - "DISCOVERY_DIGEST_EN.md"
+      - "DISCOVERY_DIGEST_DE.md"
+      - "correspondence.jsonl"
+      - "cmif.xml"
+      - "social_graph.json"
+      - "social_graph.graphml"
+    zenodo_v2_doi: ""
+    huggingface_config: "enrichment"
+    google_drive_de_folder_id: ""
+    local_private_contacts_file: "data/private/family_contacts.local.json"
+    always_ask_before_family_share: true
+  courtesy_email_draft_created: false
+  courtesy_email_sent: false
+
+catalog_path: "data/corpora_htr/gwalther_simler_zurich/catalog_gwalther_simler.json"
+wave1_summary:
+  total_volumes: 71
+  total_canvases: 22020
+  tiers:
+    tier1_gwalther_direct_16c: {volumes: 33, canvases: 66}
+    tier1_thesaurus_hottingerianus_ms_f_38: {volumes: 1, canvases: 1015}
+    tier2_thesaurus_hottingerianus_ms_f_37_57: {volumes: 8, canvases: 8013}
+    tier2_zurich_diplomatic_simler_16c: {volumes: 6, canvases: 716}
+    tier3_wickiana_gwalther_decade_1576_1587: {volumes: 13, canvases: 7088}
+    tier4_wickiana_fugger_overlap_1568_1574: {volumes: 5, canvases: 2876}
+    tier5_simler_hottinger_index_19c: {volumes: 5, canvases: 2246}

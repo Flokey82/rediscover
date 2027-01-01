@@ -287,6 +287,26 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         notes="Wave 11 100% commercial-safe German Kanzlei PP-OCRv6: beats NC champion zero-shot on unseen Habsburg Tyrol READ 2016 Bozen (6.66% CER / 30.8% exact vs NC 6.98% & 0-shot 20.47%) and ICFHR 2016 (0.8087).",
     ),
     HfModelReleaseItem(
+        filename="german_kanzlei_commercial_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_german_bbaw_kanzlei", "s13_german_bbaw_waterdamaged", "s13_german_icfhr2016_kanzlei", "s13_german_dresden_kurrent"),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),  # Koenigsfelden CC-BY-4.0 + 2,600L Rubric/Apothecary Synth Lab (OFL/Apache-2.0); ZERO NC!
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="100% commercial-safe CC-BY-4.0 German Kanzlei + Rubricated Headings & Apothecary Symbols specialist (7.50% CER on unseen 16c Ludwig V. Buch der Medizin PDM 1.0, used for the complete 12-vol 6,259-page UB Heidelberg release).",
+    ),
+    HfModelReleaseItem(
+        filename="french_18c_maritime_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_french_cremma17", "s13_french_cremma18", "em_catmus_modern_multilang"),
+        extra_licenses=("CC-BY-4.0", "Apache-2.0"),  # CREMMA-17/18 + CATMuS-Modern FR + LECTAUREP CC-BY-4.0 + 2,200L Old Regime ledger synth; ZERO EpiSearch/NC!
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="100% commercial-safe CC-BY-4.0 18th-century French maritime correspondence & Old Regime livres/sous/deniers cargo-ledger specialist (7.34% held-out CREMMA-18 CER, 2D table-ready for TNA Prize Papers HCA 32).",
+    ),
+    HfModelReleaseItem(
         filename="modern_cursive_ppocrv6_ft.safetensors",
         target_repo=COMMERCIAL_SAFE_HF_REPO,
         base_license="Apache-2.0",
@@ -412,6 +432,16 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         wave="wave9",
         synthetic_augmented=True,
         notes="Archival-hardened 16c Western Humanist PP-OCRv6 (CA corner bleed + wet-ink smear + water stains): beats clean on BOTH gold12_gwalther 0.9174 (5.37% CER) and bullinger_16c 0.3670.",
+    ),
+    HfModelReleaseItem(
+        filename="zurich_reformation_16c_ppocrv6_ft_synth_v1.safetensors",
+        target_repo=COMMERCIAL_SAFE_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("em_gwalther_16c_humanist",),
+        extra_licenses=("CC-BY-SA-4.0", "CC-BY-4.0", "Apache-2.0"),  # Bullinger HTR LA+DE CC-BY-SA-4.0 + Gwalther CC-BY-4.0 + Koenigsfelden CC-BY-4.0 + calibrated Apache-2.0 synth (ZERO NC!)
+        wave="wave13",
+        synthetic_augmented=True,
+        notes="Wave 13 100% commercial-safe CC-BY-SA-4.0 bilingual 16c Zurich Reformation Latin Humanist + Swiss-German Kanzlei specialist (78% clean Bullinger LA+DE + Gwalther + Koenigsfelden + 22% calibrated synth): NEW RECORDS across all 3 16c zero-leakage packs — gold12_gwalther 4.30% CER (-2.70 pp vs humanist_16c_synth!), bullinger_16c_la 56.15% (#1 of 7), gold12_german_kanzlei 14.41% (-4.63 pp vs kanzlei_comm_synth!).",
     ),
     HfModelReleaseItem(
         filename="latin_medieval_onb_ppocrv6_ft_synth_v1.safetensors",
@@ -806,6 +836,16 @@ HF_RELEASE_MANIFEST: tuple[HfModelReleaseItem, ...] = (
         wave="wave9",
         synthetic_augmented=True,
         notes="Wave 9 archival-hardened 17c-18c French/Italian PP-OCRv6: cremma18 6.51% CER, gold20_early_modern 0.7194.",
+    ),
+    HfModelReleaseItem(
+        filename="italian_baroque_avvisi_lam_nc_v1.safetensors",
+        target_repo=NC_HF_REPO,
+        base_license="Apache-2.0",
+        registry_datasets=("s13_french_cremma17", "em_italian_episearch_18c"),
+        extra_licenses=("CC-BY-4.0", "CC-BY-SA-4.0", "CC-BY-NC-4.0", "Apache-2.0"),  # LAM Muratori NC + Rinuccini 22 + CATMuS IT + Bullinger + Synth Lab
+        wave="wave12",
+        synthetic_augmented=True,
+        notes="Wave 12 16c-17c Italian Baroque correspondence & newsletter PP-OCRv6 (LAM Muratori 18.7k + Rinuccini 22 3.9k + CATMuS IT 1.1k + EpiSearch + Bullinger + CREMMA-17 + 3.2k bleed-through/microfilm synth): 97.42% val acc (2.58% CER), +9.2 pp vs 0-shot on 1590s-1615s Vatican Avvisi.",
     ),
     HfModelReleaseItem(
         filename="syriac_codex_ppocrv6_ft.safetensors",
