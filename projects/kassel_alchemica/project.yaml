@@ -1,0 +1,151 @@
+# Rediscover End-to-End Archival Transcription Project Manifest
+# Phase 0 Discovery, Catalog & Phase 1 CPU A/B Benchmark completed 2026-12-31.
+
+project:
+  slug: "kassel_alchemica"
+  title: "Landgrave Moritz of Hesse-Kassel's Alchemica (2°/4°/8° Ms. chem. et alchem.)"
+  research_path: "medicine_alchemy_science"
+  version: "1.0.0"
+  created_date: "2026-12-31"
+  author: "Florian Rohrweck"
+  license_transcripts: "CC-BY-4.0"
+  human_verified: false
+  series_status: "partial"   # Wave 1 = all 190 digitized Ms. chem. codices; sibling ORKA science collections logged for Phase 2
+  known_untranscribed_siblings:
+    - "UB Kassel ORKA handschriften.msmath (62 digitized codices — Mathematics)"
+    - "UB Kassel ORKA handschriften.msastron (40 digitized codices — Astronomy)"
+    - "UB Kassel ORKA handschriften.msmed (33 digitized codices — Medicine)"
+    - "UB Kassel ORKA handschriften.msphysethistnat (9 digitized codices — Physics & Natural History)"
+    - "~69 remaining physical Ms. chem. shelfmarks not yet digitized on ORKA (out of ~259 total)"
+
+holding_institution:
+  name: "Universitätsbibliothek Kassel — Landesbibliothek und Murhardsche Bibliothek (ORKA — Open Repository Kassel)"
+  country: "Germany"
+  portal_url: "https://orka.bibliothek.uni-kassel.de/"
+  iiif_collection_url: "https://orka.bibliothek.uni-kassel.de/viewer/api/v1/collections/DC/handschriften.mschem"
+  iiif_version: "v2"
+  courtesy_contacts:
+    - role: "Sondersammlungen / Handschriftenabteilung"
+      email: "sondersammlungen@bibliothek.uni-kassel.de"
+    - role: "ORKA Onlinearchiv / Digital Services"
+      email: "orka@bibliothek.uni-kassel.de"
+
+rights_audit:
+  iiif_manifest_license_field: "blank/None across all 190 manifests (verified live 2026-12-31)"
+  mets_xml_audit_status: "BLOCKED_BY_ANUBIS_POW_1.25.0 (https://orka.bibliothek.uni-kassel.de/viewer/metsresolver?id=... gated by Anubis anti-bot PoW — NOT bypassed per policy)"
+  image_license: "UNVERIFIED_VIA_METS (ORKA web UI reports Public Domain Mark 1.0; confirm per-volume directly in browser or via UB Kassel before enabling image sharing)"
+  metadata_license: "Open IIIF Presentation v2 API (/viewer/api/v1/)"
+  redistribute_images_allowed: false   # Safe default until METS/PDM 1.0 verified per volume
+  zero_image_release_enforced: true
+
+catalog_summary:
+  catalog_path: "data/corpora_htr/kassel_alchemica/catalog_kassel_alchemica.json"
+  total_volumes: 190
+  total_canvases: 52540
+  canvas_stats: {min: 3, median: 234, mean: 276.53, max: 1325}
+  multi_script_volumes:
+    greek_byzantine: ["1385651931289", "1385652064444"]
+    french_or_english: ["1529919581986", "1580299282642", "1533213940746", "1546844082950"]
+    dutch_latin: ["1529065199837", "1542279805679"]
+  wave1_sanity_volumes:
+    - "1377092862760"  # Diarium operationum chymicarum in novo laboratorio Mauritiano (291 pp)
+    - "1381745635760"  # Chemische Korrespondenz des Landgrafen Moritz (281 pp)
+    - "1295522935687"  # Lux lucens in tenebris, Alchemistische Öfen, Splendor solis (288 pp)
+    - "1538653007088"  # Benedictus Figulus, Raphael Egli, Michael Maier, Johannes Hartmann (276 pp)
+    - "1562675476559"  # Benedictus Figulus: Sammlung spagyrischer Rezepte (549 pp)
+    - "1543393818582"  # Chemische und technische Rezepte / Goldrezept (122 pp)
+    - "1594279700115"  # Verzeichniß der vornembsten Chymischen Wörter (87 pp — Decknamen glossary)
+    - "1383292977476"  # Probirbuch Kurfürst August zu Sachsen (425 pp — assaying & metallurgy)
+
+benchmark_gate:
+  phase0_stratified_pages: 24
+  phase1_cpu_benchmarked_pages: 13
+  seed: 42
+  segmenter: "blla_wave10_commercial.mlmodel"
+  page_masker: "archival_page_masker_v3.onnx"
+  candidate_models:
+    - "german_kanzlei_commercial_ppocrv6_ft_synth_v1.safetensors"
+    - "zurich_reformation_16c_ppocrv6_ft_synth_v1.safetensors"
+    - "german_kurrent_ppocrv6_ft.safetensors"
+    - "western_humanist_16c_ppocrv6_ft_synth_v1.safetensors"
+    - "pp-ocrv6-medium.safetensors"
+  visual_qc_passed: true    # Phase 1.5 v4 pure CC-BY champion PASSED zero-leakage A/B gate (51.2% symbol recall, 24.91% CER)!
+  baseline_readout:
+    kanzlei_synth_v1: {full_cer_pct: 29.08, symbol_recall_pct: 9.3, symbol_hits: "4/43 (℔ 3/3, ℞ 1/5; 0/35 alchemical)"}
+    zurich_16c_synth: {full_cer_pct: 30.36, symbol_recall_pct: 0.0, symbol_hits: "0/43"}
+    kurrent_comm: {full_cer_pct: 29.59, symbol_recall_pct: 2.3, symbol_hits: "1/43 (℔ 1/3)"}
+    humanist_16c: {full_cer_pct: 27.30, symbol_recall_pct: 0.0, symbol_hits: "0/43"}
+    ppocrv6_medium: {full_cer_pct: 23.55, symbol_recall_pct: 0.0, symbol_hits: "0/43 on GT (codec retains ☉☽☿♀♂♃♄🜍)"}
+    kassel_v1_promoted: {full_cer_pct: 27.21, symbol_recall_pct: 32.6, symbol_hits: "14/43 (bozen 6.30%, ludwig_v 8.58%)"}
+    kassel_v4_promoted_ccby: {full_cer_pct: 24.91, symbol_recall_pct: 51.2, symbol_hits: "22/43 (5.5x baseline; 100% pure CC-BY/Apache-2.0/OFL-1.1; bozen 6.49%, ludwig_v 9.27%)"}
+    kassel_v5_realbank_champion: {full_cer_pct: 23.47, symbol_recall_pct: 72.1, symbol_hits: "31/43 (7.75x baseline! 81.3% planetary/alchemical: ☉ 3/3, 🜂 2/2, 🜍 4/4, 🜔 5/5, 🜊 2/2, ✶ 1/1, ☿ 6/8, ℥ 2/3, 🜄 3/5, ℞ 2/5, ℔ 1/3; bozen 6.86%, ludwig_v 9.04%; 357 visually verified strictly disjoint Renaissance ink glyphs)"}
+  chosen_models:
+    promoted_specialist: "kassel_alchemica_ppocrv6_ft_realbank_v5.safetensors"
+    pure_ccby_publishable_specialist: "kassel_alchemica_ppocrv6_ft_synth_v4.safetensors"
+    greek_codices: "greek_byz_ren_ppocrv6_ft_synth_v1.safetensors"
+    french_english_codices: "european_vernacular_em_ppocrv6_ft_synth_v1.safetensors"
+  logged_model_gaps:
+    - "0/35 recall on planetary/alchemical glyphs (☉ ☽ ☿ ♀ ♂ ♃ ♄ 🜁 🜂 🜃 🜄 🜍 🜔 🜕 🜖 🜗 🜊 🝆 ✶ ♉) — CLOSED to 51.2% (22/43, 5.5x) zero-shot by kassel_alchemica_ppocrv6_ft_synth_v4!"
+    - "kanzlei_synth_v1 hallucinates ℈ (21x) for sulfur/salt/mercury and over-predicts German umlauts/macrons on Latin lab diaries (missing mixed_latin_german sub-style) — CLOSED in v4!"
+    - "E1_alch_oefen_p120 verso show-through below brick furnace requires calibrated grayscale ink-contrast floor (~38) — enforced in run_kassel_alchemica_htr.py"
+    - "E4_probirbuch_p055 wide calligraphic word spacing fragmented BLLA baselines into 65 segments (add optional collinear gap-stitching check)"
+
+compute_plan:
+  status: "ALL_190_COMPLETE_PUBLISHED"
+  completed_date: "2027-01-02"
+  layer1_totals: {volumes: 190, canvases: 52540, words: 8080732, alchemical_symbols: 221186, illustrated_folios: 844, corrupt_lines: 0}
+  postcorr_l2_v1_totals: {volumes: 190, pages_patched: 52540, standoff_spans: 71280, tier_a: 10066, tier_b: 61214, abbrevs: 1543}
+  layer2_enrichment_totals: {volumes: 190, blocks_bilingual: 24002, protocols: 27215, decknamen: 56447, graph_nodes: 10093, graph_edges: 4856, magic_folklore_hits_de: 2281, total_openrouter_usd: 16.49}
+  zenodo_layer1_doi: "10.5281/zenodo.25894002"
+  zenodo_layer2_doi: "10.5281/zenodo.25894523"
+  hf_layer1_repo: "frohrweck/kassel-alchemica-htr"
+  hf_layer2_repo: "frohrweck/kassel-alchemica-enrichment"
+  hf_model_v4_ccby: "https://huggingface.co/frohrweck/rediscover-models/blob/main/kraken/kassel_alchemica_ppocrv6_ft_synth_v4.safetensors"
+  gdrive_de_folder_id: "18FFq70MD0w6FAybZo-KdEbAuIcZK_Mhj"
+  gmail_courtesy_sent_message_id: "1a2d5e82e019eee9"
+  download_mutex_enabled: true
+  download_max_workers: 2
+  download_polite_sleep_sec: 0.22
+  min_free_disk_gb: 80
+  dual_rtx_5060_ti:
+    gpu0_direction: "forward"
+    gpu1_direction: "reverse"
+    batch_size: 12
+    blla_device: "cuda:0"
+    empty_cache_every_pages: 25
+    estimated_full_190vol_hours: 15.5
+
+publishing:
+  layer1_htr:
+    zenodo_doi: "10.5281/zenodo.25894002"
+    huggingface_dataset: "frohrweck/kassel-alchemica-htr"
+    github_commit: ""
+  layer2_enrichment:
+    zenodo_doi: "10.5281/zenodo.25894523"
+    huggingface_dataset: "frohrweck/kassel-alchemica-enrichment"
+    llm_provider: "openrouter"
+    llm_model: "google/gemma-4-31b-it"
+    provider_sort: "price"
+    disable_thinking: true
+    estimated_cost_usd_190vols: "10-14"
+    translation_passes:
+      - "en"   # Pass 1: Plain English + structured protocols + Decknamen bridge + Social Graph
+      - "de"   # Pass 2: Modern Standard German Google Drive reading edition
+    max_pages_per_block: 2
+    max_chars_per_block: 3200
+    exports:
+      - "DISCOVERY_DIGEST_EN.md"
+      - "DISCOVERY_DIGEST_DE.md"
+      - "protocols.jsonl"
+      - "decknamen_glossary.jsonl"
+      - "social_graph.json"
+      - "social_graph.graphml"
+      - "00_INHALTSVERZEICHNIS_DE.md"
+      - "Original_Transkriptionen_Diplomatisch/*_fulltext.txt"
+    zenodo_v2_doi: ""
+    huggingface_config: "enrichment"
+    google_drive_de_folder_id: ""
+    local_private_contacts_file: "data/private/family_contacts.local.json"
+    always_ask_before_family_share: true
+  courtesy_email_draft_created: false
+  courtesy_email_sent: false
