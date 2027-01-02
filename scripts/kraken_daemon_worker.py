@@ -61,6 +61,8 @@ sys.stdout = sys.stderr
 
 import numpy as np
 import torch
+if torch.cuda.is_available():
+    torch.set_float32_matmul_precision("high")
 from PIL import Image
 from kraken import binarization, blla, pageseg, rpred
 from kraken.containers import BaselineLine, Segmentation

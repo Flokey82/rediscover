@@ -398,6 +398,8 @@ import importlib.util, json, os, sys, time, unicodedata
 from pathlib import Path
 import numpy as np
 import torch
+if torch.cuda.is_available():
+    torch.set_float32_matmul_precision("high")
 from PIL import Image
 from kraken import blla, rpred
 from kraken.lib import models, vgsl
@@ -577,6 +579,8 @@ import json, os, time, unicodedata
 from pathlib import Path
 import numpy as np
 import torch
+if torch.cuda.is_available():
+    torch.set_float32_matmul_precision("high")
 from PIL import Image
 from kraken.containers import BaselineLine, BBoxLine, Segmentation
 

@@ -40,8 +40,7 @@ from rediscover.ocr.postcorr import (
     PostCorrector,
 )
 from rediscover.ocr.postcorr_bridge import (
-    build_search_alias_map,
-    build_translator_glossary_hint,
+    write_postcorr_bundle,
 )
 from rediscover.ocr.postcorr_tiebreaker import resolve_tier_b_spans
 
@@ -61,6 +60,7 @@ def run_pilot(
     tiebreak_max: int = 15,
     tiebreak_vision: bool = True,
     include_proposed_tei: bool = False,
+    public_safe: bool = False,
 ) -> dict:
     t0 = time.perf_counter()
     cfg = PostCorrConfig(enable_viterbi_line=enable_viterbi)
@@ -117,90 +117,18 @@ def run_pilot(
             max_spans=tiebreak_max,
         )
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "postcorr_spans.jsonl").write_text(res.to_jsonl() + "\n", encoding="utf-8")
-    (out_dir / "layer2_reading.txt").write_text(res.layer2_reading_text, encoding="utf-8")
-    (out_dir / "layer2_choice.tei.xml").write_text(
-        "<text><body><p>\n" + res.to_tei_choice_lines(include_proposed=include_proposed_tei) + "\n</p></body></text>\n",
-        encoding="utf-8",
-    )
-
-    hints_txt = build_translator_glossary_hint(res)
-    (out_dir / "translator_hints.txt").write_text(hints_txt + ("\n" if hints_txt else ""), encoding="utf-8")
-    aliases = build_search_alias_map(res, include_proposed=False)
-    (out_dir / "search_aliases.json").write_text(json.dumps(aliases, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    radar = res.confusion_radar(limit=25)
     elapsed = round(time.perf_counter() - t0, 2)
-    summary = {
-        "input": str(input_path),
-        "profile": res.profile,
-        "language": res.language,
-        "model_id": res.model_id,
-        "human_verified": False,
-        "elapsed_sec": elapsed,
-        "lexicon_vocab": vocab_sz,
-        "search_alias_terms": len(aliases),
-        "stats": res.stats,
-        "tiebreaker": tb_summary,
-        "confusion_radar": radar,
-    }
-    (out_dir / "confusion_radar.json").write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2),
-        encoding="utf-8",
+    return write_postcorr_bundle(
+        res,
+        out_dir,
+        input_path=input_path,
+        vocab_size=vocab_sz,
+        elapsed_sec=elapsed,
+        max_pages=max_pages,
+        tiebreaker_summary=tb_summary,
+        include_proposed_tei=include_proposed_tei,
+        public_safe=public_safe,
     )
-
-    tier_a = [sp for sp in res.spans if sp.tier in {"auto_high", "auto_high_ai_verified"}]
-    tier_b = [sp for sp in res.spans if sp.tier == "proposed"]
-
-    md = [
-        f"# Experimental Layer 2 Post-OCR Report (`v1.0`) — `{input_path.name}`",
-        "",
-        "> **Status:** Experimental Layer 2 standoff overlay (`human_verified: false`). Layer 1 diplomatic transcription untouched.",
-        "",
-        f"- **Profile / Language:** `{res.profile}` / `{res.language}`",
-        f"- **Lexicon Vocab (non-OCR):** `{vocab_sz:,}` forms · **Search Alias Terms:** `{len(aliases)}`",
-        f"- **Pages / Lines Scanned:** `{res.stats.get('pages_scanned', '-')}` pages · `{res.stats.get('lines_scanned', '-')}` lines (`{res.stats.get('lines_with_char_conf', 0)}` with live char confidence)",
-        f"- **Tokens Scanned:** `{res.stats.get('total_tokens', 0):,}`",
-        f"- **Tier A (`auto_high` / `ai_verified`):** `{len(tier_a)}` · **Tier B (`proposed`):** `{len(tier_b)}` · **Runtime:** `{elapsed:.2f}s`",
-    ]
-    if tb_summary:
-        md.append(
-            f"- **Closed-Set Tie-Breaker (`{tb_summary.get('model_used', '')}`):** "
-            f"evaluated=`{tb_summary['evaluated']}` · promoted=`{tb_summary['promoted_ai_verified']}` · "
-            f"kept_orig=`{tb_summary['kept_original']}` · abstained=`{tb_summary['abstained']}` · "
-            f"vision_crops=`{tb_summary['vision_crops_used']}`"
-        )
-    md.extend(["", "## HTR Failure Radar (Top Recurring Edit Ops)", "", "| Edit Op | Count |", "|---|---:|"])
-    for row in radar[:15]:
-        md.append(f"| `{row['op']}` | {row['count']} |")
-
-    md.append("\n## Sample Tier-A (`auto_high` & `auto_high_ai_verified`) Proposals\n")
-    md.append("| Page | Route | Tier | Action | Diplomatic (L1) | Proposed (L2) | Prob | Mean Conf | Ops / Tie-Breaker |")
-    md.append("|---:|---|---|---|---|---|---:|---:|---|")
-    for sp in tier_a[:30]:
-        ops = ", ".join(sp.candidates[0].ops) if sp.candidates else ""
-        if sp.tiebreaker_verdict:
-            ops = f"{ops} [AI: {sp.tiebreaker_verdict}]".strip()
-        mc = f"{sp.mean_char_conf:.2f}" if sp.mean_char_conf is not None else "—"
-        md.append(
-            f"| {sp.page_num if sp.page_num is not None else '—'} | `{sp.routed_profile or res.profile}` | `{sp.tier}` | "
-            f"`{sp.action}` | `{sp.original}` | `{sp.best_text}` | {sp.probability:.2f} | {mc} | `{ops}` |"
-        )
-
-    md.append("\n## Sample Tier-B (`proposed` & `abbrev`) Candidates\n")
-    md.append("| Page | Route | Action | Diplomatic (L1) | Top Candidates (Prob) | Mean Conf |")
-    md.append("|---:|---|---|---|---|---:|")
-    for sp in tier_b[:25]:
-        cstr = " / ".join(f"`{c.text}` ({c.probability:.2f})" for c in sp.candidates[:3])
-        mc = f"{sp.mean_char_conf:.2f}" if sp.mean_char_conf is not None else "—"
-        md.append(
-            f"| {sp.page_num if sp.page_num is not None else '—'} | `{sp.routed_profile or res.profile}` | "
-            f"`{sp.action}` | `{sp.original}` | {cstr} | {mc} |"
-        )
-
-    (out_dir / "POSTCORR_REPORT.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    return summary
 
 
 def main() -> None:
@@ -219,6 +147,7 @@ def main() -> None:
     ap.add_argument("--tiebreak-max", type=int, default=15, help="Max Tier-B spans to send to tie-breaker")
     ap.add_argument("--no-vision", action="store_true", help="Disable bbox image crops during tie-breaking (text-only)")
     ap.add_argument("--include-proposed-tei", action="store_true", help="Include Tier-B proposals in TEI <choice>")
+    ap.add_argument("--public-safe", action="store_true", help="Strip local filesystem paths for public Zenodo/HF Layer 2 release")
     args = ap.parse_args()
 
     summary = run_pilot(
@@ -236,6 +165,7 @@ def main() -> None:
         tiebreak_max=args.tiebreak_max,
         tiebreak_vision=not args.no_vision,
         include_proposed_tei=args.include_proposed_tei,
+        public_safe=args.public_safe,
     )
     print(json.dumps({k: v for k, v in summary.items() if k != "confusion_radar"}, ensure_ascii=False, indent=2))
     print("Top radar ops:", summary["confusion_radar"][:8])

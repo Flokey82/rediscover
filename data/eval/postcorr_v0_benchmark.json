@@ -1,0 +1,1973 @@
+{
+  "benchmarks": [
+    {
+      "name": "DE_Kanzlei_Gold12",
+      "regime": "medium_calib",
+      "script": "german",
+      "language": "Early New High German",
+      "pages": 12,
+      "lex_vocab": 73791,
+      "gt_words": 6033,
+      "base_cer_pct": 7.86,
+      "post_cer_pct": 7.86,
+      "cer_delta_pct": 0.0,
+      "base_wer_pct": 34.64,
+      "post_wer_pct": 34.64,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 2,
+      "tier_a_improved": 1,
+      "tier_a_harmed": 1,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 50.0,
+      "false_edit_rate_pct": 0.017,
+      "tier_b_total": 31,
+      "tier_b_hit1": 9,
+      "tier_b_hit3": 9,
+      "actions": {
+        "sub": 26,
+        "split": 6,
+        "merge": 1
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "ù",
+          "obs": "u",
+          "weight": 110.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "v",
+          "weight": 51.0
+        },
+        {
+          "op": "sub",
+          "true": "s",
+          "obs": "ſ",
+          "weight": 42.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "t",
+          "weight": 34.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 32.0
+        },
+        {
+          "op": "sub",
+          "true": "v",
+          "obs": "u",
+          "weight": 32.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 31.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 30.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "s",
+          "weight": 26.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "o",
+          "weight": 24.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "gold12_german_kanzlei_u_17_0663_0",
+          "action": "sub",
+          "orig": "kungsfeld",
+          "pred": "kùngsfeld",
+          "gt": "kùngsfeld",
+          "p": 0.9386,
+          "ops": [
+            "u->ù"
+          ]
+        }
+      ],
+      "sample_bad": [
+        {
+          "item": "gold12_german_kanzlei_u_17_0821_0",
+          "action": "split",
+          "orig": "andem",
+          "pred": "an dem",
+          "gt": "andern",
+          "p": 0.9718,
+          "ops": [
+            "split@2"
+          ]
+        }
+      ],
+      "sec": 25.01
+    },
+    {
+      "name": "DE_BBAW_Waterdamaged",
+      "regime": "medium_calib",
+      "script": "german",
+      "language": "Early New High German",
+      "pages": 6,
+      "lex_vocab": 73791,
+      "gt_words": 2341,
+      "base_cer_pct": 19.62,
+      "post_cer_pct": 19.62,
+      "cer_delta_pct": 0.0,
+      "base_wer_pct": 27.64,
+      "post_wer_pct": 27.64,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 1,
+      "tier_a_improved": 0,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 1,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 21,
+      "tier_b_hit1": 1,
+      "tier_b_hit3": 1,
+      "actions": {
+        "sub": 21,
+        "split": 1
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 32.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 29.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 21.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "s",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "ſ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "s",
+          "obs": "ſ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "v",
+          "obs": "u",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "h",
+          "obs": "b",
+          "weight": 12.0
+        }
+      ],
+      "sample_good": [],
+      "sample_bad": [],
+      "sec": 23.11
+    },
+    {
+      "name": "DE_Dresden_Kurrent",
+      "regime": "medium_calib",
+      "script": "german",
+      "language": "Early New High German",
+      "pages": 4,
+      "lex_vocab": 73475,
+      "gt_words": 337,
+      "base_cer_pct": 18.73,
+      "post_cer_pct": 18.64,
+      "cer_delta_pct": -0.1,
+      "base_wer_pct": 64.39,
+      "post_wer_pct": 64.09,
+      "wer_delta_pct": -0.3,
+      "tier_a_total": 2,
+      "tier_a_improved": 2,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 7,
+      "tier_b_hit1": 3,
+      "tier_b_hit3": 3,
+      "actions": {
+        "sub": 8,
+        "abbrev": 1
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "s",
+          "weight": 33.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 21.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "r",
+          "weight": 20.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 20.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "h",
+          "obs": "b",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "ſ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "s",
+          "obs": "ſ",
+          "weight": 14.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "s13_eval_german_dresden_kurrent_00_s13_german_dresden_kurrent_0105_00000111_tif_original",
+          "action": "sub",
+          "orig": "Abrr",
+          "pred": "Aber",
+          "gt": "ober",
+          "p": 0.9849,
+          "ops": [
+            "r->e"
+          ]
+        },
+        {
+          "item": "s13_eval_german_dresden_kurrent_03_s13_german_dresden_kurrent_0102_00000108_tif_original",
+          "action": "sub",
+          "orig": "dritde",
+          "pred": "dritte",
+          "gt": "dritte",
+          "p": 0.9008,
+          "ops": [
+            "d->t"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 18.37
+    },
+    {
+      "name": "DE_Kurrent_Gold12",
+      "regime": "medium_calib",
+      "script": "german",
+      "language": "19th-c. German Kurrent",
+      "pages": 12,
+      "lex_vocab": 71379,
+      "gt_words": 1081,
+      "base_cer_pct": 24.61,
+      "post_cer_pct": 24.6,
+      "cer_delta_pct": -0.02,
+      "base_wer_pct": 60.5,
+      "post_wer_pct": 60.41,
+      "wer_delta_pct": -0.09,
+      "tier_a_total": 1,
+      "tier_a_improved": 1,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 14,
+      "tier_b_hit1": 7,
+      "tier_b_hit3": 9,
+      "actions": {
+        "sub": 15
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 30.0
+        },
+        {
+          "op": "sub",
+          "true": "t",
+          "obs": "l",
+          "weight": 30.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 22.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 21.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 20.0
+        },
+        {
+          "op": "sub",
+          "true": "ü",
+          "obs": "u",
+          "weight": 20.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "s",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "ä",
+          "obs": "a",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "r",
+          "obs": "e",
+          "weight": 15.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "gold12_german_kurrent_HGB_1_013_004_2",
+          "action": "sub",
+          "orig": "zwschen",
+          "pred": "zwischen",
+          "gt": "zwischen",
+          "p": 0.9069,
+          "ops": [
+            "+i"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 16.15
+    },
+    {
+      "name": "DE_ICFHR2016_Kanzlei",
+      "regime": "medium_calib",
+      "script": "german",
+      "language": "Early New High German",
+      "pages": 12,
+      "lex_vocab": 69043,
+      "gt_words": 890,
+      "base_cer_pct": 29.46,
+      "post_cer_pct": 29.46,
+      "cer_delta_pct": 0.0,
+      "base_wer_pct": 64.49,
+      "post_wer_pct": 64.49,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 0,
+      "tier_a_improved": 0,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 19,
+      "tier_b_hit1": 6,
+      "tier_b_hit3": 6,
+      "actions": {
+        "sub": 19
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "a",
+          "obs": "o",
+          "weight": 25.0
+        },
+        {
+          "op": "sub",
+          "true": "o",
+          "obs": "a",
+          "weight": 24.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 22.0
+        },
+        {
+          "op": "2to1",
+          "true": "in",
+          "obs": "m",
+          "weight": 22.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 21.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "s",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "ſ",
+          "weight": 14.0
+        }
+      ],
+      "sample_good": [],
+      "sample_bad": [],
+      "sec": 21.46
+    },
+    {
+      "name": "EM_Vernacular_Gold20",
+      "regime": "medium_calib",
+      "script": "european",
+      "language": "Early Modern European",
+      "pages": 20,
+      "lex_vocab": 42078,
+      "gt_words": 3698,
+      "base_cer_pct": 32.16,
+      "post_cer_pct": 32.16,
+      "cer_delta_pct": 0.01,
+      "base_wer_pct": 66.58,
+      "post_wer_pct": 66.58,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 1,
+      "tier_a_improved": 0,
+      "tier_a_harmed": 1,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 0.0,
+      "false_edit_rate_pct": 0.027,
+      "tier_b_total": 27,
+      "tier_b_hit1": 12,
+      "tier_b_hit3": 14,
+      "actions": {
+        "sub": 26,
+        "split": 2
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 52.0
+        },
+        {
+          "op": "sub",
+          "true": "o",
+          "obs": "a",
+          "weight": 49.0
+        },
+        {
+          "op": "sub",
+          "true": "é",
+          "obs": "e",
+          "weight": 41.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 36.0
+        },
+        {
+          "op": "sub",
+          "true": "a",
+          "obs": "o",
+          "weight": 27.0
+        },
+        {
+          "op": "sub",
+          "true": "t",
+          "obs": "l",
+          "weight": 24.0
+        },
+        {
+          "op": "sub",
+          "true": "r",
+          "obs": "v",
+          "weight": 23.0
+        },
+        {
+          "op": "sub",
+          "true": "i",
+          "obs": "r",
+          "weight": 23.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 19.0
+        }
+      ],
+      "sample_good": [],
+      "sample_bad": [
+        {
+          "item": "CREMMA-MSS-17_f101",
+          "action": "sub",
+          "orig": "mavie",
+          "pred": "marie",
+          "gt": "ma vie",
+          "p": 0.9264,
+          "ops": [
+            "v->r"
+          ]
+        }
+      ],
+      "sec": 6.51
+    },
+    {
+      "name": "SYR_Alqosh65_East",
+      "regime": "low_control",
+      "script": "syriac",
+      "language": "East Syriac",
+      "pages": 2,
+      "lex_vocab": 69653,
+      "gt_words": 261,
+      "base_cer_pct": 10.6,
+      "post_cer_pct": 10.6,
+      "cer_delta_pct": 0.0,
+      "base_wer_pct": 34.1,
+      "post_wer_pct": 33.72,
+      "wer_delta_pct": -0.38,
+      "tier_a_total": 2,
+      "tier_a_improved": 1,
+      "tier_a_harmed": 1,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 50.0,
+      "false_edit_rate_pct": 0.383,
+      "tier_b_total": 1,
+      "tier_b_hit1": 0,
+      "tier_b_hit3": 0,
+      "actions": {
+        "split": 1,
+        "sub": 2
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "ܕ",
+          "obs": "ܪ",
+          "weight": 24.0
+        },
+        {
+          "op": "sub",
+          "true": "ܪ",
+          "obs": "ܕ",
+          "weight": 22.0
+        },
+        {
+          "op": "sub",
+          "true": "ܟ",
+          "obs": "ܒ",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "ܒ",
+          "obs": "ܟ",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "ܢ",
+          "obs": "ܝ",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "ܝ",
+          "obs": "ܢ",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "ܘ",
+          "obs": "ܙ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "ܙ",
+          "obs": "ܘ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "ܦ",
+          "obs": "ܩ",
+          "weight": 11.0
+        },
+        {
+          "op": "sub",
+          "true": "ܩ",
+          "obs": "ܦ",
+          "weight": 11.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "s13_eval_syriac_east_alqosh65_00_s13_syriac_alqosh65_alqosh_65_0005",
+          "action": "sub",
+          "orig": "ܘܒܠ",
+          "pred": "ܘܟܠ",
+          "gt": "ܘܟܠ",
+          "p": 0.9453,
+          "ops": [
+            "ܒ->ܟ"
+          ]
+        }
+      ],
+      "sample_bad": [
+        {
+          "item": "s13_eval_syriac_east_alqosh65_00_s13_syriac_alqosh65_alqosh_65_0005",
+          "action": "sub",
+          "orig": "ܕܝܝܵܐ",
+          "pred": "ܕܝܢܐ",
+          "gt": "ܕܚܝܐ",
+          "p": 0.9469,
+          "ops": [
+            "ܝ->ܢ"
+          ]
+        }
+      ],
+      "sec": 2.02
+    },
+    {
+      "name": "DE_BBAW_Kanzlei_Clean",
+      "regime": "low_control",
+      "script": "german",
+      "language": "Early New High German",
+      "pages": 6,
+      "lex_vocab": 73791,
+      "gt_words": 2641,
+      "base_cer_pct": 6.03,
+      "post_cer_pct": 6.03,
+      "cer_delta_pct": 0.0,
+      "base_wer_pct": 10.11,
+      "post_wer_pct": 10.11,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 0,
+      "tier_a_improved": 0,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 3,
+      "tier_b_hit1": 0,
+      "tier_b_hit3": 0,
+      "actions": {
+        "sub": 3
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 28.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 27.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 24.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 17.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "s",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "ſ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "s",
+          "obs": "ſ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "h",
+          "obs": "b",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "v",
+          "obs": "u",
+          "weight": 14.0
+        }
+      ],
+      "sample_good": [],
+      "sample_bad": [],
+      "sec": 1.58
+    },
+    {
+      "name": "GRC_ByzRen_Gold12",
+      "regime": "low_control",
+      "script": "greek",
+      "language": "Byzantine Greek",
+      "pages": 12,
+      "lex_vocab": 418260,
+      "gt_words": 1535,
+      "base_cer_pct": 6.64,
+      "post_cer_pct": 6.49,
+      "cer_delta_pct": -0.15,
+      "base_wer_pct": 33.36,
+      "post_wer_pct": 31.79,
+      "wer_delta_pct": -1.56,
+      "tier_a_total": 13,
+      "tier_a_improved": 13,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 9,
+      "tier_b_hit1": 7,
+      "tier_b_hit3": 7,
+      "actions": {
+        "split": 18,
+        "sub": 4
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "υ",
+          "obs": "ν",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "ν",
+          "obs": "υ",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "α",
+          "obs": "ο",
+          "weight": 15.0
+        },
+        {
+          "op": "sub",
+          "true": "ω",
+          "obs": "ο",
+          "weight": 15.0
+        },
+        {
+          "op": "sub",
+          "true": "ο",
+          "obs": "α",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "σ",
+          "obs": "ς",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "ς",
+          "obs": "σ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "σ",
+          "obs": "ε",
+          "weight": 13.0
+        },
+        {
+          "op": "sub",
+          "true": "τ",
+          "obs": "γ",
+          "weight": 13.0
+        },
+        {
+          "op": "sub",
+          "true": "ε",
+          "obs": "σ",
+          "weight": 12.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "gold12_greek_byz_ren_00_greek_eparchos_16c_6791_18_",
+          "action": "split",
+          "orig": "μὴδέντι",
+          "pred": "μὴδέν τι",
+          "gt": "δεν τι",
+          "p": 0.9959,
+          "ops": [
+            "split@5"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_00_greek_eparchos_16c_6791_18_",
+          "action": "split",
+          "orig": "δύναμινεχον",
+          "pred": "δύναμιν εχον",
+          "gt": "δυναμιν εχον",
+          "p": 0.9654,
+          "ops": [
+            "split@7"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_00_greek_eparchos_16c_6791_18_",
+          "action": "split",
+          "orig": "ὑπότην",
+          "pred": "ὑπό την",
+          "gt": "υπο την",
+          "p": 0.9993,
+          "ops": [
+            "split@3"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_00_greek_eparchos_16c_6791_18_",
+          "action": "split",
+          "orig": "μηὄντος",
+          "pred": "μη ὄντος",
+          "gt": "μη οντοσ",
+          "p": 0.993,
+          "ops": [
+            "split@2"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_02_greek_eparchos_16c_6971_120_",
+          "action": "split",
+          "orig": "μήνοτι",
+          "pred": "μήν οτι",
+          "gt": "μην οτι",
+          "p": 0.9986,
+          "ops": [
+            "split@3"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_02_greek_eparchos_16c_6971_120_",
+          "action": "split",
+          "orig": "καιοτι",
+          "pred": "και οτι",
+          "gt": "και οτι",
+          "p": 0.9871,
+          "ops": [
+            "split@3"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_04_greek_stavronikita_14c_15_01_0053_0051_f_25v_res",
+          "action": "split",
+          "orig": "ὁληντὴν",
+          "pred": "ὁλην τὴν",
+          "gt": "ολην την",
+          "p": 0.95,
+          "ops": [
+            "split@4"
+          ]
+        },
+        {
+          "item": "gold12_greek_byz_ren_04_greek_stavronikita_14c_15_01_0053_0051_f_25v_res",
+          "action": "split",
+          "orig": "όλητῆ",
+          "pred": "όλη τῆ",
+          "gt": "ολη τη",
+          "p": 0.968,
+          "ops": [
+            "split@3"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 6.31
+    },
+    {
+      "name": "EM_Gwalther_Humanist",
+      "regime": "low_control",
+      "script": "latin",
+      "language": "Humanist Latin",
+      "pages": 12,
+      "lex_vocab": 211851,
+      "gt_words": 2257,
+      "base_cer_pct": 4.4,
+      "post_cer_pct": 4.34,
+      "cer_delta_pct": -0.06,
+      "base_wer_pct": 14.53,
+      "post_wer_pct": 14.18,
+      "wer_delta_pct": -0.35,
+      "tier_a_total": 8,
+      "tier_a_improved": 8,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 11,
+      "tier_b_hit1": 9,
+      "tier_b_hit3": 9,
+      "actions": {
+        "sub": 18,
+        "abbrev": 1
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "o",
+          "obs": "e",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "o",
+          "obs": "a",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "t",
+          "obs": "c",
+          "weight": 17.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "t",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "v",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "s",
+          "weight": 16.0
+        },
+        {
+          "op": "2to1",
+          "true": "ni",
+          "obs": "m",
+          "weight": 16.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "gold12_western_em_gwalther_01_em_gwalther_16c_humanist_1111773",
+          "action": "sub",
+          "orig": "sempr",
+          "pred": "semper",
+          "gt": "semper",
+          "p": 0.9717,
+          "ops": [
+            "+e"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_01_em_gwalther_16c_humanist_1111773",
+          "action": "sub",
+          "orig": "pectare",
+          "pred": "pectore",
+          "gt": "pectore",
+          "p": 0.9882,
+          "ops": [
+            "a->o"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_01_em_gwalther_16c_humanist_1111773",
+          "action": "sub",
+          "orig": "sempr",
+          "pred": "semper",
+          "gt": "semper",
+          "p": 0.9794,
+          "ops": [
+            "+e"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_04_em_gwalther_16c_humanist_1111678",
+          "action": "sub",
+          "orig": "vrba",
+          "pred": "verba",
+          "gt": "verba",
+          "p": 0.9714,
+          "ops": [
+            "+e"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_06_em_gwalther_16c_humanist_1111742",
+          "action": "sub",
+          "orig": "lange",
+          "pred": "longe",
+          "gt": "longe",
+          "p": 0.9243,
+          "ops": [
+            "a->o"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_08_em_gwalther_16c_humanist_1111821",
+          "action": "sub",
+          "orig": "vrba",
+          "pred": "verba",
+          "gt": "verba",
+          "p": 0.9268,
+          "ops": [
+            "+e"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_10_em_gwalther_16c_humanist_1111831",
+          "action": "sub",
+          "orig": "vrba",
+          "pred": "verba",
+          "gt": "verba",
+          "p": 0.927,
+          "ops": [
+            "+e"
+          ]
+        },
+        {
+          "item": "gold12_western_em_gwalther_10_em_gwalther_16c_humanist_1111831",
+          "action": "sub",
+          "orig": "corpera",
+          "pred": "corpora",
+          "gt": "corpora",
+          "p": 0.9344,
+          "ops": [
+            "e->o"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 2.7
+    },
+    {
+      "name": "FR_CREMMA18_Clean",
+      "regime": "low_control",
+      "script": "european",
+      "language": "18th-c. French",
+      "pages": 8,
+      "lex_vocab": 9427,
+      "gt_words": 2772,
+      "base_cer_pct": 5.37,
+      "post_cer_pct": 5.31,
+      "cer_delta_pct": -0.05,
+      "base_wer_pct": 22.37,
+      "post_wer_pct": 21.9,
+      "wer_delta_pct": -0.47,
+      "tier_a_total": 8,
+      "tier_a_improved": 8,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 39,
+      "tier_b_hit1": 21,
+      "tier_b_hit3": 21,
+      "actions": {
+        "split": 15,
+        "sub": 32
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 27.0
+        },
+        {
+          "op": "sub",
+          "true": "é",
+          "obs": "e",
+          "weight": 25.0
+        },
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 21.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 21.0
+        },
+        {
+          "op": "sub",
+          "true": "s",
+          "obs": "f",
+          "weight": 20.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "s",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "a",
+          "obs": "o",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 17.0
+        },
+        {
+          "op": "sub",
+          "true": "v",
+          "obs": "r",
+          "weight": 15.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "s13_eval_french_cremma18_00_s13_french_cremma18_SIL_39088003342490_0006",
+          "action": "split",
+          "orig": "cequi",
+          "pred": "ce qui",
+          "gt": "ce qui",
+          "p": 0.9539,
+          "ops": [
+            "split@2"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_00_s13_french_cremma18_SIL_39088003342490_0006",
+          "action": "split",
+          "orig": "pardes",
+          "pred": "par des",
+          "gt": "par des",
+          "p": 0.9605,
+          "ops": [
+            "split@3"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_00_s13_french_cremma18_SIL_39088003342490_0006",
+          "action": "split",
+          "orig": "cequi",
+          "pred": "ce qui",
+          "gt": "ce qui",
+          "p": 0.9154,
+          "ops": [
+            "split@2"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_01_s13_french_cremma18_SIL_39088003342490_0014",
+          "action": "sub",
+          "orig": "afsaire",
+          "pred": "affaire",
+          "gt": "affaire",
+          "p": 0.9603,
+          "ops": [
+            "s->f"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_01_s13_french_cremma18_SIL_39088003342490_0014",
+          "action": "split",
+          "orig": "ceque",
+          "pred": "ce que",
+          "gt": "ce que",
+          "p": 0.9022,
+          "ops": [
+            "split@2"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_02_s13_french_cremma18_SIL_39088003342490_0022",
+          "action": "sub",
+          "orig": "avee",
+          "pred": "avec",
+          "gt": "avec",
+          "p": 0.967,
+          "ops": [
+            "e->c"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_03_s13_french_cremma18_SIL_39088003342490_0028",
+          "action": "sub",
+          "orig": "sees",
+          "pred": "secs",
+          "gt": "secs",
+          "p": 0.9435,
+          "ops": [
+            "e->c"
+          ]
+        },
+        {
+          "item": "s13_eval_french_cremma18_06_s13_french_cremma18_SIL_39088003342490_0114",
+          "action": "split",
+          "orig": "ceque",
+          "pred": "ce que",
+          "gt": "ce que",
+          "p": 0.9853,
+          "ops": [
+            "split@2"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 1.78
+    },
+    {
+      "name": "GRC_Palatine_10c_Hard",
+      "regime": "high_stress",
+      "script": "greek",
+      "language": "Byzantine Greek",
+      "pages": 8,
+      "lex_vocab": 418260,
+      "gt_words": 2123,
+      "base_cer_pct": 34.15,
+      "post_cer_pct": 34.15,
+      "cer_delta_pct": 0.0,
+      "base_wer_pct": 57.94,
+      "post_wer_pct": 57.94,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 0,
+      "tier_a_improved": 0,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 10,
+      "tier_b_hit1": 4,
+      "tier_b_hit3": 4,
+      "actions": {
+        "sub": 6,
+        "split": 4
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "υ",
+          "obs": "ν",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "ν",
+          "obs": "υ",
+          "weight": 17.0
+        },
+        {
+          "op": "sub",
+          "true": "ε",
+          "obs": "σ",
+          "weight": 15.0
+        },
+        {
+          "op": "sub",
+          "true": "α",
+          "obs": "ο",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "ο",
+          "obs": "α",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "σ",
+          "obs": "ς",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "ς",
+          "obs": "σ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "ω",
+          "obs": "ο",
+          "weight": 13.0
+        },
+        {
+          "op": "sub",
+          "true": "σ",
+          "obs": "ε",
+          "weight": 12.0
+        },
+        {
+          "op": "sub",
+          "true": "τ",
+          "obs": "π",
+          "weight": 12.0
+        }
+      ],
+      "sample_good": [],
+      "sample_bad": [],
+      "sec": 6.59
+    },
+    {
+      "name": "AR_Agapet_Hard",
+      "regime": "high_stress",
+      "script": "arabic",
+      "language": "Classical Arabic",
+      "pages": 12,
+      "lex_vocab": 303057,
+      "gt_words": 4768,
+      "base_cer_pct": 41.09,
+      "post_cer_pct": 41.07,
+      "cer_delta_pct": -0.02,
+      "base_wer_pct": 71.31,
+      "post_wer_pct": 71.18,
+      "wer_delta_pct": -0.13,
+      "tier_a_total": 9,
+      "tier_a_improved": 5,
+      "tier_a_harmed": 2,
+      "tier_a_neutral": 2,
+      "tier_a_precision_pct": 71.4,
+      "false_edit_rate_pct": 0.042,
+      "tier_b_total": 42,
+      "tier_b_hit1": 15,
+      "tier_b_hit3": 16,
+      "actions": {
+        "sub": 43,
+        "split": 8
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "ي",
+          "obs": "ب",
+          "weight": 56.0
+        },
+        {
+          "op": "sub",
+          "true": "ح",
+          "obs": "ج",
+          "weight": 46.0
+        },
+        {
+          "op": "sub",
+          "true": "ذ",
+          "obs": "د",
+          "weight": 46.0
+        },
+        {
+          "op": "sub",
+          "true": "ب",
+          "obs": "ي",
+          "weight": 41.0
+        },
+        {
+          "op": "sub",
+          "true": "ت",
+          "obs": "ن",
+          "weight": 35.0
+        },
+        {
+          "op": "sub",
+          "true": "ج",
+          "obs": "ح",
+          "weight": 31.0
+        },
+        {
+          "op": "sub",
+          "true": "ف",
+          "obs": "ق",
+          "weight": 31.0
+        },
+        {
+          "op": "sub",
+          "true": "ب",
+          "obs": "ن",
+          "weight": 28.0
+        },
+        {
+          "op": "sub",
+          "true": "ي",
+          "obs": "ت",
+          "weight": 27.0
+        },
+        {
+          "op": "sub",
+          "true": "ي",
+          "obs": "ن",
+          "weight": 27.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "s13_eval_arabic_agapet_01_s13_arabic_agapet_0003_tn_Sinai_MF_UCL_Arabe_423_3_",
+          "action": "sub",
+          "orig": "الكتات",
+          "pred": "الكتاب",
+          "gt": "الكتاب",
+          "p": 0.9526,
+          "ops": [
+            "ت->ب"
+          ]
+        },
+        {
+          "item": "s13_eval_arabic_agapet_07_s13_arabic_agapet_0009_tn_Sinai_MF_UCL_Arabe_423_9_",
+          "action": "sub",
+          "orig": "وتجب",
+          "pred": "ويجب",
+          "gt": "ويجب",
+          "p": 0.9151,
+          "ops": [
+            "ت->ي"
+          ]
+        },
+        {
+          "item": "s13_eval_arabic_agapet_07_s13_arabic_agapet_0009_tn_Sinai_MF_UCL_Arabe_423_9_",
+          "action": "sub",
+          "orig": "نفسير",
+          "pred": "تفسير",
+          "gt": "تفسير",
+          "p": 0.9928,
+          "ops": [
+            "ن->ت"
+          ]
+        },
+        {
+          "item": "s13_eval_arabic_agapet_10_s13_arabic_agapet_0012_tn_Sinai_MF_UCL_Arabe_423_13_",
+          "action": "split",
+          "orig": "مثلهذا",
+          "pred": "مثل هذا",
+          "gt": "مثل هذا",
+          "p": 0.9925,
+          "ops": [
+            "split@3"
+          ]
+        },
+        {
+          "item": "s13_eval_arabic_agapet_11_s13_arabic_agapet_0013_tn_Sinai_MF_UCL_Arabe_423_14_",
+          "action": "sub",
+          "orig": "ميها",
+          "pred": "منها",
+          "gt": "منها",
+          "p": 0.9894,
+          "ops": [
+            "ي->ن"
+          ]
+        }
+      ],
+      "sample_bad": [
+        {
+          "item": "s13_eval_arabic_agapet_10_s13_arabic_agapet_0012_tn_Sinai_MF_UCL_Arabe_423_13_",
+          "action": "sub",
+          "orig": "الضيد",
+          "pred": "الصيد",
+          "gt": "الضد",
+          "p": 0.9129,
+          "ops": [
+            "ض->ص"
+          ]
+        },
+        {
+          "item": "s13_eval_arabic_agapet_11_s13_arabic_agapet_0013_tn_Sinai_MF_UCL_Arabe_423_14_",
+          "action": "split",
+          "orig": "اكثراو",
+          "pred": "اكثر او",
+          "gt": "اكثر",
+          "p": 0.9138,
+          "ops": [
+            "split@4"
+          ]
+        }
+      ],
+      "sec": 7.52
+    },
+    {
+      "name": "HE_Genizah_Gold20_Hard",
+      "regime": "high_stress",
+      "script": "hebrew",
+      "language": "Judaeo-Arabic",
+      "pages": 19,
+      "lex_vocab": 71598,
+      "gt_words": 6856,
+      "base_cer_pct": 49.89,
+      "post_cer_pct": 49.89,
+      "cer_delta_pct": -0.0,
+      "base_wer_pct": 76.02,
+      "post_wer_pct": 76.02,
+      "wer_delta_pct": 0.0,
+      "tier_a_total": 1,
+      "tier_a_improved": 1,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 12,
+      "tier_b_hit1": 6,
+      "tier_b_hit3": 7,
+      "actions": {
+        "sub": 12,
+        "split": 1
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "י",
+          "obs": "ו",
+          "weight": 42.0
+        },
+        {
+          "op": "sub",
+          "true": "ד",
+          "obs": "ר",
+          "weight": 40.0
+        },
+        {
+          "op": "sub",
+          "true": "ב",
+          "obs": "כ",
+          "weight": 40.0
+        },
+        {
+          "op": "sub",
+          "true": "ו",
+          "obs": "י",
+          "weight": 38.0
+        },
+        {
+          "op": "sub",
+          "true": "ר",
+          "obs": "ד",
+          "weight": 35.0
+        },
+        {
+          "op": "sub",
+          "true": "ה",
+          "obs": "ת",
+          "weight": 32.0
+        },
+        {
+          "op": "sub",
+          "true": "כ",
+          "obs": "ב",
+          "weight": 29.0
+        },
+        {
+          "op": "sub",
+          "true": "ת",
+          "obs": "ח",
+          "weight": 25.0
+        },
+        {
+          "op": "sub",
+          "true": "ז",
+          "obs": "ו",
+          "weight": 24.0
+        },
+        {
+          "op": "sub",
+          "true": "ה",
+          "obs": "ח",
+          "weight": 22.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "pgp_694",
+          "action": "sub",
+          "orig": "יאנא",
+          "pred": "ואנא",
+          "gt": "ואנא",
+          "p": 0.9226,
+          "ops": [
+            "י->ו"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 13.69
+    },
+    {
+      "name": "IT_Episearch_18c_Hard",
+      "regime": "high_stress",
+      "script": "european",
+      "language": "Early Modern Italian",
+      "pages": 4,
+      "lex_vocab": 270,
+      "gt_words": 483,
+      "base_cer_pct": 37.36,
+      "post_cer_pct": 37.2,
+      "cer_delta_pct": -0.15,
+      "base_wer_pct": 73.29,
+      "post_wer_pct": 72.46,
+      "wer_delta_pct": -0.83,
+      "tier_a_total": 4,
+      "tier_a_improved": 4,
+      "tier_a_harmed": 0,
+      "tier_a_neutral": 0,
+      "tier_a_precision_pct": 100.0,
+      "false_edit_rate_pct": 0.0,
+      "tier_b_total": 7,
+      "tier_b_hit1": 2,
+      "tier_b_hit3": 2,
+      "actions": {
+        "sub": 11
+      },
+      "top_confusions": [
+        {
+          "op": "sub",
+          "true": "c",
+          "obs": "e",
+          "weight": 20.0
+        },
+        {
+          "op": "sub",
+          "true": "n",
+          "obs": "u",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "u",
+          "obs": "n",
+          "weight": 19.0
+        },
+        {
+          "op": "sub",
+          "true": "ſ",
+          "obs": "f",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "e",
+          "obs": "c",
+          "weight": 18.0
+        },
+        {
+          "op": "sub",
+          "true": "r",
+          "obs": "v",
+          "weight": 17.0
+        },
+        {
+          "op": "sub",
+          "true": "à",
+          "obs": "a",
+          "weight": 16.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "ſ",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "f",
+          "obs": "s",
+          "weight": 14.0
+        },
+        {
+          "op": "sub",
+          "true": "é",
+          "obs": "e",
+          "weight": 14.0
+        }
+      ],
+      "sample_good": [
+        {
+          "item": "s13_eval_italian_episearch_18c_00_em_italian_episearch_18c_astori_letters_1_21",
+          "action": "sub",
+          "orig": "delt",
+          "pred": "dell",
+          "gt": "dell",
+          "p": 0.9701,
+          "ops": [
+            "t->l"
+          ]
+        },
+        {
+          "item": "s13_eval_italian_episearch_18c_00_em_italian_episearch_18c_astori_letters_1_21",
+          "action": "sub",
+          "orig": "dallo",
+          "pred": "dalla",
+          "gt": "dalla",
+          "p": 0.9641,
+          "ops": [
+            "o->a"
+          ]
+        },
+        {
+          "item": "s13_eval_italian_episearch_18c_02_em_italian_episearch_18c_astori_letters_2_04",
+          "action": "sub",
+          "orig": "soro",
+          "pred": "sono",
+          "gt": "sono",
+          "p": 0.9627,
+          "ops": [
+            "r->n"
+          ]
+        },
+        {
+          "item": "s13_eval_italian_episearch_18c_03_em_italian_episearch_18c_astori_letters_3_01",
+          "action": "sub",
+          "orig": "nou",
+          "pred": "non",
+          "gt": "non",
+          "p": 0.9784,
+          "ops": [
+            "u->n"
+          ]
+        }
+      ],
+      "sample_bad": [],
+      "sec": 0.59
+    }
+  ],
+  "ablations": [
+    {
+      "variant": "Full v1.0 (SubFirst+Ortho+Compound+Viterbi+LOO+Doc)",
+      "tier_a_improved": 28,
+      "tier_a_harmed": 3,
+      "tier_a_total": 34,
+      "tier_a_precision_pct": 90.3,
+      "false_edit_rate_pct": 0.0145,
+      "mean_wer_delta_pct": -0.304,
+      "tier_b_hit1": 48,
+      "tier_b_total": 131
+    },
+    {
+      "variant": "No Line-Level Viterbi",
+      "tier_a_improved": 28,
+      "tier_a_harmed": 3,
+      "tier_a_total": 34,
+      "tier_a_precision_pct": 90.3,
+      "false_edit_rate_pct": 0.0145,
+      "mean_wer_delta_pct": -0.304,
+      "tier_b_hit1": 48,
+      "tier_b_total": 131
+    },
+    {
+      "variant": "No Compound/Morph Shield",
+      "tier_a_improved": 28,
+      "tier_a_harmed": 4,
+      "tier_a_total": 35,
+      "tier_a_precision_pct": 87.5,
+      "false_edit_rate_pct": 0.0194,
+      "mean_wer_delta_pct": -0.304,
+      "tier_b_hit1": 53,
+      "tier_b_total": 141
+    },
+    {
+      "variant": "Allow Split Competing With Sub",
+      "tier_a_improved": 30,
+      "tier_a_harmed": 6,
+      "tier_a_total": 39,
+      "tier_a_precision_pct": 83.3,
+      "false_edit_rate_pct": 0.029,
+      "mean_wer_delta_pct": -0.313,
+      "tier_b_hit1": 47,
+      "tier_b_total": 132
+    },
+    {
+      "variant": "No Archaic Ortho Shield",
+      "tier_a_improved": 30,
+      "tier_a_harmed": 32,
+      "tier_a_total": 66,
+      "tier_a_precision_pct": 48.4,
+      "false_edit_rate_pct": 0.1549,
+      "mean_wer_delta_pct": -0.156,
+      "tier_b_hit1": 65,
+      "tier_b_total": 211
+    },
+    {
+      "variant": "Priors Only (No Empirical LOO)",
+      "tier_a_improved": 11,
+      "tier_a_harmed": 13,
+      "tier_a_total": 28,
+      "tier_a_precision_pct": 45.8,
+      "false_edit_rate_pct": 0.0629,
+      "mean_wer_delta_pct": -0.009,
+      "tier_b_hit1": 53,
+      "tier_b_total": 170
+    },
+    {
+      "variant": "No Doc-Self Lexicon",
+      "tier_a_improved": 25,
+      "tier_a_harmed": 3,
+      "tier_a_total": 31,
+      "tier_a_precision_pct": 89.3,
+      "false_edit_rate_pct": 0.0145,
+      "mean_wer_delta_pct": -0.274,
+      "tier_b_hit1": 45,
+      "tier_b_total": 137
+    }
+  ]
+}

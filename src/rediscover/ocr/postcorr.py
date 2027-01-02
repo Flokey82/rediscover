@@ -238,6 +238,11 @@ _ENGLISH_HIST_SEED: set[str] = {
     "army", "fleet", "sail", "master", "crew", "merchant", "account", "accounts", "bill",
     "debt", "credit", "price", "value", "order", "orders", "command", "service", "duty",
     "humble", "servant", "obedient", "kind", "favour", "favor", "honour", "honor", "grace",
+    "now", "give", "born", "duly", "aid", "hat", "wee", "hee", "shee", "ye", "yt", "saith",
+    "shew", "shewed", "aforesaid", "whereas", "therewith", "therein", "thereof", "thereupon",
+    "thereto", "thereunto", "thereby", "hereunder", "herein", "hereof", "hereto", "wherein",
+    "whereof", "whereby", "sam", "wm", "tho", "geo", "chas", "edw", "rob", "rich", "jno",
+    "benj", "jas", "capt", "esq", "mr", "mrs", "messrs",
 }
 
 # Known historical abbreviations (separated into `action="abbrev"` vs `action="sub"`)
@@ -1210,6 +1215,16 @@ def _load_xml_corpus_tokens(
                     for u in rt.findall(".//{*}TextLine//{*}Unicode")
                     if u.text and u.text.strip()
                 ]
+                if not lines:
+                    # Fallback for ALTO XML (`<TextLine><String CONTENT="..."/></TextLine>`)
+                    for tl in rt.findall(".//{*}TextLine"):
+                        parts = [
+                            (st.attrib.get("CONTENT") or "").strip()
+                            for st in tl.findall(".//{*}String")
+                            if (st.attrib.get("CONTENT") or "").strip()
+                        ]
+                        if parts:
+                            lines.append(" ".join(parts))
                 _ingest_lines_into_counters(lines, profile, uni, bi)
             except Exception:
                 continue
@@ -1283,8 +1298,22 @@ def _load_parquet_corpus_tokens(
 def _load_official_dict_forms(
     profile: str,
     data_root: Path,
-    max_forms: int = 180_000,
+    max_forms: int = 220_000,
 ) -> set[str]:
+    forms: set[str] = set()
+    # 1. Read-only open-license vernacular spellcheck dictionaries (`data/vocabs/open_dicts/<profile>.txt`)
+    open_fp = data_root / "vocabs" / "open_dicts" / f"{profile}.txt"
+    if open_fp.exists():
+        try:
+            for raw_ln in open_fp.read_text(encoding="utf-8", errors="ignore").splitlines():
+                nf = normalize_surface(raw_ln.strip(), profile)
+                if len(nf) >= 2:
+                    forms.add(nf)
+                    if len(forms) >= max_forms:
+                        break
+        except Exception:
+            pass
+    # 2. Read-only classical dictionaries (`data/vocabs/dictionaries_v2.sqlite`)
     domain_map = {
         "greek": "greek_ancient",
         "latin": "latin_medieval",
@@ -1293,11 +1322,10 @@ def _load_official_dict_forms(
     }
     dom = domain_map.get(profile)
     if not dom:
-        return set()
+        return forms
     db_path = data_root / "vocabs" / "dictionaries_v2.sqlite"
     if not db_path.exists():
-        return set()
-    forms: set[str] = set()
+        return forms
     try:
         con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         for (f,) in con.execute("SELECT form FROM dict_terms WHERE domain = ? LIMIT ?", (dom, max_forms)):
@@ -1462,10 +1490,17 @@ class HistoricalLexicon:
                     cands.add(lv)
 
         if doc_self:
-            lo = len(obs_norm)
-            for dw, cnt in doc_self.items():
-                if cnt >= 2 and abs(len(dw) - lo) <= 2:
-                    cands.add(dw)
+            ds_idx = getattr(doc_self, "del1_index", None)
+            if ds_idx is not None:
+                for k in keys:
+                    hits = ds_idx.get(k)
+                    if hits:
+                        cands.update(hits)
+            else:
+                lo = len(obs_norm)
+                for dw, cnt in doc_self.items():
+                    if cnt >= 2 and abs(len(dw) - lo) <= 2:
+                        cands.add(dw)
 
         cands.discard(obs_norm)
         if len(cands) <= max_candidates:
@@ -1534,7 +1569,7 @@ class HistoricalLexicon:
         excl_set = set(excl)
 
         cache_dir = root / "eval" / "postcorr_confusions" / "_lex_cache"
-        key_hash = hashlib.md5(f"v10|{prof}|{','.join(excl)}".encode("utf-8")).hexdigest()[:12]
+        key_hash = hashlib.md5(f"v12|{prof}|{','.join(excl)}".encode("utf-8")).hexdigest()[:12]
         cache_fp = cache_dir / f"lex_{prof}_{key_hash}.json"
 
         dict_forms = _load_official_dict_forms(prof, root)
@@ -1563,15 +1598,9 @@ class HistoricalLexicon:
         htr_root = root / "corpora_htr"
 
         if prof == "german":
-            pgp_lex = root / "corpora" / "pgp" / "_ocr_lexicon_german.json"
-            if pgp_lex.exists() and not excl_set:
-                try:
-                    for w, f in json.loads(pgp_lex.read_text(encoding="utf-8")).items():
-                        nw = normalize_surface(w, "german")
-                        if nw:
-                            uni[nw] += int(f)
-                except Exception:
-                    pass
+            # NOTE: Intentionally skip `data/corpora/pgp/_ocr_lexicon_german.json` which contains
+            # ~165k filename artifacts (`out`, `png`, `r`, `l`, `la`); rely strictly on verified
+            # human-GT XML/Parquet HTR corpora (~3M clean tokens) + read-only `open_dicts/german.txt`.
             xml_sources = [
                 ("german_stabs_ratsbuch_16c", 600),
                 ("s13_german_icfhr2016_kanzlei", 600),
@@ -1617,26 +1646,56 @@ class HistoricalLexicon:
             )
             uni.update(u)
             bi.update(b)
+            for xname, lim in [
+                ("s13_french_cremma17", 400),
+                ("s13_french_cremma18", 400),
+                ("fr_lectaurep_mariages_18c", 400),
+            ]:
+                if any(ex in xname.lower() for ex in excl_set):
+                    continue
+                u, b = _load_xml_corpus_tokens([htr_root / xname], "french", max_files_per_dir=lim)
+                uni.update(u)
+                bi.update(b)
             for sw in _FRENCH_HIST_SEED:
                 uni[sw] = max(uni[sw], 50)
 
         elif prof == "italian":
-            for pname in ("italian_catmus_16_19c", "em_catmus_modern_multilang"):
+            for pname in ("italian_catmus_16_19c", "italian_lam_muratori_nc", "em_catmus_modern_multilang"):
                 if any(ex in pname.lower() for ex in excl_set):
                     continue
+                pq_excl = set(excl_set)
+                if pname == "italian_lam_muratori_nc":
+                    pq_excl.update({"test", "val"})
                 u, b = _load_parquet_corpus_tokens(
                     htr_root / pname,
                     "italian",
                     allowed_languages={"italian", "it", "ita"},
                     require_train_split=True,
-                    exclude_substrings=excl_set,
+                    exclude_substrings=pq_excl,
                 )
                 uni.update(u)
                 bi.update(b)
-            if not any(ex in "episearch" for ex in excl_set):
-                u, b = _load_xml_corpus_tokens([htr_root / "em_italian_episearch_18c"], "italian", max_files_per_dir=40)
+            for xname, lim in [
+                ("italian_lidi_ligorio_16c", 500),
+                ("italian_htromance_med", 200),
+                ("em_italian_episearch_18c", 40),
+            ]:
+                if any(ex in xname.lower() for ex in excl_set):
+                    continue
+                u, b = _load_xml_corpus_tokens([htr_root / xname], "italian", max_files_per_dir=lim)
                 uni.update(u)
                 bi.update(b)
+            rin_dir = htr_root / "italian_rinuccini22_17c"
+            if rin_dir.exists() and not any(ex in "rinuccini" for ex in excl_set):
+                rin_lines: list[str] = []
+                for jp in sorted(rin_dir.rglob("*.json"))[:10_000]:
+                    try:
+                        txt = str(json.loads(jp.read_text(encoding="utf-8")).get("text") or "").strip()
+                        if txt:
+                            rin_lines.append(txt)
+                    except Exception:
+                        continue
+                _ingest_lines_into_counters(rin_lines, "italian", uni, bi)
             for sw in _ITALIAN_HIST_SEED:
                 uni[sw] = max(uni[sw], 50)
 
@@ -1672,9 +1731,10 @@ class HistoricalLexicon:
 
         elif prof == "european":
             base_lex = load_script_lexicon("european", data_root=root)
+            _artifact_drop = {"out", "png", "jpg", "jpeg", "tif", "tiff", "xml"}
             for w, f in base_lex.items():
                 nw = normalize_surface(w, "european")
-                if nw:
+                if nw and nw not in _artifact_drop:
                     uni[nw] += f
             for name, lim in [
                 ("em_english_sloane_17c", 200),
@@ -1738,7 +1798,15 @@ class HistoricalLexicon:
 _STOPWORD_SIGNATURES: dict[str, set[str]] = {
     "german": {"und", "vnd", "der", "die", "das", "den", "dem", "des", "von", "mit", "zu", "auf", "auff", "ist", "nicht", "nit", "auch", "aber", "sich", "haben", "sein", "werden", "durch", "nach", "bei", "bey"},
     "french": {"les", "des", "une", "pour", "dans", "avec", "sur", "par", "mais", "plus", "sont", "ont", "nous", "vous", "leur", "que", "qui", "pas", "est", "aux", "cette", "comme", "avoir", "estre", "etre", "estoit", "avoit"},
-    "italian": {"che", "per", "con", "non", "una", "del", "della", "delle", "degli", "dal", "dalla", "nel", "nella", "sono", "hanno", "stato", "stata", "come", "tutto", "tutti", "questo", "questa", "loro", "signor", "papa", "roma"},
+    "italian": {
+        "che", "per", "con", "non", "una", "del", "della", "delle", "degli", "delli",
+        "dal", "dalla", "dalle", "dalli", "nel", "nella", "nelle", "nelli", "di", "il",
+        "la", "le", "li", "al", "alla", "alle", "alli", "da", "gli", "ma", "si", "sono",
+        "hanno", "stato", "stata", "come", "tutto", "tutti", "questo", "questa", "questi",
+        "queste", "quello", "quella", "quelli", "quelle", "quale", "quali", "loro", "suo",
+        "sua", "suoi", "molto", "molti", "anche", "ancora", "dopo", "detto", "detta",
+        "essere", "esser", "havere", "haver", "havendo", "signor", "papa", "roma",
+    },
     "english": {"the", "and", "that", "for", "with", "this", "have", "from", "your", "you", "was", "were", "his", "her", "they", "their", "will", "would", "shall", "hath", "unto", "upon"},
     "dutch": {"van", "het", "een", "met", "voor", "niet", "maar", "zijn", "haar", "ook", "nog", "wel", "bij", "tot", "uit", "door", "naar", "over", "ende", "dese", "sijn", "heeft"},
     "latin": {"est", "sunt", "quod", "cum", "sed", "autem", "enim", "etiam", "atque", "quae", "quam", "quia", "vel", "hoc", "haec", "ille", "illa", "esse", "non", "per", "ad", "ex", "de", "in"},
@@ -1985,18 +2053,35 @@ class PostCorrConfig:
     min_token_len_for_sub: int = 3
 
 
+class _DocSelfLexicon(Counter):
+    """Counter subclass carrying a SymSpell delete-1 index for O(L) candidate lookup on large codices."""
+
+    del1_index: dict[str, list[str]]
+
+
 def build_doc_self_lexicon(
     text: str,
     profile: str,
     min_count: int = 2,
 ) -> Counter[str]:
     counts: Counter[str] = Counter()
+    total_toks = 0
     for tok in _TOKEN_SCAN_RE.findall(text or ""):
         if _WORD_ONLY_RE.match(tok) and len(tok) >= 4:
             nt = normalize_surface(tok, profile)
             if nt:
                 counts[nt] += 1
-    return Counter({w: c for w, c in counts.items() if c >= min_count})
+                total_toks += 1
+    eff_min = max(min_count, min(6, total_toks // 25_000))
+    filtered = _DocSelfLexicon({w: c for w, c in counts.items() if c >= eff_min})
+    del1: dict[str, list[str]] = defaultdict(list)
+    for w in filtered:
+        del1[w].append(w)
+        if len(w) <= 28:
+            for i in range(len(w)):
+                del1[w[:i] + w[i + 1 :]].append(w)
+    filtered.del1_index = dict(del1)
+    return filtered
 
 
 def _extract_line_char_metadata(
@@ -2444,7 +2529,12 @@ class PostCorrector:
                     sp_cur.candidates[0].probability = sp_cur.probability
                     sp_cur.reason = (sp_cur.reason + f" +viterbi_bi({bg_cnt})").strip()
                     if sp_cur.action != "abbrev":
-                        sp_cur.tier = self._classify_tier(sp_cur.probability, sp_cur.margin, sp_cur.candidates[0].edit_cost)
+                        sp_cur.tier = self._classify_tier(
+                            sp_cur.probability,
+                            sp_cur.margin,
+                            sp_cur.candidates[0].edit_cost,
+                            cand=sp_cur.candidates[0],
+                        )
 
     def scan_text(
         self,
@@ -2455,13 +2545,17 @@ class PostCorrector:
         line_page_nums: list[int | None] | None = None,
         line_image_paths: list[str] | None = None,
         doc_self_text: str | None = None,
+        doc_self_lexicon: Any = None,
     ) -> PostCorrResult:
         """Scan a diplomatic transcription and produce standoff Layer 2 proposals."""
-        doc_self = (
-            build_doc_self_lexicon(doc_self_text if doc_self_text is not None else text, self.profile)
-            if self.cfg.enable_doc_self_lexicon
-            else None
-        )
+        if doc_self_lexicon is not None:
+            doc_self = doc_self_lexicon
+        else:
+            doc_self = (
+                build_doc_self_lexicon(doc_self_text if doc_self_text is not None else text, self.profile)
+                if self.cfg.enable_doc_self_lexicon
+                else None
+            )
         spans: list[PostCorrSpan] = []
         counts: Counter[str] = Counter()
 
@@ -2505,7 +2599,7 @@ class PostCorrector:
                     res = self._evaluate_gap(raw_t, prev_n, next_n, doc_self)
                     if res:
                         cands, prob, margin = res
-                        tier = self._classify_tier(prob, margin, cands[0].edit_cost)
+                        tier = self._classify_tier(prob, margin, cands[0].edit_cost, cand=cands[0])
                         mc = round(sum(tok_confs[i]) / len(tok_confs[i]), 3) if tok_confs[i] else None
                         line_spans.append(
                             PostCorrSpan(
@@ -2536,7 +2630,7 @@ class PostCorrector:
                     mres = self._evaluate_merge(raw_t, toks[i + 1], prev_n, next2_n, doc_self)
                     if mres:
                         cands, prob, margin = mres
-                        tier = self._classify_tier(prob, margin, cands[0].edit_cost)
+                        tier = self._classify_tier(prob, margin, cands[0].edit_cost, cand=cands[0])
                         if tier in {"auto_high", "proposed"}:
                             both_c = (tok_confs[i] or []) + (tok_confs[i + 1] or [])
                             mc = round(sum(both_c) / len(both_c), 3) if both_c else None
@@ -2576,7 +2670,11 @@ class PostCorrector:
                 if ures:
                     cands, prob, margin, reason = ures
                     top = cands[0]
-                    tier = "proposed" if top.action == "abbrev" else self._classify_tier(prob, margin, top.edit_cost)
+                    tier = (
+                        "proposed"
+                        if top.action == "abbrev"
+                        else self._classify_tier(prob, margin, top.edit_cost, cand=top)
+                    )
                     if tier in {"auto_high", "proposed"}:
                         mc = round(sum(tok_confs[i]) / len(tok_confs[i]), 3) if tok_confs[i] else None
                         line_spans.append(
@@ -2713,7 +2811,7 @@ class PostCorrector:
                 pages_seen += 1
                 if max_pages is not None and pages_seen > max_pages:
                     break
-                pnum = int(pg.get("canvas_index", pages_seen))
+                pnum = int(pg.get("page_1based", pg.get("canvas_index", pg.get("page_num", pages_seen))))
                 pimg = str(pg.get("local_path", pg.get("image_path", "")) or "")
                 pg_lines = pg.get("lines") or []
                 if pg_lines and isinstance(pg_lines[0], dict):
@@ -2755,9 +2853,25 @@ class PostCorrector:
         res.stats["lines_with_char_conf"] = sum(1 for c in all_confs if c is not None)
         return res
 
-    def _classify_tier(self, prob: float, margin: float, edit_cost: float) -> str:
+    def _classify_tier(
+        self,
+        prob: float,
+        margin: float,
+        edit_cost: float,
+        cand: PostCorrCandidate | None = None,
+    ) -> str:
+        # Guardrail: a `doc_self`-only candidate absent from both the non-OCR historical
+        # lexicon and read-only official dictionaries may be proposed (Tier B) for review,
+        # but must NEVER auto-patch into Tier A (prevents recurring OCR stubs from echoing).
+        doc_self_only = (
+            cand is not None
+            and cand.action in {"sub", "merge"}
+            and cand.corpus_freq < 3
+            and not cand.in_official_dict
+        )
         if (
-            prob >= self.cfg.high_threshold
+            not doc_self_only
+            and prob >= self.cfg.high_threshold
             and margin >= self.cfg.min_high_margin
             and edit_cost <= self.cfg.max_high_edit_cost
         ):
@@ -2830,6 +2944,13 @@ class MultiLanguagePostCorrector:
             if float(pg.get("confidence", 0.8)) >= 0.78:
                 self_text_by_prof[prof].append(txt)
 
+        # Precompute each profile's volume self-lexicon ONCE (eliminates O(N^2) per-page re-tokenization!)
+        doc_self_by_prof: dict[str, Any] = {}
+        if self.cfg.enable_doc_self_lexicon:
+            for prof_k, chunks in self_text_by_prof.items():
+                doc_self_by_prof[prof_k] = build_doc_self_lexicon("\n".join(chunks), prof_k)
+        pc_cache: dict[tuple[str, str | None], PostCorrector] = {}
+
         all_lines: list[str] = []
         all_spans: list[PostCorrSpan] = []
         stats: Counter[str] = Counter()
@@ -2837,7 +2958,7 @@ class MultiLanguagePostCorrector:
 
         for pg, (prof, sec, _rconf) in zip(raw_pages, page_routes):
             route_dist[prof] += 1
-            pnum = int(pg.get("canvas_index", 0))
+            pnum = int(pg.get("page_1based", pg.get("canvas_index", pg.get("canvas_idx", pg.get("page_num", 0)))))
             pimg = str(pg.get("local_path", pg.get("image_path", "")) or "")
             pg_lines = pg.get("lines") or []
             p_lines: list[str] = []
@@ -2865,10 +2986,14 @@ class MultiLanguagePostCorrector:
             line_offset = len(all_lines)
             all_lines.extend(p_lines)
 
-            lex = self._get_lex(prof)
-            sec_lex = self._get_lex(sec) if sec else None
-            cm = self._get_cm(prof)
-            pc = PostCorrector(lex, cm, self.cfg, secondary_lexicon=sec_lex)
+            pc_key = (prof, sec)
+            pc = pc_cache.get(pc_key)
+            if pc is None:
+                lex = self._get_lex(prof)
+                sec_lex = self._get_lex(sec) if sec else None
+                cm = self._get_cm(prof)
+                pc = PostCorrector(lex, cm, self.cfg, secondary_lexicon=sec_lex)
+                pc_cache[pc_key] = pc
             pres = pc.scan_text(
                 "\n".join(p_lines),
                 line_char_confs=p_confs,
@@ -2876,7 +3001,7 @@ class MultiLanguagePostCorrector:
                 line_char_alts=p_alts,
                 line_page_nums=[pnum] * len(p_lines),
                 line_image_paths=[pimg] * len(p_lines),
-                doc_self_text="\n".join(self_text_by_prof.get(prof, [])),
+                doc_self_lexicon=doc_self_by_prof.get(prof),
             )
             for k, v in pres.stats.items():
                 if isinstance(v, (int, float)):

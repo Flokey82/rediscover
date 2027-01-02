@@ -466,3 +466,116 @@ def test_ocr_studio_postcorr_fastapi_endpoints(tmp_path: Path) -> None:
 
     r_tei = client.get("/api/studio/postcorr/export/tiny_lat/tei")
     assert r_tei.status_code == 200 and "<text>" in r_tei.text
+
+
+def test_canonical_postcorr_l2_v1_bundle_and_zero_path_leak(tmp_path: Path) -> None:
+    from rediscover.ocr.postcorr_bridge import (
+        CANONICAL_BUNDLE_FILES,
+        POSTCORR_L2_SCHEMA_VERSION,
+        write_postcorr_bundle,
+    )
+
+    pages_fp = tmp_path / "pages_ocr.jsonl"
+    pages_fp.write_text(
+        json.dumps(
+            {
+                "record_id": "rec_test_01",
+                "page_1based": 7,
+                "canvas_id": "https://example.org/canvas/7",
+                "viewer_url": "https://example.org/view/7",
+                "local_path": "C:/Users/SecretUser/scans/p0007.jpg",
+                "text": "der herrn zu fchreiben",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    pc = _mini_german_engine()
+    res = pc.scan_pages_jsonl(pages_fp)
+    out_dir = tmp_path / "bundle"
+    summary = write_postcorr_bundle(
+        res,
+        out_dir,
+        record_id="rec_test_01",
+        title="Test Codex",
+        input_path=pages_fp,
+        vocab_size=123,
+        elapsed_sec=0.12,
+        public_safe=True,
+    )
+    assert summary["schema_version"] == POSTCORR_L2_SCHEMA_VERSION
+    assert summary["public_safe"] is True
+    assert len(summary["layer1_source_sha256"]) == 64
+
+    for fname in CANONICAL_BUNDLE_FILES:
+        assert (out_dir / fname).exists(), f"Missing canonical bundle file: {fname}"
+
+    # Verify zero leaked local Windows paths across all JSON/JSONL outputs
+    for fname in ("manifest.json", "postcorr_spans.jsonl", "layer2_pages_patched.jsonl", "confusion_radar.json"):
+        txt = (out_dir / fname).read_text(encoding="utf-8")
+        assert "SecretUser" not in txt and "C:/Users" not in txt
+
+    # Verify per-page aligned diplomatic <-> patched JSONL & page_1based preservation
+    p_rows = [json.loads(ln) for ln in (out_dir / "layer2_pages_patched.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(p_rows) == 1
+    assert p_rows[0]["page_1based"] == 7
+    assert p_rows[0]["viewer_url"] == "https://example.org/view/7"
+    assert p_rows[0]["text_diplomatic"] == "der herrn zu fchreiben"
+    assert p_rows[0]["human_verified"] is False
+
+    sp_rows = [json.loads(ln) for ln in (out_dir / "postcorr_spans.jsonl").read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert sp_rows and sp_rows[0]["page_num"] == 7 and sp_rows[0]["page_image_path"] == ""
+
+
+def test_canonical_corpus_postcorr_rollup_and_hf_configs(tmp_path: Path) -> None:
+    import pyarrow.parquet as pq
+    from rediscover.ocr.postcorr_bridge import (
+        POSTCORR_L2_SCHEMA_VERSION,
+        write_corpus_postcorr_rollup,
+        write_postcorr_bundle,
+    )
+
+    rollup_root = tmp_path / "layer2_postcorr"
+    pc = _mini_german_engine()
+    for rid, pnum in (("vol_01", 1), ("vol_02", 2)):
+        pages_fp = tmp_path / f"{rid}_pages_ocr.jsonl"
+        pages_fp.write_text(
+            json.dumps(
+                {
+                    "record_id": rid,
+                    "page_1based": pnum,
+                    "canvas_id": f"https://example.org/{rid}/canvas/{pnum}",
+                    "viewer_url": f"https://example.org/{rid}/view/{pnum}",
+                    "local_path": f"C:/Users/PrivateName/scans/{rid}.jpg",
+                    "text": "der herrn zu fchreiben",
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        res = pc.scan_pages_jsonl(pages_fp)
+        write_postcorr_bundle(
+            res,
+            rollup_root / "volumes" / rid,
+            record_id=rid,
+            title=f"Volume {rid}",
+            input_path=pages_fp,
+            public_safe=True,
+        )
+
+    cm = write_corpus_postcorr_rollup(rollup_root, slug="demo_corpus", public_safe=True)
+    assert cm["schema_version"] == POSTCORR_L2_SCHEMA_VERSION
+    assert cm["public_safe"] is True
+    assert cm["volumes_count"] == 2
+    assert cm["pages_patched_rows"] == 2
+    assert "layer2_postcorr_pages" in cm["hf_configs"]
+    assert "layer2_postcorr_spans" in cm["hf_configs"]
+
+    pages_tbl = pq.read_table(rollup_root / "data/demo_corpus_pages_patched.parquet")
+    spans_tbl = pq.read_table(rollup_root / "data/demo_corpus_postcorr_spans.parquet")
+    assert pages_tbl.num_rows == 2
+    assert spans_tbl.num_rows >= 2
+    assert {"record_id", "page_1based", "text_diplomatic", "text_patched", "human_verified"}.issubset(set(pages_tbl.column_names))
+    assert {"record_id", "page_num", "original", "best_text", "action", "tier", "human_verified"}.issubset(set(spans_tbl.column_names))
+    assert (rollup_root / "CORPUS_CONFUSION_RADAR.json").exists()
+    assert (rollup_root / "manifest.json").exists()

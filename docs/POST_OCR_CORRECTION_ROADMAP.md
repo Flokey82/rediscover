@@ -112,6 +112,8 @@ A language/script profile graduates from **`experimental`** to **`layer2_publish
 2. **Archaic Orthography Shield Cuts Harm by >10×:** Disabling it raised false edits from `3 → 32` (`48.4%` precision). For **Arabic**, keep dot-shifts (*taṣḥīf*) visible while normalizing hamza/alif/ta-marbuta/ya in `normalize_surface()`.
 3. **Compound/Morph Shield & Sub-Before-Split Push Precision Over 90%:** Shielding German linking compounds & Semitic proclitics raised precision `87.5% → 90.3%`, while `require_no_sub_for_split=True` eliminated false German splits (`andem`, `deran`, `derauf`) without losing any genuine Greek/French/Arabic splits.
 4. **Dedicated Vernacular Profiles Unlock French & Italian:** Splitting `french`, `italian`, `english`, and `dutch` out of generic `european` jumped `FR_CREMMA18_Clean` to **`+8 / -0` (`100%` prec, `-0.47%` WER)** and `IT_Episearch_18c_Hard` to **`+4 / -0` (`100%` prec, `-0.83%` WER)**.
+5. **Hints-Augmented LLM Handoff Beats Silent Pre-Mutation (Verified on UB Kassel *Alchemica*):** When feeding Layer 1 HTR into a Layer 2 bilingual LLM (`EN` + `DE`), **never** replace diplomatic Layer 1 with auto-mutated `layer2_reading.txt`. Instead, feed **100% untouched raw Layer 1** + per-volume `translator_hints.txt` with a domain-vocabulary safeguard: on Kassel *Alchemica*, `postcorr v1.0` nailed Latin/German alchemical slips (`oqua → aqua`, `olcum → oleum`, `igue/ignc → igne`, `auru → aurum`, `sliessen → fliessen`, `anch → auch`, `Dni → Domini`) while proposing `sieden → sie den` (*boil*) & `annoch → an noch` (*still*) because chancery lexicons under-weight lab verbs. In Hints Mode, `Gemma-4-31B` keeps every authentic domain term intact via paragraph context while gaining the full paleographic & abbreviation boost — and the pipeline streams cleanly in parallel (`scripts/run_kassel_postcorr_batch.py` + `scripts/run_kassel_alchemica_enrichment.py --watch --require-postcorr`).
+6. **$O(N^2) \to O(N)$ Scaling Fix for 1,000+ Page Codices (`src/rediscover/ocr/postcorr.py`, verified `18/18` `tests/test_postcorr.py`):** Previously, `MultiLanguagePostCorrector.scan_pages_jsonl()` rebuilt the entire volume's `doc_self` lexicon on every single page *and* `HistoricalLexicon.generate_candidates()` linearly scanned every word in `doc_self` (`abs(len(dw) - lo) <= 2`) per OOV token — causing 1,000-page codices (`~12k` `doc_self` words) to stall for `>15 min`/vol while crowding out real edit-distance-1 matches in `max_candidates=90`. Fixed directly in shared `postcorr.py` (automatically inherited by every agent & campaign): (a) `build_doc_self_lexicon()` returns `_DocSelfLexicon(Counter)` with a prebuilt SymSpell delete-1 index (`del1_index`) for $O(L)$ lookup, and (b) `scan_pages_jsonl()` precomputes `doc_self_by_prof[prof]` once per volume and caches `PostCorrector` per `(prof, sec)`.
 
 ### B. 15-Pack Cross-Script Highlights ([postcorr_v0_benchmark.md](../data/eval/postcorr_v0_benchmark.md))
 
@@ -153,4 +155,59 @@ A language/script profile graduates from **`experimental`** to **`layer2_publish
 
 - **OCR Studio (`:8090` → `🩹 Layer 2 Post-OCR` tab):** Browse all pilot bundles, trigger on-demand Layer 2 scans, inspect the HTR Failure Radar, view cropped handwriting thumbnails (`bbox`), download TEI `<choice>` / JSONL / translator hints / search aliases, and click `✓ Accept` / `✗ Reject` to log **`human_verified: true`** feedback into `data/curation/postcorr_reviews.jsonl` (updating `human_verified_<profile>.json` strictly on human-verified reviews).
 - **Next-Wave `v1.1` Opportunities:** Wire `OcrChar.alts` emission directly into future Kraken inference runs (outside active training boundaries), expand open DTA/ENHG & Middle Dutch wordlists, and run live `--tiebreak` VLM benchmarks on Lemonade once online.
+
+---
+
+## 6. Standardized Layer 2 Publication Format (`postcorr_l2_v1`)
+
+To guarantee that **every agent, script, and archival campaign emits the exact same Layer 2 patched & standoff format** for Zenodo (`v2.0`) and Hugging Face (`config: layer2_postcorr`), **all** Layer 2 post-OCR outputs MUST be written via the single shared exporter **`write_postcorr_bundle(..., public_safe=True)`** in [`src/rediscover/ocr/postcorr_bridge.py`](../src/rediscover/ocr/postcorr_bridge.py) (used by both `scripts/run_postcorr_layer2.py --public-safe` and multi-volume watchers like `scripts/run_kassel_postcorr_batch.py`).
+
+### A. Mandatory Per-Volume / Per-Document 9-File Bundle (`volumes/<record_id>/`)
+
+| File | Role | Mandatory Schema & Invariants |
+|---|---|---|
+| **`manifest.json`** | Atomic bundle manifest & provenance (written strictly last) | `schema_version: "postcorr_l2_v1"`, `postcorr_engine: "v1.0"`, `record_id`, `title`, `input` (basename only when `public_safe=true`), `layer1_source_sha256`, `public_safe: true`, `profile`, `language`, `model_id`, `human_verified: false`, `tier_a_count`, `tier_b_count`, `abbrev_count`, `translator_hint_count`, `search_alias_terms`, `pages_patched_rows`, `files[]`, `created_at_utc`. |
+| **`postcorr_spans.jsonl`** | Canonical standoff diff log (Tier A + Tier B; zero `abstain`) | `schema_version`, `postcorr_engine`, `record_id`, `page_num`, `line_idx`, `token_start`, `token_end`, `original`, `best_text`, `action` (`sub\|merge\|split\|gap\|abbrev`), `tier` (`auto_high\|auto_high_ai_verified\|proposed`), `probability`, `margin`, `candidates[]`, `profile`, `routed_profile`, `language`, `model_id`, `mean_char_conf`, `bbox`, `tiebreaker_*`, `human_verified: false`. **`page_image_path` MUST be `""` when `public_safe=true` (zero local Windows/Linux paths!).** |
+| **`layer2_reading.txt`** | Full-volume Tier-A (+ AI-verified) patched reading view | Patched **strictly** with `tier in {"auto_high", "auto_high_ai_verified"}` and `action != "abbrev"` (preserves scribal abbreviations and untouched lines; Layer 1 diplomatic file never overwritten). |
+| **`layer2_pages_patched.jsonl`** | Per-page aligned Layer 1 ↔ Layer 2 patched witness JSONL | One row per non-blank page: `schema_version`, `postcorr_engine`, `record_id`, `page_1based`, `canvas_id`, `viewer_url`, `routed_profile`, `text_diplomatic` (untouched Layer 1), `text_patched` (Tier-A patched Layer 2), `n_patches_applied`, `n_proposed_tier_b`, `n_abbrev_detected`, `human_verified: false`. |
+| **`layer2_choice.tei.xml`** | TEI P5 `<choice>` standoff edition (`xmlns="http://www.tei-c.org/ns/1.0"`) | `<choice><sic>…</sic><corr cert="…" resp="#rediscover_postcorr_v10" type="…">…</corr></choice>` for OCR fixes and `<choice><abbr>…</abbr><expan cert="…" resp="#rediscover_postcorr_v10">…</expan></choice>` for scribal abbreviations. |
+| **`translator_hints.txt`** | Diplomatic-safe reading hints for Layer 2 `EN`/`DE` LLM prompts | Compact ranked bullets (`- \`orig\` -> \`best\` (likely OCR fix, p=… | abbrev)`) injected into LLM system prompts alongside **untouched raw Layer 1** (Hints Mode). |
+| **`search_aliases.json`** | Dual-index Explorer search alias map | Maps normalized Layer 2 corrected tokens → Layer 1 diplomatic surface tokens (`diplomatic`, `corrected`, `action`, `tier`, `probability`, `page_num`, `line_idx`, `bbox`, `human_verified: false`). |
+| **`confusion_radar.json`** | Machine-readable diagnostic HTR failure radar | Full summary metadata + `confusion_radar: [{op, count}]` (top 25 edit ops). |
+| **`POSTCORR_REPORT.md`** | Human-readable QA & triage report | Profile/language split, Tier-A/Tier-B totals, top 15 HTR edit ops, and sample Tier-A/Tier-B tables. |
+
+### B. Multi-Volume Archival Release Layout (Zenodo `v2.0` + Hugging Face Layer 2 Repo)
+
+Multi-volume post-OCR rollups MUST be generated via the single shared exporter **`write_corpus_postcorr_rollup(out_root, slug="<slug>", public_safe=True)`** in [`src/rediscover/ocr/postcorr_bridge.py`](../src/rediscover/ocr/postcorr_bridge.py) and hosted strictly inside the **Layer 2 Enrichment Hugging Face repo (`frohrweck/<slug>-enrichment`, under `layer2_postcorr/`)** so Layer 1 (`frohrweck/<slug>-htr`) stays 100% pure diplomatic text:
+
+```text
+layer2_postcorr/
+├── manifest.json                         # Corpus-wide postcorr_l2_v1 index, totals & hf_configs_yaml
+├── CORPUS_CONFUSION_RADAR.json           # Aggregated corpus-wide HTR edit-op & Tier-A pair radar
+├── data/<slug>_pages_patched.parquet     # Unified zstd Parquet of per-page diplomatic vs. patched text
+├── data/<slug>_postcorr_spans.parquet    # Unified zstd Parquet of all standoff spans
+└── volumes/<record_id>/                  # Exact 9-file canonical bundle above (zero local paths!)
+```
+
+- **Canonical Flat Parquet Schemas (emitted automatically by `write_corpus_postcorr_rollup()`):**
+  - **`<slug>_pages_patched.parquet`:** `schema_version`, `postcorr_engine`, `record_id`, `page_1based`, `canvas_id`, `viewer_url`, `routed_profile`, `n_patches_applied`, `n_proposed_tier_b`, `n_abbrev_detected`, `human_verified`, `text_diplomatic`, `text_patched`.
+  - **`<slug>_postcorr_spans.parquet`:** `schema_version`, `postcorr_engine`, `record_id`, `page_num`, `line_idx`, `token_start`, `token_end`, `original`, `best_text`, `action`, `tier`, `probability`, `margin`, `profile`, `routed_profile`, `language`, `model_id`, `top_ops`, `human_verified`.
+- **Mandatory Hugging Face Dataset Card YAML (`configs:` — TWO Separate Configs!):**
+  - **CRITICAL:** Never point a single HF config at `layer2_postcorr/data/*.parquet` — the pages and spans Parquets have different schemas and will break the HF Dataset Viewer (`config-info` failure). Every Layer 2 `README.md` MUST declare explicit `configs:` entries so the HF Viewer stays 100% green across all splits:
+  ```yaml
+  configs:
+    - config_name: default
+      data_files:
+        - split: train
+          path: data/<slug>_enrichment_v1.parquet
+    - config_name: layer2_postcorr_pages
+      data_files:
+        - split: train
+          path: layer2_postcorr/data/<slug>_pages_patched.parquet
+    - config_name: layer2_postcorr_spans
+      data_files:
+        - split: train
+          path: layer2_postcorr/data/<slug>_postcorr_spans.parquet
+  ```
+- **Hard Release Assertions (Mandatory Before Publishing — enforced by `assert_postcorr_public_safe()`):** `manifest["schema_version"] == "postcorr_l2_v1"`, `manifest["public_safe"] == True`, `human_verified == False` on every unverified machine row, `0` leaked local filesystem paths (`C:\`, `C:/Users`, `/home/`, `/mnt/`, `local_path`) or personal emails, and `layer1_source_sha256` matches the published Layer 1 `pages_ocr.jsonl` witness.
 
