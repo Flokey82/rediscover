@@ -37,6 +37,11 @@ from rediscover.ocr.synthetic.illuminated_initials import (
     _organic_ink_blend,
     make_substrate_canvas,
 )
+from rediscover.ocr.synthetic.line_splice import (
+    apply_continuous_polygon_mask,
+    detect_polygon_mask_exterior,
+    seamless_splice_line,
+)
 from rediscover.ocr.synthetic.rubric_apothecary import _sample_ink_color
 from rediscover.ocr.synthetic.stroke_engine import (
     SCRIPT_VIRTUAL_SCRIBES,
@@ -1022,6 +1027,121 @@ def build_qc_08_curvature_sculpting(out_dir: Path) -> Path:
     return out
 
 
+def build_qc_09_seamless_polygon_splice(out_dir: Path) -> Path:
+    """Before/After visual QC of Kraken polygon-mask splice continuity (Naive vs. Paper-Inpaint vs. Unified Mask)."""
+    lbl_font = _load_lbl_font(14)
+    alch_bank = build_alchemical_stroke_bank(seed=1604)
+    open_banks = load_open_stroke_banks(ROOT / "data/synth_stroke_fonts")
+    by_stem = {Path(b.source_path).stem: b for b in open_banks}
+    bank = by_stem.get("EMSAllure") or open_banks[0]
+    scr = VIRTUAL_SCRIBES["alchemist_notebook"].copy(
+        identity=sample_scribe_identity(np.random.default_rng(9100), exaggeration=0.6)
+    )
+
+    def _naive_concat(strips: list[np.ndarray], blend_px: int = 8) -> np.ndarray:
+        th = strips[0].shape[0]
+        rs = [
+            cv2.resize(s, (max(8, int(round(s.shape[1] * th / s.shape[0]))), th), interpolation=cv2.INTER_AREA)
+            if s.shape[0] != th
+            else s
+            for s in strips
+        ]
+        out = rs[0].astype(np.float32)
+        for nxt in rs[1:]:
+            nf = nxt.astype(np.float32)
+            ov = min(blend_px, out.shape[1] // 4, nf.shape[1] // 4)
+            w_r = np.linspace(0.0, 1.0, ov, dtype=np.float32)[None, :, None]
+            out = np.concatenate([out[:, :-ov, :], out[:, -ov:, :] * (1 - w_r) + nf[:, :ov, :] * w_r, nf[:, ov:, :]], axis=1)
+        return np.clip(np.round(out), 0, 255).astype(np.uint8)
+
+    def _make_strip(txt: str, seed: int, masked: bool, ink_kind: str = "iron_gall") -> np.ndarray:
+        m, _ = render_stroke_text_line(
+            txt, bank, scr, em_px=38, rng=np.random.default_rng(seed), fallback_banks=(alch_bank,), fallback_ttf=CARDO_FONT
+        )
+        bgr = _blend_on_parchment(m, seed=seed + 50, ink_kind=ink_kind, ca_bleed=True)
+        # Pad slightly top/bottom so wavy Kraken polygon mask has authentic black margin wedges!
+        h, w = bgr.shape[:2]
+        bg_c = np.median(bgr, axis=(0, 1)).astype(np.uint8)
+        pad_im = np.tile(bg_c[None, None, :], (h + 18, w + 8, 1))
+        pad_im[9 : 9 + h, 4 : 4 + w] = bgr
+        if masked:
+            pad_im = apply_continuous_polygon_mask(pad_im, rng=np.random.default_rng(seed + 99), waviness=1.35)
+        return pad_im
+
+    cases = [
+        (
+            "Case 1: Mid-Line Alchemical Splice (Kraken polygon-masked host halves + rectangular synthetic patch)",
+            [
+                _make_strip("Nimb darzu guet", 9101, masked=True),
+                _make_strip("☿ & 🜍 ʒ.ij.", 9102, masked=False),
+                _make_strip("in Balneo Mariae", 9103, masked=True),
+            ],
+        ),
+        (
+            "Case 2: Prefix Symbol Splice (rectangular synthetic prefix + polygon-masked Latin host)",
+            [
+                _make_strip("℞ ☉ & ☽", 9201, masked=False),
+                _make_strip("Condidit et sociam vitae sibi tradidit", 9202, masked=True),
+            ],
+        ),
+        (
+            "Case 3: Suffix Formula Splice (polygon-masked host + rectangular apothecary suffix)",
+            [
+                _make_strip("Schwiebbogen die Abnehmung und", 9301, masked=True),
+                _make_strip("℞ et 🜂 ℥.j.", 9302, masked=False),
+            ],
+        ),
+        (
+            "Case 4: Cross-Folio Tone Mismatch + Mask Seam (different substrate tints + polygon masks -> harmonized)",
+            [
+                _make_strip("Albert Sindt betr.", 9401, masked=True),
+                _make_strip("☉ et ☿", 9402, masked=False, ink_kind="dark_sepia"),
+                _make_strip("Ruhn Fritz v. Bremgarten", 9419, masked=True),
+            ],
+        ),
+    ]
+
+    block_h = 248
+    sheet_w = 1360
+    sheet = np.full((len(cases) * block_h + 52, sheet_w, 3), 246, dtype=np.uint8)
+    pil = Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGR2RGB))
+    dr = ImageDraw.Draw(pil)
+    dr.text(
+        (16, 12),
+        "QC 09 - Seamless Real-Line Splicing: Eliminating Kraken Black Polygon-Mask Seams (BEFORE vs. Paper-Inpaint vs. Unified Continuous Mask)",
+        fill=(22, 22, 28),
+        font=lbl_font,
+    )
+
+    for ci, (title, strips) in enumerate(cases):
+        y0 = 46 + ci * block_h
+        dr.text((16, y0), title, fill=(24, 34, 62), font=lbl_font)
+
+        naive = _naive_concat(strips, blend_px=8)
+        inpainted, _ = seamless_splice_line(strips, blend_px=12, polygon_mode="inpaint", harmonize_paper=True, rng=np.random.default_rng(9500 + ci))
+        unified, _ = seamless_splice_line(strips, blend_px=12, polygon_mode="continuous_mask", harmonize_paper=True, rng=np.random.default_rng(9600 + ci))
+
+        sub_rows = [
+            ("BEFORE (Naive feather concat — black Kraken polygon mask stops abruptly at splice!)", naive, (165, 36, 36)),
+            ("AFTER Mode 1 (polygon_mode='inpaint' — exterior mask inpainted with matched local parchment + grain)", inpainted, (24, 118, 52)),
+            ("AFTER Mode 2 (polygon_mode='continuous_mask' — ONE unified wavy blla polygon mask, zero seam!)", unified, (28, 72, 152)),
+        ]
+        for si, (sub_lbl, im_bgr, col_rgb) in enumerate(sub_rows):
+            sy = y0 + 22 + si * 72
+            dr.text((22, sy), sub_lbl, fill=col_rgb, font=_load_lbl_font(12))
+            rgb = cv2.cvtColor(im_bgr, cv2.COLOR_BGR2RGB)
+            ih, iw = rgb.shape[:2]
+            sc = min(1.0, 50.0 / max(1, ih), (sheet_w - 44) / max(1, iw))
+            pil.paste(
+                Image.fromarray(rgb).resize((max(24, int(iw * sc)), max(16, int(ih * sc))), Image.Resampling.LANCZOS),
+                (22, sy + 17),
+            )
+
+    out = out_dir / "qc_stroke_seamless_line_splice.jpg"
+    pil.save(out, quality=93)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate visual QC sheets for the Vector Stroke & Virtual Quill Engine.")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "src/rediscover/ocr/synthetic/showcase")
@@ -1037,6 +1157,7 @@ def main() -> None:
         build_qc_06_fake_scribal_hands,
         build_qc_07_multiscript_atlas,
         build_qc_08_curvature_sculpting,
+        build_qc_09_seamless_polygon_splice,
     ):
         if args.only and args.only not in fn.__name__:
             continue

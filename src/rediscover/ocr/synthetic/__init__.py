@@ -69,6 +69,14 @@ from rediscover.ocr.synthetic.gt_trimmer import (
     trim_line_for_survival_mask,
     write_trimmed_xml,
 )
+from rediscover.ocr.synthetic.line_splice import (
+    apply_continuous_polygon_mask,
+    detect_polygon_mask_exterior,
+    harmonize_strip_tones,
+    inpaint_polygon_mask_to_paper,
+    seamless_feather_concat,
+    seamless_splice_line,
+)
 from rediscover.ocr.synthetic.operators_strike import LIGHT_STRIKE_STYLES, STRIKE_STYLES, apply_strikethroughs
 from rediscover.ocr.synthetic.operators_tears import TearEvent, TearLine, apply_structural_tears, build_tear_lines
 from rediscover.ocr.synthetic.pipeline import (
@@ -124,6 +132,7 @@ __all__ = [
     "TearProfile",
     "VIRTUAL_SCRIBES",
     "VirtualScribe",
+    "apply_continuous_polygon_mask",
     "apply_curvature_sculpting",
     "apply_scribe_anatomy",
     "apply_strikethroughs",
@@ -140,6 +149,7 @@ __all__ = [
     "degrade_page",
     "derive_cousin_identity",
     "detect_cursive_anchors",
+    "detect_polygon_mask_exterior",
     "estimate_line_zones",
     "extract_shaped_word_strokes",
     "extract_ttf_outline_contours",
@@ -147,6 +157,8 @@ __all__ = [
     "fetch_open_stroke_fonts",
     "get_alchemical_variant_count",
     "get_preset",
+    "harmonize_strip_tones",
+    "inpaint_polygon_mask_to_paper",
     "load_open_stroke_banks",
     "load_xml_annotation",
     "parse_svg_path_d",
@@ -161,6 +173,8 @@ __all__ = [
     "sample_glyph_tear_mask",
     "sample_scribe_identity",
     "sample_virtual_scribe",
+    "seamless_feather_concat",
+    "seamless_splice_line",
     "segment_cursive_trigram_boundary",
     "shape_arabic_presentation_forms",
     "skeleton_to_strokes",

@@ -516,3 +516,37 @@ def test_vectorize_real_line_crop_handles_parchment_rubric_and_microfilm():
     re_mask = render_glyph_strokes(res.glyph, 48, scr, np.random.default_rng(7), perturb=True)
     assert re_mask.ndim == 2 and int(re_mask.max()) >= 150
 
+
+def test_alchemical_core_weighted_anti_cannibalization_schedule():
+    import random
+    from collections import Counter
+
+    from rediscover.ocr.synthetic.alchemical_symbols import (
+        ALL_TARGET_SYMBOLS,
+        CORE_ALCHEMICAL_SYMBOLS,
+        SECONDARY_ALCHEMICAL_SYMBOLS,
+        _generate_alchemical_line_text,
+    )
+
+    py_rng = random.Random(1604)
+    counts: Counter[str] = Counter()
+    # Simulate 600-line schedule at core_weight_share=0.80
+    sec_sched = [s for s in SECONDARY_ALCHEMICAL_SYMBOLS for _ in range(5)]
+    core_sched = [CORE_ALCHEMICAL_SYMBOLS[k % len(CORE_ALCHEMICAL_SYMBOLS)] for k in range(600 - len(sec_sched))]
+    sched = sec_sched + core_sched
+    py_rng.shuffle(sched)
+    for sym in sched:
+        txt, _ = _generate_alchemical_line_text(py_rng, forced_sym=sym, core_bias=0.80)
+        for ch in txt:
+            if ch in ALL_TARGET_SYMBOLS:
+                counts[ch] += 1
+
+    # Every target symbol has coverage (zero blind spots), while core symbols strongly outweigh rare lookalikes!
+    assert all(counts[s] >= 2 for s in ALL_TARGET_SYMBOLS)
+    core_total = sum(counts[s] for s in CORE_ALCHEMICAL_SYMBOLS)
+    sec_total = sum(counts[s] for s in SECONDARY_ALCHEMICAL_SYMBOLS)
+    assert core_total / max(1, core_total + sec_total) >= 0.72
+    assert counts["🜄"] > counts["🜗"] * 2.0
+    assert counts["🜂"] > counts["🜁"] * 2.0
+
+

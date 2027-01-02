@@ -85,6 +85,20 @@ ALCHEMICAL_SYMBOLS: tuple[str, ...] = (
 )
 ALL_TARGET_SYMBOLS: tuple[str, ...] = ALCHEMICAL_SYMBOLS + APOTHECARY_SYMBOLS
 
+# Empirically core Early Modern alchemical/apothecary workhorse symbols (22) vs rarer/lookalike marks (23).
+# Weighting core symbols (~80%) while maintaining a clean coverage floor on secondary marks prevents
+# lookalike cannibalization (e.g. rare 🜗 Aqua Fortis stealing 🜄 Water, or 🜁 Air stealing 🜂 Fire).
+CORE_ALCHEMICAL_SYMBOLS: tuple[str, ...] = (
+    "☉", "☽", "☾", "☿", "♀", "♂", "♃", "♄", "♁",
+    "🜂", "🜄",
+    "🜍", "🜔", "🜕", "🜖", "🜊", "🝆",
+    "℞", "ʒ", "℥", "℈", "℔",
+)
+SECONDARY_ALCHEMICAL_SYMBOLS: tuple[str, ...] = tuple(
+    s for s in ALL_TARGET_SYMBOLS if s not in CORE_ALCHEMICAL_SYMBOLS
+)
+_CORE_SET: frozenset[str] = frozenset(CORE_ALCHEMICAL_SYMBOLS)
+
 # Strictly OFL-1.1 cursive & humanist body fonts (zero eval leakage!)
 ALCHEM_BODY_FONTS: tuple[str, ...] = KANZLEI_BODY_FONTS + (
     "Caveat-Regular.ttf",
@@ -527,7 +541,12 @@ def _draw_handwritten_alchemical_glyph(
     return mask
 
 
-def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = None) -> tuple[str, str]:
+def _generate_alchemical_line_text(
+    rng: random.Random,
+    forced_sym: str | None = None,
+    *,
+    core_bias: float = 0.82,
+) -> tuple[str, str]:
     """Generate authentic 16c-17c Latin/German/Kurrent alchemical & apothecary formula lines."""
     mode = rng.choices(
         ["lat_diary", "lat_recipe", "de_recipe", "de_kurrent_diary", "symbol_key", "gap_closer"],
@@ -535,14 +554,21 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
         k=1,
     )[0]
 
+    def pick_aux(pool: tuple[str, ...]) -> str:
+        core_in = [s for s in pool if s in _CORE_SET]
+        sec_in = [s for s in pool if s not in _CORE_SET]
+        if core_in and sec_in:
+            return rng.choice(core_in) if rng.random() < core_bias else rng.choice(sec_in)
+        return rng.choice(pool)
+
     def pick_sym(pool: tuple[str, ...]) -> str:
         if forced_sym and (forced_sym in pool or rng.random() < 0.7):
             return forced_sym
-        return rng.choice(pool)
+        return pick_aux(pool)
 
     if mode == "lat_diary":
         s1 = pick_sym(_PLANET_SYMS + _REAGENT_SYMS)
-        s2 = rng.choice(_ELEM_SYMS + _REAGENT_SYMS)
+        s2 = pick_aux(_ELEM_SYMS + _REAGENT_SYMS)
         inf_sym, inf_end = rng.choice(_INFLECT_PAIRS)
         if forced_sym and forced_sym in _REAGENT_SYMS + _PLANET_SYMS:
             inf_sym = forced_sym
@@ -561,7 +587,7 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
 
     if mode == "lat_recipe":
         s1 = pick_sym(ALCHEMICAL_SYMBOLS)
-        s2 = rng.choice(ALCHEMICAL_SYMBOLS)
+        s2 = pick_aux(ALCHEMICAL_SYMBOLS)
         q1, q2 = rng.choice(_QTY_LAT), rng.choice(_QTY_LAT)
         m1 = rng.choice(_LAT_MATTERS)
         v = rng.choice(_LAT_VERBS)
@@ -569,14 +595,14 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
         templates = [
             f"℞ {s1} purgati {q1}, {s2} calcinati {q2}, misce cum {m1}.",
             f"℞ istius {s1} {q1}, {s2} {q2} ana; {ves} {v}.",
-            f"Item: accipe {s1} {q1} & {s2} {q2}, solve in {rng.choice(_ELEM_SYMS)} {ves}.",
+            f"Item: accipe {s1} {q1} & {s2} {q2}, solve in {pick_aux(_ELEM_SYMS)} {ves}.",
             f"Secretum magnum: {s1} fixus cum {s2} & {m1}, {q1} {ves}.",
         ]
         return rng.choice(templates), "lat_recipe"
 
     if mode == "de_recipe":
         s1 = pick_sym(ALCHEMICAL_SYMBOLS)
-        s2 = rng.choice(ALCHEMICAL_SYMBOLS)
+        s2 = pick_aux(ALCHEMICAL_SYMBOLS)
         q1, q2 = rng.choice(_QTY_DE), rng.choice(_QTY_DE)
         m1 = rng.choice(_DE_MATTERS)
         v = rng.choice(_DE_VERBS)
@@ -584,7 +610,7 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
         templates = [
             f"℞ Nimb {s1} {q1} und {s2} {q2}, {v} es wol mit {m1} {ves}.",
             f"Von dem {s1}: thu darzu {s2} {q1} und {m1} {q2}, {v} {ves}.",
-            f"Proceß auff {s1}: solvire {s2} in {rng.choice(_ELEM_SYMS)} {ves} mit {q1}.",
+            f"Proceß auff {s1}: solvire {s2} in {pick_aux(_ELEM_SYMS)} {ves} mit {q1}.",
             f"§ {rng.randint(1, 24)}. Ein bewert Stück von {s1} und {s2}, {q1} {ves}.",
         ]
         return rng.choice(templates), "de_recipe"
@@ -592,7 +618,7 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
     if mode == "de_kurrent_diary":
         wk = rng.choice(("☉", "☽", "♂", "☿", "♃", "♀", "♄"))
         s1 = pick_sym(_ELEM_SYMS + _REAGENT_SYMS + _PLANET_SYMS)
-        s2 = rng.choice(_ELEM_SYMS + _REAGENT_SYMS)
+        s2 = pick_aux(_ELEM_SYMS + _REAGENT_SYMS)
         day = rng.randint(1, 30)
         templates = [
             f"{wk}. {day}. früh das {s1} mit destill. {s2} {rng.choice(_DE_VESSELS)} angesetzet.",
@@ -604,7 +630,7 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
     if mode == "symbol_key":
         syms = [forced_sym] if forced_sym else []
         while len(syms) < 5:
-            syms.append(rng.choice(ALL_TARGET_SYMBOLS))
+            syms.append(pick_aux(ALL_TARGET_SYMBOLS))
         rng.shuffle(syms)
         templates = [
             f"Nota Signa: {' · '.join(syms)} — 7 Planeten & 4 Elementa.",
@@ -618,7 +644,7 @@ def _generate_alchemical_line_text(rng: random.Random, forced_sym: str | None = 
     s2 = rng.choice(APOTHECARY_SYMBOLS)
     templates = [
         f"¶ Xyloaloes & Öl von {s1}: Äschengrau ¼, Überzuckert ½, {s2} ¾ †.",
-        f"§ {rng.randint(1, 30)}. Ärztney aus {s1} & {rng.choice(ALCHEMICAL_SYMBOLS)} — Öl {s2} ½.",
+        f"§ {rng.randint(1, 30)}. Ärztney aus {s1} & {pick_aux(ALCHEMICAL_SYMBOLS)} — Öl {s2} ½.",
         f"† Nota: Extractum {s1} (X. grana), Öl & Äther {s2} ¼–¾.",
     ]
     return rng.choice(templates), "gap_closer"
@@ -711,6 +737,7 @@ def build_kassel_alchemica_synth_dataset(
     real_glyph_bank_dir: Path | str | None = None,
     real_glyph_weight: float = 0.50,
     real_glyph_min_clarity: float = 0.45,
+    core_weight_share: float = 0.80,
 ) -> dict[str, Any]:
     """Generate commercial-safe alchemical/apothecary synthetic line crops + `.gt.txt` + QC contact sheet.
 
@@ -808,10 +835,28 @@ def build_kassel_alchemica_synth_dataset(
     qc_samples: list[tuple[str, np.ndarray]] = []
     fallback_body_ttf = (_GLYPHFLOW_DIR / "Cardo-Regular.ttf") if (_GLYPHFLOW_DIR / "Cardo-Regular.ttf").exists() else body_paths[0]
 
+    # Build core-weighted anti-cannibalization schedule:
+    # Guarantees full coverage across all 45 symbols (zero missing marks) while allocating ~core_weight_share
+    # (default 80%) to the 22 workhorse symbols so rare lookalikes (🜗/🜁/🜃/♈) do not cannibalize 🜄/🜂/☿!
+    cw = float(np.clip(core_weight_share, 0.30, 0.95))
+    n_sec_budget = int(round(n_lines * (1.0 - cw)))
+    sec_per_sym = max(1, n_sec_budget // max(1, len(SECONDARY_ALCHEMICAL_SYMBOLS))) if n_lines >= len(ALL_TARGET_SYMBOLS) else 0
+    sec_schedule: list[str] = []
+    if sec_per_sym > 0:
+        for s in SECONDARY_ALCHEMICAL_SYMBOLS:
+            sec_schedule.extend([s] * sec_per_sym)
+        py_rng.shuffle(sec_schedule)
+    n_core_rem = max(0, n_lines - len(sec_schedule))
+    core_schedule: list[str] = [
+        CORE_ALCHEMICAL_SYMBOLS[k % len(CORE_ALCHEMICAL_SYMBOLS)] for k in range(n_core_rem)
+    ]
+    py_rng.shuffle(core_schedule)
+    forced_schedule: list[str] = (sec_schedule + core_schedule)[:n_lines]
+    py_rng.shuffle(forced_schedule)
+
     for i in range(n_lines):
-        # Guarantee balanced round-robin floor across all 45 target symbols!
-        forced_sym = ALL_TARGET_SYMBOLS[i % len(ALL_TARGET_SYMBOLS)] if (i < len(ALL_TARGET_SYMBOLS) * 80 or py_rng.random() < 0.70) else None
-        text, bucket = _generate_alchemical_line_text(py_rng, forced_sym=forced_sym)
+        forced_sym = forced_schedule[i] if i < len(forced_schedule) else py_rng.choice(CORE_ALCHEMICAL_SYMBOLS)
+        text, bucket = _generate_alchemical_line_text(py_rng, forced_sym=forced_sym, core_bias=cw)
         text = unicodedata.normalize("NFC", text).strip()
 
         f_size = int(np_rng.integers(26, 40))
