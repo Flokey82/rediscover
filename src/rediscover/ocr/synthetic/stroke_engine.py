@@ -199,6 +199,17 @@ class ScribeIdentity:
     crossbar_reach: float = 1.0  # 0.70 terse short ticks -> 1.40 exuberant wide crossbars
     loop_open_phase: float = 0.15  # habitual clock position [0, 1) for slightly open loops
     habit_strength: float = 0.78  # fraction of deformation from persistent per-char habit (vs fresh jitter)
+    # Directional curvature sculpting & sharp turning-point shortening
+    curve_convex_gain: float = 0.0  # [-0.45 flatten/square outer arches .. +0.55 puff outer bowls]
+    curve_concave_gain: float = 0.0  # [-0.45 straighten waists .. +0.55 deepen inward concavities]
+    curve_up_gain: float = 0.0  # [-0.50 flatten top arches .. +0.55 exaggerate upward bows]
+    curve_down_gain: float = 0.0  # [-0.50 flatten bases .. +0.55 deepen bottom garlands]
+    curve_left_gain: float = 0.0  # [-0.50 flatten left bowls .. +0.55 puff left curves (c,e,a,o)]
+    curve_right_gain: float = 0.0  # [-0.50 flatten right bowls .. +0.55 puff right curves (b,p,D,o)]
+    sharp_corner_shorten: float = 0.0  # [0.0 crisp peaks .. 0.45 pull back sharp >65deg turning points]
+    sharp_corner_shift_x: float = 0.0  # [-0.45..+0.45] systematic x-lean on sharp turning points
+    sharp_corner_shift_y: float = 0.0  # [-0.45..+0.45] systematic y-shift on sharp turning points (+y = down)
+    sharp_corner_jitter: float = 0.0  # [0.0..0.55] per-corner random messy (x,y) wander on sharp turning points
     _char_habit_cache: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False, compare=False)
 
     def get_char_habit(
@@ -264,6 +275,16 @@ def sample_scribe_identity(
         crossbar_reach=float(np.clip(rng.normal(1.02, 0.17 * ex), 0.68, 1.44)),
         loop_open_phase=float(rng.uniform(0.0, 1.0)),
         habit_strength=float(np.clip(rng.uniform(0.70, 0.86), 0.50, 0.92)),
+        curve_convex_gain=float(np.clip(rng.normal(0.0, 0.18 * ex), -0.42, 0.50)),
+        curve_concave_gain=float(np.clip(rng.normal(0.0, 0.16 * ex), -0.40, 0.50)),
+        curve_up_gain=float(np.clip(rng.normal(0.0, 0.16 * ex), -0.42, 0.48)),
+        curve_down_gain=float(np.clip(rng.normal(0.0, 0.16 * ex), -0.42, 0.48)),
+        curve_left_gain=float(np.clip(rng.normal(0.0, 0.14 * ex), -0.40, 0.45)),
+        curve_right_gain=float(np.clip(rng.normal(0.0, 0.14 * ex), -0.40, 0.45)),
+        sharp_corner_shorten=float(np.clip(abs(rng.normal(0.08, 0.11 * ex)), 0.0, 0.42)),
+        sharp_corner_shift_x=float(np.clip(rng.normal(0.0, 0.12 * ex), -0.38, 0.38)),
+        sharp_corner_shift_y=float(np.clip(rng.normal(0.0, 0.10 * ex), -0.35, 0.35)),
+        sharp_corner_jitter=float(np.clip(abs(rng.normal(0.10, 0.10 * ex)), 0.0, 0.42)),
     )
 
 
@@ -290,10 +311,297 @@ def derive_cousin_identity(
         crossbar_reach=float(np.clip(parent.crossbar_reach + rng.normal(0.0, 0.12 * d), 0.68, 1.44)),
         loop_open_phase=float((parent.loop_open_phase + rng.normal(0.0, 0.12 * d)) % 1.0),
         habit_strength=parent.habit_strength,
+        curve_convex_gain=float(np.clip(parent.curve_convex_gain + rng.normal(0.0, 0.10 * d), -0.45, 0.55)),
+        curve_concave_gain=float(np.clip(parent.curve_concave_gain + rng.normal(0.0, 0.10 * d), -0.45, 0.55)),
+        curve_up_gain=float(np.clip(parent.curve_up_gain + rng.normal(0.0, 0.10 * d), -0.48, 0.52)),
+        curve_down_gain=float(np.clip(parent.curve_down_gain + rng.normal(0.0, 0.10 * d), -0.48, 0.52)),
+        curve_left_gain=float(np.clip(parent.curve_left_gain + rng.normal(0.0, 0.10 * d), -0.45, 0.50)),
+        curve_right_gain=float(np.clip(parent.curve_right_gain + rng.normal(0.0, 0.10 * d), -0.45, 0.50)),
+        sharp_corner_shorten=float(np.clip(parent.sharp_corner_shorten + rng.normal(0.0, 0.08 * d), 0.0, 0.45)),
+        sharp_corner_shift_x=float(np.clip(parent.sharp_corner_shift_x + rng.normal(0.0, 0.08 * d), -0.45, 0.45)),
+        sharp_corner_shift_y=float(np.clip(parent.sharp_corner_shift_y + rng.normal(0.0, 0.08 * d), -0.45, 0.45)),
+        sharp_corner_jitter=float(np.clip(parent.sharp_corner_jitter + rng.normal(0.0, 0.06 * d), 0.0, 0.50)),
     )
 
 
-def apply_scribe_anatomy(glyph: GlyphStrokes, identity: ScribeIdentity) -> GlyphStrokes:
+def apply_curvature_sculpting(
+    glyph: GlyphStrokes,
+    identity: ScribeIdentity | None,
+    *,
+    corner_jitter: float = 0.0,
+    rng: np.random.Generator | None = None,
+) -> GlyphStrokes:
+    """Sculpt 1D stroke curves based on local bend intensity, concavity/convexity, cardinal facing, and sharp corners.
+
+    At every point along each stroke:
+      - Computes multi-scale incoming/outgoing unit tangents `t_in`, `t_out` and curvature bend vector
+        `b = t_out - t_in` (pointing toward center of curvature), with outward bulge apex `a_hat = -b / |b|`.
+      - Distinguishes **convex outward bowls/arches** (`curve_convex_gain`) from **concave inward waists**
+        (`curve_concave_gain`) relative to the glyph body centroid.
+      - Independently exaggerates or dampens curves facing **up**, **down**, **left**, or **right**
+        (`curve_up_gain`, `curve_down_gain`, `curve_left_gain`, `curve_right_gain`) — e.g. puffing the
+        left cheek of loops more than the right, or flattening top arches while deepening bottom bowls.
+      - Modifies **sharp direction-reversal turning points** (>65 deg angle change, e.g. `M W V A N z`
+        and Kurrent peaks): shortens along the interior angle bisector (`sharp_corner_shorten`),
+        shifts systematically in `(x, y)` (`sharp_corner_shift_x`, `sharp_corner_shift_y`), and/or
+        jitters each sharp corner organically in `(x, y)` (`sharp_corner_jitter` / `corner_jitter`).
+    """
+    ident = identity if identity is not None else ScribeIdentity(habit_strength=0.0)
+    eff_jitter = max(0.0, float(corner_jitter), float(ident.sharp_corner_jitter))
+    has_curve = any(
+        abs(v) > 1e-4
+        for v in (
+            ident.curve_convex_gain,
+            ident.curve_concave_gain,
+            ident.curve_up_gain,
+            ident.curve_down_gain,
+            ident.curve_left_gain,
+            ident.curve_right_gain,
+            ident.sharp_corner_shorten,
+            ident.sharp_corner_shift_x,
+            ident.sharp_corner_shift_y,
+            eff_jitter,
+        )
+    )
+    if (not has_curve) or (not glyph.strokes):
+        return glyph
+    if eff_jitter > 1e-4 and rng is None:
+        rng = np.random.default_rng((int(ident.seed) * 1000003 + 7919) & 0x7FFFFFFF)
+
+    # Compute glyph body centroid (ignoring tiny floating dots) for convex-vs-concave inward/outward test
+    body_pts = [s.points for s in glyph.strokes if (not s.is_dot) and len(s.points) >= 2]
+    if not body_pts:
+        return glyph
+    cat = np.vstack(body_pts)
+    centroid = np.array([float(cat[:, 0].mean()), float(cat[:, 1].mean())], dtype=np.float32)
+
+    out_strokes: list[Stroke] = []
+    for st in glyph.strokes:
+        if st.is_dot or len(st.points) < 3:
+            out_strokes.append(st.copy())
+            continue
+
+        pts_in = st.points.copy()
+        end_gap = float(np.hypot(*(pts_in[0] - pts_in[-1]))) if len(pts_in) >= 3 else 9.9
+        # Treat both explicitly closed strokes and geometrically closed SVG loops (e.g. 'o' without Z) as loops!
+        is_closed_flag = bool(st.closed)
+        is_geo_loop = is_closed_flag or (len(pts_in) >= 5 and end_gap < 0.065)
+        if is_geo_loop and len(pts_in) >= 3 and end_gap > 1e-3:
+            pts_in = np.vstack([pts_in, pts_in[0:1]])
+
+        # Densify moderately so chord tangents measure clean geometric curvature at consistent arc-length scale
+        pts, _ = resample_polyline(pts_in, step=0.022, max_pts=160)
+        n = len(pts)
+        if n < 5:
+            out_strokes.append(st.copy())
+            continue
+
+        # Work on ring (without duplicate last point) for closed/geometric loops so curvature wraps seamlessly!
+        if is_geo_loop and float(np.hypot(*(pts[0] - pts[-1]))) < 1e-3 and n >= 6:
+            work = pts[:-1].copy()
+            m = len(work)
+            wrap_mode = True
+        else:
+            work = pts.copy()
+            m = len(work)
+            wrap_mode = False
+
+        # --- A. Smooth Multi-Scale Curvature Field (silky, zero-lumpiness bowls & arches) ---
+        k_curve = max(2, min(4, m // 7))
+        if wrap_mode:
+            pad_s = min(5, m - 1)
+            work_pad = np.vstack([work[-pad_s:], work, work[:pad_s]])
+            work_sm = _gaussian_smooth_1d(work_pad, sigma=1.1, preserve_endpoints=False)[pad_s : pad_s + m]
+            p_prev = np.roll(work_sm, k_curve, axis=0)
+            p_next = np.roll(work_sm, -k_curve, axis=0)
+        else:
+            work_sm = _gaussian_smooth_1d(work, sigma=1.0, preserve_endpoints=True)
+            idx = np.arange(m)
+            p_prev = work_sm[np.maximum(0, idx - k_curve)]
+            p_next = work_sm[np.minimum(m - 1, idx + k_curve)]
+
+        v_in = work_sm - p_prev
+        v_out = p_next - work_sm
+        len_in = np.hypot(v_in[:, 0], v_in[:, 1])
+        len_out = np.hypot(v_out[:, 0], v_out[:, 1])
+        valid = (len_in > 1e-5) & (len_out > 1e-5)
+        t_in = np.zeros_like(v_in)
+        t_out = np.zeros_like(v_out)
+        t_in[valid] = v_in[valid] / len_in[valid, None]
+        t_out[valid] = v_out[valid] / len_out[valid, None]
+
+        # Bend vector b = t_out - t_in points toward center of curvature; apex a_hat = -b / |b| points outward!
+        b_vec = t_out - t_in
+        kappa = np.hypot(b_vec[:, 0], b_vec[:, 1])
+        a_hat = np.zeros_like(b_vec)
+        has_bend = valid & (kappa > 1e-4)
+        a_hat[has_bend] = -b_vec[has_bend] / kappa[has_bend, None]
+
+        # Convex (outer bowl/arch) vs. Concave (inward waist/dent) relative to glyph body centroid
+        to_c = centroid[None, :] - work
+        to_c_len = np.maximum(1e-5, np.hypot(to_c[:, 0], to_c[:, 1]))
+        r_hat = to_c / to_c_len[:, None]
+        # Convex outer arch: center of curvature b_vec aligns WITH r_hat (toward centroid) -> -a_hat . r_hat > 0
+        conv_dot = np.clip(-(a_hat[:, 0] * r_hat[:, 0] + a_hat[:, 1] * r_hat[:, 1]), -1.0, 1.0)
+        w_conv = np.clip(conv_dot, 0.0, 1.0)
+        w_conc = np.clip(-conv_dot, 0.0, 1.0)
+
+        # Cardinal bulge facing weights (in screen coords +y is DOWN -> up is -a_y, down is +a_y!)
+        w_up = np.clip(-a_hat[:, 1], 0.0, 1.0)
+        w_down = np.clip(a_hat[:, 1], 0.0, 1.0)
+        w_left = np.clip(-a_hat[:, 0], 0.0, 1.0)
+        w_right = np.clip(a_hat[:, 0], 0.0, 1.0)
+
+        gain = (
+            w_conv * ident.curve_convex_gain
+            + w_conc * ident.curve_concave_gain
+            + w_up * ident.curve_up_gain
+            + w_down * ident.curve_down_gain
+            + w_left * ident.curve_left_gain
+            + w_right * ident.curve_right_gain
+        )
+        # Scale by smooth bend intensity (gentle on near-straight lines, strong on curved arches & loops)
+        bend_intensity = np.clip(kappa / 0.72, 0.0, 1.0) ** 0.75
+        # Scale displacement cleanly to stroke extent so tiny loops never self-invert while curves sculpt vividly
+        span_scale = float(
+            np.clip(
+                max(float(work[:, 0].max() - work[:, 0].min()), float(work[:, 1].max() - work[:, 1].min())) / 0.55,
+                0.48,
+                1.15,
+            )
+        )
+        disp_curve = (np.clip(gain * bend_intensity, -0.95, 0.95) * (0.185 * span_scale))[:, None] * a_hat
+
+        # --- B. Sharp Turning-Point Shortening & Messy (x, y) Corner Shifts (on unsmoothed geometry!) ---
+        disp_corner = np.zeros_like(work)
+        has_sharp_ops = (
+            abs(ident.sharp_corner_shorten) > 1e-4
+            or abs(ident.sharp_corner_shift_x) > 1e-4
+            or abs(ident.sharp_corner_shift_y) > 1e-4
+            or eff_jitter > 1e-4
+        )
+        if has_sharp_ops and m >= 5:
+            k_sh = max(1, min(2, m // 12))
+            if wrap_mode:
+                sp_prev = np.roll(work, k_sh, axis=0)
+                sp_next = np.roll(work, -k_sh, axis=0)
+            else:
+                idx = np.arange(m)
+                sp_prev = work[np.maximum(0, idx - k_sh)]
+                sp_next = work[np.minimum(m - 1, idx + k_sh)]
+            sv_in = work - sp_prev
+            sv_out = sp_next - work
+            sl_in = np.hypot(sv_in[:, 0], sv_in[:, 1])
+            sl_out = np.hypot(sv_out[:, 0], sv_out[:, 1])
+            s_ok = (sl_in > 1e-5) & (sl_out > 1e-5)
+            st_in = np.zeros_like(sv_in)
+            st_out = np.zeros_like(sv_out)
+            st_in[s_ok] = sv_in[s_ok] / sl_in[s_ok, None]
+            st_out[s_ok] = sv_out[s_ok] / sl_out[s_ok, None]
+
+            cos_th = np.clip(st_in[:, 0] * st_out[:, 0] + st_in[:, 1] * st_out[:, 1], -1.0, 1.0)
+            # Sharp turning points (> 65 deg direction reversal -> cos_th < 0.42)
+            sharp_raw = np.where(s_ok, np.clip((0.42 - cos_th) / 1.42, 0.0, 1.0) ** 0.9, 0.0)
+            sb_vec = st_out - st_in
+            sb_len = np.hypot(sb_vec[:, 0], sb_vec[:, 1])
+            # Interior bisector unit vector pointing INSIDE the sharp turn (+sb_vec / |sb_vec|)
+            bisect = np.zeros_like(sb_vec)
+            b_ok = s_ok & (sb_len > 1e-4)
+            bisect[b_ok] = sb_vec[b_ok] / sb_len[b_ok, None]
+
+            # Propagate each sharp peak smoothly across a ~4-point tent onto its two legs so the whole tip moves cleanly!
+            peak_indices = np.where(sharp_raw > 0.08)[0]
+            if len(peak_indices) > 0:
+                # Local non-maximum suppression within radius 3 so each turning point fires once at its true apex
+                tent_r = max(3, min(6, m // 6))
+                for pi in peak_indices:
+                    if not wrap_mode and (pi <= 1 or pi >= m - 2):
+                        continue
+                    lo = max(0, pi - 3)
+                    hi = min(m, pi + 4)
+                    if sharp_raw[pi] < float(sharp_raw[lo:hi].max()) - 1e-6:
+                        continue
+                    sw = float(sharp_raw[pi])
+                    # 1. Interior bisector shortening
+                    vec = (sw * float(ident.sharp_corner_shorten) * (0.28 * span_scale)) * bisect[pi]
+                    # 2. Systematic scribe (x, y) corner shift (e.g. leaning sharp peaks sideways or dropping them!)
+                    if abs(ident.sharp_corner_shift_x) > 1e-4 or abs(ident.sharp_corner_shift_y) > 1e-4:
+                        vec = vec + np.array(
+                            [
+                                sw * float(ident.sharp_corner_shift_x) * (0.22 * span_scale),
+                                sw * float(ident.sharp_corner_shift_y) * (0.22 * span_scale),
+                            ],
+                            dtype=np.float32,
+                        )
+                    # 3. Per-corner random messy (x, y) displacement (each M/W/V/z turning point lands slightly off!)
+                    if eff_jitter > 1e-4 and rng is not None:
+                        sig = sw * eff_jitter * (0.16 * span_scale)
+                        jxy = np.clip(rng.normal(0.0, sig, size=2), -0.14 * span_scale, 0.14 * span_scale).astype(
+                            np.float32
+                        )
+                        vec = vec + jxy
+                    for off in range(-tent_r, tent_r + 1):
+                        j = (pi + off) % m if wrap_mode else (pi + off)
+                        if j < 0 or j >= m:
+                            continue
+                        w_tent = max(0.0, 1.0 - abs(off) / float(tent_r + 1)) ** 1.35
+                        disp_corner[j] += w_tent * vec
+
+        if not wrap_mode:
+            # Keep open stroke endpoints anchored cleanly while letting interior bends sculpt freely
+            disp_curve[0] = 0.0
+            disp_curve[-1] = 0.0
+            disp_corner[0] = 0.0
+            disp_corner[-1] = 0.0
+            disp_total = _gaussian_smooth_1d(disp_curve, sigma=2.0, preserve_endpoints=True) + _gaussian_smooth_1d(
+                disp_corner, sigma=1.1, preserve_endpoints=True
+            )
+            sculpted = work + disp_total
+        else:
+            # Circular Gaussian smoothing for seamless closed loops!
+            pad_r = min(8, m - 1)
+            comb = disp_curve + disp_corner
+            wrapped = np.vstack([comb[-pad_r:], comb, comb[:pad_r]])
+            sm = _gaussian_smooth_1d(wrapped, sigma=1.9, preserve_endpoints=False)[pad_r : pad_r + m]
+            sculpted = work + sm
+            sculpted = np.vstack([sculpted, sculpted[0:1]])
+
+        # Interpolate optional pressure & source_radii onto resampled sculpted stroke
+        p_out: np.ndarray | None = None
+        if st.pressure is not None and len(st.pressure) >= 2:
+            p_out = np.interp(np.linspace(0.0, 1.0, len(sculpted)), np.linspace(0.0, 1.0, len(st.pressure)), st.pressure).astype(np.float32)
+        r_out: np.ndarray | None = None
+        if st.source_radii is not None and len(st.source_radii) >= 2:
+            r_out = np.interp(np.linspace(0.0, 1.0, len(sculpted)), np.linspace(0.0, 1.0, len(st.source_radii)), st.source_radii).astype(np.float32)
+
+        out_strokes.append(
+            Stroke(
+                points=sculpted.astype(np.float32),
+                pressure=p_out,
+                role=st.role,
+                closed=is_closed_flag,
+                is_dot=False,
+                source_radii=r_out,
+            )
+        )
+
+    return GlyphStrokes(
+        char=glyph.char,
+        strokes=out_strokes,
+        advance=glyph.advance,
+        baseline_y=glyph.baseline_y,
+        source=glyph.source,
+        variant_id=glyph.variant_id,
+    )
+
+
+def apply_scribe_anatomy(
+    glyph: GlyphStrokes,
+    identity: ScribeIdentity,
+    *,
+    corner_jitter: float = 0.0,
+    rng: np.random.Generator | None = None,
+) -> GlyphStrokes:
     """Apply a fake scribe's global anatomical proportions & characteristic exaggerations to a glyph."""
     if not glyph.strokes:
         return glyph.copy()
@@ -363,7 +671,7 @@ def apply_scribe_anatomy(glyph: GlyphStrokes, identity: ScribeIdentity) -> Glyph
             )
         )
 
-    return GlyphStrokes(
+    out_g = GlyphStrokes(
         char=glyph.char,
         strokes=out_strokes,
         advance=max(0.16, glyph.advance * identity.aspect_x),
@@ -371,6 +679,7 @@ def apply_scribe_anatomy(glyph: GlyphStrokes, identity: ScribeIdentity) -> Glyph
         source=glyph.source,
         variant_id=glyph.variant_id,
     )
+    return apply_curvature_sculpting(out_g, identity, corner_jitter=corner_jitter, rng=rng)
 
 
 @dataclass
@@ -400,6 +709,7 @@ class VirtualScribe:
     loop_gap_prob: float = 0.35  # probability a closed loop stays slightly open or crosses over
     hurry: float = 0.35  # 0.0 formal crisp corners -> 1.0 rapid rounded momentum loops
     tremor: float = 0.004  # micro hand-shake amplitude perpendicular to stroke (em units)
+    sharp_corner_jitter: float = 0.14  # per-corner messy (x, y) drift on sharp >65deg turning points
     # Ink flow physics
     ink_pooling: float = 0.16  # extra optical density at stroke starts, corners, and pauses
     ink_depletion: float = 0.24  # cyclic quill depletion drop across a dip cycle
@@ -439,6 +749,7 @@ VIRTUAL_SCRIBES: dict[str, VirtualScribe] = {
         loop_gap_prob=0.20,
         hurry=0.18,
         tremor=0.0025,
+        sharp_corner_jitter=0.06,
         ink_pooling=0.18,
         ink_depletion=0.18,
         dip_cycle_chars=24,
@@ -535,6 +846,7 @@ VIRTUAL_SCRIBES: dict[str, VirtualScribe] = {
         loop_gap_prob=0.48,
         hurry=0.58,
         tremor=0.0055,
+        sharp_corner_jitter=0.32,
         ink_pooling=0.12,
         ink_depletion=0.42,
         dip_cycle_chars=12,
@@ -586,6 +898,7 @@ VIRTUAL_SCRIBES: dict[str, VirtualScribe] = {
         loop_gap_prob=0.48,
         hurry=0.30,
         tremor=0.012,
+        sharp_corner_jitter=0.36,
         ink_pooling=0.24,
         ink_depletion=0.30,
         dip_cycle_chars=15,
@@ -753,7 +1066,12 @@ def perturb_glyph_strokes(
         return glyph.copy()
 
     ident = scribe.identity
-    base_glyph = apply_scribe_anatomy(glyph, ident) if ident is not None else glyph
+    if ident is not None:
+        base_glyph = apply_scribe_anatomy(glyph, ident, corner_jitter=scribe.sharp_corner_jitter, rng=rng)
+    elif scribe.sharp_corner_jitter > 1e-4:
+        base_glyph = apply_curvature_sculpting(glyph, None, corner_jitter=scribe.sharp_corner_jitter, rng=rng)
+    else:
+        base_glyph = glyph
     habit: dict[str, Any] | None = None
     h_w = 0.0
     if ident is not None:
@@ -3401,6 +3719,178 @@ def vectorize_real_glyph_crop(
         contrast=contrast,
         ink_ratio=ink_ratio,
         component_count=n_cc,
+        stroke_count=len(strokes),
+        reason="ok",
+    )
+
+
+def vectorize_real_line_crop(
+    line_img: np.ndarray,
+    text: str = "",
+    *,
+    target_h: int = 96,
+    max_width_px: int = 640,
+    spur_radius_factor: float = 1.55,
+    source_tag: str = "real_manuscript_line",
+    variant_id: str = "line_v1",
+) -> RealGlyphVectorizationResult:
+    """Vectorize a real multi-word historical manuscript line crop (any script/style) into 1D strokes.
+
+    Handles aged/stained/unevenly lit parchment & paper scans across all scripts (Arabic, Hebrew,
+    Syriac, German Kurrent/Kanzlei, Latin Gothic, Greek, Coptic, Devanagari, Tibetan, Ethiopic,
+    Armenian, Glagolitic) using line-height-scaled morphological background normalization, adaptive
+    Otsu ink extraction, top/bottom neighbor-line sliver rejection, and minimal-8 skeletonization.
+    """
+    arr = np.asarray(line_img)
+    if arr.ndim < 2 or arr.shape[0] < 12 or arr.shape[1] < 16:
+        return RealGlyphVectorizationResult(None, 0.0, 0.0, 0.0, 0, 0, reason="line_too_small")
+
+    is_color = arr.ndim == 3 and arr.shape[2] >= 3
+    img_bgr = arr[:, :, :3].astype(np.uint8) if is_color else None
+    gray_u8 = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if is_color else arr.astype(np.uint8)
+    h0, w0 = gray_u8.shape[:2]
+
+    # Auto-detect true negative / inverted microfilm scans (near-black border + bright white ink)
+    # Never trigger on dark brown medieval parchment (which has border median > 55 and mean > 80)!
+    border_pix = np.concatenate([gray_u8[0, :], gray_u8[-1, :], gray_u8[:, 0], gray_u8[:, -1]])
+    if (
+        float(np.median(border_pix)) < 45.0
+        and float(gray_u8.mean()) < 80.0
+        and float(np.percentile(gray_u8, 95)) > 195.0
+    ):
+        gray_u8 = (255 - gray_u8).astype(np.uint8)
+        if img_bgr is not None:
+            img_bgr = (255 - img_bgr).astype(np.uint8)
+
+    # Rescale so line height ~ target_h (keeps thinning speed & radius thresholds consistent from 150 to 600 DPI!)
+    scale = float(target_h) / max(16.0, float(h0))
+    if w0 * scale > max_width_px:
+        # Take clean horizontal snippet if extremely wide so detail stays crisp
+        crop_w0 = max(32, int(round(max_width_px / max(0.2, scale))))
+        gray_u8 = gray_u8[:, : min(w0, crop_w0)]
+        if img_bgr is not None:
+            img_bgr = img_bgr[:, : min(w0, crop_w0)]
+        h0, w0 = gray_u8.shape[:2]
+    up_w = max(24, int(round(w0 * scale)))
+    up_h = max(24, int(round(h0 * scale)))
+    interp = cv2.INTER_CUBIC if scale > 1.0 else cv2.INTER_AREA
+    gray = cv2.resize(gray_u8, (up_w, up_h), interpolation=interp)
+
+    # Local background illumination kernel (tight enough to track uneven parchment stains!)
+    k_bg = max(13, int(round(up_h * 0.34)) | 1)
+    k_bg = min(k_bg, 39)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_bg, k_bg))
+
+    if img_bgr is not None:
+        # Beer-Lambert multi-channel absorption: captures iron-gall, carbon black, AND red/blue rubricated ink!
+        bgr_up = cv2.resize(img_bgr, (up_w, up_h), interpolation=interp)
+        bgr_clean = cv2.bilateralFilter(bgr_up, d=5, sigmaColor=18, sigmaSpace=14)
+        ch_drops: list[np.ndarray] = []
+        for ci in range(3):
+            ch_u8 = bgr_clean[:, :, ci]
+            bg_c = cv2.morphologyEx(ch_u8, cv2.MORPH_CLOSE, kernel).astype(np.float32)
+            bg_c = np.maximum(bg_c, float(np.percentile(ch_u8, 65)))
+            bg_c = np.maximum(bg_c, 32.0)
+            ch_drops.append(np.clip((bg_c - ch_u8.astype(np.float32)) / bg_c, 0.0, 1.0))
+        darkness = np.maximum(ch_drops[0], np.maximum(ch_drops[1], ch_drops[2]))
+    else:
+        gray_clean = cv2.bilateralFilter(gray, d=5, sigmaColor=18, sigmaSpace=14)
+        bg = cv2.morphologyEx(gray_clean, cv2.MORPH_CLOSE, kernel).astype(np.float32)
+        bg = np.maximum(bg, float(np.percentile(gray_clean, 65)))
+        bg = np.maximum(bg, 32.0)
+        darkness = np.clip((bg - gray_clean.astype(np.float32)) / bg, 0.0, 1.0)
+
+    p99 = float(np.percentile(darkness, 99.0))
+    p96 = float(np.percentile(darkness, 96.0))
+    p25 = float(np.percentile(darkness, 25.0))
+    contrast = float(np.clip((p99 - p25) * 1.45, 0.0, 1.0))
+    if p99 < 0.08:
+        return RealGlyphVectorizationResult(None, 0.0, contrast, 0.0, 0, 0, reason="too_faint")
+
+    # Normalize against p96-anchored scale so a single dark ink blot never suppresses delicate iron-gall hairlines!
+    norm_hi = max(0.14, min(p99, max(p96 * 1.25, p99 * 0.72)))
+    dark_u8 = np.clip(np.round(darkness / norm_hi * 255.0), 0, 255).astype(np.uint8)
+    otsu_t, _ = cv2.threshold(dark_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    # Hybrid threshold: Otsu core + hairline-preserving local-contrast recovery (gated by global darkness floor)
+    core_thr = max(50, int(round(otsu_t * 0.88)))
+    binary_core = (dark_u8 >= core_thr).astype(np.uint8)
+    hairline_floor = max(0.095, p96 * 0.30)
+    local_mean = cv2.GaussianBlur(darkness, (0, 0), sigmaX=max(3.5, up_h * 0.10))
+    binary_hair = ((darkness >= hairline_floor) & ((darkness - local_mean) > max(0.055, p96 * 0.19))).astype(np.uint8)
+    binary = np.maximum(binary_core, binary_hair)
+
+    # Remove tiny dust speckles, outer margin shadow bars, ruling lines, & neighbor-line slivers
+    n_cc, labels, stats, centroids = cv2.connectedComponentsWithStats(binary, connectivity=8)
+    cleaned = np.zeros_like(binary)
+    kept_cc = 0
+    for cid in range(1, n_cc):
+        area = int(stats[cid, cv2.CC_STAT_AREA])
+        x = int(stats[cid, cv2.CC_STAT_LEFT])
+        y = int(stats[cid, cv2.CC_STAT_TOP])
+        bw = int(stats[cid, cv2.CC_STAT_WIDTH])
+        bh = int(stats[cid, cv2.CC_STAT_HEIGHT])
+        cy = float(centroids[cid][1])
+        if area < 9:
+            continue
+        # Drop stray ascenders/descenders from adjacent lines clinging strictly to outer top/bottom rim
+        if (y <= 1 and cy < up_h * 0.14 and bh < up_h * 0.24) or (
+            y + bh >= up_h - 1 and cy > up_h * 0.86 and bh < up_h * 0.24
+        ):
+            continue
+        # Drop vertical dark margin shadow bars hugging far-left or far-right crop border
+        if (x <= 2 or x + bw >= up_w - 2) and bw <= max(7, int(up_h * 0.09)) and bh > up_h * 0.42:
+            continue
+        # Drop thin horizontal ruling / border lines hugging the extreme top or bottom 12%
+        if bw > up_w * 0.42 and bh <= max(6, int(up_h * 0.10)) and (cy < up_h * 0.13 or cy > up_h * 0.87):
+            continue
+        cleaned[labels == cid] = 1
+        kept_cc += 1
+
+    ink_ratio = float(cleaned.mean())
+    if ink_ratio < 0.012:
+        return RealGlyphVectorizationResult(None, 0.0, contrast, ink_ratio, kept_cc, 0, reason="too_empty")
+    if ink_ratio > 0.62:
+        return RealGlyphVectorizationResult(None, 0.05, contrast, ink_ratio, kept_cc, 0, reason="too_dense")
+
+    # Gentle close heals 1px scanner pinholes without fusing adjacent letters
+    cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    ys, xs = np.where(cleaned > 0)
+    if len(xs) < 16:
+        return RealGlyphVectorizationResult(None, 0.0, contrast, ink_ratio, kept_cc, 0, reason="insufficient_ink")
+
+    # Normalize em height to the actual vertical ink span (clamped) so wide margins never shrink re-stroked nib scale!
+    ink_span_y = float(np.percentile(ys, 97) - np.percentile(ys, 3))
+    em_px = float(np.clip(ink_span_y / 0.78, up_h * 0.48, up_h * 1.05))
+    em_px = max(32.0, em_px)
+    x_org = float(xs.min())
+    y_org = float(np.percentile(ys, 3) - 0.10 * em_px)
+    strokes = skeleton_to_strokes(
+        cleaned,
+        em_px=em_px,
+        x_origin=x_org,
+        y_origin=y_org,
+        spur_radius_factor=spur_radius_factor,
+        simplify_eps_px=max(1.15, em_px * 0.012),
+    )
+    if not strokes:
+        return RealGlyphVectorizationResult(None, 0.0, contrast, ink_ratio, kept_cc, 0, reason="empty_skeleton")
+
+    adv_em = float((xs.max() - xs.min() + 1) / em_px)
+    clarity = float(np.clip(0.55 * contrast + 0.45 * (1.0 - abs(ink_ratio - 0.16) * 1.8), 0.1, 1.0))
+    glyph = GlyphStrokes(
+        char=text or "line",
+        strokes=strokes,
+        advance=max(0.4, adv_em),
+        baseline_y=0.76,
+        source=source_tag,
+        variant_id=variant_id,
+    )
+    return RealGlyphVectorizationResult(
+        glyph=glyph,
+        clarity_score=clarity,
+        contrast=contrast,
+        ink_ratio=ink_ratio,
+        component_count=kept_cc,
         stroke_count=len(strokes),
         reason="ok",
     )

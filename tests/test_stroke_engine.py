@@ -394,3 +394,125 @@ def test_multiscript_arabic_hebrew_kurrent_and_complex_shaping():
         assert by >= 8
         tested += 1
     assert tested >= 2
+
+
+def test_directional_curvature_sculpting_and_sharp_corner_shortening():
+    from rediscover.ocr.synthetic.stroke_engine import (
+        GlyphStrokes,
+        ScribeIdentity,
+        Stroke,
+        apply_curvature_sculpting,
+    )
+
+    # 1. Closed oval loop centered at (0.35, 0.52) with rx=0.20, ry=0.22
+    ang = np.linspace(0.0, 2.0 * np.pi, 41, dtype=np.float32)
+    oval_pts = np.column_stack([0.35 + 0.20 * np.cos(ang), 0.52 + 0.22 * np.sin(ang)]).astype(np.float32)
+    oval_g = GlyphStrokes(char="o", strokes=[Stroke(points=oval_pts, closed=True)], advance=0.70, baseline_y=0.76)
+
+    # Convex gain expands radius symmetrically; negative dampens it
+    g_conv_p = apply_curvature_sculpting(oval_g, ScribeIdentity(curve_convex_gain=0.55))
+    g_conv_m = apply_curvature_sculpting(oval_g, ScribeIdentity(curve_convex_gain=-0.45))
+    p0 = oval_g.strokes[0].points
+    pp = g_conv_p.strokes[0].points
+    pm = g_conv_m.strokes[0].points
+    w0 = float(p0[:, 0].max() - p0[:, 0].min())
+    wp = float(pp[:, 0].max() - pp[:, 0].min())
+    wm = float(pm[:, 0].max() - pm[:, 0].min())
+    assert wp > w0 * 1.12, f"Expected convex exaggeration to expand loop width ({wp} vs {w0})"
+    assert wm < w0 * 0.90, f"Expected convex dampening to shrink loop width ({wm} vs {w0})"
+
+    # Directional LEFT vs RIGHT loop cheek asymmetry
+    g_left = apply_curvature_sculpting(oval_g, ScribeIdentity(curve_left_gain=0.55, curve_right_gain=-0.30))
+    g_right = apply_curvature_sculpting(oval_g, ScribeIdentity(curve_left_gain=-0.30, curve_right_gain=0.55))
+    pl = g_left.strokes[0].points
+    pr = g_right.strokes[0].points
+    assert float(pl[:, 0].min()) < float(p0[:, 0].min()) - 0.025  # left cheek puffed further left!
+    assert float(pl[:, 0].max()) < float(p0[:, 0].max()) - 0.010  # right cheek flattened inward!
+    assert float(pr[:, 0].max()) > float(p0[:, 0].max()) + 0.025  # right cheek puffed further right!
+    assert float(pr[:, 0].min()) > float(p0[:, 0].min()) + 0.010  # left cheek flattened inward!
+
+    # Directional UP vs DOWN loop asymmetry (screen coords: up = smaller y, down = larger y)
+    g_up = apply_curvature_sculpting(oval_g, ScribeIdentity(curve_up_gain=0.52, curve_down_gain=-0.35))
+    g_down = apply_curvature_sculpting(oval_g, ScribeIdentity(curve_up_gain=-0.35, curve_down_gain=0.52))
+    pu = g_up.strokes[0].points
+    pd = g_down.strokes[0].points
+    assert float(pu[:, 1].min()) < float(p0[:, 1].min()) - 0.022  # top arch vaulted higher!
+    assert float(pd[:, 1].max()) > float(p0[:, 1].max()) + 0.022  # bottom bowl deeper!
+
+    # 2. Concave inward waist on an S/M valley: concave gain deepens inward pull
+    m_pts = np.array(
+        [[0.10, 0.76], [0.16, 0.18], [0.36, 0.62], [0.56, 0.18], [0.62, 0.76]],
+        dtype=np.float32,
+    )
+    m_g = GlyphStrokes(char="M", strokes=[Stroke(points=m_pts, closed=False)], advance=0.72, baseline_y=0.76)
+
+    # Sharp turning-point shortening retracts BOTH sharp top peaks downward & middle V valley upward!
+    m_short = apply_curvature_sculpting(m_g, ScribeIdentity(sharp_corner_shorten=0.45))
+    ms = m_short.strokes[0].points
+    assert float(ms[:, 1].min()) > 0.18 + 0.035, f"Expected sharp M peaks to shorten inward ({ms[:, 1].min()})"
+    # Middle V valley around x~0.36 should retract upward (smaller y than 0.62)
+    mid_mask = (ms[:, 0] > 0.28) & (ms[:, 0] < 0.44)
+    assert float(ms[mid_mask, 1].max()) < 0.62 - 0.030
+
+    # 3. Systematic (x, y) turning-point shift & per-corner random messy (x, y) jitter
+    m_lean_r = apply_curvature_sculpting(m_g, ScribeIdentity(sharp_corner_shift_x=0.45, sharp_corner_shift_y=-0.30))
+    m_lean_l = apply_curvature_sculpting(m_g, ScribeIdentity(sharp_corner_shift_x=-0.45, sharp_corner_shift_y=0.30))
+    # Top peaks should lean right + higher under (+x, -y) vs left + lower under (-x, +y)
+    pr_pts = m_lean_r.strokes[0].points
+    pl_pts = m_lean_l.strokes[0].points
+    assert float(pr_pts[:, 1].min()) < float(pl_pts[:, 1].min()) - 0.04
+    top_r = pr_pts[pr_pts[:, 1] < 0.35]
+    top_l = pl_pts[pl_pts[:, 1] < 0.35]
+    assert float(top_r[:, 0].mean()) > float(top_l[:, 0].mean()) + 0.04
+
+    # Random messy per-corner (x, y) jitter produces distinct vertex coordinates across seeds
+    m_jit1 = apply_curvature_sculpting(m_g, None, corner_jitter=0.45, rng=np.random.default_rng(11))
+    m_jit2 = apply_curvature_sculpting(m_g, None, corner_jitter=0.45, rng=np.random.default_rng(22))
+    assert not np.allclose(m_jit1.strokes[0].points, m_jit2.strokes[0].points, atol=1e-3)
+
+
+def test_vectorize_real_line_crop_handles_parchment_rubric_and_microfilm():
+    from rediscover.ocr.synthetic.stroke_engine import render_glyph_strokes, vectorize_real_line_crop
+
+    if not STROKE_FONTS_DIR.exists():
+        pytest.skip("data/synth_stroke_fonts not present")
+    banks = load_open_stroke_banks(STROKE_FONTS_DIR)
+    bank = next((b for b in banks if "EMSAllure" in b.source_path), banks[0])
+    scr = VIRTUAL_SCRIBES["alchemist_notebook"]
+    mask, _ = render_stroke_text_line("Mercurius et Sulphur", bank, scr, em_px=46, rng=np.random.default_rng(19))
+    h, w = mask.shape[:2]
+    pad = 12
+    ink_f = np.zeros((h + 2 * pad, w + 2 * pad), dtype=np.float32)
+    ink_f[pad : pad + h, pad : pad + w] = mask.astype(np.float32) / 255.0
+
+    # 1. Realistic uneven parchment line + dark left border bar + top ruling line (both must be stripped!)
+    rng = np.random.default_rng(2027)
+    H, W = ink_f.shape
+    grad = np.linspace(0.86, 1.0, W, dtype=np.float32)[None, :, None]
+    parch = np.full((H, W, 3), (178.0, 198.0, 214.0), dtype=np.float32) * grad
+    parch += rng.normal(0.0, 3.0, size=parch.shape).astype(np.float32)
+    iron_gall = np.array([34.0, 42.0, 56.0], dtype=np.float32)
+    scan_bgr = np.clip(parch * (1.0 - 0.85 * ink_f[:, :, None]) + iron_gall * 0.85 * ink_f[:, :, None], 0, 255).astype(np.uint8)
+    scan_bgr[:, :3] = 28  # left shadow margin bar
+    scan_bgr[2:4, 8 : W - 8] = 45  # top ruling line
+
+    res = vectorize_real_line_crop(scan_bgr, text="Mercurius et Sulphur")
+    assert res.glyph is not None and res.reason == "ok"
+    assert res.stroke_count >= 6
+    assert res.clarity_score >= 0.60
+
+    # 2. Red vermilion rubricated line on warm parchment (Beer-Lambert multi-channel absorption!)
+    vermilion_bgr = np.array([48.0, 54.0, 188.0], dtype=np.float32)
+    rubric_bgr = np.clip(parch * (1.0 - 0.88 * ink_f[:, :, None]) + vermilion_bgr * 0.88 * ink_f[:, :, None], 0, 255).astype(np.uint8)
+    res_rub = vectorize_real_line_crop(rubric_bgr, text="RUBRIC")
+    assert res_rub.glyph is not None and res_rub.stroke_count >= 6
+
+    # 3. Inverted negative microfilm scan (white ink on near-black background)
+    neg_gray = np.clip(18.0 + 225.0 * ink_f, 0, 255).astype(np.uint8)
+    res_neg = vectorize_real_line_crop(neg_gray, text="MICROFILM")
+    assert res_neg.glyph is not None and res_neg.stroke_count >= 6
+
+    # 4. Roundtrip re-stroking works cleanly
+    re_mask = render_glyph_strokes(res.glyph, 48, scr, np.random.default_rng(7), perturb=True)
+    assert re_mask.ndim == 2 and int(re_mask.max()) >= 150
+

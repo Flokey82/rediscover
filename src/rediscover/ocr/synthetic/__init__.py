@@ -21,6 +21,7 @@ from rediscover.ocr.synthetic.stroke_engine import (
     StrokeFontBank,
     TTFOutlineGlyph,
     VirtualScribe,
+    apply_curvature_sculpting,
     apply_scribe_anatomy,
     derive_cousin_identity,
     detect_cursive_anchors,
@@ -45,6 +46,7 @@ from rediscover.ocr.synthetic.stroke_engine import (
     vectorize_allograph_bank,
     vectorize_glyph_directory,
     vectorize_real_glyph_crop,
+    vectorize_real_line_crop,
 )
 from rediscover.ocr.synthetic.bleedthrough_dense import (
     DenseBleedthroughPage,
@@ -122,6 +124,7 @@ __all__ = [
     "TearProfile",
     "VIRTUAL_SCRIBES",
     "VirtualScribe",
+    "apply_curvature_sculpting",
     "apply_scribe_anatomy",
     "apply_strikethroughs",
     "apply_structural_tears",
@@ -165,5 +168,6 @@ __all__ = [
     "vectorize_allograph_bank",
     "vectorize_glyph_directory",
     "vectorize_real_glyph_crop",
+    "vectorize_real_line_crop",
     "warp_and_save_xml",
 ]

@@ -43,6 +43,8 @@ from rediscover.ocr.synthetic.stroke_engine import (
     VIRTUAL_SCRIBES,
     ScribeIdentity,
     StrokeFontBank,
+    VirtualScribe,
+    apply_curvature_sculpting,
     extract_ttf_skeleton_glyph,
     load_open_stroke_banks,
     render_glyph_strokes,
@@ -820,9 +822,210 @@ def build_qc_07_multiscript_atlas(out_dir: Path) -> Path:
     return out
 
 
+def build_qc_08_curvature_sculpting(out_dir: Path) -> Path:
+    """Visual QC of directional curvature sculpting (convex/concave, up/down, left/right) & sharp corner shortening."""
+    lbl_font = _load_lbl_font(14)
+    alch_bank = build_alchemical_stroke_bank(seed=1604)
+    open_banks = load_open_stroke_banks(ROOT / "data/synth_stroke_fonts")
+    by_stem = {Path(b.source_path).stem: b for b in open_banks}
+    bank = by_stem.get("EMSElfin") or by_stem.get("EMSAllure") or open_banks[0]
+
+    # Zero-jitter clean scribe so ONLY the pure curvature sculpting & sharp-corner shortening change across rows!
+    clean_scribe = VirtualScribe(
+        name="clean_curvature_probe",
+        nib_type="broad_quill",
+        nib_width_em=0.060,
+        nib_angle_deg=36.0,
+        nib_aspect=0.34,
+        slant_deg=6.0,
+        baseline_drift_em=0.0,
+        glyph_scale_jitter=0.0,
+        glyph_tilt_deg=0.0,
+        tracking_em=0.04,
+        kerning_jitter_em=0.0,
+        spatial_drift=0.0,
+        stroke_slip=0.0,
+        stroke_rot_deg=0.0,
+        overshoot=0.0,
+        loop_gap_prob=0.0,
+        hurry=0.0,
+        tremor=0.0,
+        sharp_corner_jitter=0.0,
+        ink_pooling=0.08,
+        ink_depletion=0.0,
+        edge_roughness=0.0,
+        pen_lift_prob=0.0,
+    )
+
+    sample_text = "M W V A N m n u e o g d B S ☿ 🜍 ʒ ♈ ♒"
+    # Rows: (label, ScribeIdentity, organic_mode)
+    rows: list[tuple[str, ScribeIdentity, bool]] = [
+        (
+            "0. Neutral Baseline (all curvature gains = 0.0, sharp_corner_shorten = 0.0)",
+            ScribeIdentity(identity_id="neutral", habit_strength=0.0),
+            False,
+        ),
+        (
+            "1. Convex Exaggerated (+0.52) — puffed outer bowls & fuller arches (o, e, d, B, Merc)",
+            ScribeIdentity(identity_id="convex_plus", habit_strength=0.0, curve_convex_gain=0.52),
+            False,
+        ),
+        (
+            "2. Convex Dampened (-0.45) — flatter, squared-off outer arches & tauter bowls",
+            ScribeIdentity(identity_id="convex_minus", habit_strength=0.0, curve_convex_gain=-0.45),
+            False,
+        ),
+        (
+            "3. Concave Deepened (+0.55) — deeper pinched waists & tighter inner bends (S, B, Dram, Aquar)",
+            ScribeIdentity(identity_id="concave_plus", habit_strength=0.0, curve_concave_gain=0.55),
+            False,
+        ),
+        (
+            "4. Asymmetric LEFT Loop Cheek (left=+0.55, right=-0.34) — left side of loops puffed, right flattened",
+            ScribeIdentity(identity_id="left_heavy", habit_strength=0.0, curve_left_gain=0.55, curve_right_gain=-0.34),
+            False,
+        ),
+        (
+            "5. Asymmetric RIGHT Loop Cheek (left=-0.34, right=+0.55) — right side of loops puffed, left flattened",
+            ScribeIdentity(identity_id="right_heavy", habit_strength=0.0, curve_left_gain=-0.34, curve_right_gain=0.55),
+            False,
+        ),
+        (
+            "6. Asymmetric UP vs DOWN (up=+0.52, down=-0.38) — high vaulted top arches, flat bottom bases",
+            ScribeIdentity(identity_id="up_vault", habit_strength=0.0, curve_up_gain=0.52, curve_down_gain=-0.38),
+            False,
+        ),
+        (
+            "7. Asymmetric DOWN vs UP (up=-0.38, down=+0.52) — flat top arches, deep heavy bottom bowls",
+            ScribeIdentity(identity_id="down_bowl", habit_strength=0.0, curve_up_gain=-0.38, curve_down_gain=0.52),
+            False,
+        ),
+        (
+            "8. Sharp Turning-Point Shortening (sharp_corner_shorten=0.40) — clipped M / W / V / A / N / Sulf peaks",
+            ScribeIdentity(identity_id="short_peaks", habit_strength=0.0, sharp_corner_shorten=0.40),
+            False,
+        ),
+        (
+            "9. Messy Turning-Point (x,y) Shift & Jitter (shift_x=+0.38, shift_y=+0.22, corner_jitter=0.50)",
+            ScribeIdentity(
+                identity_id="messy_corners",
+                seed=777,
+                habit_strength=0.0,
+                sharp_corner_shift_x=0.38,
+                sharp_corner_shift_y=0.22,
+                sharp_corner_jitter=0.50,
+            ),
+            False,
+        ),
+        (
+            "10. Organic Fake Scribe Combo (left=+0.38, down=+0.35, concave=+0.32, shorten=0.24, corner_jitter=0.35)",
+            ScribeIdentity(
+                identity_id="organic_combo",
+                habit_strength=0.65,
+                curve_concave_gain=0.32,
+                curve_left_gain=0.38,
+                curve_down_gain=0.35,
+                sharp_corner_shorten=0.24,
+                sharp_corner_jitter=0.35,
+            ),
+            True,
+        ),
+    ]
+
+    # Pre-fetch neutral glyphs for the 4 zoomed overlay diagnostic probes ("o", "S", "M", "☿")
+    probe_chars = ["o", "S", "M", "☿"]
+    neutral_probes = {}
+    for ch in probe_chars:
+        g = bank.sample_glyph(ch, np.random.default_rng(1))
+        if g is None:
+            g = alch_bank.sample_glyph(ch, np.random.default_rng(1))
+        if g is not None:
+            neutral_probes[ch] = g
+
+    def _draw_probe_strip(ident: ScribeIdentity) -> np.ndarray:
+        """Render 4 magnified glyph overlays: light-blue neutral skeleton vs. dark-crimson sculpted strokes."""
+        cell_w, cell_h = 84, 70
+        strip = np.full((cell_h, cell_w * len(probe_chars), 3), (244, 240, 232), dtype=np.uint8)
+        for ci, ch in enumerate(probe_chars):
+            g0 = neutral_probes.get(ch)
+            if g0 is None:
+                continue
+            g1 = apply_curvature_sculpting(g0, ident)
+            ox = ci * cell_w + 18.0
+            oy = 10.0
+            sc = 56.0
+            # Draw neutral reference strokes in crisp light-steel blue
+            for st in g0.strokes:
+                if len(st.points) >= 2:
+                    pts = np.round(np.column_stack([ox + st.points[:, 0] * sc, oy + st.points[:, 1] * sc])).astype(np.int32)
+                    cv2.polylines(strip, [pts], False, (205, 178, 130), 2, cv2.LINE_AA)
+            # Draw sculpted strokes on top in dark ink / burgundy
+            for st in g1.strokes:
+                if len(st.points) >= 2:
+                    pts = np.round(np.column_stack([ox + st.points[:, 0] * sc, oy + st.points[:, 1] * sc])).astype(np.int32)
+                    cv2.polylines(strip, [pts], False, (32, 24, 150), 2, cv2.LINE_AA)
+            if ci > 0:
+                cv2.line(strip, (ci * cell_w, 4), (ci * cell_w, cell_h - 4), (218, 212, 200), 1)
+        return strip
+
+    row_h = 94
+    sheet_w = 1440
+    sheet = np.full((len(rows) * row_h + 52, sheet_w, 3), 246, dtype=np.uint8)
+    pil = Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGR2RGB))
+    dr = ImageDraw.Draw(pil)
+    dr.text(
+        (14, 10),
+        "QC 08 - Directional Curvature Sculpting (Convex/Concave, Up/Down, Left/Right Loop Cheeks) & Sharp Turning-Point Shortening",
+        fill=(22, 22, 28),
+        font=lbl_font,
+    )
+    dr.text(
+        (1080, 28),
+        "Zoomed Overlay: Blue=Neutral, Red=Sculpted",
+        fill=(90, 45, 45),
+        font=_load_lbl_font(12),
+    )
+
+    for idx, (label, ident, organic) in enumerate(rows):
+        y = 46 + idx * row_h
+        dr.text((14, y), label, fill=(28, 28, 38), font=lbl_font)
+        if organic:
+            scr = VIRTUAL_SCRIBES["alchemist_notebook"].copy(identity=ident, slant_deg=11.0)
+        else:
+            scr = clean_scribe.copy(identity=ident)
+
+        m, _ = render_stroke_text_line(
+            sample_text,
+            bank,
+            scr,
+            em_px=40,
+            rng=np.random.default_rng(8100),  # identical seed across rows!
+            fallback_banks=(alch_bank,),
+            fallback_ttf=CARDO_FONT,
+        )
+        bgr = _blend_on_parchment(m, seed=8200, ink_kind="iron_gall", ca_bleed=organic)
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        ih, iw = rgb.shape[:2]
+        max_w = 1040
+        sc = min(1.0, 68.0 / max(1, ih), max_w / max(1, iw))
+        pil.paste(
+            Image.fromarray(rgb).resize((max(20, int(iw * sc)), max(16, int(ih * sc))), Image.Resampling.LANCZOS),
+            (14, y + 20),
+        )
+
+        probe_bgr = _draw_probe_strip(ident)
+        probe_rgb = cv2.cvtColor(probe_bgr, cv2.COLOR_BGR2RGB)
+        pil.paste(Image.fromarray(probe_rgb), (1080, y + 18))
+
+    out = out_dir / "qc_stroke_curvature_sculpting.jpg"
+    pil.save(out, quality=93)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate visual QC sheets for the Vector Stroke & Virtual Quill Engine.")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "src/rediscover/ocr/synthetic/showcase")
+    ap.add_argument("--only", type=str, default="", help="Optional substring filter on QC function name (e.g. '08')")
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for fn in (
@@ -833,7 +1036,10 @@ def main() -> None:
         build_qc_05_cursive_trigram_joins,
         build_qc_06_fake_scribal_hands,
         build_qc_07_multiscript_atlas,
+        build_qc_08_curvature_sculpting,
     ):
+        if args.only and args.only not in fn.__name__:
+            continue
         p = fn(args.out_dir)
         print("Wrote:", p)
 
