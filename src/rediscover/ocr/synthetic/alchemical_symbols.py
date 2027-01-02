@@ -32,6 +32,11 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from rediscover.ocr.synthetic.alchemical_strokes import (
+    ALL_STROKE_SYMBOLS,
+    build_alchemical_stroke_bank,
+    render_alchemical_symbol_mask,
+)
 from rediscover.ocr.synthetic.archival_artifacts import (
     apply_corner_ink_bleed,
     apply_ink_droplets,
@@ -52,6 +57,17 @@ from rediscover.ocr.synthetic.rubric_apothecary import (
     _draw_ruling_lines,
     _sample_ink_color,
     _smooth_curve,
+)
+from rediscover.ocr.synthetic.stroke_engine import (
+    _DEFAULT_STROKE_FONT_DIR,
+    StrokeFontBank,
+    VirtualScribe,
+    load_open_stroke_banks,
+    render_nudged_ttf_line,
+    render_stroke_text_line,
+    sample_virtual_scribe,
+    vectorize_allograph_bank,
+    vectorize_glyph_directory,
 )
 
 # All 45 empirically Kassel-verified alchemical, planetary, element, reagent, apparatus, zodiac & apothecary glyphs
@@ -143,8 +159,17 @@ def _draw_handwritten_alchemical_glyph(
     ch: str,
     target_h: int,
     rng: np.random.Generator,
+    *,
+    scribe: VirtualScribe | None = None,
+    use_stroke_engine: bool = True,
 ) -> np.ndarray:
-    """Procedurally draw authentic 16c-17c quill-pen alchemical/planetary/element glyphs."""
+    """Procedurally draw authentic 16c-17c quill-pen alchemical/planetary/element/apothecary glyphs.
+
+    By default routes through the multi-topology Virtual-Quill stroke engine (`alchemical_strokes.py`
+    + `stroke_engine.py`, 2-4 distinct historical ductus topologies per symbol across all 48 marks).
+    """
+    if use_stroke_engine and ch in ALL_STROKE_SYMBOLS:
+        return render_alchemical_symbol_mask(ch, target_h=target_h, rng=rng, scribe=scribe)
     if ch in APOTHECARY_SYMBOLS:
         return _draw_handwritten_apothecary_glyph(ch, target_h, rng)
 
@@ -681,8 +706,30 @@ def build_kassel_alchemica_synth_dataset(
     n_lines: int = 3200,
     seed: int = 1604,
     use_real_swatches: bool = True,
+    render_mode: str = "hybrid_stroke",
+    stroke_font_dir: Path | str | None = None,
+    real_glyph_bank_dir: Path | str | None = None,
+    real_glyph_weight: float = 0.50,
+    real_glyph_min_clarity: float = 0.45,
 ) -> dict[str, Any]:
-    """Generate commercial-safe alchemical/apothecary synthetic line crops + `.gt.txt` + QC contact sheet."""
+    """Generate commercial-safe alchemical/apothecary synthetic line crops + `.gt.txt` + QC contact sheet.
+
+    `render_mode` options:
+      - `"hybrid_stroke"` (default): Mixes 35% Open Plotter SVG Stroke Fonts (Hershey PD + EMS OFL)
+        with Virtual Scribe quill kinematics, 30% Native TrueType Vector Outline Nudging, 20%
+        Universal TTF-to-Skeleton Virtual Quill re-stroking, and 15% PIL bookhand + Virtual-Quill
+        multi-topology alchemical symbols.
+      - `"plotter_stroke"`: 100% open single-line plotter SVG fonts + Virtual Scribe.
+      - `"outline_nudge"`: 100% native TTF vector outline nudging + Virtual-Quill symbols.
+      - `"ttf_skeleton"`: 100% TTF centerline skeletonization + Virtual Scribe.
+      - `"legacy_pil"`: Classic PIL body fonts + upgraded multi-topology Virtual-Quill symbols.
+
+    When `real_glyph_bank_dir` is provided (either an `AllographBank` directory or a `UXXXX`/`U+XXXX`
+    folder of verified real manuscript symbol crops), clear real glyphs (`clarity >= real_glyph_min_clarity`)
+    are vectorized into 1D strokes and blended at probability `real_glyph_weight` alongside the
+    procedural multi-topology alchemical bank so real historical ductus shapes get infinite
+    Virtual-Scribe variation.
+    """
     out_dir = Path(out_dir)
     lines_dir = out_dir / "lines"
     lines_dir.mkdir(parents=True, exist_ok=True)
@@ -706,29 +753,140 @@ def build_kassel_alchemica_synth_dataset(
             font_cache[key] = ImageFont.truetype(str(path), int(sz))
         return font_cache[key]
 
+    # Prepare Vector Stroke Engine resources (multi-topology alchemical bank + open plotter SVG fonts + optional real vectorized glyphs)
+    alch_stroke_bank = build_alchemical_stroke_bank(seed=seed)
+    sf_dir = Path(stroke_font_dir) if stroke_font_dir is not None else _DEFAULT_STROKE_FONT_DIR
+    plotter_banks: list[StrokeFontBank] = load_open_stroke_banks(sf_dir) if sf_dir.exists() else []
+
+    real_sym_bank: StrokeFontBank | None = None
+    real_vec_stats: dict[str, Any] | None = None
+    if real_glyph_bank_dir is not None:
+        rg_path = Path(real_glyph_bank_dir)
+        if rg_path.exists():
+            if (rg_path / "bank_index.json").exists():
+                real_sym_bank, real_vec_stats = vectorize_allograph_bank(
+                    rg_path, min_clarity=real_glyph_min_clarity, max_variants_per_char=12
+                )
+            else:
+                real_sym_bank, real_vec_stats = vectorize_glyph_directory(
+                    rg_path, min_clarity=real_glyph_min_clarity, max_variants_per_char=12
+                )
+            if len(real_sym_bank) == 0:
+                real_sym_bank = None
+
+    # Pre-skeletonize 4 diverse OFL body fonts once over the Early Modern Latin/German charset for fast ttf_skeleton rendering
+    skel_body_banks: list[StrokeFontBank] = []
+    if render_mode in ("hybrid_stroke", "ttf_skeleton"):
+        skel_charset = (
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+            "ÄÖÜäöüßſ0123456789.,;:!?-&()/·—=¼½¾ "
+        )
+        skel_candidates = (
+            "Fondamento-Italic.ttf",
+            "Caveat-Regular.ttf",
+            "UnifrakturMaguntia-Regular.ttf",
+            "Cardo-Italic.ttf",
+        )
+        for fn in skel_candidates:
+            fp = _GLYPHFLOW_DIR / fn
+            if fp.exists():
+                try:
+                    sb = StrokeFontBank.from_ttf(fp, skel_charset, render_px=112)
+                    if len(sb) >= 40:
+                        skel_body_banks.append(sb)
+                except Exception:
+                    continue
+
+    def _pick_symbol_fallbacks() -> tuple[StrokeFontBank, ...]:
+        if real_sym_bank is not None and np_rng.random() < real_glyph_weight:
+            return (real_sym_bank, alch_stroke_bank)
+        return (alch_stroke_bank,)
+
     template_counts: Counter[str] = Counter()
+    render_mode_counts: Counter[str] = Counter()
     symbol_counts: Counter[str] = Counter()
     qc_samples: list[tuple[str, np.ndarray]] = []
+    fallback_body_ttf = (_GLYPHFLOW_DIR / "Cardo-Regular.ttf") if (_GLYPHFLOW_DIR / "Cardo-Regular.ttf").exists() else body_paths[0]
 
     for i in range(n_lines):
-        # Guarantee balanced round-robin floor across all 27 target symbols!
+        # Guarantee balanced round-robin floor across all 45 target symbols!
         forced_sym = ALL_TARGET_SYMBOLS[i % len(ALL_TARGET_SYMBOLS)] if (i < len(ALL_TARGET_SYMBOLS) * 80 or py_rng.random() < 0.70) else None
         text, bucket = _generate_alchemical_line_text(py_rng, forced_sym=forced_sym)
         text = unicodedata.normalize("NFC", text).strip()
 
         f_size = int(np_rng.integers(26, 40))
-        body_f = _get_font(py_rng.choice(body_paths), f_size)
-        sym_f = _get_font(noto_sym2, int(round(f_size * np_rng.uniform(0.95, 1.12))))
-        apoth_f = _get_font(py_rng.choice(apoth_paths or [noto_sym2]), int(round(f_size * np_rng.uniform(0.95, 1.10))))
 
-        mask, _by = _render_alchemical_line(
-            text,
-            body_f,
-            sym_f,
-            apoth_f,
-            np_rng,
-            handwritten_sym_prob=0.88,
-        )
+        # Select rendering mode for this line
+        if render_mode == "hybrid_stroke":
+            choices = ["outline_nudge", "legacy_pil"]
+            weights = [0.30, 0.15]
+            if plotter_banks:
+                choices.append("plotter_stroke")
+                weights.append(0.35)
+            if skel_body_banks:
+                choices.append("ttf_skeleton")
+                weights.append(0.20)
+            line_mode = py_rng.choices(choices, weights=weights, k=1)[0]
+        else:
+            line_mode = render_mode
+
+        scribe = sample_virtual_scribe(np_rng)
+        sym_fbs = _pick_symbol_fallbacks()
+
+        if line_mode == "plotter_stroke" and plotter_banks:
+            bank = py_rng.choice(plotter_banks)
+            mask, _by = render_stroke_text_line(
+                text,
+                bank,
+                scribe,
+                em_px=int(round(f_size * 1.15)),
+                rng=np_rng,
+                fallback_banks=sym_fbs,
+                fallback_ttf=fallback_body_ttf,
+            )
+            used_mode = "plotter_stroke"
+        elif line_mode == "ttf_skeleton" and skel_body_banks:
+            bank = py_rng.choice(skel_body_banks)
+            scr_sk = scribe.copy(preserve_source_radii=float(np_rng.uniform(0.15, 0.45)))
+            mask, _by = render_stroke_text_line(
+                text,
+                bank,
+                scr_sk,
+                em_px=int(round(f_size * 1.15)),
+                rng=np_rng,
+                fallback_banks=sym_fbs,
+                fallback_ttf=fallback_body_ttf,
+            )
+            used_mode = "ttf_skeleton"
+        elif line_mode == "outline_nudge":
+            body_p = py_rng.choice(body_paths)
+            try:
+                mask, _by = render_nudged_ttf_line(
+                    text,
+                    body_p,
+                    em_px=int(round(f_size * 1.15)),
+                    rng=np_rng,
+                    drift_amplitude=float(np_rng.uniform(0.015, 0.028)),
+                    edge_jitter=float(np_rng.uniform(0.0025, 0.0055)),
+                    slant_deg=float(np_rng.uniform(-4.0, 10.0)),
+                    fallback_banks=sym_fbs,
+                    scribe=scribe,
+                )
+                used_mode = "outline_nudge"
+            except Exception:
+                body_f = _get_font(body_p, f_size)
+                sym_f = _get_font(noto_sym2, int(round(f_size * np_rng.uniform(0.95, 1.12))))
+                apoth_f = _get_font(py_rng.choice(apoth_paths or [noto_sym2]), int(round(f_size * np_rng.uniform(0.95, 1.10))))
+                mask, _by = _render_alchemical_line(text, body_f, sym_f, apoth_f, np_rng, handwritten_sym_prob=0.92)
+                used_mode = "legacy_pil"
+        else:
+            body_f = _get_font(py_rng.choice(body_paths), f_size)
+            sym_f = _get_font(noto_sym2, int(round(f_size * np_rng.uniform(0.95, 1.12))))
+            apoth_f = _get_font(py_rng.choice(apoth_paths or [noto_sym2]), int(round(f_size * np_rng.uniform(0.95, 1.10))))
+            mask, _by = _render_alchemical_line(text, body_f, sym_f, apoth_f, np_rng, handwritten_sym_prob=0.92)
+            used_mode = "legacy_pil"
+
+        render_mode_counts[used_mode] += 1
         mh, mw = mask.shape[:2]
         # Respect PP-OCRv6 max-width <= 1024 px rule
         if mw > 980:
@@ -757,7 +915,7 @@ def build_kassel_alchemica_synth_dataset(
             full_mask,
             ink_bgr,
             np_rng,
-            wobble_px=float(np_rng.uniform(0.45, 0.95)),
+            wobble_px=float(np_rng.uniform(0.32, 0.72)),
             ink_density=float(np_rng.uniform(0.84, 0.96)),
         )
 
@@ -782,16 +940,16 @@ def build_kassel_alchemica_synth_dataset(
                 symbol_counts[ch_c] += 1
 
         if len(qc_samples) < 28 and (i % max(1, n_lines // 28) == 0):
-            qc_samples.append((f"[{bucket}] {text}", img))
+            qc_samples.append((f"[{bucket}|{used_mode}] {text}", img))
 
     # Build visual QC contact sheet (mandatory Recipe D visual QC gate!)
     qc_path = out_dir / "qc_alchemical_symbols_sheet.jpg"
     row_h = 84
     sheet_w = 1280
-    sheet = np.full((len(qc_samples) * row_h + 24, sheet_w, 3), 245, dtype=np.uint8)
+    sheet = np.full((max(1, len(qc_samples)) * row_h + 24, sheet_w, 3), 245, dtype=np.uint8)
     pil_sheet = Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGR2RGB))
     dr = ImageDraw.Draw(pil_sheet)
-    lbl_font = _get_font(noto_sym2, 16)
+    lbl_font = _get_font(fallback_body_ttf, 15)
     for idx, (lbl, im_bgr) in enumerate(qc_samples):
         y = 12 + idx * row_h
         im_rgb = cv2.cvtColor(im_bgr, cv2.COLOR_BGR2RGB)
@@ -806,7 +964,12 @@ def build_kassel_alchemica_synth_dataset(
     summary = {
         "n_lines": n_lines,
         "seed": seed,
-        "license": "Apache-2.0 / CC-BY-4.0 swatches / OFL-1.1 fonts (100% commercial-safe)",
+        "render_mode": render_mode,
+        "render_mode_counts": dict(render_mode_counts),
+        "plotter_stroke_fonts_loaded": len(plotter_banks),
+        "skeleton_body_fonts_loaded": len(skel_body_banks),
+        "vectorized_real_glyph_stats": real_vec_stats,
+        "license": "Apache-2.0 / CC-BY-4.0 swatches / Public-Domain Hershey / OFL-1.1 EMS & Google fonts (100% commercial-safe)",
         "template_counts": dict(template_counts),
         "symbol_counts": dict(symbol_counts.most_common()),
         "missing_target_symbols": [s for s in ALL_TARGET_SYMBOLS if symbol_counts.get(s, 0) == 0],

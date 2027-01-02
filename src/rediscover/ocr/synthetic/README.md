@@ -84,6 +84,27 @@ All **10 procedural `Apache-2.0` paper rulings (`NOTEBOOK_PAPER_STYLES`)** with 
 
 ---
 
+### 5. Vector Stroke, Virtual Quill Nib & Real-Glyph Vectorization Engine (`stroke_engine.py`, `alchemical_strokes.py`)
+
+A pure NumPy/OpenCV/Pillow (zero exotic dependencies) stroke-level handwriting synthesizer that breaks static-font template memorization across **four unified vector paths**:
+
+1. **Multi-Topology 16c Alchemical, Planetary, Zodiac & Apothecary Strokes (`alchemical_strokes.py`):** All **48 target symbols** (`40` Kassel alchemical/planetary/element/reagent/apparatus/zodiac + `5` apothecary `℞ ʒ ℥ ℈ ℔` + `3` archival `§ ¶ †`) with **2–4 distinct historical scribal ductus topologies each** (single continuous figure-8 `☿`, Kassel downward-spear `♂`, double-barred `🜍`, diagonal-X `🜖`, flowing scythe `♄`, clover-loop `🝆`, continuous triangles, slashed-leg `℞`).
+   ![48 Alchemical & Apothecary Multi-Topology Virtual Quill Symbols](showcase/qc_stroke_alchemical_topologies.jpg)
+2. **17 Clean-Room Open Single-Line SVG Plotter Fonts × 7 Virtual Scribes (`fetch_open_stroke_fonts`, `load_open_stroke_banks`):** Public-Domain **Hershey** (`HersheyGothGerman`, `HersheyGothEnglish`, `HersheyScript1`, `HersheySerifMed`, ...) + SIL OFL-1.1 **Evil Mad Scientist (`EMS`)** cursive plotter fonts (`EMSAllure`, `EMSCasualHand`, `EMSDecorousScript`, `EMSElfin`, `EMSReadabilityItalic`, ...) swept through 2×-supersampled oriented broad-edge chisel-nib (`broad_quill`, `worn_reed`) and pressure-sensitive `pointed_quill` / `monoline_stylus` physics with cyclic ink depletion & corner ink pooling.
+   ![Open Plotter SVG Fonts x 7 Historical Virtual Scribes](showcase/qc_stroke_plotter_scribes.jpg)
+3. **Universal TTF/OTF → Centerline Skeletonizer + Native Pure-Python TrueType Outline Nudger (`extract_ttf_skeleton_glyph`, `render_nudged_ttf_line`):** Converts *any* `.ttf`/`.otf` font and *any* Unicode script into minimal-8-thinned, spur-pruned, junction-bridge-contracted, tangent-stitched 1D pen strokes (cacheable to JSON), OR perturbs native TrueType quadratic Bézier outlines via a spatially correlated hand-drift field (preventing double-wall pinching).
+   ![Static PIL vs Outline Nudging vs Centerline Skeleton + Virtual Quill](showcase/qc_stroke_ttf_skeleton_vs_nudge.jpg)
+4. **Real Manuscript Glyph Vectorizer (`vectorize_real_glyph_crop`, `vectorize_allograph_bank`, `vectorize_glyph_directory`), Fake Scribal Hands (`ScribeIdentity`, `sample_scribe_identity`, `derive_cousin_identity`), Pen-Lift Dropouts (`pen_lift_prob`) & Trigram Contextual Cursive Joining (`synthesize_trigram_cursive_connectors`, `segment_cursive_trigram_boundary`):** Vectorizes clear real document glyph crops (with auto-polarity detection, border-bleed pruning, and calibrated `clarity_score`) into 1D `StrokeFontBank`s; mints internally consistent fake scribal hands from any single font (global ascender/x-height/descender proportions, top/bottom taper, loop inflation, systematic crossbar slope/reach, deterministic per-character habitual nudges, and preferred symbol ductus); simulates physical late touch-downs, early lift-offs, and mid-stroke dry-nib fiber skips; and joins adjacent lowercase letters via 3-glyph `(prev, cur, next)` contextual hairline ligatures.
+   ![Real 1604 Kassel Glyph Vectorization to Virtual Quill Variants](showcase/qc_stroke_real_glyph_vectorization.jpg)
+   ![Trigram Contextual Cursive Joining: Disconnected vs Connected](showcase/qc_stroke_cursive_trigram_joins.jpg)
+   ![8 Distinct Fake Scribal Hands from One Base Font + Pen-Lift Ablation](showcase/qc_stroke_fake_scribal_hands.jpg)
+5. **16-Script & Historical-Style Multi-Script Engine (`SCRIPT_VIRTUAL_SCRIBES`, `shape_arabic_presentation_forms`, `extract_shaped_word_strokes`, `render_multiscript_stroke_line`):** Combines script-authentic reed/*qalam*/*kulmus*/bamboo/quill nib angles (`-56°` Arabic/Persian *qalam*, `68°` Hebrew Genizah *kulmus*, `60°` Tibetan bamboo, `24°` slanted pointed-quill German Kurrent) with native OpenType `GSUB`/`GPOS` shaped-word skeletonization (and pure-Python Arabic Presentation Forms-B fallback) across German Kurrent/Fraktur, Latin Chancery, Arabic Naskh/Ruq'ah, Persian Nastaliq, Hebrew Square/Solitreo, Syriac, Polytonic Greek, Coptic (`ϧ`/`ⳉ`), Sanskrit Devanagari, Tibetan Uchen, Ethiopic/Ge'ez, Armenian, Georgian, and Cyrillic.
+   ![Rediscover 16-Script & Historical-Style Vector Stroke Atlas](showcase/qc_stroke_multiscript_atlas.jpg)
+
+Re-generate all 7 showcase sheets anytime with `.venv\Scripts\python.exe scripts/render_stroke_engine_showcase.py`.
+
+---
+
 ## Full Physical-Damage Catalog & Domain Presets
 
 ### 15 Domain Presets (`DOMAIN_PRESETS` in `presets.py`)
@@ -107,6 +128,9 @@ All **10 procedural `Apache-2.0` paper rulings (`NOTEBOOK_PAPER_STYLES`)** with 
 | [`archival_artifacts.py`](archival_artifacts.py) | Torn/deckled folio edges, water tide-lines, quill droplets, wet-ink smears, cat paw prints, CA corner ink bleed |
 | [`illuminated_initials.py`](illuminated_initials.py) | 4 illuminated/*Kadelle*/*ekthetic* initial styles + rare-glyph line synth + real `CC-BY-4.0` swatch substrate quilting |
 | [`rubric_apothecary.py`](rubric_apothecary.py) | Red Gothic *Textura/Fraktur* display headings, cobalt/vermilion illuminated initials, and OFL + quill-drawn apothecary symbols (`℞ ʒ ℥ ℈ ℔`) |
+| [`stroke_engine.py`](stroke_engine.py) | General Vector Stroke & Virtual Quill Engine (7 historical `VIRTUAL_SCRIBES`, Hershey/EMS SVG plotter loader, universal TTF-to-skeleton extractor, native TTF outline nudger, real-glyph crop/`AllographBank` vectorizer, trigram contextual cursive joining) |
+| [`alchemical_strokes.py`](alchemical_strokes.py) | Multi-topology 16c-17c vector stroke definitions (2-4 historical ductus variants each across all 48 alchemical, planetary, element, reagent, zodiac, apothecary & archival symbols) |
+| [`alchemical_symbols.py`](alchemical_symbols.py) | End-to-end commercial-safe Kassel *Alchemica* synthetic line dataset generator (`render_mode="hybrid_stroke"` + optional `real_glyph_bank_dir` vectorization) |
 | [`bleedthrough_dense.py`](bleedthrough_dense.py) | High-density multi-column line packing + dual-component Beer-Lambert bleed-through + rule-snapped baselines |
 | [`operators_substrate.py`](operators_substrate.py) | Paper/parchment/papyrus fiber textures, stains, foxing, and all 10 procedural `NOTEBOOK_PAPER_STYLES` |
 | [`operators_ink.py`](operators_ink.py) | Ink washout, iron-gall corrosion, rubrication, and verso bleed-through physics |
