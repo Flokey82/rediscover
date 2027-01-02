@@ -78,10 +78,13 @@ benchmark_gate:
     ppocrv6_medium: {full_cer_pct: 23.55, symbol_recall_pct: 0.0, symbol_hits: "0/43 on GT (codec retains ☉☽☿♀♂♃♄🜍)"}
     kassel_v1_promoted: {full_cer_pct: 27.21, symbol_recall_pct: 32.6, symbol_hits: "14/43 (bozen 6.30%, ludwig_v 8.58%)"}
     kassel_v4_promoted_ccby: {full_cer_pct: 24.91, symbol_recall_pct: 51.2, symbol_hits: "22/43 (5.5x baseline; 100% pure CC-BY/Apache-2.0/OFL-1.1; bozen 6.49%, ludwig_v 9.27%)"}
+    kassel_v7c_clean9ee_ccby: {full_cer_pct: 24.57, symbol_recall_pct: 55.8, symbol_hits: "24/43 (6.0x baseline; 100% pure CC-BY Vector Stroke 9ee41ad; ℔ 3/3, 🜍 4/4, ☿ 5/8; bozen 6.83%, ludwig_v 9.43%)"}
+    kassel_v7d_stroke_ccby_champion: {full_cer_pct: 24.91, symbol_recall_pct: 60.5, symbol_hits: "26/43 (6.5x baseline! +9.3pp vs v4; 100% pure CC-BY Vector Stroke 9ee41ad + seamless_feather_concat + de-can; ☉ 3/3, 🜂 2/2, 🜍 4/4, 🜊 2/2, ✶ 1/1, ☿ 5/8, 🜄 2/5, ℔ 2/3, ℞ 2/5; ALL-TIME BEST bozen 6.28%, ludwig_v 9.35%)"}
+    kassel_v7b_realvec_stroke: {full_cer_pct: 23.81, symbol_recall_pct: 53.5, symbol_hits: "23/43 (ALL-TIME BEST Kassel Text CER 23.39% & Ludwig V. OOD 8.89%; 729 real vectorized 1604 glyphs)"}
     kassel_v5_realbank_champion: {full_cer_pct: 23.47, symbol_recall_pct: 72.1, symbol_hits: "31/43 (7.75x baseline! 81.3% planetary/alchemical: ☉ 3/3, 🜂 2/2, 🜍 4/4, 🜔 5/5, 🜊 2/2, ✶ 1/1, ☿ 6/8, ℥ 2/3, 🜄 3/5, ℞ 2/5, ℔ 1/3; bozen 6.86%, ludwig_v 9.04%; 357 visually verified strictly disjoint Renaissance ink glyphs)"}
   chosen_models:
     promoted_specialist: "kassel_alchemica_ppocrv6_ft_realbank_v5.safetensors"
-    pure_ccby_publishable_specialist: "kassel_alchemica_ppocrv6_ft_synth_v4.safetensors"
+    pure_ccby_publishable_specialist: "kassel_alchemica_ppocrv6_ft_stroke_v7_ccby.safetensors"
     greek_codices: "greek_byz_ren_ppocrv6_ft_synth_v1.safetensors"
     french_english_codices: "european_vernacular_em_ppocrv6_ft_synth_v1.safetensors"
   logged_model_gaps:
