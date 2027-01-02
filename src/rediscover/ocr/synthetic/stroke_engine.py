@@ -210,6 +210,11 @@ class ScribeIdentity:
     sharp_corner_shift_x: float = 0.0  # [-0.45..+0.45] systematic x-lean on sharp turning points
     sharp_corner_shift_y: float = 0.0  # [-0.45..+0.45] systematic y-shift on sharp turning points (+y = down)
     sharp_corner_jitter: float = 0.0  # [0.0..0.55] per-corner random messy (x,y) wander on sharp turning points
+    # Per-writer word spacing & thin/small-letter drop-risk physics (e.g. Hebrew yod/vav, Arabic alif, Latin i/l)
+    word_space_scale: float = 1.0  # [0.22 cramped near-touching words .. 1.75 wide airy word gaps]
+    word_space_jitter: float = 0.0  # [0.0 uniform .. 0.55 irregular gap variance with occasional near-collisions]
+    thin_glyph_scale: float = 1.0  # [0.55 stubby/clipped tiny strokes (י/ו/i/l/ا) .. 1.08 full height]
+    thin_glyph_faintness: float = 0.0  # [0.0 full ink .. 0.58 quick faint light-pressure flick on thin strokes]
     _char_habit_cache: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False, compare=False)
 
     def get_char_habit(
@@ -285,6 +290,10 @@ def sample_scribe_identity(
         sharp_corner_shift_x=float(np.clip(rng.normal(0.0, 0.12 * ex), -0.38, 0.38)),
         sharp_corner_shift_y=float(np.clip(rng.normal(0.0, 0.10 * ex), -0.35, 0.35)),
         sharp_corner_jitter=float(np.clip(abs(rng.normal(0.10, 0.10 * ex)), 0.0, 0.42)),
+        word_space_scale=float(np.clip(rng.normal(1.0, 0.28 * ex), 0.30, 1.65)),
+        word_space_jitter=float(np.clip(abs(rng.normal(0.12, 0.12 * ex)), 0.0, 0.48)),
+        thin_glyph_scale=float(np.clip(rng.normal(0.92, 0.12 * ex), 0.60, 1.06)),
+        thin_glyph_faintness=float(np.clip(abs(rng.normal(0.14, 0.14 * ex)), 0.0, 0.52)),
     )
 
 
@@ -321,7 +330,34 @@ def derive_cousin_identity(
         sharp_corner_shift_x=float(np.clip(parent.sharp_corner_shift_x + rng.normal(0.0, 0.08 * d), -0.45, 0.45)),
         sharp_corner_shift_y=float(np.clip(parent.sharp_corner_shift_y + rng.normal(0.0, 0.08 * d), -0.45, 0.45)),
         sharp_corner_jitter=float(np.clip(parent.sharp_corner_jitter + rng.normal(0.0, 0.06 * d), 0.0, 0.50)),
+        word_space_scale=float(np.clip(parent.word_space_scale + rng.normal(0.0, 0.16 * d), 0.25, 1.75)),
+        word_space_jitter=float(np.clip(parent.word_space_jitter + rng.normal(0.0, 0.08 * d), 0.0, 0.55)),
+        thin_glyph_scale=float(np.clip(parent.thin_glyph_scale + rng.normal(0.0, 0.08 * d), 0.55, 1.08)),
+        thin_glyph_faintness=float(np.clip(parent.thin_glyph_faintness + rng.normal(0.0, 0.08 * d), 0.0, 0.58)),
     )
+
+
+_THIN_GLYPH_CHARS: frozenset[str] = frozenset("יו׳״ןזاأإآدذرزوiljrt!'.,;:ιⲓ")
+
+
+def _sample_word_gap_em(
+    base_gap_em: float,
+    identity: ScribeIdentity | None,
+    rng: np.random.Generator,
+    *,
+    min_gap_em: float = 0.04,
+) -> float:
+    """Sample a writer-specific inter-word space in em units (supporting cramped near-collisions to wide gaps)."""
+    if identity is None:
+        return max(min_gap_em, base_gap_em + float(rng.normal(0.0, 0.025)))
+    scaled = base_gap_em * float(identity.aspect_x) * float(np.clip(identity.word_space_scale, 0.18, 2.0))
+    jit = float(np.clip(identity.word_space_jitter, 0.0, 0.65))
+    if jit > 1e-4:
+        mult = float(np.clip(1.0 + rng.normal(0.0, jit), 0.20, 2.0))
+        scaled *= mult
+    else:
+        scaled += float(rng.normal(0.0, 0.015))
+    return max(min_gap_em, scaled)
 
 
 def apply_curvature_sculpting(
@@ -670,6 +706,80 @@ def apply_scribe_anatomy(
                 source_radii=None if st.source_radii is None else st.source_radii.copy(),
             )
         )
+
+    # 5. Per-writer thin/small-glyph shortening & faint-flick tagging (e.g. Hebrew yod י / vav ו, Arabic alif ا, Latin i / l)
+    t_scale = float(np.clip(identity.thin_glyph_scale, 0.50, 1.12))
+    t_faint = float(np.clip(identity.thin_glyph_faintness, 0.0, 0.65))
+    if abs(t_scale - 1.0) > 1e-3 or t_faint > 1e-3:
+        is_single_char = len(glyph.char) == 1
+        non_dot_indices = [idx for idx, s in enumerate(out_strokes) if (not s.is_dot) and len(s.points) >= 2]
+        bboxes = []
+        arc_lens = []
+        for s in out_strokes:
+            if len(s.points) >= 2:
+                xs_s = s.points[:, 0]
+                ys_s = s.points[:, 1]
+                diffs_s = np.diff(s.points, axis=0)
+                bboxes.append((float(xs_s.min()), float(xs_s.max()), float(ys_s.min()), float(ys_s.max())))
+                arc_lens.append(float(np.hypot(diffs_s[:, 0], diffs_s[:, 1]).sum()))
+            else:
+                bboxes.append((0.0, 0.0, 0.0, 0.0))
+                arc_lens.append(0.0)
+
+        thin_stroke_idxs: set[int] = set()
+        if is_single_char:
+            if glyph.char in _THIN_GLYPH_CHARS:
+                thin_stroke_idxs.update(range(len(out_strokes)))
+            elif 1 <= len(non_dot_indices) <= 2:
+                all_x = np.concatenate([out_strokes[i].points[:, 0] for i in non_dot_indices])
+                if float(all_x.max() - all_x.min()) < 0.22 * max(0.75, identity.aspect_x):
+                    thin_stroke_idxs.update(range(len(out_strokes)))
+        else:
+            # Multi-character shaped word: detect isolated narrow strokes (Hebrew yod י, vav ו, geresh ׳, Arabic ا/ر/dot, ι)
+            max_thin_w = 0.20 * max(0.75, identity.aspect_x)
+            for idx in non_dot_indices:
+                x0, x1, y0, y1 = bboxes[idx]
+                sw_i = x1 - x0
+                sh_i = y1 - y0
+                if sw_i > max_thin_w or sh_i > 0.62 or arc_lens[idx] > 0.72:
+                    continue
+                # Ensure this thin stroke is NOT merely a vertical leg overlapping a wider multi-stroke letter (e.g. ה/ח/ת)
+                overlaps_wider = False
+                for j in non_dot_indices:
+                    if j == idx:
+                        continue
+                    ox0, ox1, _oy0, _oy1 = bboxes[j]
+                    ov = min(x1, ox1) - max(x0, ox0)
+                    if ov > max(0.03, 0.42 * max(0.04, sw_i)):
+                        overlaps_wider = True
+                        break
+                if not overlaps_wider:
+                    thin_stroke_idxs.add(idx)
+            # Also lightly tag isolated dots (e.g. Arabic diacritics / Hebrew nikud / Latin i-dot) when faintness is active
+            if t_faint > 1e-3:
+                for idx, s in enumerate(out_strokes):
+                    if s.is_dot or (len(s.points) >= 2 and arc_lens[idx] < 0.14):
+                        thin_stroke_idxs.add(idx)
+
+        for idx in thin_stroke_idxs:
+            st_t = out_strokes[idx]
+            pts_t = st_t.points.copy()
+            if (not st_t.is_dot) and len(pts_t) >= 2 and abs(t_scale - 1.0) > 1e-3:
+                # Anchor near upper-mid (35% down from top) so Hebrew yod stays perched high while getting stubbier!
+                y0_t, y1_t = float(pts_t[:, 1].min()), float(pts_t[:, 1].max())
+                x_mid = float(pts_t[:, 0].mean())
+                y_anchor = y0_t + 0.35 * (y1_t - y0_t)
+                pts_t[:, 1] = y_anchor + (pts_t[:, 1] - y_anchor) * t_scale
+                pts_t[:, 0] = x_mid + (pts_t[:, 0] - x_mid) * (0.55 + 0.45 * t_scale)
+            new_role = "thin_faint" if (t_faint > 1e-3 and not st_t.is_dot) else ("dot_faint" if (t_faint > 1e-3 and st_t.is_dot) else st_t.role)
+            out_strokes[idx] = Stroke(
+                points=pts_t.astype(np.float32),
+                pressure=st_t.pressure,
+                role=new_role,
+                closed=st_t.closed,
+                is_dot=st_t.is_dot,
+                source_radii=st_t.source_radii,
+            )
 
     out_g = GlyphStrokes(
         char=glyph.char,
@@ -1301,14 +1411,30 @@ def _draw_nib_stroke_on_canvas(
     if len(pts_px) == 0:
         return
 
-    role_mult = 1.0 if role == "primary" else scribe.secondary_scale
-    base_w = max(1.3, scribe.nib_width_em * em_px * role_mult)
+    thin_faint = (
+        float(np.clip(scribe.identity.thin_glyph_faintness, 0.0, 0.65))
+        if scribe.identity is not None
+        else 0.0
+    )
+    if role == "thin_faint":
+        role_mult = max(0.62, 1.0 - 0.30 * thin_faint)
+    elif role == "dot_faint":
+        role_mult = max(0.70, 1.0 - 0.22 * thin_faint)
+    else:
+        role_mult = 1.0 if role == "primary" else scribe.secondary_scale
+    base_w = max(1.2, scribe.nib_width_em * em_px * role_mult)
     alpha_rad = math.radians(scribe.nib_angle_deg)
     # In screen coordinates (+x right, +y down), nib flat edge tilts bottom-left -> top-right:
     ux, uy = math.cos(alpha_rad), -math.sin(alpha_rad)
     vx, vy = math.sin(alpha_rad), math.cos(alpha_rad)
 
-    base_density = float(np.clip(0.86 * ink_level, 0.25, 1.0))
+    faint_mult = (
+        (1.0 - 0.82 * thin_faint)
+        if role == "thin_faint"
+        else ((1.0 - 0.52 * thin_faint) if role == "dot_faint" else 1.0)
+    )
+    min_dens = 0.16 if role in ("thin_faint", "dot_faint") else 0.25
+    base_density = float(np.clip(0.86 * ink_level * faint_mult, min_dens, 1.0))
 
     # Dot / dab rendering (authentic diamond/oval quill dab!)
     if is_dot or len(pts_px) == 1:
@@ -3022,7 +3148,8 @@ def render_stroke_text_line(
     ordered_chars = list(reversed(text)) if rtl else list(text)
     for ch in ordered_chars:
         if ch.isspace():
-            resolved.append(GlyphStrokes(char=" ", strokes=[], advance=0.36, baseline_y=bank.baseline_y, source="space"))
+            sp_adv = _sample_word_gap_em(0.36, scribe.identity, rng, min_gap_em=0.05)
+            resolved.append(GlyphStrokes(char=" ", strokes=[], advance=sp_adv, baseline_y=bank.baseline_y, source="space"))
             continue
         g = bank.sample_glyph(ch, rng, identity=scribe.identity)
         if g is None:
@@ -3065,8 +3192,11 @@ def render_stroke_text_line(
                 x_max = max(x_max, cur_x + float(st.points[:, 0].max()))
                 y_min = min(y_min, dy_b + float(st.points[:, 1].min()))
                 y_max = max(y_max, dy_b + float(st.points[:, 1].max()))
-        jitter_k = float(rng.normal(0.0, scribe.kerning_jitter_em)) if g.strokes else 0.0
-        cur_x += max(0.14, g.advance + track + jitter_k)
+        if g.source == "space":
+            cur_x += max(0.04, g.advance)
+        else:
+            jitter_k = float(rng.normal(0.0, scribe.kerning_jitter_em)) if g.strokes else 0.0
+            cur_x += max(0.14, g.advance + track + jitter_k)
         x_max = max(x_max, cur_x)
 
     # Optional trigram contextual cursive ligature joining (examines (prev, cur, next) triples!)
@@ -5124,7 +5254,6 @@ def render_multiscript_stroke_line(
     x_max = 0.5
     y_min = 0.0
     y_max = 1.0
-    space_adv = 0.34 * (scribe.identity.aspect_x if scribe.identity is not None else 1.0)
     for idx, gw in enumerate(resolved):
         dy_b = float(base_wave[idx])
         placements.append((gw, cur_x, dy_b))
@@ -5133,7 +5262,8 @@ def render_multiscript_stroke_line(
                 x_max = max(x_max, cur_x + float(st.points[:, 0].max()))
                 y_min = min(y_min, dy_b + float(st.points[:, 1].min()))
                 y_max = max(y_max, dy_b + float(st.points[:, 1].max()))
-        cur_x += max(0.22, gw.advance + space_adv + float(rng.normal(0.0, 0.025)))
+        gap_em = _sample_word_gap_em(0.34, scribe.identity, rng, min_gap_em=0.04) if idx + 1 < len(resolved) else 0.0
+        cur_x += max(0.18, gw.advance + gap_em)
         x_max = max(x_max, cur_x)
 
     pad_x = 0.28

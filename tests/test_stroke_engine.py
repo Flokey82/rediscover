@@ -550,3 +550,85 @@ def test_alchemical_core_weighted_anti_cannibalization_schedule():
     assert counts["🜂"] > counts["🜁"] * 2.0
 
 
+def test_word_gap_and_thin_glyph_per_writer_dials():
+    from rediscover.ocr.synthetic.stroke_engine import (
+        SCRIPT_VIRTUAL_SCRIBES,
+        ScribeIdentity,
+        apply_scribe_anatomy,
+        render_glyph_strokes,
+        render_multiscript_stroke_line,
+    )
+
+    if not STROKE_FONTS_DIR.exists():
+        pytest.skip("data/synth_stroke_fonts not present")
+    banks = load_open_stroke_banks(STROKE_FONTS_DIR)
+    bank = next((b for b in banks if "EMSAllure" in b.source_path), banks[0])
+    base_scr = SCRIPT_VIRTUAL_SCRIBES["latin_chancery_16c"].copy(
+        cursive_connect=False,
+        spatial_drift=0.0,
+        stroke_slip=0.0,
+        overshoot=0.0,
+        pen_lift_prob=0.0,
+        ink_depletion=0.0,
+    )
+
+    # 1. Per-writer word_space_scale measurably compresses or expands line width across multi-word text
+    txt = "in illis libris vini et olei"
+    m_cramp, _ = render_stroke_text_line(
+        txt, bank, base_scr.copy(identity=ScribeIdentity(habit_strength=0.0, word_space_scale=0.25)), em_px=38, rng=np.random.default_rng(7)
+    )
+    m_norm, _ = render_stroke_text_line(
+        txt, bank, base_scr.copy(identity=ScribeIdentity(habit_strength=0.0, word_space_scale=1.0)), em_px=38, rng=np.random.default_rng(7)
+    )
+    m_wide, _ = render_stroke_text_line(
+        txt, bank, base_scr.copy(identity=ScribeIdentity(habit_strength=0.0, word_space_scale=1.65)), em_px=38, rng=np.random.default_rng(7)
+    )
+    assert m_cramp.shape[1] < m_norm.shape[1] - 25
+    assert m_wide.shape[1] > m_norm.shape[1] + 25
+
+    # 2. Per-writer thin_glyph_scale + thin_glyph_faintness shortens & lightens 'l'/'i' without affecting 'm'
+    g_l = bank.sample_glyph("l", np.random.default_rng(1))
+    g_m = bank.sample_glyph("m", np.random.default_rng(1))
+    assert g_l is not None and g_m is not None
+    id_thin = ScribeIdentity(habit_strength=0.0, thin_glyph_scale=0.60, thin_glyph_faintness=0.55)
+    g_l_thin = apply_scribe_anatomy(g_l, id_thin)
+    g_m_thin = apply_scribe_anatomy(g_m, id_thin)
+    h_l0 = float(g_l.strokes[0].points[:, 1].max() - g_l.strokes[0].points[:, 1].min())
+    h_l1 = float(g_l_thin.strokes[0].points[:, 1].max() - g_l_thin.strokes[0].points[:, 1].min())
+    assert h_l1 < h_l0 * 0.72, f"Expected thin glyph 'l' to shorten ({h_l1} vs {h_l0})"
+    assert g_l_thin.strokes[0].role == "thin_faint"
+    assert g_m_thin.strokes[0].role != "thin_faint"
+
+    # Faint thin glyph renders with lower peak optical density than full-ink neutral
+    scr_full = base_scr.copy(identity=ScribeIdentity(habit_strength=0.0))
+    scr_faint = base_scr.copy(identity=id_thin)
+    ml_full = render_glyph_strokes(g_l, 48, scr_full, np.random.default_rng(5), perturb=True)
+    ml_faint = render_glyph_strokes(g_l, 48, scr_faint, np.random.default_rng(5), perturb=True)
+    assert float(ml_faint.max()) < float(ml_full.max()) * 0.75
+
+    # 3. Hebrew RTL multi-script line word-gap & yod/vav shortening/faintness smoke check
+    heb_font = Path("data/fonts/wave12/david_libre.ttf")
+    if heb_font.exists():
+        h_scr = SCRIPT_VIRTUAL_SCRIBES["hebrew_genizah_kulmus"].copy(
+            pen_lift_prob=0.0, ink_depletion=0.0, spatial_drift=0.0, stroke_slip=0.0
+        )
+        mh_c, _ = render_multiscript_stroke_line(
+            "יוסי ויונתן כתבו סיפור ויומן",
+            heb_font,
+            h_scr.copy(identity=ScribeIdentity(habit_strength=0.0, word_space_scale=0.24, thin_glyph_scale=0.62, thin_glyph_faintness=0.52)),
+            em_px=38,
+            rng=np.random.default_rng(9),
+            rtl=True,
+        )
+        mh_w, _ = render_multiscript_stroke_line(
+            "יוסי ויונתן כתבו סיפור ויומן",
+            heb_font,
+            h_scr.copy(identity=ScribeIdentity(habit_strength=0.0, word_space_scale=1.60)),
+            em_px=38,
+            rng=np.random.default_rng(9),
+            rtl=True,
+        )
+        assert mh_c.shape[1] < mh_w.shape[1] - 40
+
+
+

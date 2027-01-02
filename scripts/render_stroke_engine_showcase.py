@@ -1142,6 +1142,135 @@ def build_qc_09_seamless_polygon_splice(out_dir: Path) -> Path:
     return out
 
 
+def build_qc_10_word_gaps_and_thin_letters(out_dir: Path) -> Path:
+    """Visual QC of per-writer word-gap compression/variance & thin/small-letter (yod/vav/alif/i/l) shortening+fading."""
+    lbl_font = _load_lbl_font(14)
+    w12 = ROOT / "data/fonts/wave12"
+    open_banks = load_open_stroke_banks(ROOT / "data/synth_stroke_fonts")
+    by_stem = {Path(b.source_path).stem: b for b in open_banks}
+    lat_bank = by_stem.get("EMSAllure") or open_banks[0]
+
+    heb_sq_txt = "יוסי ויונתן כתבו סיפור ויומן על יין וזית"  # heavy yod (י) + vav (ו)!
+    heb_cu_txt = "לכאב ראש יקח שמן זית ודבש ויין"
+    ara_txt = "كتاب في الطب والادوية والاعشاب"
+    lat_txt = "in illis libris vini et olei spiritus"
+
+    # (label, mode, font_or_bank, text, scribe_key, rtl, identity)
+    rows: list[tuple[str, str, Any, str, str, bool, ScribeIdentity]] = [
+        (
+            "1a. Hebrew Square Baseline (word_space=1.0, thin_scale=1.0, thin_faint=0.0) | 'Yossi ve-Yonatan katvu sippur ve-yoman al yayin ve-zayit'",
+            "ms", w12 / "david_libre.ttf", heb_sq_txt, "hebrew_genizah_kulmus", True,
+            ScribeIdentity(identity_id="h_base", habit_strength=0.0),
+        ),
+        (
+            "1b. Hebrew Cramped Word Gaps (word_space_scale=0.24, jitter=0.35) — neighbouring words nearly touch!",
+            "ms", w12 / "david_libre.ttf", heb_sq_txt, "hebrew_genizah_kulmus", True,
+            ScribeIdentity(identity_id="h_cramp", habit_strength=0.0, word_space_scale=0.24, word_space_jitter=0.35),
+        ),
+        (
+            "1c. Hebrew Wide Airy Word Gaps (word_space_scale=1.65) — sprawling note-taker spacing",
+            "ms", w12 / "david_libre.ttf", heb_sq_txt, "hebrew_genizah_kulmus", True,
+            ScribeIdentity(identity_id="h_wide", habit_strength=0.0, word_space_scale=1.65),
+        ),
+        (
+            "1d. Hebrew Short & Faint Thin Letters (thin_glyph_scale=0.60, thin_glyph_faintness=0.55) — stubby light yod (י) & vav (ו)!",
+            "ms", w12 / "david_libre.ttf", heb_sq_txt, "hebrew_genizah_kulmus", True,
+            ScribeIdentity(identity_id="h_thin", habit_strength=0.0, thin_glyph_scale=0.60, thin_glyph_faintness=0.55),
+        ),
+        (
+            "1e. Hebrew Hurried Student Combo (word_space=0.32, jitter=0.40, thin_scale=0.64, thin_faint=0.48)",
+            "ms", w12 / "david_libre.ttf", heb_sq_txt, "hebrew_genizah_kulmus", True,
+            ScribeIdentity(identity_id="h_combo", habit_strength=0.0, word_space_scale=0.32, word_space_jitter=0.40, thin_glyph_scale=0.64, thin_glyph_faintness=0.48),
+        ),
+        (
+            "2a. Hebrew Solitreo Cursive Baseline vs. 2b. Cramped + Short/Faint yod/vav ('le-keev rosh yikach shemen zayit u-dvash')",
+            "ms_pair", w12 / "solitreo.ttf", heb_cu_txt, "hebrew_solitreo_cursive", True,
+            ScribeIdentity(identity_id="sol_combo", habit_strength=0.0, word_space_scale=0.30, word_space_jitter=0.35, thin_glyph_scale=0.64, thin_glyph_faintness=0.50),
+        ),
+        (
+            "3a. Arabic Naskh Baseline vs. 3b. Cramped + Short/Faint thin strokes ('kitab fi al-tibb wa-al-adwiya wa-al-a'shab')",
+            "ms_pair", w12 / "amiri.ttf", ara_txt, "arabic_naskh_qalam", True,
+            ScribeIdentity(identity_id="ara_combo", habit_strength=0.0, word_space_scale=0.32, word_space_jitter=0.35, thin_glyph_scale=0.66, thin_glyph_faintness=0.50),
+        ),
+        (
+            "4a. Latin/German Baseline (word_space=1.0, thin_scale=1.0, thin_faint=0.0) | 'in illis libris vini et olei spiritus'",
+            "plotter", lat_bank, lat_txt, "latin_chancery_16c", False,
+            ScribeIdentity(identity_id="l_base", habit_strength=0.0),
+        ),
+        (
+            "4b. Latin/German Cramped Gaps + Short/Faint i/l/r/t (word_space=0.25, jitter=0.35, thin_scale=0.62, thin_faint=0.55)",
+            "plotter", lat_bank, lat_txt, "latin_chancery_16c", False,
+            ScribeIdentity(identity_id="l_combo", habit_strength=0.0, word_space_scale=0.25, word_space_jitter=0.35, thin_glyph_scale=0.62, thin_glyph_faintness=0.55),
+        ),
+    ]
+
+    row_h = 88
+    sheet_w = 1420
+    sheet = np.full((len(rows) * row_h + 46, sheet_w, 3), 246, dtype=np.uint8)
+    pil = Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGR2RGB))
+    dr = ImageDraw.Draw(pil)
+    dr.text(
+        (14, 10),
+        "QC 10 - Per-Writer Word-Gap Compression/Variance & Short/Faint Thin Letters (Hebrew yod/vav, Arabic alif/dots, Latin i/l/r/t)",
+        fill=(22, 22, 28),
+        font=lbl_font,
+    )
+
+    for idx, (label, mode, fsrc, txt, skey, is_rtl, ident) in enumerate(rows):
+        y = 40 + idx * row_h
+        dr.text((14, y), label, fill=(28, 28, 38), font=lbl_font)
+        base_scr = SCRIPT_VIRTUAL_SCRIBES[skey].copy(
+            baseline_drift_em=0.0,
+            glyph_scale_jitter=0.0,
+            glyph_tilt_deg=0.0,
+            spatial_drift=0.0,
+            stroke_slip=0.0,
+            stroke_rot_deg=0.0,
+            overshoot=0.0,
+            tremor=0.0,
+            pen_lift_prob=0.0,
+            ink_depletion=0.0,
+            sharp_corner_jitter=0.0,
+        )
+
+        if mode == "ms":
+            if not Path(fsrc).exists():
+                continue
+            scr = base_scr.copy(identity=ident)
+            m, _ = render_multiscript_stroke_line(txt, fsrc, scr, em_px=40, rng=np.random.default_rng(10100), rtl=is_rtl)
+            bgr = _blend_on_parchment(m, seed=10200, ink_kind="iron_gall", ca_bleed=False)
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            ih, iw = rgb.shape[:2]
+            sc = min(1.0, 58.0 / max(1, ih), (sheet_w - 28) / max(1, iw))
+            pil.paste(Image.fromarray(rgb).resize((max(24, int(iw * sc)), max(16, int(ih * sc))), Image.Resampling.LANCZOS), (14, y + 20))
+        elif mode == "ms_pair":
+            if not Path(fsrc).exists():
+                continue
+            cx = 14
+            for pi, id_use in enumerate((ScribeIdentity(identity_id="neutral", habit_strength=0.0), ident)):
+                scr = base_scr.copy(identity=id_use)
+                m, _ = render_multiscript_stroke_line(txt, fsrc, scr, em_px=38, rng=np.random.default_rng(10300 + idx), rtl=is_rtl)
+                bgr = _blend_on_parchment(m, seed=10400 + pi, ink_kind="iron_gall", ca_bleed=False)
+                rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                ih, iw = rgb.shape[:2]
+                sc = min(1.0, 56.0 / max(1, ih), 660.0 / max(1, iw))
+                nw, nh = max(24, int(iw * sc)), max(16, int(ih * sc))
+                pil.paste(Image.fromarray(rgb).resize((nw, nh), Image.Resampling.LANCZOS), (cx, y + 20))
+                cx += nw + 28
+        else:
+            scr = base_scr.copy(identity=ident, cursive_connect=False)
+            m, _ = render_stroke_text_line(txt, fsrc, scr, em_px=40, rng=np.random.default_rng(10500), fallback_ttf=CARDO_FONT)
+            bgr = _blend_on_parchment(m, seed=10600, ink_kind="iron_gall", ca_bleed=False)
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            ih, iw = rgb.shape[:2]
+            sc = min(1.0, 58.0 / max(1, ih), (sheet_w - 28) / max(1, iw))
+            pil.paste(Image.fromarray(rgb).resize((max(24, int(iw * sc)), max(16, int(ih * sc))), Image.Resampling.LANCZOS), (14, y + 20))
+
+    out = out_dir / "qc_stroke_word_gaps_thin_letters.jpg"
+    pil.save(out, quality=93)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Generate visual QC sheets for the Vector Stroke & Virtual Quill Engine.")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "src/rediscover/ocr/synthetic/showcase")
@@ -1158,6 +1287,7 @@ def main() -> None:
         build_qc_07_multiscript_atlas,
         build_qc_08_curvature_sculpting,
         build_qc_09_seamless_polygon_splice,
+        build_qc_10_word_gaps_and_thin_letters,
     ):
         if args.only and args.only not in fn.__name__:
             continue

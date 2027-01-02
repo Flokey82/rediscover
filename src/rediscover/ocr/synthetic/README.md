@@ -104,8 +104,10 @@ A pure NumPy/OpenCV/Pillow (zero exotic dependencies) stroke-level handwriting s
    ![Directional Curvature Sculpting and Sharp Turning-Point Shortening](showcase/qc_stroke_curvature_sculpting.jpg)
 7. **Seamless Real-Line Splicing & Kraken Polygon-Mask Continuity (`line_splice.py` — `seamless_splice_line`, `seamless_feather_concat`, `inpaint_polygon_mask_to_paper`, `apply_continuous_polygon_mask`):** Eliminates the black Kraken/`blla` polygon-mask discontinuity when splicing synthetic symbol/word patches into real `.arrow` / PAGE-XML line crops — supporting **Paper-Inpaint Mode** (`polygon_mode="inpaint"`, zero-ink-erosion exterior detection + local parchment/grain inpainting + paper-tone harmonization) and **Unified Continuous Polygon-Mask Mode** (`polygon_mode="continuous_mask"`, re-applying one wavy ascender/descender-aware Kraken polygon mask across the entire stitched line for exact live-inference parity, plus `"auto"` / `"mixed"` curricula).
    ![Seamless Real-Line Splicing: BEFORE vs Paper-Inpaint vs Unified Continuous Polygon Mask](showcase/qc_stroke_seamless_line_splice.jpg)
+8. **Per-Writer Word-Gap Compression/Variance & Short/Faint Thin Letters (`word_space_scale`, `word_space_jitter`, `thin_glyph_scale`, `thin_glyph_faintness` on `ScribeIdentity`):** Directly targets the top real-world handwritten deletion & word-merging errors across Hebrew (`י` yod, `ו` vav, `ז`), Arabic (`ا` alif, `ر`, `و`, diacritics), Latin/German (`i`, `l`, `r`, `t`), Greek (`ι`), and Coptic (`ⲓ`) — varying inter-word gaps per writer from cramped near-collisions (`0.24×`) to wide airy spacing (`1.65×`), and selectively shortening & lightening narrow quick-flick strokes without touching full-body letters.
+   ![Per-Writer Word-Gap Compression and Short/Faint Thin Letters](showcase/qc_stroke_word_gaps_thin_letters.jpg)
 
-Re-generate all 9 showcase sheets anytime with `.venv\Scripts\python.exe scripts/render_stroke_engine_showcase.py`.
+Re-generate all 10 showcase sheets anytime with `.venv\Scripts\python.exe scripts/render_stroke_engine_showcase.py`.
 
 ---
 
